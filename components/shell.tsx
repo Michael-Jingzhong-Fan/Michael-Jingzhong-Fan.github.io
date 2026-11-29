@@ -101,6 +101,7 @@ function SearchDialog({ open, close }: { open: boolean; close: () => void }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Entry[]>([]);
   const [error, setError] = useState('');
+  const [completedQuery, setCompletedQuery] = useState<string | null>(null);
   useEffect(() => {
     if (open) dialog.current?.showModal();
     else dialog.current?.close();
@@ -115,12 +116,14 @@ function SearchDialog({ open, close }: { open: boolean; close: () => void }) {
           if (!abort.signal.aborted) {
             setResults(parsed.entries);
             setError('');
+            setCompletedQuery(q);
           }
         })
         .catch(() => {
           if (!abort.signal.aborted) {
             setResults([]);
             setError('Search is taking a moment. Please try again.');
+            setCompletedQuery(q);
           }
         });
     }, 200);
@@ -150,14 +153,26 @@ function SearchDialog({ open, close }: { open: boolean; close: () => void }) {
         Search journal entries
         <input
           autoFocus
+          type="search"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              close();
+            }
+          }}
+          maxLength={120}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="A thought, a topic, a memory…"
         />
       </label>
-      {error && <p role="alert">{error}</p>}
+      {completedQuery === q && error && <p role="alert">{error}</p>}
+      {completedQuery !== q && <p role="status">Finding a thread…</p>}
+      {completedQuery === q && !error && !results.length && (
+        <p>No entries found. Try another thread.</p>
+      )}
       <div className="search-results">
-        {results.map((e) => (
+        {(completedQuery === q ? results : []).map((e) => (
           <Link href={`/journal/${e.slug}`} key={e.slug} onClick={close}>
             <span>
               {e.title}

@@ -1,12 +1,32 @@
-# Reconstruction validation
+# Reconstruction validation — 29 November 2026
 
-This file records checks against the reconstructed source, not test counts from the lost application. Final checks are in progress; results will be updated before handoff.
+These results were observed against the reconstructed source in this workspace. No results from the lost application are reused.
 
-- Rust unit/integration checks: fresh PostgreSQL databases; no live push sends.
-- TypeScript contract tests: seed compatibility, read/write boundaries, unsafe URLs, durable focus completion, Unicode export round trips, notification targets and service-worker confinement.
-- Chromium: public routes, editing, workshop, private inbox, notification opt-in, mobile layouts, 3D and automated accessibility.
-- Firefox: shared functional browser paths, with headless permission limitations explicitly skipped.
-- Production Next build, standalone assets and Rust executable.
-- Container image builds, Compose health and consistent backup/restore.
+| Check                            | Observed result                                                                                                                                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rust tests, real PostgreSQL 17   | **8 passed**: 4 unit/worker tests, 4 API integration scenarios using isolated databases.                                                                                                                                  |
+| TypeScript/worker contract tests | **7 passed**, including Unicode workspace exports, focus deadlines, URL validation and executed service-worker events.                                                                                                    |
+| Chromium browser suite           | **15 passed** against the production frontend and real Rust/PostgreSQL stack.                                                                                                                                             |
+| Firefox browser suite            | **11 passed, 1 explicitly skipped**: headless notification-permission automation is unavailable in this setup.                                                                                                            |
+| Automated accessibility          | No serious/critical WCAG A/AA violations on home, journal, collections, observatory, palace entrance and Studio login.                                                                                                    |
+| Static checks                    | ESLint, strict TypeScript, Prettier, Rustfmt, Clippy with warnings denied, shell syntax and git whitespace checks passed.                                                                                                 |
+| Production builds                | Next.js standalone and Rust executable built; separate production Docker images built and ran.                                                                                                                            |
+| Production JS dependency audit   | `npm audit --omit=dev --audit-level=high`: **0 vulnerabilities reported** at check time.                                                                                                                                  |
+| Container isolation              | API UID 10001; web UID 1000. Only web bound to loopback; database/API remained internal.                                                                                                                                  |
+| Compose / reverse proxy          | Compose configuration parsed; Caddy validated the root-domain HTTPS and www redirect configuration.                                                                                                                       |
+| Matching backup/restore          | **Passed** in isolated `recovery-deploy` project: upload/process photo, publish record, back up, delete record, restore matching DB/uploads, verify restored note and identical image SHA-256. Services returned healthy. |
+| Visual review                    | Reviewed desktop homepage, mobile journal and mobile 3D scene; mobile scene stayed within the viewport. Added an explicit symbol-font fallback after finding missing arrow glyphs.                                        |
 
-Automated accessibility checks cover serious/critical WCAG A/AA findings and do not replace manual assistive-technology testing. A real HTTPS provider notification round trip, real mobile GPU/browser behavior, DNS/certificate issuance, GitHub-hosted CI and remote SSH deployment require the corresponding live environment and are not claimed by local tests.
+The backup/restore image digest was `5c6ed4208185b63d3c903fb67cefd15de72616abc5ba7c16ddd5a5eb493c5d15`. Backup files had private permissions. The exercise checked the actual scripts and production containers, including restarting writers and waiting for healthy services. No public deployment or DNS change was performed.
+
+Browser scenarios cover search/keyboard dialogs/failure states, journal category/layout filtering, bookmarks/export/reset confirmation, keepsake dialogs/pages, persistent tasks/notes/sealed capsules/tools, reviewed workspace import/export, focus completion, storage failure, real Studio publishing/revision conflict/deletion, processed photo privacy, private webhook inbox filtering/read/dismiss and delayed-response ordering, explicit notification opt-in, reviewed announcements, separate owner alert preferences, responsive navigation, lazy WebGL entry/room changes/paging/photo previews and preserving Canvas across memory dialogs. Private preference/broadcast UI interactions use controlled route responses; the corresponding authorization/queue/privacy rules are separately exercised against real PostgreSQL.
+
+Rust scenarios check draft/public access, same-origin mutation protection, login/logout/expired sessions/key rotation, full-text search/pagination, invalid dates, optimistic revisions, import rollback and export round trip, real upload decoding/full/thumbnail dimensions and publication-dependent image access. Notification checks include real VAPID message construction, encryption/decryption/tamper rejection, provider/IP/path validation, capability checks, owner limits, subscription/rate/capacity limits, whole-batch queue rollback, generic private payloads, webhook idempotency, bounded exclusive lease claims/recovery, and cleanup while delivery is disabled. No real push HTTP delivery is invoked by these tests.
+
+## Boundaries of verification
+
+A real external Chrome/Firefox provider notification round trip requires a deployed HTTPS site, real browser subscription, browser/OS permission and provider reachability. It was not sent during recovery. Firefox excludes WebGL/accessibility scenarios in this configuration; those ran in Chromium. Software-rendered mobile viewport testing does not establish performance on a physical phone GPU. Automated accessibility checks do not replace manual assistive-technology testing.
+
+Real DNS propagation, certificate issuance, GitHub-hosted Actions execution, GHCR publication and remote SSH deployment require your own hosting/account configuration. Source workflows/configuration were reviewed locally; those live actions were not run. No AWS resources, provider purchase, multi-region cluster, OAuth tool integrations, first-person world editor or encrypted time-capsule storage is claimed.
+
+Exact old source, prose, assets and unsaved personal data were unavailable. The feature inventory is reimplemented behavior, with explicitly labelled sample content. Local Git commits, ZIPs and bundles still require external preservation; a temporary cloud workspace is not a durable backup.

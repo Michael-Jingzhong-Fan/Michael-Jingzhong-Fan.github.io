@@ -11,7 +11,7 @@ if [[ -f .env.release ]]; then compose+=(--env-file .env.release); fi
 services=$("${compose[@]}" ps --services --status running)
 writers=()
 for service in api web; do if [[ $'\n'"$services"$'\n' == *$'\n'"$service"$'\n'* ]]; then writers+=("$service"); fi; done
-resume(){ if ((${#writers[@]})); then "${compose[@]}" start "${writers[@]}" >/dev/null; fi; }
+resume(){ if ((${#writers[@]})); then "${compose[@]}" up -d --no-build --wait "${writers[@]}" >/dev/null; fi; }
 trap resume EXIT
 if ((${#writers[@]})); then "${compose[@]}" stop "${writers[@]}"; fi
 "${compose[@]}" exec -T db pg_dump -U inbetween -d inbetween -Fc > "backups/$stamp.dump"

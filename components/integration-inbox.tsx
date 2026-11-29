@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { safeUrl, text } from '@/lib/contracts';
 import { request, mutate } from '@/lib/api';
@@ -21,24 +21,29 @@ export function IntegrationInbox() {
   const [unread, setUnread] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  const pending = useRef(false);
   const refresh = useCallback(async (signal?: AbortSignal) => {
+    const version = ++generation.current;
     const next = inboxSchema.parse(await request('admin/integrations/events', { signal }));
-    if (!signal?.aborted) setData(next);
+    if (!signal?.aborted && version === generation.current) setData(next);
   }, []);
   useEffect(() => {
     const abort = new AbortController();
+    const version = ++generation.current;
     request('admin/integrations/events', { signal: abort.signal })
       .then((raw) => {
         const next = inboxSchema.parse(raw);
-        if (!abort.signal.aborted) setData(next);
+        if (!abort.signal.aborted && version === generation.current) setData(next);
       })
       .catch((e) => {
-        if (!abort.signal.aborted) setError(e.message);
+        if (!abort.signal.aborted && version === generation.current) setError(e.message);
       });
     return () => abort.abort();
   }, [refresh]);
   async function perform(path?: string, method = 'POST') {
-    if (busy) return;
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setError('');
     try {
@@ -47,6 +52,7 @@ export function IntegrationInbox() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update the inbox');
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }

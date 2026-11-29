@@ -82,6 +82,10 @@ export function Palace({ memories }: { memories: Memory[] }) {
           </div>
         )}
       </div>
+      <p className="small">
+        Drag or pinch to explore. Focus the 3D scene and use arrow keys to orbit or zoom; Reset view
+        restores your bearings.
+      </p>
       <div className="scene-items">
         {(inside ? visible : memories).map((m) => (
           <button

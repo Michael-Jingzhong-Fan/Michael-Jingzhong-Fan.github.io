@@ -14,6 +14,8 @@ AWS EC2 is worthwhile if learning IAM, VPC, instance roles, SSM and infrastructu
 
 Allow roughly 1–2 hours once the source, server account and DNS access are ready, plus builds and DNS propagation. Use SSH-key access and follow [Docker’s official Ubuntu installation](https://docs.docker.com/engine/install/ubuntu/) for Docker Engine/Compose v2. Install Node 24 for the configuration helpers (no npm dependencies are needed just to run them). Open TCP 80/443 and optionally UDP 443; restrict SSH access. Do not publish PostgreSQL or Rust ports.
 
+While GitHub Pages still serves the old site, keep this reconstruction on its recovery branch until the new server is ready. Deploy that branch first, then switch DNS and disable the old Pages deployment when retiring it. Merging a server application into a Pages source branch does not make Pages able to run it.
+
 Clone the reviewed recovery commit/branch into `/opt/in-between` on the server. Preserve it on GitHub before relying on a temporary cloud workspace. From that checkout:
 
 ```sh

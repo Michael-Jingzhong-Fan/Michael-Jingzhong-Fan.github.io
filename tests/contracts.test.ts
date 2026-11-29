@@ -22,6 +22,7 @@ test('seed and read/write contracts are compatible; server metadata is excluded 
   const full = entries[0];
   assert.ok(!('body' in entrySchema.parse(full)));
   const input = entryInput.parse(full);
+  assert.deepEqual(entryInput.parse({ ...full, tags: [' memory ', 'memory'] }).tags, ['memory']);
   assert.ok(!('minutes' in input));
   assert.ok(!('updatedAt' in input));
   for (const change of [
@@ -41,6 +42,7 @@ test('search requires every word and combines category filters', () => {
 test('tool URLs stay safe and stable across serialization', () => {
   for (const url of [
     'javascript:alert(1)',
+    'https:example.com',
     'https://u:p@example.com',
     'https://example.com/' + '界'.repeat(1000),
     'https://example.com/\npath',

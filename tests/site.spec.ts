@@ -296,11 +296,38 @@ test('private integration inbox supports filters, read state and dismiss without
     },
   });
   expect(response.status()).toBe(201);
+  let releaseOld!: () => void;
+  const oldGate = new Promise<void>((resolve) => {
+    releaseOld = resolve;
+  });
+  let first = true,
+    oldReady = false,
+    oldReleased = false;
+  await page.route('**/api/admin/integrations/events', async (route) => {
+    if (!first) {
+      await route.continue();
+      return;
+    }
+    first = false;
+    const response = await route.fetch();
+    oldReady = true;
+    await oldGate;
+    await route.fulfill({ response });
+    oldReleased = true;
+  });
   await login(page);
+  await expect.poll(() => oldReady).toBe(true);
+  await page.getByRole('button', { name: 'Refresh inbox', exact: true }).click();
   await page.getByLabel('Find an update').fill('Private test update');
   await page.getByLabel('Event source').selectOption('browser-test');
   await expect(page.locator('.inbox-event')).toHaveCount(1);
   await page.getByRole('button', { name: 'Mark Private test update as read' }).click();
+  await expect(page.getByRole('button', { name: 'Mark Private test update as read' })).toHaveCount(
+    0,
+  );
+  releaseOld();
+  await expect.poll(() => oldReleased).toBe(true);
+  await page.waitForTimeout(100);
   await page.getByLabel('Unread only').check();
   await expect(page.locator('.inbox-event')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear inbox filters' }).click();

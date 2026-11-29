@@ -9,7 +9,7 @@
   --muted: #b2a9a5;
   --gold: #d8b09b;
   --serif: 'Cormorant Garamond', Georgia, serif;
-  --sans: 'DM Sans Variable', sans-serif;
+  --sans: 'DM Sans Variable', 'DejaVu Sans', 'Segoe UI Symbol', sans-serif;
   color-scheme: dark;
 }
 * {

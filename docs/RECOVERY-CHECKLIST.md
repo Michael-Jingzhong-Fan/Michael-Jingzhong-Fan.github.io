@@ -1,6 +1,6 @@
 # Conversation recovery inventory
 
-The restored checkout contained only the old portfolio (`bfe56d4`). Git refs/objects, workspace files, archives and Docker storage did not contain the former application. Surviving cloud setup instructions described it but did not embed its source. This inventory separates requirements implemented again from actions that still require a real hosting account. It covers website work; the intervening insect-bite questions have no application feature to restore.
+The restored checkout contained only the old portfolio (`bfe56d4`). Git refs/objects, workspace files, archives and Docker storage did not contain the former application. Surviving cloud setup instructions described it but did not embed its source. This inventory separates requirements implemented again from actions that still require a real hosting account. It covers the website and deployment requirements.
 
 Every implementation below is recreated source. “Restored” means the behavior is implemented again; it does not mean the unavailable old source or visual layout was recovered byte for byte. The exact previous personal copy/assets and any unsaved user data cannot be reconstructed from requirements. Included content is clearly marked sample material.
 

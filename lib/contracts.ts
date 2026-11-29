@@ -67,6 +67,7 @@ export const safeUrl = z
     try {
       const u = new URL(raw);
       return (
+        /^https?:\/\//i.test(raw) &&
         ['http:', 'https:'].includes(u.protocol) &&
         !u.username &&
         !u.password &&
@@ -76,7 +77,8 @@ export const safeUrl = z
     } catch {
       return false;
     }
-  }, 'Use a complete HTTP or HTTPS address without credentials');
+  }, 'Use a complete HTTP or HTTPS address without credentials')
+  .transform((raw) => new URL(raw).href);
 export function filterEntries(entries: Entry[], query = '', category = '') {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return entries.filter(

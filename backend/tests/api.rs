@@ -179,6 +179,7 @@ async fn content_auth_csrf_search_revisions_and_atomic_import() {
     api(&f, "GET", "/api/entries?limit=0", None, None, 400).await;
     api(&f, "GET", "/api/entries?category=Objects", None, None, 400).await;
     let mut e = entry("private-test");
+    e["tags"] = json!([" memory ", "memory"]);
     let (s, _, _) = raw(
         &f.app,
         "POST",
@@ -200,6 +201,7 @@ async fn content_auth_csrf_search_revisions_and_atomic_import() {
     )
     .await;
     assert_eq!(saved["revision"], 1);
+    assert_eq!(saved["tags"], json!(["memory"]));
     api(&f, "GET", "/api/entries/private-test", None, None, 404).await;
     e["status"] = json!("published");
     e["revision"] = json!(1);
@@ -614,5 +616,119 @@ async fn notifications_capabilities_owner_privacy_dedup_capacity_and_key_rotatio
         204,
     )
     .await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn subscription_and_owner_limits_preserve_existing_devices_and_whole_batches() {
+    let f = Fixture::new(true).await;
+    let cookie = f.login().await;
+    let mut malformed = sub("https://fcm.googleapis.com/test/invalid");
+    malformed["subscription"]["expirationTime"] = json!("tomorrow");
+    api(
+        &f,
+        "POST",
+        "/api/notifications/subscriptions",
+        None,
+        Some(malformed),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/notifications/subscriptions",
+        None,
+        Some(sub("https://127.0.0.1/private")),
+        400,
+    )
+    .await;
+    let mut devices = vec![];
+    for i in 0..12 {
+        let d = api(
+            &f,
+            "POST",
+            "/api/notifications/subscriptions",
+            None,
+            Some(sub(&format!("https://fcm.googleapis.com/test/limit-{i}"))),
+            200,
+        )
+        .await;
+        devices.push(d);
+    }
+    for (i, d) in devices.iter().take(11).enumerate() {
+        api(
+            &f,
+            "PUT",
+            &format!(
+                "/api/admin/notifications/devices/{}",
+                d["id"].as_str().unwrap()
+            ),
+            Some(&cookie),
+            Some(json!({"token":d["token"],"enabled":true})),
+            if i < 10 { 200 } else { 429 },
+        )
+        .await;
+    }
+    let sid = Uuid::parse_str(devices[0]["id"].as_str().unwrap()).unwrap();
+    sqlx::query("INSERT INTO push_outbox(id,subscription_id,payload) SELECT gen_random_uuid(),$1,'{}'::jsonb FROM generate_series(1,1989)").bind(sid).execute(&f.state.pool).await.unwrap();
+    api(
+        &f,
+        "POST",
+        "/api/admin/notifications",
+        Some(&cookie),
+        Some(json!({"title":"Public update","body":"For everyone","url":"/journal"})),
+        429,
+    )
+    .await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM push_outbox")
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap(),
+        1989,
+        "a broadcast must reserve its complete batch atomically"
+    );
+    sqlx::query("INSERT INTO push_subscriptions(id,endpoint,subscription,token_hash,expires_at) SELECT gen_random_uuid(),'https://fcm.googleapis.com/rate/'||n,'{}','test',now()+interval '1 day' FROM generate_series(1,8) n").execute(&f.state.pool).await.unwrap();
+    api(
+        &f,
+        "POST",
+        "/api/notifications/subscriptions",
+        None,
+        Some(sub("https://fcm.googleapis.com/test/over-rate")),
+        429,
+    )
+    .await;
+    sqlx::query("UPDATE push_subscriptions SET created_at=now()-interval '2 minutes'")
+        .execute(&f.state.pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO push_subscriptions(id,endpoint,subscription,token_hash,expires_at,created_at) SELECT gen_random_uuid(),'https://fcm.googleapis.com/capacity/'||n,'{}','test',now()+interval '1 day',now()-interval '2 minutes' FROM generate_series(1,480) n").execute(&f.state.pool).await.unwrap();
+    api(
+        &f,
+        "POST",
+        "/api/notifications/subscriptions",
+        None,
+        Some(sub("https://fcm.googleapis.com/test/over-capacity")),
+        429,
+    )
+    .await;
+    let mut refresh = sub("https://fcm.googleapis.com/test/limit-0");
+    refresh["token"] = devices[0]["token"].clone();
+    let updated = api(
+        &f,
+        "POST",
+        "/api/notifications/subscriptions",
+        None,
+        Some(refresh),
+        200,
+    )
+    .await;
+    assert_eq!(updated["id"], devices[0]["id"]);
+    sqlx::query("UPDATE sessions SET expires_at=now()-interval '1 second'")
+        .execute(&f.state.pool)
+        .await
+        .unwrap();
+    api(&f, "GET", "/api/auth/session", Some(&cookie), None, 401).await;
     f.close().await;
 }

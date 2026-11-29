@@ -2,7 +2,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
-import { TextureLoader, SRGBColorSpace, Vector3, type Texture, type Mesh } from 'three';
+import { TextureLoader, SRGBColorSpace, Vector3, type Texture, type Group } from 'three';
 import type { Memory } from '@/lib/contracts';
 function Photo({ memory, inspect }: { memory: Memory; inspect: (m: Memory) => void }) {
   const [texture, setTexture] = useState<Texture | null>(null);
@@ -28,6 +28,9 @@ function Photo({ memory, inspect }: { memory: Memory; inspect: (m: Memory) => vo
       image.dispose();
     };
   }, [memory.imageUrl, invalidate]);
+  const image = texture?.image as HTMLImageElement | undefined;
+  const ratio = image?.height ? image.width / image.height : 1.3;
+  const size: [number, number] = ratio >= 1 ? [1.3, 1.3 / ratio] : [1.3 * ratio, 1.3];
   return (
     <mesh
       position={[0, 0.5, 0]}
@@ -36,7 +39,7 @@ function Photo({ memory, inspect }: { memory: Memory; inspect: (m: Memory) => vo
         inspect(memory);
       }}
     >
-      <planeGeometry args={[1.3, 1]} />
+      <planeGeometry args={size} />
       <meshBasicMaterial map={texture} color={texture ? 'white' : '#84614f'} side={2} />
     </mesh>
   );
@@ -87,7 +90,7 @@ function World({
   animate: boolean;
   inspect: (m: Memory) => void;
 }) {
-  const orb = useRef<Mesh>(null);
+  const orb = useRef<Group>(null);
   useFrame((_, delta) => {
     if (animate && orb.current) orb.current.rotation.y += Math.min(delta, 0.05) * 0.3;
   });
@@ -103,14 +106,16 @@ function World({
           roughness={0.7}
         />
       </mesh>
-      <mesh ref={orb} position={[0, 1.7, 0]}>
-        <sphereGeometry args={[0.65, 36, 36]} />
-        <meshStandardMaterial color="#c18e70" metalness={0.75} roughness={0.25} />
-      </mesh>
-      <mesh position={[0, 1.7, 0]} rotation={[Math.PI / 2.7, 0.2, 0]}>
-        <torusGeometry args={[1, 0.018, 12, 80]} />
-        <meshStandardMaterial color="#d8b09b" metalness={0.6} />
-      </mesh>
+      <group ref={orb} position={[0, 1.7, 0]}>
+        <mesh>
+          <sphereGeometry args={[0.65, 36, 36]} />
+          <meshStandardMaterial color="#c18e70" metalness={0.75} roughness={0.25} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2.7, 0.2, 0]}>
+          <torusGeometry args={[1, 0.018, 12, 80]} />
+          <meshStandardMaterial color="#d8b09b" metalness={0.6} />
+        </mesh>
+      </group>
       <mesh position={[0, 2, -1.8]} rotation={[0, 0, 0]}>
         <torusGeometry args={[2, 0.12, 16, 64, Math.PI]} />
         <meshStandardMaterial color="#91684f" metalness={0.4} />
@@ -132,7 +137,7 @@ function World({
               <meshStandardMaterial color="#5a4035" />
             </mesh>
             {m.imageUrl ? (
-              <Photo memory={m} inspect={inspect} />
+              <Photo key={m.imageUrl} memory={m} inspect={inspect} />
             ) : (
               <mesh
                 position={[0, 0.5, 0]}
