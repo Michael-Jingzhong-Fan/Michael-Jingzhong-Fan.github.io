@@ -47,3 +47,9 @@ The new private-access gateway and release manager were checked independently of
 The Docker orchestration test deliberately reuses prebuilt actual runtime images and local fixture commits; it does not establish GitHub Actions, GHCR, remote Git fetch or server-side image compilation success. Its production hostname uses a distinct Docker network alias so preview stacks cannot shadow it. The dedicated integration workflow builds the real images before running the same exercise on GitHub.
 
 The running OVH server is unchanged until the activation helper is run there. Live password protection, remote release builds and the optional SSH deployment workflow still require verification on that server. No real password or private environment file is committed.
+
+## Shorter developer passwords — 29 November 2026
+
+The developer `ADMIN_KEY` minimum is now 8 characters in both Rust and the gateway (maximum 512). Generated defaults and integration/signing secret requirements remain unchanged. Observed checks: 9 Rust tests against disposable local PostgreSQL, 17 Node contract/auth tests, 13 release-worker unit scenarios, and the Chromium/Firefox gateway flows passed. ESLint, Prettier, Rustfmt, Clippy with warnings denied, shell syntax and git whitespace checks passed.
+
+The explicit root `repair-auth` command covers the case where an older API is already unhealthy because its saved developer password is shorter than 32 characters. Unit tests check preserved credential files, immutable image builds, matching backup ordering without restarting the unhealthy API, publication, and refusal of migration differences. The Docker release exercise additionally tests publication with writers kept stopped after backup. Local fixture images are reused for orchestration; live repair on the OVH server still requires the operator command in PRIVATE-RELEASES.md.

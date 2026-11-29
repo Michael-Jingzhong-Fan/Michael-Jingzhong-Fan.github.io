@@ -29,7 +29,8 @@ export function createGate(config) {
     typeof config.secret !== 'string' ||
     config.secret.length < 32 ||
     typeof config.adminKey !== 'string' ||
-    config.adminKey.length < 32
+    Array.from(config.adminKey).length < 8 ||
+    Array.from(config.adminKey).length > 512
   )
     throw Error(
       'Configure the private site password hash, cookie secret and publishing key before starting the gateway.',
@@ -251,7 +252,7 @@ export function createGate(config) {
         let valid;
         try {
           valid = isDev
-            ? candidate.length <= 512 && equal(candidate, config.adminKey)
+            ? Array.from(candidate).length <= 512 && equal(candidate, config.adminKey)
             : await verifyPassword(candidate, config.passwordHash);
         } finally {
           pendingPasswords--;

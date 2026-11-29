@@ -2,6 +2,8 @@
 set -euo pipefail
 set -o noclobber
 umask 077
+[[ $# == 0 || ( $# == 1 && $1 == --leave-stopped ) ]] || { echo "Usage: backup.sh [--leave-stopped]" >&2; exit 2; }
+leave_stopped=${1:-}
 mkdir -p backups
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 compose=(docker compose --env-file .env.deploy)
@@ -13,7 +15,7 @@ services=$("${compose[@]}" ps --services --status running)
 writers=()
 for service in api web; do if [[ $'\n'"$services"$'\n' == *$'\n'"$service"$'\n'* ]]; then writers+=("$service"); fi; done
 resume(){ if ((${#writers[@]})); then "${compose[@]}" up -d --no-build --wait "${writers[@]}" >/dev/null; fi; }
-trap resume EXIT
+if [[ $leave_stopped != --leave-stopped ]]; then trap resume EXIT; fi
 if ((${#writers[@]})); then "${compose[@]}" stop "${writers[@]}"; fi
 "${compose[@]}" exec -T db pg_dump -U inbetween -d inbetween -Fc > "backups/$stamp.dump"
 "${compose[@]}" run --rm --no-deps -T --user root --entrypoint tar api -C /data -czf - uploads > "backups/$stamp-uploads.tar.gz"

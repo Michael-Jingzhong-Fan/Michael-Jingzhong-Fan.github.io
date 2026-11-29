@@ -83,4 +83,26 @@ class Releases(unittest.TestCase):
     def test_secret_values_are_redacted_from_deployment_logs(self):
         (r.APP/'.env.deploy').write_text('ADMIN_KEY=only-a-test-secret-value\n')
         runner=r.Runner();self.assertEqual(runner.redact('failure only-a-test-secret-value'), 'failure [redacted]')
+    def test_auth_repair_keeps_saved_credentials_and_backs_up_without_restarting_old_api(self):
+        self.base['releases']=self.base['releases'][:1];r.atomic(r.STATE/'state.json',self.base)
+        config='ADMIN_KEY=eight123\nSITE_URL=https://example.test\n'
+        (r.APP/'.env.deploy').write_text(config)
+        runner=FakeRunner()
+        def capture(args):
+            if args==['git','remote','get-url','origin']:return r.REPO
+            if args==['git','status','--porcelain']:return ''
+            if args[-1].endswith(':backend/migrations'):return '1'*40
+            return NEW
+        runner.capture=capture
+        with patch.object(r.shutil,'disk_usage',return_value=type('Disk',(),{'free':10*1024**3})()):r.repair_auth(runner)
+        self.assertEqual((r.APP/'.env.deploy').read_text(),config)
+        self.assertEqual(r.state()['published'],NEW)
+        self.assertIn(['bash','scripts/backup.sh','--leave-stopped'],runner.commands)
+        self.assertEqual(sum(c[:2]==['docker','build'] for c in runner.commands),2)
+        self.assertFalse(any('pg_restore' in c or '--volumes' in c for c in runner.commands))
+    def test_auth_repair_refuses_schema_changes_before_building(self):
+        runner=FakeRunner()
+        runner.capture=lambda args: r.REPO if args[1:3]==['remote','get-url'] else '' if args[1:3]==['status','--porcelain'] else '2'*40 if args[-1].endswith(':backend/migrations') else NEW
+        with self.assertRaisesRegex(RuntimeError,'database migrations'):r.repair_auth(runner)
+        self.assertFalse(any(c[:2]==['docker','build'] for c in runner.commands))
 if __name__=='__main__':unittest.main()

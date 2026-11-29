@@ -218,7 +218,7 @@ def stage(runner, requested=None, image_base=None):
         runner.run(compose(commit)+['down','--volumes','--remove-orphans'])
         raise
 
-def publish(runner, commit, allow_migrations=False):
+def publish(runner, commit, allow_migrations=False, leave_stopped=False):
     if not SHA.fullmatch(commit or ''):raise ValueError('Invalid release commit')
     current=state();release=next((r for r in current['releases'] if r['id']==commit),None)
     if not release:raise ValueError('Unknown release. Stage it first.')
@@ -232,7 +232,7 @@ def publish(runner, commit, allow_migrations=False):
     runner.phase('Backing up live content and photos before publication…')
     current['maintenance']=True;atomic(STATE/'state.json',current)
     try:
-        runner.run(['bash','scripts/backup.sh'])
+        runner.run(['bash','scripts/backup.sh']+(['--leave-stopped'] if leave_stopped else []))
         runner.phase('Applying release images to the live database and upload volume…')
         write_selection(commit)
         runner.run(compose()+['up','-d','--no-build','--wait','--wait-timeout','300','api','web'])
@@ -250,6 +250,36 @@ def publish(runner, commit, allow_migrations=False):
             except Exception:runner.phase('Automatic image recovery failed. Maintenance remains on; inspect backups and logs.')
         else:runner.phase('Migration publication failed. Maintenance remains on; use the matching backup for deliberate recovery.')
         raise
+
+def repair_auth(runner):
+    """Explicit operator hotfix when old API validation prevents normal preview staging."""
+    config,branch=root_config()
+    current=state()
+    if current['maintenance']:raise RuntimeError('Finish the existing recovery before applying an authentication repair.')
+    if runner.capture(['git','remote','get-url','origin'])!=REPO:raise RuntimeError('Unexpected repository origin')
+    if runner.capture(['git','status','--porcelain']):raise RuntimeError('The checkout has local source edits.')
+    runner.run(['git','fetch','origin',branch])
+    commit=runner.capture(['git','rev-parse','HEAD'])
+    if not SHA.fullmatch(commit) or commit!=runner.capture(['git','rev-parse','FETCH_HEAD']):raise RuntimeError('Update to the latest development commit before repair.')
+    schema=runner.capture(['git','rev-parse',commit+':backend/migrations'])
+    previous=next(item for item in current['releases'] if item['id']==current['published'])
+    if schema!=previous['schema']:raise RuntimeError('Authentication repair cannot apply database migrations.')
+    if commit==current['published']:raise RuntimeError('This source version is already published.')
+    if any(item['id']==commit for item in current['releases']):raise RuntimeError('This commit is already registered; use its reviewed publication instead.')
+    if len(current['releases'])>=100:raise RuntimeError('Release history is full.')
+    if not 8<=len(config.get('ADMIN_KEY',''))<=512:raise RuntimeError('ADMIN_KEY must contain 8–512 characters.')
+    integration=config.get('INTEGRATION_KEY')
+    if integration and not 32<=len(integration.encode())<=512:raise RuntimeError('INTEGRATION_KEY must contain 32–512 bytes.')
+    if shutil.disk_usage(APP).free < 8*1024**3:raise RuntimeError('At least 8 GiB free is required to build the repair.')
+    api,web=images(commit)
+    runner.phase('Building the explicit authentication hotfix; saved credentials are unchanged…')
+    runner.run(['docker','build','--build-arg','RELEASE_SHA='+commit,'-t',api,'-f','backend/Dockerfile','.'])
+    runner.run(['docker','build','--build-arg','RELEASE_SHA='+commit,'--build-arg','SITE_URL='+config['SITE_URL'],'-t',web,'.'])
+    current['releases'].append({'id':commit,'schema':schema,'preview':False,'label':'Authentication hotfix '+commit[:12],'createdAt':now()})
+    atomic(STATE/'state.json',current)
+    # The old API may be unhealthy. Back up its stopped volumes without restarting it.
+    publish(runner,commit,leave_stopped=True)
+
 
 def recover(runner, reviewed=False):
     current=state()
@@ -307,7 +337,7 @@ def main():
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='command',required=True)
-    sub.add_parser('init');sub.add_parser('worker')
+    sub.add_parser('init');sub.add_parser('worker');sub.add_parser('repair-auth')
     recovery=sub.add_parser('recover');recovery.add_argument('--database-reviewed',action='store_true')
     stage_args=sub.add_parser('stage');stage_args.add_argument('--sha');stage_args.add_argument('--image-base')
     pub=sub.add_parser('publish');pub.add_argument('sha');pub.add_argument('--allow-migrations',action='store_true')
@@ -320,4 +350,5 @@ def main():
         elif args.command=='stage':stage(runner,args.sha,args.image_base)
         elif args.command=='publish':publish(runner,args.sha,args.allow_migrations)
         elif args.command=='recover':recover(runner,args.database_reviewed)
+        elif args.command=='repair-auth':repair_auth(runner)
 if __name__=='__main__':main()

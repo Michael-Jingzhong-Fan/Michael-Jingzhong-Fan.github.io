@@ -85,3 +85,18 @@ Published content becomes public, while developer controls and private preview s
 - Chromium and Firefox exercise actual gateway sign-in, persistent cookie reuse, separate developer unlock, per-browser previews, review-before-publication, mobile layout and logout.
 - A disposable Docker/PostgreSQL integration exercise stages a real snapshot, edits preview data, adds new live content after the snapshot, publishes while preserving that live content, restores the generated backup into another database to check it contains that content, and rolls back without losing it. It uses prebuilt app images to test orchestration independently from compilation.
 - The separate GitHub integration workflow builds the actual runtime images before repeating that exercise. No deployment or password change on the user's VPS is claimed until its activation helper runs and the anonymous-access checks pass there.
+
+## Developer password limits and repairing an older API
+
+`ADMIN_KEY` accepts 8–512 characters in both Rust and the gateway. Generated defaults remain long random keys. The integration bearer key still requires 32–512 bytes; cookie-signing secrets are unchanged. Credentials live in private server env files and survive source pushes and release changes.
+
+If an older API is already unhealthy because the saved developer password is shorter than its old 32-character minimum, update the source and run the explicit root hotfix:
+
+```sh
+cd /opt/in-between
+sudo git pull --ff-only origin recovery/in-between
+sudo python3 scripts/releases.py repair-auth
+sudo bash scripts/enable-private-releases.sh
+```
+
+This builds and publishes the checked-out latest trusted commit as an operator hotfix, rather than staging a preview through the unhealthy API. It refuses migration differences and existing maintenance, records an immutable release, backs up live data/photos with the old API stopped, and keeps all saved credentials. Unlike normal preview-first development, this command explicitly publishes the current commit. A build can take several minutes. Do not run it for routine updates. Failed readiness leaves the existing recovery safeguards in place.

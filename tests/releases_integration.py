@@ -102,7 +102,7 @@ def main():
   live_owner=Client(direct,origin);live_owner.owner(key)
   assert live_owner.request('/api/admin/entries','POST',entry('created-after-snapshot','Created on live after preview snapshot'))[0]==200
   # Real publication backs up the live data and uses it with the selected release images.
-  with r.locked():r.publish(runner,new)
+  with r.locked():r.publish(runner,new,leave_stopped=True)
   public_data=json.loads(viewer.request('/api/entries')[1]);slugs=[e['slug'] for e in public_data['entries']]
   assert 'created-after-snapshot' in slugs and 'preview-only' not in slugs
   assert r.state()['published']==new

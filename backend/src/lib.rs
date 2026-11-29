@@ -50,13 +50,7 @@ impl Config {
         let integration_key = std::env::var("INTEGRATION_KEY")
             .ok()
             .filter(|s| !s.is_empty());
-        if !(32..=512).contains(&admin_key.len())
-            || integration_key
-                .as_ref()
-                .is_some_and(|k| !(32..=512).contains(&k.len()))
-        {
-            return Err("Keys must contain 32–512 characters".into());
-        }
+        validate_keys(&admin_key, integration_key.as_deref())?;
         Ok(Self {
             database_url: std::env::var("DATABASE_URL")?,
             admin_key,
@@ -412,4 +406,29 @@ async fn logout(State(s): State<AppState>, h: HeaderMap) -> ApiResult<Response> 
         .unwrap(),
     );
     Ok(r)
+}
+
+fn validate_keys(admin: &str, integration: Option<&str>) -> Result<(), &'static str> {
+    if !(8..=512).contains(&admin.chars().count()) {
+        return Err("ADMIN_KEY must contain 8–512 characters");
+    }
+    if integration.is_some_and(|key| !(32..=512).contains(&key.len())) {
+        return Err("INTEGRATION_KEY must contain 32–512 bytes");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod config_tests {
+    use super::validate_keys;
+    #[test]
+    fn admin_password_limits_are_independent_of_integration_secrets() {
+        assert!(validate_keys("eight123", None).is_ok());
+        assert!(validate_keys("short", None).is_err());
+        assert!(validate_keys(&"a".repeat(512), Some(&"i".repeat(32))).is_ok());
+        assert!(validate_keys(&"a".repeat(513), None).is_err());
+        assert!(validate_keys("eight123", Some("short")).is_err());
+        assert!(validate_keys("éééééééé", None).is_ok());
+        assert!(validate_keys("éééé", None).is_err());
+    }
 }

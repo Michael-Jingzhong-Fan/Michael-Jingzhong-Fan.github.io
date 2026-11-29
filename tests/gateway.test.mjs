@@ -14,7 +14,7 @@ import {
   localPath,
 } from '../gateway/security.mjs';
 const password = 'test-only-private-site-password',
-  adminKey = 'test-only-studio-key-at-least-32-characters',
+  adminKey = 'test-key',
   secret = 'test-only-cookie-signing-secret-at-least-32-characters';
 const published = 'a'.repeat(40),
   preview = 'b'.repeat(40),
@@ -416,4 +416,12 @@ test('expired developer sessions and retired previews never redirect test writes
   } finally {
     await f.close();
   }
+});
+
+test('developer password bounds match the backend while signing secrets stay long', async () => {
+  const config = { origin, passwordHash: await hashPassword(password), secret };
+  for (const key of ['1234567', 'a'.repeat(513)])
+    assert.throws(() => createGate({ ...config, adminKey: key }));
+  assert.doesNotThrow(() => createGate({ ...config, adminKey: '12345678' }));
+  assert.throws(() => createGate({ ...config, adminKey: '12345678', secret: 'short' }));
 });
