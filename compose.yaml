@@ -104,6 +104,10 @@ services:
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      # Internal reverse-proxy traffic must stay on the Docker network even if
+      # the Docker client injects an outbound HTTP proxy into containers.
+      NO_PROXY: gate,localhost,127.0.0.1,::1
+      no_proxy: gate,localhost,127.0.0.1,::1
     ports: ['80:80', '443:443', '443:443/udp']
     volumes: ['./deploy/Caddyfile:/etc/caddy/Caddyfile:ro', caddy-data:/data, caddy-config:/config]
     depends_on:

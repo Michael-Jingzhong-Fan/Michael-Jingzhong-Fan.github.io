@@ -88,14 +88,14 @@ def main():
   if not existing:command(['docker','network','create',release_network]);created_network=True
   command(['docker','create','--name',gate_name,'--user',f'{os.getuid()}:{os.getgid()}','--network',r.PROJECT+'_default','--network-alias','gate','-e','SITE_URL='+origin,'-e','SITE_PASSWORD_HASH='+hashed,'-e','GATE_COOKIE_SECRET='+secret,'-e','ADMIN_KEY='+key,'-e','PUBLISHED_UPSTREAM=http://published-web:3000','-v',str(r.STATE)+':/releases:ro','-v',str(r.STATE/'jobs')+':/releases/jobs','in-between-gate:test'])
   command(['docker','network','connect',release_network,gate_name]);command(['docker','start',gate_name])
-  command(['docker','run','-d','--name',edge_name,'--network',r.PROJECT+'_default','-p',f'127.0.0.1:{gate_port}:80','-e','SITE_ADDRESS=:80','-v',str(r.APP/'deploy/Caddyfile')+':/etc/caddy/Caddyfile:ro','caddy:2-alpine'])
+  command(['docker','run','-d','--name',edge_name,'--network',r.PROJECT+'_default','-p',f'127.0.0.1:{gate_port}:80','-e','SITE_ADDRESS=:80','-e','NO_PROXY=gate,localhost,127.0.0.1,::1','-e','no_proxy=gate,localhost,127.0.0.1,::1','-v',str(r.APP/'deploy/Caddyfile')+':/etc/caddy/Caddyfile:ro','caddy:2-alpine'])
   viewer=Client(origin,origin);developer=Client(origin,origin)
   for _ in range(50):
    try:
     if viewer.request('/_access/ready')[0]==200:break
    except OSError:pass
    time.sleep(.1)
-  assert viewer.request('/api/entries')[0]==401
+  anonymous=viewer.request('/api/entries');assert anonymous[0]==401,anonymous
   viewer.login();developer.login();developer.owner(key)
   assert developer.request('/_releases/login','POST',{'password':key},True)[0]==200
   photo=upload(developer);initial_entry=entry('baseline-live','Baseline live item');initial_entry['imageUrl']=photo
@@ -157,8 +157,10 @@ def main():
   print('PASS: Caddy and full private gateway, real PostgreSQL snapshot isolation, browser preview selection, publication with live data, matching backups, large gated video uploads, CMS snapshot isolation and image rollback.')
  finally:
   import sys
-  if sys.exc_info()[0]:subprocess.run(['docker','logs',gate_name],check=False)
-  subprocess.run(['docker','rm','-f',edge_name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+  if sys.exc_info()[0]:
+   subprocess.run(['docker','logs',gate_name],check=False)
+   subprocess.run(['docker','logs',edge_name],check=False)
+  subprocess.run(['docker','rm','-fv',edge_name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   subprocess.run(['docker','rm','-f',gate_name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   if new and (r.STATE/f'preview-{new}.env').exists():subprocess.run(r.compose(new)+['down','--volumes','--remove-orphans'],cwd=r.APP,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   subprocess.run(r.compose()+['down','--volumes','--remove-orphans'],cwd=r.APP,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
