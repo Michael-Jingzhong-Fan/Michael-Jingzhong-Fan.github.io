@@ -120,6 +120,7 @@ async fn read(
     let id = Uuid::parse_str(&id).map_err(|_| missing())?;
     let url = format!("/api/media/{id}");
     let public:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM documents WHERE data->>'status'='published' AND data->>'imageUrl'=$1)").bind(url).fetch_one(&s.pool).await?;
+    let public = public || sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM site_projects WHERE published IS NOT NULL AND jsonb_path_exists(published, '$.** ? (@ == $url)', jsonb_build_object('url', to_jsonb($1::text))))").bind(format!("/api/media/{id}")).fetch_one(&s.pool).await?;
     if !public {
         match auth(&s, &h).await {
             Ok(_) => {}

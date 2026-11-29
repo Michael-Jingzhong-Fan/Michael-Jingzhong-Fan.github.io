@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "id": "main",
+  "name": "The In-Between",
+  "description": "A personal collection",
+  "footer": "A little space for a curious mind. Always a work in progress.",
+  "theme": {
+    "background": "#111113",
+    "foreground": "#eee8e3",
+    "accent": "#d8b09b",
+    "surface": "#1c1b1e",
+    "font": "serif",
+    "motion": "full",
+    "navigationStyle": "top"
+  },
+  "navigation": [
+    {
+      "label": "Journal",
+      "path": "/journal"
+    },
+    {
+      "label": "Collections",
+      "path": "/collections"
+    },
+    {
+      "label": "Observatory",
+      "path": "/observatory"
+    },
+    {
+      "label": "Dream palace",
+      "path": "/palace"
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "path": "/",
+      "title": "The In-Between",
+      "description": "",
+      "templateId": "",
+      "blocks": [
+        {
+          "id": "intro",
+          "kind": "hero",
+          "title": "A place for everything\nin between.",
+          "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+          "href": "/journal",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "grid"
+        },
+        {
+          "id": "home",
+          "kind": "feature",
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "grid"
+        }
+      ]
+    },
+    {
+      "id": "journal",
+      "path": "/journal",
+      "title": "Journal",
+      "description": "",
+      "templateId": "",
+      "blocks": [
+        {
+          "id": "journal",
+          "kind": "feature",
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "journal",
+          "layout": "grid"
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "path": "/collections",
+      "title": "Collections",
+      "description": "",
+      "templateId": "",
+      "blocks": [
+        {
+          "id": "collections",
+          "kind": "feature",
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "collections",
+          "layout": "grid"
+        }
+      ]
+    },
+    {
+      "id": "observatory",
+      "path": "/observatory",
+      "title": "Observatory",
+      "description": "",
+      "templateId": "",
+      "blocks": [
+        {
+          "id": "observatory",
+          "kind": "feature",
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "observatory",
+          "layout": "grid"
+        }
+      ]
+    },
+    {
+      "id": "palace",
+      "path": "/palace",
+      "title": "Dream palace",
+      "description": "",
+      "templateId": "",
+      "blocks": [
+        {
+          "id": "palace",
+          "kind": "feature",
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "palace",
+          "layout": "grid"
+        }
+      ]
+    },
+    {
+      "id": "about",
+      "path": "/about",
+      "title": "About",
+      "description": "",
+      "templateId": "",
+      "blocks": [
+        {
+          "id": "about-title",
+          "kind": "hero",
+          "title": "Hello, I’m Michael.\nStill becoming.",
+          "text": "The person behind the pages.",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "grid"
+        },
+        {
+          "id": "about-words",
+          "kind": "markdown",
+          "title": "",
+          "text": "This is a small home for things that don’t fit neatly anywhere else: thoughts, projects, photographs, memories, and half-formed ideas.\n\nI’m curious about how things work, how we remember, and what we choose to pay attention to. The dream palace is an experiment in turning that curiosity into a place you can explore.\n\nExample stories and keepsakes are marked as samples.",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "grid"
+        }
+      ]
+    }
+  ],
+  "templates": [],
+  "collections": []
+}

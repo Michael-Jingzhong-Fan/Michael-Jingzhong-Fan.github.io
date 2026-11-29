@@ -1,0 +1,85 @@
+[
+  {
+    "name": "bootstrap website",
+    "path": [],
+    "valid": true
+  },
+  {
+    "name": "executable fields are rejected",
+    "path": ["script"],
+    "value": "alert(1)",
+    "valid": false
+  },
+  {
+    "name": "unsupported schema",
+    "path": ["schemaVersion"],
+    "value": 2,
+    "valid": false
+  },
+  {
+    "name": "CSS injection",
+    "path": ["theme", "accent"],
+    "value": "red;position:fixed",
+    "valid": false
+  },
+  {
+    "name": "executable navigation",
+    "path": ["navigation", 0, "path"],
+    "value": "javascript:alert(1)",
+    "valid": false
+  },
+  {
+    "name": "external HTTPS navigation",
+    "path": ["navigation", 0, "path"],
+    "value": "https://example.com/notes",
+    "valid": true
+  },
+  {
+    "name": "reserved editor page",
+    "path": ["pages", 1, "path"],
+    "value": "/studio",
+    "valid": false
+  },
+  {
+    "name": "duplicate route",
+    "path": ["pages", 1, "path"],
+    "value": "/",
+    "valid": false
+  },
+  {
+    "name": "missing template",
+    "path": ["pages", 0, "templateId"],
+    "value": "missing",
+    "valid": false
+  },
+  {
+    "name": "unknown block kind",
+    "path": ["pages", 0, "blocks", 0, "kind"],
+    "value": "javascript",
+    "valid": false
+  },
+  {
+    "name": "required nullable image field",
+    "path": ["pages", 0, "blocks", 0, "imageUrl"],
+    "remove": true,
+    "valid": false
+  },
+  {
+    "name": "path segment limit",
+    "path": ["pages", 1, "path"],
+    "value": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "valid": false
+  },
+  {
+    "name": "sidebar navigation",
+    "path": ["theme", "navigationStyle"],
+    "value": "sidebar",
+    "valid": true
+  },
+  {
+    "name": "unknown navigation layout",
+    "path": ["theme", "navigationStyle"],
+    "value": "floating",
+    "valid": false
+  }
+]

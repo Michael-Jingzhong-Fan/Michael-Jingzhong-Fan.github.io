@@ -49,3 +49,31 @@ export const memory = cache(async (id: string) => {
   const data = await get(`/api/keepsakes/${id}`);
   return data ? memorySchema.parse(data) : null;
 });
+
+export const siteDefinition = cache(async (id = 'main') => {
+  const { publishedSite } = await import('./site-builder');
+  if (!address.safeParse(id).success) return null;
+  const data = await get(`/api/sites/${id}`);
+  return data ? publishedSite.parse(data) : null;
+});
+export const siteIndex = cache(
+  async () =>
+    z
+      .object({ sites: z.array(z.object({ id: address, name: z.string() })) })
+      .parse(await get('/api/sites')).sites,
+);
+
+export async function sitePageMetadata(id: string, path: string) {
+  const record = await siteDefinition(id);
+  if (!record) return { title: 'Page not found' };
+  const site = record.site,
+    page = site.pages.find((p) => p.path === path),
+    collection = site.collections.find((c) => path === c.path || path.startsWith(c.path + '/'));
+  const item = collection?.items.find((i) => path === collection.path + '/' + i.id);
+  return {
+    title: {
+      absolute: `${item?.title || page?.title || collection?.name || site.name} · ${site.name}`,
+    },
+    description: item?.summary || page?.description || collection?.description || site.description,
+  };
+}

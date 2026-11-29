@@ -1288,3 +1288,221 @@ summary {
 .release-controls span {
   letter-spacing: 1px;
 }
+
+/* Declarative site runtime and editor. These inherit the active site's scoped tokens. */
+.site-frame {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 85% 10%, #251e1d50, transparent 45%), var(--bg);
+  color: var(--text);
+}
+.site-frame .site-header {
+  background: var(--bg);
+}
+.builder-hero {
+  padding-top: 90px;
+  padding-bottom: 70px;
+}
+.builder-hero h1 {
+  max-width: 900px;
+  white-space: pre-line;
+}
+.builder-hero p {
+  max-width: 720px;
+  white-space: pre-line;
+}
+.builder-prose {
+  max-width: 900px;
+  padding-top: 35px;
+  padding-bottom: 55px;
+  overflow-wrap: anywhere;
+}
+.builder-image {
+  margin-top: 32px;
+  margin-bottom: 45px;
+}
+.builder-image img {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+}
+.builder-image figcaption {
+  padding: 12px 0;
+  color: var(--muted);
+}
+.builder-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 24px;
+}
+.builder-list {
+  display: grid;
+  gap: 16px;
+}
+.builder-preview-banner {
+  padding: 14px 24px;
+  background: #48362f;
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.builder-actions,
+.builder-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.builder-actions {
+  margin: 24px 0;
+}
+.builder-actions strong {
+  width: 100%;
+}
+.builder-tabs {
+  margin: 24px 0;
+  flex-wrap: wrap;
+}
+.builder-fields {
+  min-width: 0;
+}
+.builder-fields > label,
+.builder-row > label {
+  flex: 1;
+  min-width: 160px;
+}
+.builder-block {
+  border: 1px solid var(--line);
+  padding: 20px;
+  min-width: 0;
+}
+.builder-block summary {
+  margin-bottom: 18px;
+  cursor: pointer;
+}
+.builder-source {
+  min-height: 600px;
+  font: 13px monospace;
+}
+.site-workshop input,
+.site-workshop textarea,
+.site-workshop select {
+  max-width: 100%;
+}
+.site-workshop .actions {
+  flex-wrap: wrap;
+}
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (max-width: 700px) {
+  .builder-hero {
+    padding-top: 55px;
+    padding-bottom: 35px;
+  }
+  .builder-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .builder-actions > a,
+  .builder-actions > button {
+    max-width: 100%;
+  }
+  .builder-block {
+    padding: 14px;
+  }
+  .site-workshop .panel {
+    padding: 18px;
+  }
+  .site-header .brand small {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 761px) {
+  .site-header .nav {
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+  }
+}
+.site-header .brand span {
+  max-width: 210px;
+  overflow-wrap: anywhere;
+}
+.builder-hero .hero {
+  padding: 0;
+}
+.builder-hero .hero-art img {
+  width: 100%;
+  object-fit: cover;
+}
+.builder-prose dt {
+  font-weight: 600;
+  color: var(--gold);
+  margin-top: 18px;
+}
+.builder-prose dd {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.site-workshop input[type='color'] {
+  height: 44px;
+  padding: 4px;
+  width: 100%;
+  min-width: 90px;
+}
+.layout-minimal .mobile-menu {
+  display: inline-flex;
+}
+.layout-minimal .nav {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  padding: 24px;
+  background: var(--panel);
+  z-index: 30;
+}
+.layout-minimal .nav.open {
+  display: flex;
+}
+@media (min-width: 761px) {
+  .layout-sidebar {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    align-items: start;
+  }
+  .layout-sidebar > .site-header {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    padding: 24px 18px;
+    flex-direction: column;
+    align-items: flex-start;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+  }
+  .layout-sidebar > .site-header .nav {
+    margin: 20px 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  .layout-sidebar > main,
+  .layout-sidebar > footer {
+    grid-column: 2;
+    min-width: 0;
+  }
+}

@@ -6,14 +6,12 @@ import { Search, Menu, X, ArrowUpRight } from 'lucide-react';
 import { z } from 'zod';
 import { request } from '@/lib/api';
 import { entrySchema, type Entry } from '@/lib/contracts';
-const links = [
-  ['Journal', '/journal'],
-  ['Collections', '/collections'],
-  ['Observatory', '/observatory'],
-  ['Dream palace', '/palace'],
-];
-export function Header() {
+import type { SiteChrome } from '@/lib/site-builder';
+import { siteHref } from '@/lib/site-links';
+export function Header({ site, base = '' }: { site: SiteChrome; base?: string }) {
+  const links = site.navigation.map((n) => [n.label, siteHref(base, n.path)]);
   const path = usePathname();
+  const header = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   useEffect(() => {
@@ -24,15 +22,17 @@ export function Header() {
       }
     };
     window.addEventListener('keydown', onKey);
+    header.current?.setAttribute('data-interactive', 'true');
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
     <>
-      <header className="site-header">
-        <Link className="brand" href="/">
-          <i>m.</i>
+      <header className="site-header" ref={header}>
+        <Link className="brand" href={siteHref(base, '/')}>
+          <i>{site.id === 'main' ? 'm.' : site.name.slice(0, 1).toLowerCase() + '.'}</i>
           <span>
-            THE IN-BETWEEN<small>A PERSONAL COLLECTION</small>
+            {site.name.toUpperCase()}
+            <small>{site.description}</small>
           </span>
         </Link>
         <nav aria-label="Main navigation" className={menu ? 'nav open' : 'nav'}>
@@ -40,7 +40,11 @@ export function Header() {
             <Link
               key={url}
               href={url}
-              aria-current={path.startsWith(url) ? 'page' : undefined}
+              aria-current={
+                (url === base + '/' ? path === url : path === url || path.startsWith(url + '/'))
+                  ? 'page'
+                  : undefined
+              }
               onClick={() => setMenu(false)}
             >
               {name}
@@ -68,25 +72,25 @@ export function Header() {
     </>
   );
 }
-export function Footer() {
+export function Footer({ site, base = '' }: { site: SiteChrome; base?: string }) {
   return (
     <footer className="container">
       <div className="footer-top">
-        <Link className="signature" href="/">
-          m.
+        <Link className="signature" href={siteHref(base, '/')}>
+          {site.id === 'main' ? 'm.' : site.name.slice(0, 1).toLowerCase() + '.'}
         </Link>
-        <p>
-          A little space for a curious mind.
-          <br />
-          Always a work in progress.
-        </p>
-        <Link href="/palace">Take the scenic route ↗</Link>
+        <p>{site.footer}</p>
+        {site.id === 'main' && <Link href="/palace">Take the scenic route ↗</Link>}
       </div>
       <div className="footer-bottom">
-        <span>© Michael Fan · The In-Between</span>
+        <span>© {site.name}</span>
         <div>
-          <Link href="/about">About</Link>
+          <Link href={siteHref(base, '/')}>Home</Link>
+          {site.pages.some((p) => p.path === '/about') && (
+            <Link href={siteHref(base, '/about')}>About</Link>
+          )}
           <Link href="/studio">Studio</Link>
+          <Link href="/studio/sites">Site workshop</Link>
           <a href="/feed.xml">RSS</a>
           <a href="https://github.com/Michael-Jingzhong-Fan/Michael-Jingzhong-Fan.github.io">
             GitHub ↗

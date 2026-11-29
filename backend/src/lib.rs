@@ -6,7 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::{PgPool, postgres::PgPoolOptions};
@@ -21,6 +21,7 @@ pub mod content;
 pub mod integrations;
 pub mod media;
 pub mod notifications;
+pub mod site_builder;
 
 #[derive(Clone)]
 pub struct Config {
@@ -128,6 +129,7 @@ pub async fn connect_with_push(
         sqlx::query("INSERT INTO settings(key,value) VALUES('admin-key',$1) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(&digest).execute(&mut *tx).await?;
     }
     tx.commit().await?;
+    site_builder::seed(&state).await?;
     if state.config.seed {
         content::seed(&state).await?;
     }
@@ -284,6 +286,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/logout", post(logout))
         .route("/api/auth/session", get(session))
         .merge(content::routes())
+        .merge(site_builder::routes())
         .merge(media::routes())
         .merge(notifications::routes())
         .merge(integrations::routes())

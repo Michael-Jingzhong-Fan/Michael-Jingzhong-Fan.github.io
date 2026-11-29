@@ -83,3 +83,7 @@ npm run test:e2e:firefox
 ```
 
 Do not run browser tests against a personal production database: they create and delete test content. The Chromium suite includes WebGL and automated accessibility checks; Firefox exercises the shared functional routes, with the headless notification-permission limitation recorded explicitly. Current reconstruction results are in [validation](docs/VALIDATION.md). CI repeats the checks against fresh PostgreSQL.
+
+### Pages, templates and complete websites
+
+Open `/studio/sites` to build pages, reusable template presets, custom blog sections with typed fields, navigation and themes without editing source. Separate websites live at `/sites/<id>/`. Save a private draft, preview it, then publish an explicit revision; restore history without changing the published version. The main website uses the same document renderer and reusable journal/dashboard/3D feature blocks. See [the site workshop guide](docs/SITE-WORKSHOP.md) and [architecture review](docs/ARCHITECTURE-REVIEW.md). This update includes a database migration; deploy through the normal reviewed code-release workflow.

@@ -5,6 +5,8 @@ Uses prebuilt app images to test release orchestration separately from image com
 import contextlib, http.cookiejar, importlib.util, json, os, shutil, socket, subprocess, tempfile, time, struct, zlib, urllib.request, urllib.error, urllib.parse, uuid
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
+API_IMAGE=os.environ.get('RELEASE_TEST_API_IMAGE','in-between-api:recovery')
+WEB_IMAGE=os.environ.get('RELEASE_TEST_WEB_IMAGE','in-between-web:recovery')
 spec=importlib.util.spec_from_file_location('release_integration',ROOT/'scripts/releases.py');r=importlib.util.module_from_spec(spec);spec.loader.exec_module(r)
 def command(args,**kw):return subprocess.check_output(args,text=True,**kw).strip()
 def free_port():
@@ -41,7 +43,7 @@ class PrebuiltRunner(r.Runner):
  def run(self,args,**kwargs):
   if args[:3]==['git','fetch','origin']:return '' # Local fixture commits stand in for a fetched trusted repository.
   if args[:2]==['docker','build']:
-   target=args[args.index('-t')+1];source='in-between-api:recovery' if '-f' in args else 'in-between-web:recovery'
+   target=args[args.index('-t')+1];source=API_IMAGE if '-f' in args else WEB_IMAGE
    return super().run(['docker','image','tag',source,target])
   return super().run(args,**kwargs)
 
@@ -54,11 +56,11 @@ def main():
  old=None;new=None;created_network=False
  try:
   for name in ['compose.yaml','compose.preview.yaml'] :(r.APP/name).write_text((ROOT/name).read_text().replace('name: in-between-releases','name: '+release_network))
-  (r.APP/'backend/migrations').mkdir(parents=True)
-  shutil.copyfile(ROOT/'backend/migrations/0001_initial.sql',r.APP/'backend/migrations/0001_initial.sql')
+  (r.APP/'backend').mkdir()
+  shutil.copytree(ROOT/'backend/migrations',r.APP/'backend/migrations')
   (r.APP/'scripts').mkdir();shutil.copyfile(ROOT/'scripts/backup.sh',r.APP/'scripts/backup.sh')
   (r.APP/'.gitignore').write_text('.env*\n.releases/\nbackups/\n')
-  (r.APP/'.env.deploy').write_text(f'POSTGRES_PASSWORD={uuid.uuid4().hex}\nADMIN_KEY={key}\nSITE_URL={origin}\nWEB_PORT={app_port}\nAPI_IMAGE=in-between-api:recovery\nWEB_IMAGE=in-between-web:recovery\n')
+  (r.APP/'.env.deploy').write_text(f'POSTGRES_PASSWORD={uuid.uuid4().hex}\nADMIN_KEY={key}\nSITE_URL={origin}\nWEB_PORT={app_port}\nAPI_IMAGE={API_IMAGE}\nWEB_IMAGE={WEB_IMAGE}\n')
   os.chmod(r.APP/'.env.deploy',0o600)
   command(['git','init','-b','recovery/in-between'],cwd=r.APP);command(['git','config','user.name','Release test'],cwd=r.APP);command(['git','config','user.email','test@example.invalid'],cwd=r.APP)
   command(['git','remote','add','origin',r.REPO],cwd=r.APP);command(['git','add','.'],cwd=r.APP);command(['git','commit','-m','Published fixture'],cwd=r.APP)
@@ -88,6 +90,9 @@ def main():
   photo=upload(developer);initial_entry=entry('baseline-live','Baseline live item');initial_entry['imageUrl']=photo
   assert developer.request('/api/admin/entries','POST',initial_entry)[0]==200
   original_photo=developer.request(photo)[1];assert original_photo.startswith(b'\xff\xd8')
+  source=json.loads(developer.request('/api/admin/sites/main')[1]);source['draft']['name']='Saved live draft'
+  assert developer.request('/api/admin/sites/main','PUT',{'revision':source['revision'],'definition':source['draft']})[0]==200
+
   # A new commit can be tested without replacing the live code/data.
   (r.APP/'candidate-marker').write_text(test_id);command(['git','add','candidate-marker'],cwd=r.APP);command(['git','commit','-m','Candidate fixture'],cwd=r.APP);new=command(['git','rev-parse','HEAD'],cwd=r.APP)
   with r.locked():r.stage(runner)
@@ -97,6 +102,12 @@ def main():
   assert developer.request(photo)[1]==original_photo,'preview photos must be exact copies of the live snapshot'
   preview_photo=upload(developer);test_entry=entry('preview-only','Isolated preview item');test_entry['imageUrl']=preview_photo
   assert developer.request('/api/admin/entries','POST',test_entry)[0]==200
+  candidate_site=json.loads(developer.request('/api/admin/sites/main')[1]);assert candidate_site['draft']['name']=='Saved live draft'
+  candidate_site['draft']['name']='Preview-only identity'
+  assert developer.request('/api/admin/sites/main','PUT',{'revision':candidate_site['revision'],'definition':candidate_site['draft']})[0]==200
+  assert developer.request('/api/admin/sites/main/publish','POST',{'revision':candidate_site['revision']+1})[0]==200
+  assert json.loads(viewer.request('/api/sites/main')[1])['site']['name']!='Preview-only identity'
+
   public_data=json.loads(viewer.request('/api/entries')[1]);assert 'preview-only' not in [e['slug'] for e in public_data['entries']]
   candidate_data=json.loads(developer.request('/api/entries')[1]);assert 'preview-only' in [e['slug'] for e in candidate_data['entries']]
   live_owner=Client(direct,origin);live_owner.owner(key)
@@ -106,6 +117,7 @@ def main():
   public_data=json.loads(viewer.request('/api/entries')[1]);slugs=[e['slug'] for e in public_data['entries']]
   assert 'created-after-snapshot' in slugs and 'preview-only' not in slugs
   assert r.state()['published']==new
+  assert json.loads(viewer.request('/api/sites/main')[1])['site']['name']!='Preview-only identity'
   assert viewer.request(photo)[1]==original_photo
   assert viewer.request(preview_photo)[0]==404,'preview uploads must not be promoted into live storage'
   selected_data=json.loads(developer.request('/api/entries')[1]);assert 'preview-only' in [e['slug'] for e in selected_data['entries']],'publishing must not silently switch a test browser onto live data'
@@ -126,7 +138,7 @@ def main():
   assert r.state()['published']==old
   assert 'created-after-snapshot' in [e['slug'] for e in json.loads(viewer.request('/api/entries')[1])['entries']]
   anonymous=Client(origin,origin);assert anonymous.request('/api/entries')[0]==401
-  print('PASS: full private gateway, real PostgreSQL snapshot isolation, browser preview selection, publication with live data, matching backups and image rollback.')
+  print('PASS: full private gateway, real PostgreSQL snapshot isolation, browser preview selection, publication with live data, matching backups, CMS snapshot isolation and image rollback.')
  finally:
   import sys
   if sys.exc_info()[0]:subprocess.run(['docker','logs',gate_name],check=False)

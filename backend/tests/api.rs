@@ -390,6 +390,52 @@ async fn media_is_processed_private_until_published_and_private_again_after_unpu
     )
     .await;
     api(&f, "GET", path, None, None, 404).await;
+
+    let mut site: Value = serde_json::from_str(include_str!("../default-site.json")).unwrap();
+    site["pages"][0]["blocks"][0]["kind"] = json!("image");
+    site["pages"][0]["blocks"][0]["imageUrl"] = upload["imageUrl"].clone();
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&cookie),
+        Some(json!({"revision":1,"definition":site})),
+        200,
+    )
+    .await;
+    api(&f, "GET", path, None, None, 404).await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&cookie),
+        Some(json!({"revision":2})),
+        200,
+    )
+    .await;
+    let (status, _, _) = raw(&f.app, "GET", path, None, None, None, None).await;
+    assert_eq!(status, 200);
+    site["pages"][0]["blocks"][0]["kind"] = json!("hero");
+    site["pages"][0]["blocks"][0]["imageUrl"] = Value::Null;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&cookie),
+        Some(json!({"revision":2,"definition":site})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&cookie),
+        Some(json!({"revision":3})),
+        200,
+    )
+    .await;
+    api(&f, "GET", path, None, None, 404).await;
     f.close().await;
 }
 #[tokio::test]
@@ -730,5 +776,195 @@ async fn subscription_and_owner_limits_preserve_existing_devices_and_whole_batch
         .await
         .unwrap();
     api(&f, "GET", "/api/auth/session", Some(&cookie), None, 401).await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn site_definitions_are_private_versioned_and_publish_atomic_snapshots() {
+    let f = Fixture::new(false).await;
+    api(&f, "GET", "/api/admin/sites", None, None, 401).await;
+    let cookie = f.login().await;
+    let mut d: Value = serde_json::from_str(include_str!("../default-site.json")).unwrap();
+    d["id"] = json!("reading-room");
+    d["name"] = json!("Reading room");
+    d["collections"] = json!([{"id":"books","name":"Books","path":"/books","description":"Book notes","templateId":"","fields":[{"id":"rating","label":"Rating","type":"number","required":true}],"items":[{"id":"public","title":"Public book","summary":"A review","body":"Words","status":"published","values":{"rating":5}},{"id":"secret","title":"Secret draft","summary":"Hidden","body":"Private","status":"draft","values":{"rating":3}}]}]);
+    let (status, _, _) = raw(
+        &f.app,
+        "POST",
+        "/api/admin/sites",
+        Some(&cookie),
+        Some("https://evil.test"),
+        Some(d.clone()),
+        None,
+    )
+    .await;
+    assert_eq!(status, 403);
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites",
+        Some(&cookie),
+        Some(d.clone()),
+        200,
+    )
+    .await;
+    api(&f, "GET", "/api/sites/reading-room", None, None, 404).await;
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/reading-room/preview",
+        None,
+        None,
+        401,
+    )
+    .await;
+    let preview = api(
+        &f,
+        "GET",
+        "/api/admin/sites/reading-room/preview",
+        Some(&cookie),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(
+        preview["site"]["collections"][0]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/reading-room/publish",
+        Some(&cookie),
+        Some(json!({"revision":1})),
+        200,
+    )
+    .await;
+    let public = api(&f, "GET", "/api/sites/reading-room", None, None, 200).await;
+    assert_eq!(
+        public["site"]["collections"][0]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(!public.to_string().contains("Secret draft"));
+    d["name"] = json!("Unpublished name");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/reading-room",
+        Some(&cookie),
+        Some(json!({"revision":1,"definition":d})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", "/api/sites/reading-room", None, None, 200).await["site"]["name"],
+        "Reading room"
+    );
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/reading-room",
+        Some(&cookie),
+        Some(json!({"revision":1,"definition":d})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/reading-room/publish",
+        Some(&cookie),
+        Some(json!({"revision":1})),
+        409,
+    )
+    .await;
+    let restored = api(
+        &f,
+        "POST",
+        "/api/admin/sites/reading-room/restore",
+        Some(&cookie),
+        Some(json!({"revision":2,"fromRevision":1})),
+        200,
+    )
+    .await;
+    assert_eq!(restored["revision"], 3);
+    assert_eq!(restored["draft"]["name"], "Reading room");
+    let history = api(
+        &f,
+        "GET",
+        "/api/admin/sites/reading-room/versions",
+        Some(&cookie),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(history["versions"].as_array().unwrap().len(), 3);
+    d["id"] = json!("bad-site");
+    d["collections"][0]["items"][0]["values"]["rating"] = json!("wrong");
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites",
+        Some(&cookie),
+        Some(d.clone()),
+        400,
+    )
+    .await;
+    d["collections"] = json!([]);
+    d["navigation"][0]["path"] = json!("javascript:alert(1)");
+    api(&f, "POST", "/api/admin/sites", Some(&cookie), Some(d), 400).await;
+
+    api(
+        &f,
+        "DELETE",
+        "/api/admin/sites/reading-room?revision=3",
+        Some(&cookie),
+        None,
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/reading-room/unpublish",
+        Some(&cookie),
+        Some(json!({"revision":3})),
+        204,
+    )
+    .await;
+    api(&f, "GET", "/api/sites/reading-room", None, None, 404).await;
+    api(
+        &f,
+        "DELETE",
+        "/api/admin/sites/reading-room?revision=3",
+        Some(&cookie),
+        None,
+        204,
+    )
+    .await;
+    api(
+        &f,
+        "DELETE",
+        "/api/admin/sites/main?revision=1",
+        Some(&cookie),
+        None,
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/unpublish",
+        Some(&cookie),
+        Some(json!({"revision":1})),
+        400,
+    )
+    .await;
     f.close().await;
 }

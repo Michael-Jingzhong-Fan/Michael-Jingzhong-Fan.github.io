@@ -1,0 +1,1594 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
+import Link from 'next/link';
+import { request, download, ApiError } from '@/lib/api';
+import { address, mediaUrl } from '@/lib/contracts';
+import {
+  siteSchema,
+  siteRecord,
+  blankSite,
+  newBlock,
+  siteBase,
+  blockKinds,
+  featureNames,
+  type SiteDefinition,
+  type SiteBlock,
+} from '@/lib/site-builder';
+type Record = z.infer<typeof siteRecord>;
+const uuid = () => crypto.randomUUID().slice(0, 8);
+export function SiteWorkshop() {
+  const [sourceDirty, setSourceDirty] = useState(false);
+  const [signed, setSigned] = useState<boolean | null>(null),
+    [key, setKey] = useState('');
+  const [records, setRecords] = useState<Record[]>([]),
+    [record, setRecord] = useState<Record | null>(null),
+    [site, setSite] = useState<SiteDefinition | null>(null);
+  const [tab, setTab] = useState('pages'),
+    [pageIndex, setPageIndex] = useState(0),
+    [templateIndex, setTemplateIndex] = useState(0),
+    [collectionIndex, setCollectionIndex] = useState(0),
+    [itemIndex, setItemIndex] = useState(0);
+  const [dirty, setDirty] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [notice, setNotice] = useState(''),
+    [newId, setNewId] = useState(''),
+    [newName, setNewName] = useState(''),
+    [source, setSource] = useState('');
+  const [history, setHistory] = useState<{ revision: number; createdAt: string }[]>([]);
+  const pending = useRef(false),
+    importFile = useRef<HTMLInputElement>(null);
+  const choose = useCallback((r: Record) => {
+    setRecord(r);
+    setRecords((records) => records.map((current) => (current.id === r.id ? r : current)));
+    setSite(structuredClone(r.draft));
+    setDirty(false);
+    setPageIndex(0);
+    setCollectionIndex(0);
+    setItemIndex(0);
+    setTemplateIndex(0);
+    setHistory([]);
+    setSource('');
+    setSourceDirty(false);
+  }, []);
+  async function load(id?: string) {
+    const result = z.object({ sites: z.array(siteRecord) }).parse(await request('admin/sites'));
+    setRecords(result.sites);
+    if (result.sites.length) choose(result.sites.find((r) => r.id === id) || result.sites[0]);
+  }
+  async function perform(fn: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await fn();
+    } catch (e) {
+      setError(
+        e instanceof z.ZodError
+          ? e.issues
+              .slice(0, 5)
+              .map((i) => i.path.join('.') + ': ' + i.message)
+              .join(' · ')
+          : e instanceof Error
+            ? e.message
+            : 'Operation failed',
+      );
+      if (e instanceof ApiError && e.status === 401) setSigned(false);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    const abort = new AbortController();
+    request('auth/session', { signal: abort.signal })
+      .then(() => {
+        if (!abort.signal.aborted) setSigned(true);
+      })
+      .catch((e) => {
+        if (!abort.signal.aborted) {
+          setSigned(false);
+          if (!(e instanceof ApiError && e.status === 401)) setError(e.message);
+        }
+      });
+    return () => abort.abort();
+  }, []);
+  useEffect(() => {
+    if (!signed) return;
+    const abort = new AbortController();
+    request('admin/sites', { signal: abort.signal })
+      .then((value) => {
+        const result = z.object({ sites: z.array(siteRecord) }).parse(value);
+        if (!abort.signal.aborted) {
+          setRecords(result.sites);
+          if (result.sites.length) choose(result.sites[0]);
+        }
+      })
+      .catch((e) => {
+        if (!abort.signal.aborted)
+          setError(e instanceof Error ? e.message : 'Could not load websites');
+      });
+    return () => abort.abort();
+  }, [signed, choose]);
+  useEffect(() => {
+    const before = (e: BeforeUnloadEvent) => {
+      if (dirty || sourceDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', before);
+    return () => window.removeEventListener('beforeunload', before);
+  }, [dirty, sourceDirty]);
+  function edit(fn: (s: SiteDefinition) => void) {
+    setSite((current) => {
+      if (!current) return current;
+      const copy = structuredClone(current);
+      fn(copy);
+      return copy;
+    });
+    setDirty(true);
+  }
+  function discard() {
+    return (!dirty && !sourceDirty) || window.confirm('Discard unsaved site edits?');
+  }
+  async function save() {
+    if (!site || !record) return;
+    const definition = siteSchema.parse(site);
+    const saved = siteRecord.parse(
+      await request('admin/sites/' + site.id, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ revision: record.revision, definition }),
+      }),
+    );
+    choose(saved);
+    setRecords((rs) => rs.map((r) => (r.id === saved.id ? saved : r)));
+    setNotice('Draft saved. Published pages are unchanged.');
+  }
+  async function upload(file: File, set: (url: string) => void) {
+    if (file.size > 12 * 1024 * 1024) throw Error('Images must be under 12 MiB');
+    const data = new FormData();
+    data.set('file', file);
+    const value = z
+      .object({ imageUrl: mediaUrl })
+      .parse(await request('admin/media', { method: 'POST', body: data }));
+    if (value.imageUrl) set(value.imageUrl);
+  }
+  if (signed === null) return <div className="container inner-page">Checking Studio access…</div>;
+  if (!signed)
+    return (
+      <div className="container studio-login">
+        <div className="eyebrow">SITE WORKSHOP</div>
+        <h1>Build a space of your own.</h1>
+        <p>Use your Studio publishing key to edit websites, pages and templates.</p>
+        <form
+          className="form-grid"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void perform(async () => {
+              await request('auth/login', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ key }),
+              });
+              setSigned(true);
+              setKey('');
+            });
+          }}
+        >
+          <label>
+            Publishing key
+            <input
+              type="password"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              required
+              autoComplete="current-password"
+            />
+          </label>
+          <button className="button gold" disabled={busy}>
+            Sign in to site workshop
+          </button>
+        </form>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  const page = site?.pages[pageIndex],
+    template = site?.templates[templateIndex],
+    collection = site?.collections[collectionIndex],
+    item = collection?.items[itemIndex];
+  const templates = (
+    <>
+      <option value="">No template / default article</option>
+      {site?.templates.map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.name}
+        </option>
+      ))}
+    </>
+  );
+  return (
+    <div className="container inner-page site-workshop">
+      <div className="page-heading">
+        <div className="eyebrow">THE SITE WORKSHOP</div>
+        <h1>Make the framework your canvas.</h1>
+        <p>
+          Create pages, content types, templates and complete websites. Save privately, preview,
+          then publish a reviewed revision.
+        </p>
+        <Link href="/studio">← Content Studio</Link>
+      </div>
+      <div className="panel form-grid">
+        <label>
+          Website
+          <select
+            value={record?.id || ''}
+            disabled={busy}
+            onChange={(e) => {
+              if (discard()) choose(records.find((r) => r.id === e.target.value)!);
+            }}
+          >
+            {records.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.draft.name} · {r.id}
+              </option>
+            ))}
+          </select>
+        </label>
+        <details>
+          <summary>Create a separate website</summary>
+          <form
+            className="form-grid"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!discard()) return;
+              void perform(async () => {
+                address.parse(newId);
+                const saved = siteRecord.parse(
+                  await request('admin/sites', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify(blankSite(newId, newName)),
+                  }),
+                );
+                setRecords((r) => [...r, saved]);
+                choose(saved);
+                setNewId('');
+                setNewName('');
+                setNotice('New private website created.');
+              });
+            }}
+          >
+            <label>
+              New website ID
+              <input
+                required
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                value={newId}
+                onChange={(e) => setNewId(e.target.value)}
+              />
+            </label>
+            <label>
+              New website name
+              <input
+                required
+                maxLength={100}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+            </label>
+            <button className="button outline" disabled={busy}>
+              Create website
+            </button>
+          </form>
+        </details>
+      </div>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="notice">
+          {notice}
+        </p>
+      )}
+      {site && record && (
+        <>
+          <div className="builder-actions panel">
+            <strong>{site.name}</strong>
+            <span>
+              Draft {record.revision} · Published {record.publishedRevision ?? 'never'}
+              {dirty ? ' · UNSAVED' : ''}
+            </span>
+            <button
+              className="button gold"
+              disabled={busy || !dirty || sourceDirty}
+              onClick={() => void perform(save)}
+            >
+              Save site draft
+            </button>
+            {!dirty && !sourceDirty && (
+              <a
+                className="button outline"
+                href={siteBase(site.id, true) + '/'}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Preview saved draft ↗
+              </a>
+            )}
+            {record.publishedRevision && (
+              <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
+                Published website ↗
+              </a>
+            )}
+            <button
+              className="button outline"
+              disabled={busy || dirty || sourceDirty}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    `Publish saved site revision ${record.revision}? It will replace the published layout, navigation and content for this website.`,
+                  )
+                )
+                  return;
+                void perform(async () => {
+                  await request(`admin/sites/${site.id}/publish`, {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ revision: record.revision }),
+                  });
+                  await load(site.id);
+                  setNotice('Site published. Refresh the website to see the new revision.');
+                });
+              }}
+            >
+              Publish saved site
+            </button>
+            <button
+              className="text-button"
+              disabled={busy}
+              onClick={() => {
+                if (discard()) void perform(() => load(site.id));
+              }}
+            >
+              Reload saved draft
+            </button>
+          </div>
+          <div className="pills builder-tabs" aria-label="Site editor sections">
+            {[
+              'pages',
+              'templates',
+              'collections',
+              'appearance',
+              'navigation',
+              'source',
+              'history',
+            ].map((t) => (
+              <button
+                key={t}
+                aria-pressed={tab === t}
+                onClick={() => {
+                  if (sourceDirty && t !== 'source') {
+                    if (!window.confirm('Discard unapplied source edits?')) return;
+                    setSourceDirty(false);
+                  }
+                  setTab(t);
+                  if (t === 'source') setSource(JSON.stringify(site, null, 2));
+                  if (t === 'history')
+                    void perform(async () =>
+                      setHistory(
+                        z
+                          .object({
+                            versions: z.array(
+                              z.object({ revision: z.number(), createdAt: z.string() }),
+                            ),
+                          })
+                          .parse(await request(`admin/sites/${site.id}/versions`)).versions,
+                      ),
+                    );
+                }}
+              >
+                {t[0].toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </div>
+          {sourceDirty && (
+            <p role="status">
+              Source edits are not applied. Choose Apply edited source before saving or previewing.
+            </p>
+          )}
+          <fieldset className="panel form-grid builder-fields" disabled={busy}>
+            {tab === 'pages' && (
+              <>
+                <div className="actions">
+                  <label>
+                    Page
+                    <select
+                      value={pageIndex}
+                      onChange={(e) => setPageIndex(Number(e.target.value))}
+                    >
+                      {site.pages.map((p, i) => (
+                        <option key={p.id} value={i}>
+                          {p.title} · {p.path}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="button outline"
+                    onClick={() => {
+                      const id = 'page-' + uuid();
+                      edit((s) =>
+                        s.pages.push({
+                          id,
+                          path: '/' + id,
+                          title: 'New page',
+                          description: '',
+                          templateId: '',
+                          blocks: [{ ...newBlock('hero'), title: 'New page' }],
+                        }),
+                      );
+                      setPageIndex(site.pages.length);
+                    }}
+                  >
+                    Add page
+                  </button>
+                </div>
+                {page && (
+                  <>
+                    <label>
+                      Page title
+                      <input
+                        value={page.title}
+                        maxLength={180}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.pages[pageIndex].title = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Page path
+                      <input
+                        value={page.path}
+                        onChange={(e) =>
+                          edit((s) => {
+                            const old = s.pages[pageIndex].path;
+                            s.pages[pageIndex].path = e.target.value;
+                            s.navigation.forEach((n) => {
+                              if (n.path === old) n.path = e.target.value;
+                            });
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Page description
+                      <input
+                        value={page.description}
+                        maxLength={500}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.pages[pageIndex].description = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Page template
+                      <select
+                        value={page.templateId}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.pages[pageIndex].templateId = e.target.value;
+                          })
+                        }
+                      >
+                        {templates}
+                      </select>
+                    </label>
+                    <BlockEditor
+                      blocks={page.blocks}
+                      collections={site.collections}
+                      onChange={(blocks) =>
+                        edit((s) => {
+                          s.pages[pageIndex].blocks = blocks;
+                        })
+                      }
+                      upload={(f, set) => void perform(() => upload(f, set))}
+                    />
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="button outline"
+                        onClick={() =>
+                          edit((s) => s.navigation.push({ label: page.title, path: page.path }))
+                        }
+                      >
+                        Add page to navigation
+                      </button>
+                      <button
+                        type="button"
+                        className="button outline"
+                        disabled={!page.blocks.length}
+                        onClick={() => {
+                          const id = 'template-' + uuid();
+                          edit((s) => {
+                            s.templates.push({
+                              id,
+                              name: page.title + ' preset',
+                              blocks: structuredClone(page.blocks),
+                            });
+                            s.pages[pageIndex].templateId = id;
+                            s.pages[pageIndex].blocks = [];
+                          });
+                          setTemplateIndex(site.templates.length);
+                          setTab('templates');
+                        }}
+                      >
+                        Turn page into template preset
+                      </button>
+                      {page.path !== '/' && (
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => {
+                            if (!window.confirm('Remove this page and its navigation links?'))
+                              return;
+                            edit((s) => {
+                              s.pages.splice(pageIndex, 1);
+                              s.navigation = s.navigation.filter((n) => n.path !== page.path);
+                            });
+                            setPageIndex(0);
+                          }}
+                        >
+                          Remove page
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+            {tab === 'templates' && (
+              <>
+                <p>
+                  Template blocks are shared at render time. Page blocks follow the template.
+                  Article templates can use {'{{title}}, {{summary}}, {{body}}'} and custom field
+                  IDs such as {'{{rating}}'} in their text.
+                </p>
+                <label>
+                  Template
+                  <select
+                    value={templateIndex}
+                    onChange={(e) => setTemplateIndex(Number(e.target.value))}
+                  >
+                    {site.templates.map((t, i) => (
+                      <option key={t.id} value={i}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="button outline"
+                  onClick={() => {
+                    edit((s) =>
+                      s.templates.push({
+                        id: 'template-' + uuid(),
+                        name: 'Article preset',
+                        blocks: [
+                          { ...newBlock('hero'), title: '{{title}}', text: '{{summary}}' },
+                          { ...newBlock('markdown'), text: '{{body}}' },
+                        ],
+                      }),
+                    );
+                    setTemplateIndex(site.templates.length);
+                  }}
+                >
+                  Add template
+                </button>
+                {template && (
+                  <>
+                    <label>
+                      Template name
+                      <input
+                        value={template.name}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.templates[templateIndex].name = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <BlockEditor
+                      blocks={template.blocks}
+                      collections={site.collections}
+                      onChange={(blocks) =>
+                        edit((s) => {
+                          s.templates[templateIndex].blocks = blocks;
+                        })
+                      }
+                      upload={(f, set) => void perform(() => upload(f, set))}
+                    />
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            'Remove template? References must be removed before saving.',
+                          )
+                        )
+                          return;
+                        edit((s) => s.templates.splice(templateIndex, 1));
+                        setTemplateIndex(0);
+                      }}
+                    >
+                      Remove template
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            {tab === 'collections' && (
+              <>
+                <p>
+                  Each section is its own content type, with a listing page, article pages and
+                  optional typed fields. Item visibility is applied when you publish the site.
+                </p>
+                <button
+                  type="button"
+                  className="button outline"
+                  onClick={() => {
+                    const id = 'section-' + uuid();
+                    edit((s) => {
+                      s.collections.push({
+                        id,
+                        name: 'New blog section',
+                        path: '/' + id,
+                        description: '',
+                        templateId: '',
+                        fields: [],
+                        items: [],
+                      });
+                      s.navigation.push({ label: 'New blog section', path: '/' + id });
+                    });
+                    setCollectionIndex(site.collections.length);
+                    setItemIndex(0);
+                  }}
+                >
+                  Add content section
+                </button>
+                {site.collections.length > 0 && (
+                  <label>
+                    Content section
+                    <select
+                      value={collectionIndex}
+                      onChange={(e) => {
+                        setCollectionIndex(Number(e.target.value));
+                        setItemIndex(0);
+                      }}
+                    >
+                      {site.collections.map((c, i) => (
+                        <option key={c.id} value={i}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {collection && (
+                  <>
+                    <label>
+                      Section name
+                      <input
+                        value={collection.name}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.collections[collectionIndex].name = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Section path
+                      <input
+                        value={collection.path}
+                        onChange={(e) =>
+                          edit((s) => {
+                            const old = s.collections[collectionIndex].path;
+                            s.collections[collectionIndex].path = e.target.value;
+                            s.navigation.forEach((n) => {
+                              if (n.path === old) n.path = e.target.value;
+                            });
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Section description
+                      <textarea
+                        value={collection.description}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.collections[collectionIndex].description = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Article template
+                      <select
+                        value={collection.templateId}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.collections[collectionIndex].templateId = e.target.value;
+                          })
+                        }
+                      >
+                        {templates}
+                      </select>
+                    </label>
+                    <details>
+                      <summary>Custom fields ({collection.fields.length})</summary>
+                      {collection.fields.map((f, i) => (
+                        <div className="builder-row" key={i}>
+                          <label>
+                            Field ID
+                            <input
+                              value={f.id}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  const c = s.collections[collectionIndex],
+                                    old = c.fields[i].id;
+                                  c.fields[i].id = e.target.value;
+                                  c.items.forEach((item) => {
+                                    if (old in item.values) {
+                                      item.values[e.target.value] = item.values[old];
+                                      delete item.values[old];
+                                    }
+                                  });
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Field label
+                            <input
+                              value={f.label}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.collections[collectionIndex].fields[i].label = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Field type
+                            <select
+                              value={f.type}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.collections[collectionIndex].fields[i].type = e.target
+                                    .value as typeof f.type;
+                                })
+                              }
+                            >
+                              {[
+                                'text',
+                                'markdown',
+                                'number',
+                                'date',
+                                'url',
+                                'image',
+                                'boolean',
+                              ].map((type) => (
+                                <option key={type}>{type}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Required
+                            <input
+                              type="checkbox"
+                              checked={f.required}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.collections[collectionIndex].fields[i].required =
+                                    e.target.checked;
+                                })
+                              }
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() =>
+                              edit((s) => {
+                                const c = s.collections[collectionIndex];
+                                c.fields.splice(i, 1);
+                                c.items.forEach((item) => delete item.values[f.id]);
+                              })
+                            }
+                          >
+                            Remove field
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="button outline"
+                        onClick={() =>
+                          edit((s) =>
+                            s.collections[collectionIndex].fields.push({
+                              id: 'field-' + uuid(),
+                              label: 'New field',
+                              type: 'text',
+                              required: false,
+                            }),
+                          )
+                        }
+                      >
+                        Add custom field
+                      </button>
+                    </details>
+                    <hr />
+                    <button
+                      type="button"
+                      className="button gold"
+                      onClick={() => {
+                        const values: SiteDefinition['collections'][number]['items'][number]['values'] =
+                          {};
+                        collection.fields.forEach((f) => {
+                          if (f.type === 'boolean') values[f.id] = false;
+                        });
+                        edit((s) =>
+                          s.collections[collectionIndex].items.push({
+                            id: 'post-' + uuid(),
+                            title: 'New post',
+                            summary: '',
+                            body: '',
+                            status: 'draft',
+                            values,
+                          }),
+                        );
+                        setItemIndex(collection.items.length);
+                      }}
+                    >
+                      New section post
+                    </button>
+                    {collection.items.length > 0 && (
+                      <label>
+                        Section post
+                        <select
+                          value={itemIndex}
+                          onChange={(e) => setItemIndex(Number(e.target.value))}
+                        >
+                          {collection.items.map((i, n) => (
+                            <option key={i.id} value={n}>
+                              {i.title} · {i.status}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {item && (
+                      <>
+                        <label>
+                          Post address
+                          <input
+                            value={item.id}
+                            onChange={(e) =>
+                              edit((s) => {
+                                s.collections[collectionIndex].items[itemIndex].id = e.target.value;
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Post title
+                          <input
+                            value={item.title}
+                            onChange={(e) =>
+                              edit((s) => {
+                                s.collections[collectionIndex].items[itemIndex].title =
+                                  e.target.value;
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Post summary
+                          <textarea
+                            value={item.summary}
+                            onChange={(e) =>
+                              edit((s) => {
+                                s.collections[collectionIndex].items[itemIndex].summary =
+                                  e.target.value;
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Post Markdown
+                          <textarea
+                            className="body-editor"
+                            value={item.body}
+                            onChange={(e) =>
+                              edit((s) => {
+                                s.collections[collectionIndex].items[itemIndex].body =
+                                  e.target.value;
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Post visibility
+                          <select
+                            value={item.status}
+                            onChange={(e) =>
+                              edit((s) => {
+                                s.collections[collectionIndex].items[itemIndex].status = e.target
+                                  .value as 'draft' | 'published';
+                              })
+                            }
+                          >
+                            <option value="draft">Private draft</option>
+                            <option value="published">Include when site is published</option>
+                          </select>
+                        </label>
+                        {collection.fields.map((f) => (
+                          <label key={f.id}>
+                            {f.label}
+                            {f.required ? ' *' : ''}
+                            {f.type === 'boolean' ? (
+                              <input
+                                type="checkbox"
+                                checked={item.values[f.id] === true}
+                                onChange={(e) =>
+                                  edit((s) => {
+                                    s.collections[collectionIndex].items[itemIndex].values[f.id] =
+                                      e.target.checked;
+                                  })
+                                }
+                              />
+                            ) : f.type === 'markdown' ? (
+                              <textarea
+                                value={String(item.values[f.id] ?? '')}
+                                onChange={(e) =>
+                                  edit((s) => {
+                                    s.collections[collectionIndex].items[itemIndex].values[f.id] =
+                                      e.target.value;
+                                  })
+                                }
+                              />
+                            ) : (
+                              <input
+                                type={
+                                  f.type === 'number'
+                                    ? 'number'
+                                    : f.type === 'date'
+                                      ? 'date'
+                                      : 'text'
+                                }
+                                value={String(item.values[f.id] ?? '')}
+                                onChange={(e) =>
+                                  edit((s) => {
+                                    const values =
+                                      s.collections[collectionIndex].items[itemIndex].values;
+                                    if (e.target.value === '') delete values[f.id];
+                                    else
+                                      values[f.id] =
+                                        f.type === 'number'
+                                          ? Number(e.target.value)
+                                          : e.target.value;
+                                  })
+                                }
+                              />
+                            )}
+                            {f.type === 'image' && (
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (file)
+                                    void perform(() =>
+                                      upload(file, (url) =>
+                                        edit((s) => {
+                                          s.collections[collectionIndex].items[itemIndex].values[
+                                            f.id
+                                          ] = url;
+                                        }),
+                                      ),
+                                    );
+                                }}
+                              />
+                            )}
+                          </label>
+                        ))}
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => {
+                            if (window.confirm('Remove this post from the site draft?')) {
+                              edit((s) =>
+                                s.collections[collectionIndex].items.splice(itemIndex, 1),
+                              );
+                              setItemIndex(0);
+                            }
+                          }}
+                        >
+                          Remove section post
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => {
+                        if (!window.confirm('Remove the entire section and its posts?')) return;
+                        edit((s) => {
+                          s.collections.splice(collectionIndex, 1);
+                          s.navigation = s.navigation.filter((n) => n.path !== collection.path);
+                        });
+                        setCollectionIndex(0);
+                        setItemIndex(0);
+                      }}
+                    >
+                      Remove content section
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            {tab === 'appearance' && (
+              <>
+                {site.id !== 'main' && (
+                  <div className="actions">
+                    <button
+                      type="button"
+                      className="button outline"
+                      disabled={dirty || !record.publishedRevision}
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            'Remove this website from published view? Its private draft and history will remain.',
+                          )
+                        )
+                          return;
+                        void perform(async () => {
+                          await request(`admin/sites/${site.id}/unpublish`, {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({ revision: record.revision }),
+                          });
+                          await load(site.id);
+                          setNotice('Website unpublished.');
+                        });
+                      }}
+                    >
+                      Unpublish website
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={dirty || !!record.publishedRevision}
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            'Permanently delete this unpublished website and all its saved revisions?',
+                          )
+                        )
+                          return;
+                        void perform(async () => {
+                          await request(`admin/sites/${site.id}?revision=${record.revision}`, {
+                            method: 'DELETE',
+                          });
+                          await load();
+                          setNotice('Website deleted.');
+                        });
+                      }}
+                    >
+                      Delete website
+                    </button>
+                  </div>
+                )}
+
+                <label>
+                  Website name
+                  <input
+                    value={site.name}
+                    onChange={(e) =>
+                      edit((s) => {
+                        s.name = e.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Website description
+                  <input
+                    value={site.description}
+                    onChange={(e) =>
+                      edit((s) => {
+                        s.description = e.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Footer text
+                  <textarea
+                    value={site.footer}
+                    onChange={(e) =>
+                      edit((s) => {
+                        s.footer = e.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <div className="builder-row">
+                  {(['background', 'foreground', 'accent', 'surface'] as const).map((color) => (
+                    <label key={color}>
+                      {color}
+                      <input
+                        type="color"
+                        value={site.theme[color]}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.theme[color] = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+                <label>
+                  Navigation layout
+                  <select
+                    value={site.theme.navigationStyle}
+                    onChange={(e) =>
+                      edit((s) => {
+                        s.theme.navigationStyle = e.target.value as 'top' | 'sidebar' | 'minimal';
+                      })
+                    }
+                  >
+                    <option value="top">Top navigation bar</option>
+                    <option value="sidebar">Sidebar navigation</option>
+                    <option value="minimal">Minimal / menu button</option>
+                  </select>
+                </label>
+                <label>
+                  Heading font
+                  <select
+                    value={site.theme.font}
+                    onChange={(e) =>
+                      edit((s) => {
+                        s.theme.font = e.target.value as 'serif' | 'sans';
+                      })
+                    }
+                  >
+                    <option value="serif">Editorial serif</option>
+                    <option value="sans">Modern sans</option>
+                  </select>
+                </label>
+                <label>
+                  Motion
+                  <select
+                    value={site.theme.motion}
+                    onChange={(e) =>
+                      edit((s) => {
+                        s.theme.motion = e.target.value as 'full' | 'reduced';
+                      })
+                    }
+                  >
+                    <option value="full">Follow visitor preference</option>
+                    <option value="reduced">Reduce animations</option>
+                  </select>
+                </label>
+              </>
+            )}
+            {tab === 'navigation' && (
+              <>
+                <p>
+                  Local paths refer to this website; HTTPS addresses open external destinations.
+                </p>
+                {site.navigation.map((n, i) => (
+                  <div key={i} className="builder-row">
+                    <label>
+                      Link label
+                      <input
+                        value={n.label}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.navigation[i].label = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Link destination
+                      <input
+                        value={n.path}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.navigation[i].path = e.target.value;
+                          })
+                        }
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={!i}
+                      onClick={() =>
+                        edit((s) => {
+                          [s.navigation[i - 1], s.navigation[i]] = [
+                            s.navigation[i],
+                            s.navigation[i - 1],
+                          ];
+                        })
+                      }
+                    >
+                      Move link up
+                    </button>
+                    <button type="button" onClick={() => edit((s) => s.navigation.splice(i, 1))}>
+                      Remove link
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="button outline"
+                  onClick={() => edit((s) => s.navigation.push({ label: 'New link', path: '/' }))}
+                >
+                  Add navigation link
+                </button>
+              </>
+            )}
+            {tab === 'source' && (
+              <>
+                <p>
+                  This versioned JSON document is the site source. It contains the page tree,
+                  templates, theme, navigation, content types and posts. It contains no executable
+                  scripts.
+                </p>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="button outline"
+                    onClick={() => download(site.id + '-site.json', siteSchema.parse(site))}
+                  >
+                    Export site source
+                  </button>
+                  <button
+                    type="button"
+                    className="button outline"
+                    onClick={() => importFile.current?.click()}
+                  >
+                    Import site source
+                  </button>
+                  <button
+                    type="button"
+                    className="button outline"
+                    onClick={() =>
+                      void perform(async () => {
+                        const parsed = siteSchema.parse(JSON.parse(source));
+                        if (parsed.id !== site.id)
+                          throw Error(
+                            'The source ID must match this website. Use import to create a separate website.',
+                          );
+                        setSite(parsed);
+                        setSourceDirty(false);
+                        setDirty(true);
+                        setNotice('Source validated. Save the draft to persist it.');
+                      })
+                    }
+                  >
+                    Apply edited source
+                  </button>
+                </div>
+                <textarea
+                  className="body-editor builder-source"
+                  aria-label="Site source JSON"
+                  value={source}
+                  onChange={(e) => {
+                    setSource(e.target.value);
+                    setSourceDirty(true);
+                  }}
+                />
+                <input
+                  hidden
+                  ref={importFile}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f || !discard()) return;
+                    void perform(async () => {
+                      if (f.size > 900000) throw Error('Site source must be under 900 KB');
+                      const definition = siteSchema.parse(JSON.parse(await f.text()));
+                      if (definition.id === site.id) {
+                        setSite(definition);
+                        setSource(JSON.stringify(definition, null, 2));
+                        setDirty(true);
+                      } else {
+                        if (!window.confirm('Create a separate website from this source?')) return;
+                        const saved = siteRecord.parse(
+                          await request('admin/sites', {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify(definition),
+                          }),
+                        );
+                        setRecords((r) => [...r, saved]);
+                        choose(saved);
+                      }
+                      setNotice('Source imported. Review before publishing.');
+                    });
+                  }}
+                />
+              </>
+            )}
+            {tab === 'history' && (
+              <>
+                <p>
+                  Up to 50 saved revisions per website. Restoring creates a new draft revision and
+                  leaves the published site unchanged.
+                </p>
+                {history.map((v) => (
+                  <div key={v.revision} className="builder-row">
+                    <span>
+                      Revision {v.revision} · {new Date(v.createdAt).toLocaleString()}
+                    </span>
+                    <button
+                      type="button"
+                      className="button outline"
+                      onClick={() => {
+                        if (
+                          !discard() ||
+                          !window.confirm('Restore this saved revision into a new private draft?')
+                        )
+                          return;
+                        void perform(async () => {
+                          const saved = siteRecord.parse(
+                            await request(`admin/sites/${site.id}/restore`, {
+                              method: 'POST',
+                              headers: { 'content-type': 'application/json' },
+                              body: JSON.stringify({
+                                revision: record.revision,
+                                fromRevision: v.revision,
+                              }),
+                            }),
+                          );
+                          choose(saved);
+                          setNotice('Historical revision restored as a private draft.');
+                        });
+                      }}
+                    >
+                      Restore revision {v.revision}
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+          </fieldset>
+        </>
+      )}
+    </div>
+  );
+}
+function BlockEditor({
+  blocks,
+  onChange,
+  collections,
+  upload,
+}: {
+  blocks: SiteBlock[];
+  onChange: (b: SiteBlock[]) => void;
+  collections: SiteDefinition['collections'];
+  upload: (f: File, set: (url: string) => void) => void;
+}) {
+  function edit(index: number, patch: Partial<SiteBlock>) {
+    onChange(blocks.map((b, i) => (i === index ? { ...b, ...patch } : b)));
+  }
+  return (
+    <div className="form-grid">
+      <h2>Page blocks</h2>
+      {blocks.map((b, i) => (
+        <details className="builder-block" key={b.id} open>
+          <summary>
+            Block {i + 1} · {b.kind}
+            {b.title ? ' · ' + b.title : ''}
+          </summary>
+          <div className="form-grid">
+            <label>
+              Block kind
+              <select
+                value={b.kind}
+                onChange={(e) => edit(i, { kind: e.target.value as SiteBlock['kind'] })}
+              >
+                {blockKinds.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+            {b.kind === 'feature' ? (
+              <label>
+                Built-in feature
+                <select
+                  value={b.feature}
+                  onChange={(e) => edit(i, { feature: e.target.value as SiteBlock['feature'] })}
+                >
+                  {featureNames.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <>
+                <label>
+                  Block title
+                  <input
+                    maxLength={180}
+                    value={b.title}
+                    onChange={(e) => edit(i, { title: e.target.value })}
+                  />
+                </label>
+                {b.kind !== 'collection' && (
+                  <label>
+                    {b.kind === 'markdown' ? 'Markdown text' : 'Block text'}
+                    <textarea
+                      className={b.kind === 'markdown' ? 'body-editor' : ''}
+                      value={b.text}
+                      onChange={(e) => edit(i, { text: e.target.value })}
+                    />
+                  </label>
+                )}
+                {['hero', 'links'].includes(b.kind) && (
+                  <label>
+                    Block link
+                    <input value={b.href} onChange={(e) => edit(i, { href: e.target.value })} />
+                  </label>
+                )}
+                {b.kind === 'image' && (
+                  <>
+                    <label>
+                      Uploaded image URL
+                      <input
+                        value={b.imageUrl || ''}
+                        onChange={(e) => edit(i, { imageUrl: e.target.value || null })}
+                      />
+                    </label>
+                    <label>
+                      Upload block image
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) upload(file, (url) => edit(i, { imageUrl: url }));
+                        }}
+                      />
+                    </label>
+                    {b.imageUrl && (
+                      <img className="upload-preview" src={b.imageUrl} alt="Block image preview" />
+                    )}
+                  </>
+                )}
+                {b.kind === 'hero' && (
+                  <label>
+                    Hero layout
+                    <select
+                      value={b.layout}
+                      onChange={(e) => edit(i, { layout: e.target.value as 'grid' | 'list' })}
+                    >
+                      <option value="grid">Split with artwork</option>
+                      <option value="list">Text only</option>
+                    </select>
+                  </label>
+                )}
+                {b.kind === 'collection' && (
+                  <>
+                    <label>
+                      Block content section
+                      <select
+                        value={b.collectionId}
+                        onChange={(e) => edit(i, { collectionId: e.target.value })}
+                      >
+                        <option value="">Choose a section</option>
+                        {collections.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Section layout
+                      <select
+                        value={b.layout}
+                        onChange={(e) => edit(i, { layout: e.target.value as 'grid' | 'list' })}
+                      >
+                        <option value="grid">Cards</option>
+                        <option value="list">List</option>
+                      </select>
+                    </label>
+                  </>
+                )}
+              </>
+            )}
+            <div className="actions">
+              <button
+                type="button"
+                disabled={!i}
+                onClick={() => {
+                  const next = [...blocks];
+                  [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                  onChange(next);
+                }}
+              >
+                Move block up
+              </button>
+              <button
+                type="button"
+                disabled={i === blocks.length - 1}
+                onClick={() => {
+                  const next = [...blocks];
+                  [next[i + 1], next[i]] = [next[i], next[i + 1]];
+                  onChange(next);
+                }}
+              >
+                Move block down
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onChange([
+                    ...blocks.slice(0, i + 1),
+                    { ...b, id: 'block-' + uuid() },
+                    ...blocks.slice(i + 1),
+                  ])
+                }
+              >
+                Duplicate block
+              </button>
+              <button type="button" onClick={() => onChange(blocks.filter((_, n) => n !== i))}>
+                Remove block
+              </button>
+            </div>
+          </div>
+        </details>
+      ))}
+      <div className="actions">
+        {blockKinds.map((kind) => (
+          <button
+            type="button"
+            className="button outline"
+            key={kind}
+            onClick={() => onChange([...blocks, newBlock(kind)])}
+          >
+            Add {kind} block
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

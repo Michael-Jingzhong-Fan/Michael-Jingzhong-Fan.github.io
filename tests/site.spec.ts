@@ -82,6 +82,7 @@ test('global search keyboard shortcut, dialog focus, empty results and server er
   page,
 }) => {
   await page.goto('/');
+  await expect(page.locator('header[data-interactive="true"]')).toBeVisible();
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: 'Search the collection' });
   await expect(dialog).toBeVisible();

@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import { Header, Footer } from '@/components/shell';
+import { SiteFrame } from '@/components/site-frame';
+import { siteChrome } from '@/lib/site-builder';
+import { siteDefinition } from '@/lib/server';
 import './globals.css';
 import { ReleaseControls } from '@/components/release-controls';
 export const metadata: Metadata = {
@@ -10,16 +12,19 @@ export const metadata: Metadata = {
   alternates: { types: { 'application/rss+xml': '/feed.xml' } },
 };
 export const viewport: Viewport = { themeColor: '#111113', colorScheme: 'dark' };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export const dynamic = 'force-dynamic';
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const record = await siteDefinition();
+  if (!record) throw new Error('The main site definition is missing');
   return (
     <html lang="en">
       <body>
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <Header />
-        <main id="main">{children}</main>
-        <Footer />
+        <SiteFrame site={siteChrome(record.site)} root>
+          {children}
+        </SiteFrame>
         <ReleaseControls />
       </body>
     </html>

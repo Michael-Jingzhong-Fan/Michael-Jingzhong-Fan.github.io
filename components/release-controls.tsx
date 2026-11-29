@@ -35,6 +35,8 @@ export function ReleaseControls() {
               ? 'PRIVATE SITE'
               : 'PUBLISHED SITE'}
       </span>
+      {/* The gateway route must use a full document navigation. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/_releases">
         {state.developer ? 'Developer releases' : 'Unlock developer previews'}
       </a>

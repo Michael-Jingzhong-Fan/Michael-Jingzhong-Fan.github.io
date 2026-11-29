@@ -182,6 +182,10 @@ export function Studio() {
         <p>Write, keep, and connect. Published items are public; drafts stay private.</p>
       </div>
       <div className="studio-toolbar">
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="button outline" href="/studio/sites">
+          Pages, templates & websites ↗
+        </a>
         <button
           className="button outline"
           aria-pressed={kind === 'entries'}
