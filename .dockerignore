@@ -1,0 +1,10 @@
+.git
+node_modules
+.next
+.env*
+backend/target
+data
+backups
+test-results
+firefox-test-results
+*.tsbuildinfo

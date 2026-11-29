@@ -1,0 +1,135 @@
+{
+  "entries": [
+    {
+      "slug": "a-place-to-begin",
+      "title": "A place to put the things that don\u2019t quite fit",
+      "category": "Thoughts",
+      "art": "orbit",
+      "body": "Some things do not need a destination. A notebook can hold the loose ends: an ordinary afternoon, an unfinished thought, a question worth living with.\n\n## A small beginning\n\nThis is a sample entry. Replace it with a story of your own in the private Studio.",
+      "excerpt": "Some things do not need a destination. A notebook can hold the loose ends: an ordinary afternoon, an unfinished thought, a question worth living with.",
+      "date": "2026-11-01",
+      "tags": [
+        "memory",
+        "notes"
+      ],
+      "featured": true,
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    },
+    {
+      "slug": "architecture-of-memory",
+      "title": "The architecture of remembering",
+      "category": "Making things",
+      "art": "architecture",
+      "body": "What if a memory were a room?\n\n## Begin with one room\n\nLight at the window. A photograph on a wall. An object that opens a story. The palace is a small experiment in giving memories an address. This is sample content.",
+      "excerpt": "What if a memory were a room?",
+      "date": "2026-11-01",
+      "tags": [
+        "memory",
+        "notes"
+      ],
+      "featured": false,
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    },
+    {
+      "slug": "ordinary-light",
+      "title": "In praise of ordinary light",
+      "category": "Life & memory",
+      "art": "landscape",
+      "body": "A reminder to look at what is already here. Rain on glass, a cup still warm, a door left open.\n\nThis is sample content, waiting for your own words.",
+      "excerpt": "A reminder to look at what is already here. Rain on glass, a cup still warm, a door left open.",
+      "date": "2026-11-01",
+      "tags": [
+        "memory",
+        "notes"
+      ],
+      "featured": false,
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    }
+  ],
+  "keepsakes": [
+    {
+      "id": "a-window",
+      "title": "A window, somewhere",
+      "category": "Places",
+      "subtitle": "An imagined keepsake",
+      "note": "A sample memory. Keep a photograph, a place, or a few words here. Replace this example in the private Studio.",
+      "mark": "01",
+      "room": 0,
+      "art": "window",
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    },
+    {
+      "id": "after-rain",
+      "title": "After the rain",
+      "category": "Objects",
+      "subtitle": "An imagined keepsake",
+      "note": "A sample memory. Keep a photograph, a place, or a few words here. Replace this example in the private Studio.",
+      "mark": "02",
+      "room": 1,
+      "art": "landscape",
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    },
+    {
+      "id": "unwritten-pages",
+      "title": "Unwritten pages",
+      "category": "Words",
+      "subtitle": "An imagined keepsake",
+      "note": "A sample memory. Keep a photograph, a place, or a few words here. Replace this example in the private Studio.",
+      "mark": "03",
+      "room": 2,
+      "art": "orbit",
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    },
+    {
+      "id": "small-orbits",
+      "title": "Small orbits",
+      "category": "Objects",
+      "subtitle": "An imagined keepsake",
+      "note": "A sample memory. Keep a photograph, a place, or a few words here. Replace this example in the private Studio.",
+      "mark": "04",
+      "room": 0,
+      "art": "window",
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    },
+    {
+      "id": "open-door",
+      "title": "An open door",
+      "category": "Places",
+      "subtitle": "An imagined keepsake",
+      "note": "A sample memory. Keep a photograph, a place, or a few words here. Replace this example in the private Studio.",
+      "mark": "05",
+      "room": 1,
+      "art": "landscape",
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    },
+    {
+      "id": "what-we-attend",
+      "title": "What we attend to",
+      "category": "Words",
+      "subtitle": "An imagined keepsake",
+      "note": "A sample memory. Keep a photograph, a place, or a few words here. Replace this example in the private Studio.",
+      "mark": "06",
+      "room": 2,
+      "art": "orbit",
+      "sample": true,
+      "status": "published",
+      "imageUrl": null
+    }
+  ]
+}

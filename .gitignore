@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env*
+!.env.example
+!.env.deploy.example
+backend/target/
+data/
+backups/
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+firefox-test-results/
+playwright-report/

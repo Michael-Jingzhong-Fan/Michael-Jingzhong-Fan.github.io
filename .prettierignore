@@ -1,0 +1,10 @@
+node_modules
+.next
+backend/target
+package-lock.json
+backend/Cargo.lock
+data
+backups
+test-results
+firefox-test-results
+next-env.d.ts
