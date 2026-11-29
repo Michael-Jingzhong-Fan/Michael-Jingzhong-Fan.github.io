@@ -34,6 +34,13 @@ def upload(client):
  assert status==200,(status,data)
  return json.loads(data)['imageUrl']
 
+def upload_video(client):
+ raw=b'\0\0\0\x18ftypisom'+b'\0'*(15*1024*1024-12)
+ body=b'--video-test\r\nContent-Disposition: form-data; name="file"; filename="clip.mp4"\r\nContent-Type: video/mp4\r\n\r\n'+raw+b'\r\n--video-test--\r\n'
+ status,data=client.request('/api/admin/assets','POST',body,content_type='multipart/form-data; boundary=video-test')
+ assert status==200,(status,data)
+ return json.loads(data)['videoUrl'],raw
+
 def entry(slug,title):return {'slug':slug,'title':title,'excerpt':'Release integration test','body':'Content must stay in its own environment.','date':'2026-11-29','category':'Thoughts','tags':[],'art':'orbit','featured':False,'sample':False,'status':'published','imageUrl':None}
 
 class PrebuiltRunner(r.Runner):
@@ -51,11 +58,14 @@ def main():
  if os.environ.get('RUN_RELEASE_INTEGRATION')!='1':raise SystemExit('Set RUN_RELEASE_INTEGRATION=1 to run this disposable Docker integration test.')
  test_id=uuid.uuid4().hex[:10];r.PROJECT='ib-release-test-'+test_id
  release_network=r.PROJECT+'-releases'
- gate_name=r.PROJECT+'-gate';root=tempfile.TemporaryDirectory(prefix='ib-release-integration-',dir=os.environ.get('RELEASE_TEST_ROOT',str(ROOT.parent)));r.APP=Path(root.name)/'app';r.APP.mkdir();r.STATE=r.APP/'.releases';r.STATE.mkdir();(r.STATE/'jobs').mkdir()
+ edge_name=r.PROJECT+'-edge';gate_name=r.PROJECT+'-gate';root=tempfile.TemporaryDirectory(prefix='ib-release-integration-',dir=os.environ.get('RELEASE_TEST_ROOT',str(ROOT.parent)));r.APP=Path(root.name)/'app';r.APP.mkdir();r.STATE=r.APP/'.releases';r.STATE.mkdir();(r.STATE/'jobs').mkdir()
  app_port=free_port();gate_port=free_port();origin=f'http://127.0.0.1:{gate_port}';direct=f'http://127.0.0.1:{app_port}';key='test-only-admin-'+uuid.uuid4().hex
  old=None;new=None;created_network=False
  try:
   for name in ['compose.yaml','compose.preview.yaml'] :(r.APP/name).write_text((ROOT/name).read_text().replace('name: in-between-releases','name: '+release_network))
+  (r.APP/'deploy').mkdir()
+  # Exercise the real edge rules over local HTTP without requesting production certificates.
+  (r.APP/'deploy/Caddyfile').write_text('{\n auto_https off\n}\n'+(ROOT/'deploy/Caddyfile').read_text())
   (r.APP/'backend').mkdir()
   shutil.copytree(ROOT/'backend/migrations',r.APP/'backend/migrations')
   (r.APP/'scripts').mkdir();shutil.copyfile(ROOT/'scripts/backup.sh',r.APP/'scripts/backup.sh')
@@ -76,8 +86,9 @@ def main():
   secret=r.env_file(r.APP/'.env.gate')['GATE_COOKIE_SECRET']
   existing=subprocess.run(['docker','network','inspect',release_network],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
   if not existing:command(['docker','network','create',release_network]);created_network=True
-  command(['docker','create','--name',gate_name,'--user',f'{os.getuid()}:{os.getgid()}','--network',r.PROJECT+'_default','-p',f'127.0.0.1:{gate_port}:3000','-e','SITE_URL='+origin,'-e','SITE_PASSWORD_HASH='+hashed,'-e','GATE_COOKIE_SECRET='+secret,'-e','ADMIN_KEY='+key,'-e','PUBLISHED_UPSTREAM=http://published-web:3000','-v',str(r.STATE)+':/releases:ro','-v',str(r.STATE/'jobs')+':/releases/jobs','in-between-gate:test'])
+  command(['docker','create','--name',gate_name,'--user',f'{os.getuid()}:{os.getgid()}','--network',r.PROJECT+'_default','--network-alias','gate','-e','SITE_URL='+origin,'-e','SITE_PASSWORD_HASH='+hashed,'-e','GATE_COOKIE_SECRET='+secret,'-e','ADMIN_KEY='+key,'-e','PUBLISHED_UPSTREAM=http://published-web:3000','-v',str(r.STATE)+':/releases:ro','-v',str(r.STATE/'jobs')+':/releases/jobs','in-between-gate:test'])
   command(['docker','network','connect',release_network,gate_name]);command(['docker','start',gate_name])
+  command(['docker','run','-d','--name',edge_name,'--network',r.PROJECT+'_default','-p',f'127.0.0.1:{gate_port}:80','-e','SITE_ADDRESS=:80','-v',str(r.APP/'deploy/Caddyfile')+':/etc/caddy/Caddyfile:ro','caddy:2-alpine'])
   viewer=Client(origin,origin);developer=Client(origin,origin)
   for _ in range(50):
    try:
@@ -91,6 +102,8 @@ def main():
   assert developer.request('/api/admin/entries','POST',initial_entry)[0]==200
   original_photo=developer.request(photo)[1];assert original_photo.startswith(b'\xff\xd8')
   source=json.loads(developer.request('/api/admin/sites/main')[1]);source['draft']['name']='Saved live draft'
+  video,original_video=upload_video(developer)
+  source['draft']['pages'][0]['blocks'].append({'id':'video-test','kind':'video','title':'A live video','text':'','href':'','imageUrl':None,'collectionId':'','feature':'journal','layout':'grid','children':[],'settings':{'videoUrl':video}})
   assert developer.request('/api/admin/sites/main','PUT',{'revision':source['revision'],'definition':source['draft']})[0]==200
 
   # A new commit can be tested without replacing the live code/data.
@@ -100,6 +113,7 @@ def main():
   assert developer.request('/_releases/select','POST',{'release':new},True)[0]==200
   developer.owner(key)
   assert developer.request(photo)[1]==original_photo,'preview photos must be exact copies of the live snapshot'
+  assert developer.request(video)[1]==original_video,'preview videos must be exact copies of the live snapshot'
   preview_photo=upload(developer);test_entry=entry('preview-only','Isolated preview item');test_entry['imageUrl']=preview_photo
   assert developer.request('/api/admin/entries','POST',test_entry)[0]==200
   candidate_site=json.loads(developer.request('/api/admin/sites/main')[1]);assert candidate_site['draft']['name']=='Saved live draft'
@@ -111,6 +125,7 @@ def main():
   public_data=json.loads(viewer.request('/api/entries')[1]);assert 'preview-only' not in [e['slug'] for e in public_data['entries']]
   candidate_data=json.loads(developer.request('/api/entries')[1]);assert 'preview-only' in [e['slug'] for e in candidate_data['entries']]
   live_owner=Client(direct,origin);live_owner.owner(key)
+  assert live_owner.request('/api/admin/sites/main/publish','POST',{'revision':2})[0]==200
   assert live_owner.request('/api/admin/entries','POST',entry('created-after-snapshot','Created on live after preview snapshot'))[0]==200
   # Real publication backs up the live data and uses it with the selected release images.
   with r.locked():r.publish(runner,new,leave_stopped=True)
@@ -119,6 +134,7 @@ def main():
   assert r.state()['published']==new
   assert json.loads(viewer.request('/api/sites/main')[1])['site']['name']!='Preview-only identity'
   assert viewer.request(photo)[1]==original_photo
+  assert viewer.request(video)[1]==original_video
   assert viewer.request(preview_photo)[0]==404,'preview uploads must not be promoted into live storage'
   selected_data=json.loads(developer.request('/api/entries')[1]);assert 'preview-only' in [e['slug'] for e in selected_data['entries']],'publishing must not silently switch a test browser onto live data'
   for c in list(developer.jar):
@@ -138,10 +154,11 @@ def main():
   assert r.state()['published']==old
   assert 'created-after-snapshot' in [e['slug'] for e in json.loads(viewer.request('/api/entries')[1])['entries']]
   anonymous=Client(origin,origin);assert anonymous.request('/api/entries')[0]==401
-  print('PASS: full private gateway, real PostgreSQL snapshot isolation, browser preview selection, publication with live data, matching backups, CMS snapshot isolation and image rollback.')
+  print('PASS: Caddy and full private gateway, real PostgreSQL snapshot isolation, browser preview selection, publication with live data, matching backups, large gated video uploads, CMS snapshot isolation and image rollback.')
  finally:
   import sys
   if sys.exc_info()[0]:subprocess.run(['docker','logs',gate_name],check=False)
+  subprocess.run(['docker','rm','-f',edge_name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   subprocess.run(['docker','rm','-f',gate_name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   if new and (r.STATE/f'preview-{new}.env').exists():subprocess.run(r.compose(new)+['down','--volumes','--remove-orphans'],cwd=r.APP,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   subprocess.run(r.compose()+['down','--volumes','--remove-orphans'],cwd=r.APP,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

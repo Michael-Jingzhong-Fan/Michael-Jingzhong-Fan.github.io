@@ -170,7 +170,8 @@ export function createGate(config) {
       .split(';')
       .filter((p) => !Object.values(names).includes(p.trim().split('=')[0]))
       .join(';');
-    if (Number(headers['content-length'] || 0) > 14 * 1024 * 1024)
+    const bodyLimit = parsed.pathname === '/api/admin/assets' ? 65 * 1024 * 1024 : 14 * 1024 * 1024;
+    if (Number(headers['content-length'] || 0) > bodyLimit)
       return json(res, 413, { error: 'Request is too large.' });
     const target = http.request(destination, { method: req.method, headers }, (response) => {
       const out = {};
@@ -203,7 +204,7 @@ export function createGate(config) {
     const budget = new Transform({
       transform(chunk, encoding, done) {
         size += chunk.length;
-        done(size > 14 * 1024 * 1024 ? Error('Request too large') : null, chunk);
+        done(size > bodyLimit ? Error('Request too large') : null, chunk);
       },
     });
     budget.on('error', () => {

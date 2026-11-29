@@ -14,8 +14,11 @@ export async function request(path: string, options: RequestInit = {}): Promise<
     cache: 'no-store',
     credentials: 'same-origin',
     signal: options.signal
-      ? AbortSignal.any([options.signal, AbortSignal.timeout(20000)])
-      : AbortSignal.timeout(20000),
+      ? AbortSignal.any([
+          options.signal,
+          AbortSignal.timeout(path.split('?')[0] === 'admin/assets' ? 180000 : 20000),
+        ])
+      : AbortSignal.timeout(path.split('?')[0] === 'admin/assets' ? 180000 : 20000),
   });
   if (!response.ok) {
     let message = 'The request could not be completed';

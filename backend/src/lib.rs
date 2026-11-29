@@ -17,6 +17,8 @@ use std::{
 };
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
+pub mod accounts;
+pub mod assets;
 pub mod content;
 pub mod integrations;
 pub mod media;
@@ -72,6 +74,8 @@ pub struct AppState {
     pub(crate) push: Arc<notifications::Push>,
     pub(crate) image_slots: Arc<tokio::sync::Semaphore>,
     attempts: Arc<Mutex<(Instant, u32)>>,
+    pub(crate) member_attempts: Arc<Mutex<(Instant, u32)>>,
+    pub(crate) auth_slots: Arc<tokio::sync::Semaphore>,
 }
 pub async fn connect(config: Config) -> Result<AppState, Box<dyn std::error::Error>> {
     connect_with_push(config, notifications::Push::from_env()?).await
@@ -103,6 +107,8 @@ pub async fn connect_with_push(
         push,
         image_slots: Arc::new(tokio::sync::Semaphore::new(2)),
         attempts: Arc::new(Mutex::new((Instant::now(), 0))),
+        member_attempts: Arc::new(Mutex::new((Instant::now(), 0))),
+        auth_slots: Arc::new(tokio::sync::Semaphore::new(2)),
     };
     let mut tx = state.pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(783126)")
@@ -120,7 +126,7 @@ pub async fn connect_with_push(
         sqlx::query("DELETE FROM sessions")
             .execute(&mut *tx)
             .await?;
-        sqlx::query("UPDATE push_subscriptions SET owner_digest=NULL")
+        sqlx::query("UPDATE push_subscriptions SET owner_digest=NULL,owner_account_id=NULL")
             .execute(&mut *tx)
             .await?;
         sqlx::query("DELETE FROM push_outbox WHERE audience='owner' AND finished_at IS NULL")
@@ -195,28 +201,7 @@ pub fn cookie_name(s: &AppState) -> &'static str {
     }
 }
 pub async fn auth(s: &AppState, h: &HeaderMap) -> ApiResult<String> {
-    let prefix = format!("{}=", cookie_name(s));
-    let key = h
-        .get(header::COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split(';').find_map(|p| p.trim().strip_prefix(&prefix)))
-        .filter(|v| v.len() == 64)
-        .ok_or_else(|| ApiError(StatusCode::UNAUTHORIZED, "Sign in to continue".into()))?;
-    let digest = hash(key);
-    let valid: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM sessions WHERE token_hash=$1 AND expires_at>now())",
-    )
-    .bind(&digest)
-    .fetch_one(&s.pool)
-    .await?;
-    if valid {
-        Ok(digest)
-    } else {
-        Err(ApiError(
-            StatusCode::UNAUTHORIZED,
-            "Session expired; sign in again".into(),
-        ))
-    }
+    Ok(accounts::owner(s, h).await?.digest)
 }
 pub struct ApiJson<T>(pub T);
 impl<S, T> FromRequest<S> for ApiJson<T>
@@ -288,6 +273,8 @@ pub fn router(state: AppState) -> Router {
         .merge(content::routes())
         .merge(site_builder::routes())
         .merge(media::routes())
+        .merge(assets::routes())
+        .merge(accounts::routes())
         .merge(notifications::routes())
         .merge(integrations::routes())
         .fallback(|| async { missing() })

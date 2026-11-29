@@ -15,10 +15,11 @@ pub fn routes() -> Router<AppState> {
 async fn upload(
     State(s): State<AppState>,
     h: HeaderMap,
+    ApiQuery(scope): ApiQuery<accounts::UploadScope>,
     mut multipart: Multipart,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    auth(&s, &h).await?;
+    let site = accounts::upload_scope(&s, &h, scope.site).await?;
     let field = multipart
         .next_field()
         .await
@@ -95,8 +96,9 @@ async fn upload(
             "Image storage unavailable".into(),
         ));
     }
-    if let Err(e) = sqlx::query("INSERT INTO media(id) VALUES($1)")
+    if let Err(e) = sqlx::query("INSERT INTO media(id,site_id) VALUES($1,$2)")
         .bind(id)
+        .bind(site)
         .execute(&s.pool)
         .await
     {
@@ -120,13 +122,15 @@ async fn read(
     let id = Uuid::parse_str(&id).map_err(|_| missing())?;
     let url = format!("/api/media/{id}");
     let public:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM documents WHERE data->>'status'='published' AND data->>'imageUrl'=$1)").bind(url).fetch_one(&s.pool).await?;
-    let public = public || sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM site_projects WHERE published IS NOT NULL AND jsonb_path_exists(published, '$.** ? (@ == $url)', jsonb_build_object('url', to_jsonb($1::text))))").bind(format!("/api/media/{id}")).fetch_one(&s.pool).await?;
+    let public =
+        public || site_builder::public_reference(&s.pool, &format!("/api/media/{id}")).await?;
     if !public {
-        match auth(&s, &h).await {
-            Ok(_) => {}
-            Err(e) if e.0 == StatusCode::UNAUTHORIZED => return Err(missing()),
-            Err(e) => return Err(e),
-        }
+        let scope: Option<String> = sqlx::query_scalar("SELECT site_id FROM media WHERE id=$1")
+            .bind(id)
+            .fetch_optional(&s.pool)
+            .await?
+            .ok_or_else(missing)?;
+        accounts::private_media(&s, &h, scope.as_deref()).await?;
     }
     let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM media WHERE id=$1)")
         .bind(id)

@@ -968,3 +968,466 @@ async fn site_definitions_are_private_versioned_and_publish_atomic_snapshots() {
     .await;
     f.close().await;
 }
+
+#[tokio::test]
+async fn video_uploads_are_private_until_published_and_support_bounded_seeking() {
+    let f = Fixture::new(false).await;
+    let cookie = f.login().await;
+    let mut bytes = vec![0u8; 80];
+    bytes[4..8].copy_from_slice(b"ftyp");
+    bytes[8..12].copy_from_slice(b"isom");
+    let mut payload=b"--video-test\r\nContent-Disposition: form-data; name=\"file\"; filename=\"clip.mp4\"\r\nContent-Type: video/mp4\r\n\r\n".to_vec();
+    payload.extend_from_slice(&bytes);
+    payload.extend_from_slice(b"\r\n--video-test--\r\n");
+    let response = f
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/admin/assets")
+                .header("cookie", &cookie)
+                .header("origin", ORIGIN)
+                .header("content-type", "multipart/form-data; boundary=video-test")
+                .body(Body::from(payload))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    let uploaded: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 1000).await.unwrap()).unwrap();
+    let url = uploaded["videoUrl"].as_str().unwrap();
+    api(&f, "GET", url, None, None, 404).await;
+    let (editor, editor_id) = collaborator(&f, &cookie, "media-editor", "editor").await;
+    api(&f, "GET", url, Some(&editor), None, 404).await;
+    let original = api(&f, "GET", "/api/admin/sites/main", Some(&editor), None, 200).await;
+    let mut unshared = original["draft"].clone();
+    unshared["pages"][0]["blocks"][0]["kind"] = json!("video");
+    unshared["pages"][0]["blocks"][0]["settings"] = json!({"videoUrl":url});
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&editor),
+        Some(json!({"revision":1,"definition":unshared})),
+        400,
+    )
+    .await;
+    let mut definition: Value = serde_json::from_str(include_str!("../default-site.json")).unwrap();
+    definition["id"] = json!("clips");
+    definition["pages"][0]["blocks"][0]["kind"] = json!("video");
+    definition["pages"][0]["blocks"][0]["settings"] = json!({"videoUrl":url});
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites",
+        Some(&cookie),
+        Some(definition.clone()),
+        200,
+    )
+    .await;
+    api(&f, "GET", url, None, None, 404).await;
+    // Explicit attachment by an owner shares the private upload with the workspace,
+    // while anonymous visitors still cannot read it before publication.
+    assert_eq!(
+        raw(&f.app, "GET", url, Some(&editor), None, None, None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    api(
+        &f,
+        "POST",
+        &format!("/api/admin/team/{editor_id}"),
+        Some(&cookie),
+        Some(json!({"role":"editor","active":false})),
+        204,
+    )
+    .await;
+    api(&f, "GET", url, Some(&editor), None, 404).await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/clips/publish",
+        Some(&cookie),
+        Some(json!({"revision":1})),
+        200,
+    )
+    .await;
+    let response = f
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(url)
+                .header("range", "bytes=4-11")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 206);
+    assert_eq!(response.headers()["content-range"], "bytes 4-11/80");
+    assert_eq!(
+        &to_bytes(response.into_body(), 100).await.unwrap()[..],
+        b"ftypisom"
+    );
+    let response = f
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(url)
+                .header("range", "bytes=1000-")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 416);
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/clips/unpublish",
+        Some(&cookie),
+        Some(json!({"revision":1})),
+        204,
+    )
+    .await;
+    api(&f, "GET", url, None, None, 404).await;
+    f.close().await;
+}
+
+async fn collaborator(f: &Fixture, owner: &str, name: &str, role: &str) -> (String, Uuid) {
+    let invitation = api(
+        f,
+        "POST",
+        "/api/admin/team/invites",
+        Some(owner),
+        Some(json!({"role":role})),
+        200,
+    )
+    .await;
+    let data = json!({"username":name,"displayName":name,"password":"test-collaborator-password","invite":invitation["invite"]});
+    let (status, headers, _) = raw(
+        &f.app,
+        "POST",
+        "/api/accounts/join",
+        None,
+        Some(ORIGIN),
+        Some(data.clone()),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let cookie = headers["set-cookie"]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    assert!(headers["set-cookie"].to_str().unwrap().contains("HttpOnly"));
+    api(f, "POST", "/api/accounts/join", None, Some(data), 400).await;
+    let profile = api(f, "GET", "/api/accounts/me", Some(&cookie), None, 200).await;
+    assert_eq!(profile["role"], role);
+    (
+        cookie,
+        Uuid::parse_str(profile["id"].as_str().unwrap()).unwrap(),
+    )
+}
+#[tokio::test]
+async fn invited_members_merge_distinct_draft_fields_but_cannot_publish_or_read_owner_data() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (editor, id) = collaborator(&f, &owner, "writer", "editor").await;
+    let (viewer, _) = collaborator(&f, &owner, "reader", "viewer").await;
+    api(&f, "GET", "/api/admin/sites", Some(&editor), None, 200).await;
+    api(&f, "GET", "/api/admin/export", Some(&editor), None, 403).await;
+    api(
+        &f,
+        "GET",
+        "/api/admin/integrations/events",
+        Some(&editor),
+        None,
+        403,
+    )
+    .await;
+    api(&f, "GET", "/api/admin/team", Some(&editor), None, 403).await;
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/main/preview",
+        Some(&viewer),
+        None,
+        200,
+    )
+    .await;
+    let original = api(&f, "GET", "/api/admin/sites/main", Some(&editor), None, 200).await;
+    let mut draft = original["draft"].clone();
+    draft["name"] = json!("Owner changed the name");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":1,"definition":draft})),
+        200,
+    )
+    .await;
+    let edit = json!({"revision":1,"edits":[{"path":["footer"],"before":original["draft"]["footer"],"after":"Written together","existed":true,"remove":false,"guards":[]}]});
+    let merged = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/collaboration",
+        Some(&editor),
+        Some(edit),
+        200,
+    )
+    .await;
+    assert_eq!(merged["revision"], 3);
+    assert_eq!(merged["draft"]["name"], "Owner changed the name");
+    assert_eq!(merged["draft"]["footer"], "Written together");
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&editor),
+        Some(json!({"revision":3})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&viewer),
+        Some(json!({"revision":3,"definition":merged["draft"]})),
+        403,
+    )
+    .await;
+    assert_ne!(
+        api(&f, "GET", "/api/sites/main", None, None, 200).await["site"]["name"],
+        "Owner changed the name"
+    );
+    let conflict = json!({"revision":1,"edits":[{"path":["footer"],"before":original["draft"]["footer"],"after":"An overlapping edit","existed":true,"remove":false,"guards":[]}]});
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/collaboration",
+        Some(&editor),
+        Some(conflict),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/presence",
+        Some(&editor),
+        Some(json!({"label":"Editing the homepage"})),
+        204,
+    )
+    .await;
+    let state = api(
+        &f,
+        "GET",
+        "/api/admin/sites/main/collaboration?revision=3",
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert!(state["record"].is_null());
+    assert_eq!(state["peers"][0]["name"], "writer");
+    let mut reordered = merged["draft"].clone();
+    reordered["pages"].as_array_mut().unwrap().swap(1, 2);
+    reordered["pages"][1]["title"] = json!("Journal");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":3,"definition":reordered})),
+        200,
+    )
+    .await;
+    let guarded = json!({"revision":3,"edits":[{"path":["pages",1,"title"],"before":"Journal","after":"Changed heading","existed":true,"remove":false,"guards":[{"path":["pages"],"mode":"length","value":6},{"path":["pages",1,"id"],"mode":"value","value":"journal"}]}]});
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/collaboration",
+        Some(&editor),
+        Some(guarded),
+        409,
+    )
+    .await;
+    let stored: String = sqlx::query_scalar("SELECT password_hash FROM accounts WHERE id=$1")
+        .bind(id)
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap();
+    assert!(stored.starts_with("$argon2id$"));
+    assert!(!stored.contains("test-collaborator-password"));
+    api(
+        &f,
+        "POST",
+        &format!("/api/admin/team/{id}"),
+        Some(&owner),
+        Some(json!({"role":"editor","active":false})),
+        204,
+    )
+    .await;
+    api(&f, "GET", "/api/accounts/me", Some(&editor), None, 401).await;
+    assert_eq!(
+        api(
+            &f,
+            "GET",
+            "/api/admin/sites/main/collaboration?revision=4",
+            Some(&owner),
+            None,
+            200
+        )
+        .await["peers"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    f.close().await;
+}
+
+#[tokio::test]
+async fn named_owner_password_and_role_changes_revoke_other_sessions_and_private_alerts() {
+    let f = Fixture::new(true).await;
+    let owner = f.login().await;
+    let created=api(&f,"POST","/api/accounts/owner",Some(&owner),Some(json!({"username":"named-owner","displayName":"Named owner","password":"first-owner-password"})),200).await;
+    let id = created["id"].as_str().unwrap();
+    let sign =
+        || json!({"username":"named-owner","password":"first-owner-password","remember":true});
+    let (status, h, _) = raw(
+        &f.app,
+        "POST",
+        "/api/accounts/login",
+        None,
+        Some(ORIGIN),
+        Some(sign()),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let first = h["set-cookie"]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    assert!(
+        h["set-cookie"]
+            .to_str()
+            .unwrap()
+            .contains("Max-Age=2592000")
+    );
+    let (_, h, _) = raw(
+        &f.app,
+        "POST",
+        "/api/accounts/login",
+        None,
+        Some(ORIGIN),
+        Some(sign()),
+        None,
+    )
+    .await;
+    let other = h["set-cookie"]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    let device = api(
+        &f,
+        "POST",
+        "/api/notifications/subscriptions",
+        None,
+        Some(sub("https://fcm.googleapis.com/test/named-owner")),
+        200,
+    )
+    .await;
+    let path = format!(
+        "/api/admin/notifications/devices/{}",
+        device["id"].as_str().unwrap()
+    );
+    api(
+        &f,
+        "PUT",
+        &path,
+        Some(&first),
+        Some(json!({"token":device["token"],"enabled":true})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/accounts/password",
+        Some(&first),
+        Some(json!({"oldPassword":"first-owner-password","newPassword":"second-owner-password"})),
+        204,
+    )
+    .await;
+    api(&f, "GET", "/api/accounts/me", Some(&first), None, 200).await;
+    api(&f, "GET", "/api/accounts/me", Some(&other), None, 401).await;
+    let consent: Option<String> =
+        sqlx::query_scalar("SELECT owner_digest FROM push_subscriptions WHERE id=$1")
+            .bind(Uuid::parse_str(device["id"].as_str().unwrap()).unwrap())
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    assert!(consent.is_none());
+    api(&f, "POST", "/api/accounts/login", None, Some(sign()), 401).await;
+    api(
+        &f,
+        "PUT",
+        &path,
+        Some(&first),
+        Some(json!({"token":device["token"],"enabled":true})),
+        200,
+    )
+    .await;
+    let mut tx = f.state.pool.begin().await.unwrap();
+    assert_eq!(
+        in_between_api::notifications::queue_owner(&mut tx, &in_between_api::hash(KEY))
+            .await
+            .unwrap(),
+        1
+    );
+    tx.commit().await.unwrap();
+    api(
+        &f,
+        "POST",
+        &format!("/api/admin/team/{id}"),
+        Some(&owner),
+        Some(json!({"role":"editor","active":true})),
+        204,
+    )
+    .await;
+    api(&f, "GET", "/api/accounts/me", Some(&first), None, 401).await;
+    let count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM push_outbox WHERE audience='owner' AND finished_at IS NULL",
+    )
+    .fetch_one(&f.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(count, 0);
+    let consent: Option<String> =
+        sqlx::query_scalar("SELECT owner_digest FROM push_subscriptions WHERE id=$1")
+            .bind(Uuid::parse_str(device["id"].as_str().unwrap()).unwrap())
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    assert!(consent.is_none());
+    f.close().await;
+}

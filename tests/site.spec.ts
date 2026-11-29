@@ -1,15 +1,7 @@
 import { test, expect, type Page, type Cookie, type APIRequestContext } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { readFileSync, existsSync } from 'node:fs';
-const local = existsSync('.env.deploy')
-  ? Object.fromEntries(
-      readFileSync('.env.deploy', 'utf8')
-        .split('\n')
-        .filter((l) => l.includes('='))
-        .map((l) => l.split('=')),
-    )
-  : {};
-const key = process.env.E2E_ADMIN_KEY || local.ADMIN_KEY;
+import { ownerKey as key } from './support/config';
+import { readFileSync } from 'node:fs';
 const origin = 'http://127.0.0.1:3000';
 let signedCookies: Cookie[] = [];
 async function login(page: Page) {

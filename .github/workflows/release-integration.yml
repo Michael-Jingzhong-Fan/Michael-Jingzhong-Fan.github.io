@@ -6,6 +6,7 @@ on:
     paths:
       [
         'gateway/**',
+        'deploy/Caddyfile',
         'scripts/releases.py',
         'scripts/backup.sh',
         'compose*.yaml',
@@ -16,6 +17,7 @@ on:
     paths:
       [
         'gateway/**',
+        'deploy/Caddyfile',
         'scripts/releases.py',
         'scripts/backup.sh',
         'compose*.yaml',

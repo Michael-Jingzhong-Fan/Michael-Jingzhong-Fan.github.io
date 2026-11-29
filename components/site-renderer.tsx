@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Art } from './art';
+import { SitePrimitive } from './site-primitives';
 import Markdown from 'react-markdown';
 import { notFound } from 'next/navigation';
 import { siteDefinition } from '@/lib/server';
@@ -24,61 +24,40 @@ export async function Blocks({
   blocks,
   base,
   preview = false,
+  composition = 'stack',
+  navigation = site.navigation,
 }: {
   site: SiteDefinition;
   blocks: SiteBlock[];
   base: string;
   preview?: boolean;
+  composition?: string;
+  navigation?: { label: string; path: string }[];
 }) {
   return (
-    <>
+    <div className={`site-composition composition-${composition}`}>
       {blocks.map((b, index) => {
         const content =
-          b.kind === 'feature' ? (
+          b.kind === 'layout' ? (
+            <section
+              className={`container module-layout module-columns-${b.settings.columns || 2} gap-${b.settings.gap || 'medium'} ratio-${b.settings.ratio || 'even'} module-width-${b.settings.width || 'wide'}`}
+            >
+              <Blocks
+                site={site}
+                blocks={b.children}
+                base={base}
+                preview={preview}
+                composition="nested"
+                navigation={navigation}
+              />
+            </section>
+          ) : b.kind === 'feature' ? (
             (() => {
               const Feature = features[b.feature];
               return <Feature />;
             })()
-          ) : b.kind === 'hero' ? (
-            <section className="container builder-hero">
-              <div className={b.layout === 'grid' ? 'hero' : 'builder-intro'}>
-                <div>
-                  <div className="eyebrow">{site.name}</div>
-                  <h1>{b.title}</h1>
-                  <p>{b.text}</p>
-                  {b.href && (
-                    <Link className="button gold" href={siteHref(base, b.href)}>
-                      Explore ↗
-                    </Link>
-                  )}
-                </div>
-                {b.layout === 'grid' && (
-                  <div className="hero-art">
-                    {b.imageUrl ? <img src={b.imageUrl} alt="" /> : <Art kind="architecture" />}
-                  </div>
-                )}
-              </div>
-            </section>
-          ) : b.kind === 'markdown' ? (
-            <section className="container builder-prose article-content">
-              {b.title && <h2>{b.title}</h2>}
-              <Markdown>{b.text}</Markdown>
-            </section>
-          ) : b.kind === 'image' ? (
-            <figure className="container builder-image">
-              {b.imageUrl && <img src={b.imageUrl} alt={b.title} loading="lazy" />}
-              {b.text && <figcaption>{b.text}</figcaption>}
-            </figure>
-          ) : b.kind === 'links' ? (
-            <section className="container panel">
-              <h2>{b.title}</h2>
-              <p>{b.text}</p>
-              {b.href && (
-                <Link className="button outline" href={siteHref(base, b.href)}>
-                  Open ↗
-                </Link>
-              )}
-            </section>
+          ) : b.kind !== 'collection' ? (
+            <SitePrimitive block={b} name={site.name} base={base} navigation={navigation} />
           ) : (
             <section className="container inner-page">
               {b.title && <h2>{b.title}</h2>}
@@ -96,12 +75,12 @@ export async function Blocks({
             </section>
           );
         return (
-          <div key={`${index}-${b.id}`} className="site-block">
+          <div key={`${index}-${b.id}`} className={`site-block block-${b.kind}`}>
             {content}
           </div>
         );
       })}
-    </>
+    </div>
   );
 }
 export async function RenderSite({
@@ -117,7 +96,20 @@ export async function RenderSite({
 }) {
   const page = site.pages.find((p) => p.path === path);
   if (page)
-    return <Blocks site={site} blocks={resolveBlocks(site, page)} base={base} preview={preview} />;
+    return (
+      <Blocks
+        site={site}
+        blocks={resolveBlocks(site, page)}
+        composition={site.templates.find((t) => t.id === page.templateId)?.composition}
+        navigation={
+          site.templates.find((t) => t.id === page.templateId)?.navigation.length
+            ? site.templates.find((t) => t.id === page.templateId)!.navigation
+            : site.navigation
+        }
+        base={base}
+        preview={preview}
+      />
+    );
   const collection = site.collections.find((c) => path === c.path || path.startsWith(c.path + '/'));
   if (!collection) notFound();
   if (path === collection.path)
@@ -152,6 +144,8 @@ export async function RenderSite({
           collectionId: '',
           feature: 'journal' as const,
           layout: 'grid' as const,
+          settings: {},
+          children: [],
         },
         {
           id: 'item-body',
@@ -163,6 +157,8 @@ export async function RenderSite({
           collectionId: '',
           feature: 'journal' as const,
           layout: 'grid' as const,
+          settings: {},
+          children: [],
         },
       ];
   return (
@@ -171,7 +167,18 @@ export async function RenderSite({
         <Link href={siteHref(base, collection.path)}>← {collection.name}</Link>
         {item.status === 'draft' && <p className="notice">Private draft item</p>}
       </div>
-      <Blocks site={site} blocks={blocks} base={base} preview={preview} />
+      <Blocks
+        site={site}
+        blocks={blocks}
+        base={base}
+        preview={preview}
+        composition={site.templates.find((t) => t.id === collection.templateId)?.composition}
+        navigation={
+          site.templates.find((t) => t.id === collection.templateId)?.navigation.length
+            ? site.templates.find((t) => t.id === collection.templateId)!.navigation
+            : site.navigation
+        }
+      />
       {collection.fields.length > 0 && (
         <section className="container builder-prose">
           <h2>Details</h2>
@@ -184,7 +191,9 @@ export async function RenderSite({
                   <div key={f.id}>
                     <dt>{f.label}</dt>
                     <dd>
-                      {f.type === 'image' ? (
+                      {f.type === 'video' ? (
+                        <video controls preload="metadata" src={String(value)} playsInline />
+                      ) : f.type === 'image' ? (
                         <img className="upload-preview" src={String(value)} alt={f.label} />
                       ) : f.type === 'url' ? (
                         <Link href={siteHref(base, String(value))}>{String(value)}</Link>

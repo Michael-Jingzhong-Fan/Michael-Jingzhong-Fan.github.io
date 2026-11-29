@@ -7,7 +7,15 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
   if (path.some((s) => !/^[-a-zA-Z0-9]+$/.test(s)))
     return Response.json({ error: 'Invalid path' }, { status: 400 });
   const headers = new Headers();
-  for (const name of ['cookie', 'origin', 'content-type', 'accept', 'authorization']) {
+  for (const name of [
+    'cookie',
+    'origin',
+    'content-type',
+    'accept',
+    'authorization',
+    'range',
+    'if-range',
+  ]) {
     const value = req.headers.get(name);
     if (value) headers.set(name, value);
   }
@@ -16,14 +24,15 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
     const reader = req.body.getReader();
     const chunks: Uint8Array[] = [];
     let length = 0;
+    const uploadLimit = path.join('/') === 'admin/assets' ? 65 * 1024 * 1024 : 14 * 1024 * 1024;
     try {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         length += value.length;
-        if (length > 14 * 1024 * 1024) {
+        if (length > uploadLimit) {
           await reader.cancel();
-          return Response.json({ error: 'Request exceeds 14 MiB' }, { status: 413 });
+          return Response.json({ error: 'Request exceeds the upload limit' }, { status: 413 });
         }
         chunks.push(value);
       }
@@ -60,6 +69,10 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
       'x-request-id',
       'content-disposition',
       'allow',
+      'content-range',
+      'accept-ranges',
+      'content-length',
+      'etag',
     ]) {
       const value = upstream.headers.get(name);
       if (value) outgoing.set(name, value);

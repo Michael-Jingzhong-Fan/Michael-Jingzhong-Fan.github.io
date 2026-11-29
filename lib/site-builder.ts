@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { moduleSettings, navigationStyles, videoUrl } from './site-modules';
 import { address, text, mediaUrl } from './contracts';
 
 export const sitePath = z
@@ -33,7 +34,20 @@ export const featureNames = [
   'palace',
   'about',
 ] as const;
-export const blockKinds = ['hero', 'markdown', 'image', 'links', 'collection', 'feature'] as const;
+export const blockKinds = [
+  'hero',
+  'markdown',
+  'image',
+  'links',
+  'collection',
+  'feature',
+  'layout',
+  'video',
+  'spreadsheet',
+  'call',
+  'product',
+  'navigation',
+] as const;
 export const blockSchema = z.strictObject({
   id: address,
   kind: z.enum(blockKinds),
@@ -44,6 +58,10 @@ export const blockSchema = z.strictObject({
   collectionId: z.union([z.literal(''), address]),
   feature: z.enum(featureNames),
   layout: z.enum(['grid', 'list']),
+  settings: moduleSettings,
+  get children(): z.ZodDefault<z.ZodArray<typeof blockSchema>> {
+    return z.array(blockSchema).max(50).default([]);
+  },
 });
 export const pageSchema = z.strictObject({
   id: address,
@@ -54,14 +72,25 @@ export const pageSchema = z.strictObject({
   blocks: z.array(blockSchema).max(50),
 });
 export const templateSchema = z.strictObject({
+  navigationStyle: z.enum(['inherit', ...navigationStyles]).default('inherit'),
+  composition: z.enum(['stack', 'magazine', 'dashboard']).default('stack'),
+  navigation: z
+    .array(z.strictObject({ label: text(1, 80), path: siteLink }))
+    .max(16)
+    .default([]),
   id: address,
   name: text(1, 100),
   blocks: z.array(blockSchema).min(1).max(50),
 });
+export const templatePackSchema = z.strictObject({
+  format: z.literal('in-between-template'),
+  schemaVersion: z.literal(1),
+  template: templateSchema,
+});
 export const fieldSchema = z.strictObject({
   id: address,
   label: text(1, 100),
-  type: z.enum(['text', 'markdown', 'number', 'date', 'url', 'image', 'boolean']),
+  type: z.enum(['text', 'markdown', 'number', 'date', 'url', 'image', 'video', 'boolean']),
   required: z.boolean(),
 });
 export const itemSchema = z.strictObject({
@@ -95,7 +124,7 @@ export const siteSchema = z
       surface: z.string().regex(/^#[0-9a-fA-F]{6}$/),
       font: z.enum(['serif', 'sans']),
       motion: z.enum(['full', 'reduced']),
-      navigationStyle: z.enum(['top', 'sidebar', 'minimal']).default('top'),
+      navigationStyle: z.enum(navigationStyles).default('top'),
     }),
     navigation: z.array(z.strictObject({ label: text(1, 80), path: siteLink })).max(16),
     pages: z.array(pageSchema).min(1).max(50),
@@ -135,14 +164,42 @@ export const siteSchema = z
       if (entry.templateId && !templates.has(entry.templateId))
         error(`Missing template ${entry.templateId}`);
     for (const group of [...site.pages, ...site.templates]) {
+      const flat: SiteBlock[] = [];
+      function visit(blocks: SiteBlock[], depth: number) {
+        if (depth > 6) {
+          error('Layouts may nest at most six levels');
+          return;
+        }
+        for (const b of blocks) {
+          flat.push(b);
+          visit(b.children, depth + 1);
+        }
+      }
+      visit(group.blocks, 0);
+      if (flat.length > 300) error('At most 300 nested blocks per page or template');
       unique(
-        group.blocks.map((b) => b.id),
+        flat.map((b) => b.id),
         'block ID',
       );
-      for (const b of group.blocks) {
+      for (const b of flat) {
+        if (b.kind !== 'layout' && b.children.length)
+          error('Only layout modules can contain children');
         if (b.kind === 'collection' && !collections.has(b.collectionId))
           error(`Missing collection ${b.collectionId}`);
         if (b.kind === 'image' && !b.imageUrl) error('Image blocks need an uploaded image');
+        if (b.kind === 'video' && !b.settings.videoUrl)
+          error('Video players need an uploaded video');
+        if (b.kind === 'call' && !b.settings.callRoom)
+          error('Meeting rooms need a room identifier');
+        if (b.kind === 'product' && !b.settings.checkoutUrl)
+          error('Products need a hosted checkout URL');
+        if (
+          b.kind === 'spreadsheet' &&
+          (!b.settings.columnHeaders ||
+            !b.settings.cells ||
+            b.settings.cells.some((row) => row.length !== b.settings.columnHeaders!.length))
+        )
+          error('Spreadsheet rows must match its column headers');
       }
     }
     for (const c of site.collections) {
@@ -174,6 +231,8 @@ export const siteSchema = z
           if (!valid) error(`Wrong type for ${f.label}`);
           if (f.type === 'url' && !siteLink.safeParse(value).success)
             error(`Invalid URL for ${f.label}`);
+          if (f.type === 'video' && !videoUrl.safeParse(value).success)
+            error(`Invalid video for ${f.label}`);
           if (f.type === 'image' && !mediaUrl.safeParse(value).success)
             error(`Invalid image for ${f.label}`);
           if (f.type === 'date' && !z.iso.date().safeParse(value).success)
@@ -203,16 +262,34 @@ export function reservedPath(path: string) {
 }
 export { siteBase, siteHref } from './site-links';
 export function newBlock(kind: SiteBlock['kind'] = 'markdown'): SiteBlock {
+  const id = 'block-' + crypto.randomUUID().slice(0, 8);
   return {
-    id: 'block-' + crypto.randomUUID().slice(0, 8),
+    id,
     kind,
-    title: '',
+    title: kind === 'product' ? 'A product' : kind === 'call' ? 'A meeting room' : '',
     text: '',
     href: '',
     imageUrl: null,
     collectionId: '',
     feature: 'journal',
     layout: 'grid',
+    children: [],
+    settings:
+      kind === 'layout'
+        ? { columns: 2, gap: 'medium' }
+        : kind === 'spreadsheet'
+          ? {
+              columnHeaders: ['Item', 'Value'],
+              cells: [
+                ['Example', '1'],
+                ['Total', '=SUM(B1:B1)'],
+              ],
+            }
+          : kind === 'call'
+            ? { callRoom: 'room-' + crypto.randomUUID() }
+            : kind === 'product'
+              ? { currency: 'GBP', amount: 0 }
+              : {},
   };
 }
 export function blankSite(id: string, name: string): SiteDefinition {
@@ -248,6 +325,9 @@ export function blankSite(id: string, name: string): SiteDefinition {
       {
         id: 'article',
         name: 'Article',
+        navigationStyle: 'inherit',
+        composition: 'stack',
+        navigation: [],
         blocks: [
           { ...newBlock('hero'), title: '{{title}}', text: '{{summary}}' },
           { ...newBlock('markdown'), text: '{{body}}' },
@@ -266,23 +346,35 @@ export function resolveBlocks(
     ...(site.templates.find((t) => t.id === page.templateId)?.blocks || []),
     ...(page.blocks || []),
   ];
-  return blocks.map((b) => ({
-    ...b,
-    ...Object.fromEntries(
-      ['title', 'text', 'href'].map((key) => [
-        key,
-        String(b[key as 'title' | 'text' | 'href']).replace(/\{\{([a-z0-9-]+)\}\}/g, (_, k) =>
-          String(values[k] ?? ''),
-        ),
-      ]),
-    ),
-  }));
+  function resolve(b: SiteBlock): SiteBlock {
+    return {
+      ...b,
+      children: b.children.map(resolve),
+      ...Object.fromEntries(
+        ['title', 'text', 'href'].map((key) => [
+          key,
+          String(b[key as 'title' | 'text' | 'href']).replace(/\{\{([a-z0-9-]+)\}\}/g, (_, k) =>
+            String(values[k] ?? ''),
+          ),
+        ]),
+      ),
+    };
+  }
+  return blocks.map(resolve);
 }
 
 export type SiteChrome = Pick<
   SiteDefinition,
   'id' | 'name' | 'description' | 'footer' | 'theme' | 'navigation'
-> & { pages: { path: string }[] };
+> & {
+  pages: { path: string }[];
+  rules: {
+    path: string;
+    section: boolean;
+    navigationStyle: SiteDefinition['templates'][number]['navigationStyle'];
+    navigation: { label: string; path: string }[];
+  }[];
+};
 export function siteChrome(site: SiteDefinition): SiteChrome {
   return {
     id: site.id,
@@ -292,5 +384,17 @@ export function siteChrome(site: SiteDefinition): SiteChrome {
     theme: site.theme,
     navigation: site.navigation,
     pages: site.pages.map((p) => ({ path: p.path })),
+    rules: [
+      ...site.pages.map((p) => ({ ...p, section: false })),
+      ...site.collections.map((c) => ({ ...c, section: true })),
+    ].map((p) => {
+      const t = site.templates.find((t) => t.id === p.templateId);
+      return {
+        path: p.path,
+        section: p.section,
+        navigationStyle: t?.navigationStyle || 'inherit',
+        navigation: t?.navigation || [],
+      };
+    }),
   };
 }

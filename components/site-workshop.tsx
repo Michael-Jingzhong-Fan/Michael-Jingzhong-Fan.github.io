@@ -1,11 +1,21 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import dynamic from 'next/dynamic';
+import { navigationStyles } from '@/lib/site-modules';
+import { ModuleSettingsEditor } from './module-settings';
+const VisualCanvas = dynamic(() => import('./visual-canvas'), {
+  ssr: false,
+  loading: () => <p>Loading visual editor…</p>,
+});
 import Link from 'next/link';
 import { request, download, ApiError } from '@/lib/api';
-import { address, mediaUrl } from '@/lib/contracts';
+import { accountProfile, collaborationState, draftEdits } from '@/lib/collaboration';
+import { address } from '@/lib/contracts';
+import { uploadImage, uploadVideo } from '@/lib/media-upload';
 import {
   siteSchema,
+  templatePackSchema,
   siteRecord,
   blankSite,
   newBlock,
@@ -18,6 +28,12 @@ import {
 type Record = z.infer<typeof siteRecord>;
 const uuid = () => crypto.randomUUID().slice(0, 8);
 export function SiteWorkshop() {
+  const [role, setRole] = useState<'owner' | 'editor' | 'viewer'>('owner');
+  const [live, setLive] = useState(false),
+    [peers, setPeers] = useState<{ name: string; role: string; label: string }[]>([]),
+    [remote, setRemote] = useState(false);
+  const selectedId = useRef('');
+  const [canvas, setCanvas] = useState(false);
   const [sourceDirty, setSourceDirty] = useState(false);
   const [signed, setSigned] = useState<boolean | null>(null),
     [key, setKey] = useState('');
@@ -36,7 +52,10 @@ export function SiteWorkshop() {
     [newId, setNewId] = useState(''),
     [newName, setNewName] = useState(''),
     [source, setSource] = useState('');
-  const [history, setHistory] = useState<{ revision: number; createdAt: string }[]>([]);
+  const [history, setHistory] = useState<
+    { revision: number; createdAt: string; author?: string }[]
+  >([]);
+  const presetFile = useRef<HTMLInputElement>(null);
   const pending = useRef(false),
     importFile = useRef<HTMLInputElement>(null);
   const choose = useCallback((r: Record) => {
@@ -44,10 +63,19 @@ export function SiteWorkshop() {
     setRecords((records) => records.map((current) => (current.id === r.id ? r : current)));
     setSite(structuredClone(r.draft));
     setDirty(false);
-    setPageIndex(0);
-    setCollectionIndex(0);
-    setItemIndex(0);
-    setTemplateIndex(0);
+    if (selectedId.current !== r.id) {
+      setPeers([]);
+      setPageIndex(0);
+      setCollectionIndex(0);
+      setItemIndex(0);
+      setTemplateIndex(0);
+    } else {
+      setPageIndex((i) => Math.max(0, Math.min(i, r.draft.pages.length - 1)));
+      setCollectionIndex((i) => Math.max(0, Math.min(i, r.draft.collections.length - 1)));
+      setTemplateIndex((i) => Math.max(0, Math.min(i, r.draft.templates.length - 1)));
+    }
+    selectedId.current = r.id;
+    setRemote(false);
     setHistory([]);
     setSource('');
     setSourceDirty(false);
@@ -55,9 +83,14 @@ export function SiteWorkshop() {
   async function load(id?: string) {
     const result = z.object({ sites: z.array(siteRecord) }).parse(await request('admin/sites'));
     setRecords(result.sites);
-    if (result.sites.length) choose(result.sites.find((r) => r.id === id) || result.sites[0]);
+    if (result.sites.length)
+      choose(
+        result.sites.find((r) => r.id === id) ||
+          result.sites.find((r) => r.id === 'main') ||
+          result.sites[0],
+      );
   }
-  async function perform(fn: () => Promise<void>) {
+  const perform = useCallback(async (fn: () => Promise<void>) => {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
@@ -81,12 +114,17 @@ export function SiteWorkshop() {
       pending.current = false;
       setBusy(false);
     }
-  }
+  }, []);
   useEffect(() => {
     const abort = new AbortController();
-    request('auth/session', { signal: abort.signal })
-      .then(() => {
-        if (!abort.signal.aborted) setSigned(true);
+    request('accounts/me', { signal: abort.signal })
+      .then((value) => {
+        if (!abort.signal.aborted) {
+          const p = accountProfile.parse(value);
+          setRole(p.role);
+          setSigned(true);
+          if (p.role === 'editor') setLive(true);
+        }
       })
       .catch((e) => {
         if (!abort.signal.aborted) {
@@ -104,7 +142,8 @@ export function SiteWorkshop() {
         const result = z.object({ sites: z.array(siteRecord) }).parse(value);
         if (!abort.signal.aborted) {
           setRecords(result.sites);
-          if (result.sites.length) choose(result.sites[0]);
+          if (result.sites.length)
+            choose(result.sites.find((r) => r.id === 'main') || result.sites[0]);
         }
       })
       .catch((e) => {
@@ -123,7 +162,99 @@ export function SiteWorkshop() {
     window.addEventListener('beforeunload', before);
     return () => window.removeEventListener('beforeunload', before);
   }, [dirty, sourceDirty]);
+
+  const shared = useRef({ record, site, dirty, busy, sourceDirty, canvas, tab, pageIndex });
+  useEffect(() => {
+    shared.current = { record, site, dirty, busy, sourceDirty, canvas, tab, pageIndex };
+  }, [record, site, dirty, busy, sourceDirty, canvas, tab, pageIndex]);
+  const currentId = record?.id;
+  useEffect(() => {
+    if (!signed || !currentId) return;
+    let stopped = false;
+    const abort = new AbortController();
+    async function poll() {
+      if (document.hidden) return;
+      const state = shared.current;
+      if (!state.record) return;
+      try {
+        const label = Array.from(
+          state.tab + ': ' + (state.site?.pages[state.pageIndex]?.title || 'Shared draft'),
+        )
+          .slice(0, 180)
+          .join('');
+        await request(`admin/sites/${currentId}/presence`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ label }),
+          signal: abort.signal,
+        });
+        const result = collaborationState.parse(
+          await request(
+            `admin/sites/${currentId}/collaboration?revision=${state.record.revision}`,
+            { signal: abort.signal },
+          ),
+        );
+        if (stopped || selectedId.current !== currentId) return;
+        setPeers(result.peers);
+        const latest = shared.current;
+        if (result.record && latest.record && result.record.revision > latest.record.revision) {
+          if (!latest.dirty && !latest.busy && !latest.sourceDirty && !latest.canvas)
+            choose(result.record);
+          else setRemote(true);
+        }
+      } catch (e) {
+        if (!stopped && e instanceof ApiError && e.status === 401) setSigned(false);
+      }
+    }
+    const timer = setInterval(() => void poll(), 2000);
+    void poll();
+    return () => {
+      stopped = true;
+      abort.abort();
+      clearInterval(timer);
+    };
+  }, [signed, currentId, choose]);
+  useEffect(() => {
+    if (!live || !dirty || busy || sourceDirty || canvas || !site || !record || role === 'viewer')
+      return;
+    const timer = setTimeout(() => {
+      const parsed = siteSchema.safeParse(site);
+      if (!parsed.success) return;
+      const edits = draftEdits(record.draft, parsed.data);
+      if (!edits.length) {
+        setDirty(false);
+        return;
+      }
+      if (edits.length > 200) {
+        setNotice('This edit needs a manual Save site draft because it replaces a large region.');
+        return;
+      }
+      void perform(async () => {
+        try {
+          const saved = siteRecord.parse(
+            await request(`admin/sites/${record.id}/collaboration`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ revision: record.revision, edits }),
+            }),
+          );
+          choose(saved);
+          setNotice('Shared draft saved. Published pages are unchanged.');
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) {
+            setLive(false);
+            setRemote(true);
+          }
+          throw e;
+        }
+      });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [live, dirty, busy, sourceDirty, canvas, site, record, role, perform, choose]);
   function edit(fn: (s: SiteDefinition) => void) {
+    // An in-flight poll can resolve before React runs this render's effects.
+    // Mark local work immediately so it cannot replace a newly typed edit.
+    shared.current.dirty = true;
     setSite((current) => {
       if (!current) return current;
       const copy = structuredClone(current);
@@ -150,13 +281,7 @@ export function SiteWorkshop() {
     setNotice('Draft saved. Published pages are unchanged.');
   }
   async function upload(file: File, set: (url: string) => void) {
-    if (file.size > 12 * 1024 * 1024) throw Error('Images must be under 12 MiB');
-    const data = new FormData();
-    data.set('file', file);
-    const value = z
-      .object({ imageUrl: mediaUrl })
-      .parse(await request('admin/media', { method: 'POST', body: data }));
-    if (value.imageUrl) set(value.imageUrl);
+    if (site) set(await uploadImage(file, site.id));
   }
   if (signed === null) return <div className="container inner-page">Checking Studio access…</div>;
   if (!signed)
@@ -165,6 +290,10 @@ export function SiteWorkshop() {
         <div className="eyebrow">SITE WORKSHOP</div>
         <h1>Build a space of your own.</h1>
         <p>Use your Studio publishing key to edit websites, pages and templates.</p>
+        <p>
+          Invited collaborator?{' '}
+          <Link href="/studio/account">Sign in with your personal account</Link>.
+        </p>
         <form
           className="form-grid"
           onSubmit={(e) => {
@@ -176,6 +305,8 @@ export function SiteWorkshop() {
                 body: JSON.stringify({ key }),
               });
               setSigned(true);
+              setRole('owner');
+              setLive(false);
               setKey('');
             });
           }}
@@ -215,6 +346,23 @@ export function SiteWorkshop() {
       ))}
     </>
   );
+  if (canvas && site && page)
+    return (
+      <VisualCanvas
+        site={site}
+        blocks={page.blocks}
+        title={page.title}
+        templateId={page.templateId}
+        onClose={() => setCanvas(false)}
+        onApply={(blocks) => {
+          edit((s) => {
+            s.pages[pageIndex].blocks = blocks;
+          });
+          setCanvas(false);
+          setNotice('Canvas applied. Save the site draft, preview, then publish when ready.');
+        }}
+      />
+    );
   return (
     <div className="container inner-page site-workshop">
       <div className="page-heading">
@@ -285,19 +433,58 @@ export function SiteWorkshop() {
                 onChange={(e) => setNewName(e.target.value)}
               />
             </label>
-            <button className="button outline" disabled={busy}>
+            <button className="button outline" disabled={busy || role !== 'owner'}>
               Create website
             </button>
           </form>
         </details>
       </div>
+      <section className="panel collaboration-controls" aria-label="Shared draft collaboration">
+        <strong>Workspace role: {role}</strong>
+        <Link href="/studio/account">Accounts & invitations ↗</Link>
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={live}
+            disabled={role === 'viewer'}
+            onChange={(e) => setLive(e.target.checked)}
+          />
+          Live shared drafts
+        </label>
+        <p>
+          {live
+            ? 'Valid changes save after a short pause. Different fields merge; overlapping edits require reconciliation.'
+            : 'Manual saving is enabled. Other collaborators’ saved drafts appear automatically when you have no local edits.'}
+        </p>
+        {peers.length > 0 && (
+          <p role="status">
+            Here now: {peers.map((p) => p.name + ' (' + p.label + ')').join(', ')}
+          </p>
+        )}
+        {remote && (
+          <p role="status">
+            A newer shared draft is available. Your unsaved changes have been kept. Save with live
+            merging, export your local draft, or reload to reconcile.
+          </p>
+        )}
+        <button
+          type="button"
+          className="text-button"
+          disabled={!site}
+          onClick={() => {
+            if (site) download(site.id + '-local-draft.json', site);
+          }}
+        >
+          Download my local draft
+        </button>
+      </section>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
       {notice && (
-        <p role="status" className="notice">
+        <p role="status" aria-label="Site operation" className="notice">
           {notice}
         </p>
       )}
@@ -311,7 +498,7 @@ export function SiteWorkshop() {
             </span>
             <button
               className="button gold"
-              disabled={busy || !dirty || sourceDirty}
+              disabled={busy || !dirty || sourceDirty || role === 'viewer'}
               onClick={() => void perform(save)}
             >
               Save site draft
@@ -333,7 +520,7 @@ export function SiteWorkshop() {
             )}
             <button
               className="button outline"
-              disabled={busy || dirty || sourceDirty}
+              disabled={busy || dirty || sourceDirty || role !== 'owner'}
               onClick={() => {
                 if (
                   !window.confirm(
@@ -390,7 +577,11 @@ export function SiteWorkshop() {
                         z
                           .object({
                             versions: z.array(
-                              z.object({ revision: z.number(), createdAt: z.string() }),
+                              z.object({
+                                revision: z.number(),
+                                createdAt: z.string(),
+                                author: z.string().optional(),
+                              }),
                             ),
                           })
                           .parse(await request(`admin/sites/${site.id}/versions`)).versions,
@@ -407,7 +598,7 @@ export function SiteWorkshop() {
               Source edits are not applied. Choose Apply edited source before saving or previewing.
             </p>
           )}
-          <fieldset className="panel form-grid builder-fields" disabled={busy}>
+          <fieldset className="panel form-grid builder-fields" disabled={busy || role === 'viewer'}>
             {tab === 'pages' && (
               <>
                 <div className="actions">
@@ -499,9 +690,13 @@ export function SiteWorkshop() {
                         {templates}
                       </select>
                     </label>
+                    <button type="button" className="button gold" onClick={() => setCanvas(true)}>
+                      Open visual page canvas
+                    </button>
                     <BlockEditor
                       blocks={page.blocks}
                       collections={site.collections}
+                      siteId={site.id}
                       onChange={(blocks) =>
                         edit((s) => {
                           s.pages[pageIndex].blocks = blocks;
@@ -527,6 +722,9 @@ export function SiteWorkshop() {
                           const id = 'template-' + uuid();
                           edit((s) => {
                             s.templates.push({
+                              navigationStyle: 'inherit',
+                              composition: 'stack',
+                              navigation: [],
                               id,
                               name: page.title + ' preset',
                               blocks: structuredClone(page.blocks),
@@ -564,6 +762,57 @@ export function SiteWorkshop() {
             )}
             {tab === 'templates' && (
               <>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="button outline"
+                    disabled={!template}
+                    onClick={() => {
+                      if (template)
+                        download(template.id + '-preset.json', {
+                          format: 'in-between-template',
+                          schemaVersion: 1,
+                          template,
+                        });
+                    }}
+                  >
+                    Export template preset
+                  </button>
+                  <button
+                    type="button"
+                    className="button outline"
+                    onClick={() => presetFile.current?.click()}
+                  >
+                    Import template preset
+                  </button>
+                  <input
+                    hidden
+                    type="file"
+                    ref={presetFile}
+                    accept="application/json,.json"
+                    aria-label="Import template preset file"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      void perform(async () => {
+                        if (file.size > 300000) throw Error('Template packs must be under 300 KB');
+                        const pack = templatePackSchema.parse(JSON.parse(await file.text()));
+                        const preset = {
+                          ...pack.template,
+                          id: 'template-' + uuid(),
+                          name: pack.template.name + ' copy',
+                        };
+                        edit((s) => s.templates.push(preset));
+                        setTemplateIndex(site.templates.length);
+                        setNotice(
+                          'Template preset imported into the site draft. Check collection and media references before saving.',
+                        );
+                      });
+                    }}
+                  />
+                </div>
+
                 <p>
                   Template blocks are shared at render time. Page blocks follow the template.
                   Article templates can use {'{{title}}, {{summary}}, {{body}}'} and custom field
@@ -588,6 +837,9 @@ export function SiteWorkshop() {
                   onClick={() => {
                     edit((s) =>
                       s.templates.push({
+                        navigationStyle: 'inherit',
+                        composition: 'stack',
+                        navigation: [],
                         id: 'template-' + uuid(),
                         name: 'Article preset',
                         blocks: [
@@ -604,6 +856,89 @@ export function SiteWorkshop() {
                 {template && (
                   <>
                     <label>
+                      Template navigation position
+                      <select
+                        value={template.navigationStyle}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.templates[templateIndex].navigationStyle = e.target
+                              .value as typeof template.navigationStyle;
+                          })
+                        }
+                      >
+                        {['inherit', ...navigationStyles].map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Template page composition
+                      <select
+                        value={template.composition}
+                        onChange={(e) =>
+                          edit((s) => {
+                            s.templates[templateIndex].composition = e.target
+                              .value as typeof template.composition;
+                          })
+                        }
+                      >
+                        {['stack', 'magazine', 'dashboard'].map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <details>
+                      <summary>Template-specific navigation</summary>
+                      <p>Leave empty to inherit the website navigation.</p>
+                      {template.navigation.map((n, i) => (
+                        <div className="builder-row" key={i}>
+                          <label>
+                            Template link label
+                            <input
+                              value={n.label}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.templates[templateIndex].navigation[i].label = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Template link path
+                            <input
+                              value={n.path}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.templates[templateIndex].navigation[i].path = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              edit((s) => s.templates[templateIndex].navigation.splice(i, 1))
+                            }
+                          >
+                            Remove template link
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          edit((s) =>
+                            s.templates[templateIndex].navigation.push({
+                              label: 'Home',
+                              path: '/',
+                            }),
+                          )
+                        }
+                      >
+                        Add template navigation link
+                      </button>
+                    </details>
+                    <label>
                       Template name
                       <input
                         value={template.name}
@@ -617,6 +952,7 @@ export function SiteWorkshop() {
                     <BlockEditor
                       blocks={template.blocks}
                       collections={site.collections}
+                      siteId={site.id}
                       onChange={(blocks) =>
                         edit((s) => {
                           s.templates[templateIndex].blocks = blocks;
@@ -795,6 +1131,7 @@ export function SiteWorkshop() {
                                 'date',
                                 'url',
                                 'image',
+                                'video',
                                 'boolean',
                               ].map((type) => (
                                 <option key={type}>{type}</option>
@@ -1020,6 +1357,25 @@ export function SiteWorkshop() {
                                 }}
                               />
                             )}
+                            {f.type === 'video' && (
+                              <input
+                                type="file"
+                                accept="video/mp4,video/webm"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (file)
+                                    void perform(async () => {
+                                      const url = await uploadVideo(file, site.id);
+                                      edit((s) => {
+                                        s.collections[collectionIndex].items[itemIndex].values[
+                                          f.id
+                                        ] = url;
+                                      });
+                                    });
+                                }}
+                              />
+                            )}
                           </label>
                         ))}
                         <button
@@ -1165,13 +1521,25 @@ export function SiteWorkshop() {
                     value={site.theme.navigationStyle}
                     onChange={(e) =>
                       edit((s) => {
-                        s.theme.navigationStyle = e.target.value as 'top' | 'sidebar' | 'minimal';
+                        s.theme.navigationStyle = e.target
+                          .value as SiteDefinition['theme']['navigationStyle'];
                       })
                     }
                   >
-                    <option value="top">Top navigation bar</option>
-                    <option value="sidebar">Sidebar navigation</option>
-                    <option value="minimal">Minimal / menu button</option>
+                    {navigationStyles.map((v) => (
+                      <option key={v} value={v}>
+                        {
+                          {
+                            top: 'Top navigation bar',
+                            sidebar: 'Left sidebar navigation',
+                            'sidebar-right': 'Right sidebar navigation',
+                            bottom: 'Bottom navigation',
+                            minimal: 'Minimal / menu button',
+                            none: 'No global menu; place navigation modules yourself',
+                          }[v]
+                        }
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label>
@@ -1355,7 +1723,8 @@ export function SiteWorkshop() {
                 {history.map((v) => (
                   <div key={v.revision} className="builder-row">
                     <span>
-                      Revision {v.revision} · {new Date(v.createdAt).toLocaleString()}
+                      Revision {v.revision} · {new Date(v.createdAt).toLocaleString()} ·{' '}
+                      {v.author || 'Owner'}
                     </span>
                     <button
                       type="button"
@@ -1399,10 +1768,12 @@ function BlockEditor({
   onChange,
   collections,
   upload,
+  siteId,
 }: {
   blocks: SiteBlock[];
   onChange: (b: SiteBlock[]) => void;
   collections: SiteDefinition['collections'];
+  siteId: string;
   upload: (f: File, set: (url: string) => void) => void;
 }) {
   function edit(index: number, patch: Partial<SiteBlock>) {
@@ -1418,6 +1789,12 @@ function BlockEditor({
             {b.title ? ' · ' + b.title : ''}
           </summary>
           <div className="form-grid">
+            <ModuleSettingsEditor
+              siteId={siteId}
+              kind={b.kind}
+              value={b.settings}
+              onChange={(settings) => edit(i, { settings })}
+            />
             <label>
               Block kind
               <select
@@ -1534,6 +1911,15 @@ function BlockEditor({
                   </>
                 )}
               </>
+            )}
+            {b.kind === 'layout' && (
+              <BlockEditor
+                blocks={b.children}
+                collections={collections}
+                siteId={siteId}
+                onChange={(children) => edit(i, { children })}
+                upload={upload}
+              />
             )}
             <div className="actions">
               <button

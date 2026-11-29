@@ -17,10 +17,25 @@ export function SiteFrame({
   const path = usePathname();
   if (root && (path.startsWith('/sites/') || /^\/studio\/sites\/[^/]+\/preview(?:\/|$)/.test(path)))
     return <>{children}</>;
+  const relative = base && path.startsWith(base) ? path.slice(base.length) || '/' : path;
+  const rule = site.rules.find(
+    (r) => r.path === relative || (r.section && relative.startsWith(r.path + '/')),
+  );
+  const activeSite = {
+    ...site,
+    navigation: rule?.navigation.length ? rule.navigation : site.navigation,
+    theme: {
+      ...site.theme,
+      navigationStyle:
+        rule && rule.navigationStyle !== 'inherit'
+          ? rule.navigationStyle
+          : site.theme.navigationStyle,
+    },
+  };
   const theme =
     root && path.startsWith('/studio')
       ? {
-          ...site.theme,
+          ...activeSite.theme,
           background: '#111113',
           foreground: '#eee8e3',
           accent: '#d8b09b',
@@ -29,7 +44,7 @@ export function SiteFrame({
           motion: 'full',
           navigationStyle: 'top',
         }
-      : site.theme;
+      : activeSite.theme;
   const style = {
     '--bg': theme.background,
     '--text': theme.foreground,
@@ -42,7 +57,7 @@ export function SiteFrame({
       className={`site-frame layout-${theme.navigationStyle} ${theme.motion === 'reduced' ? 'reduce-motion' : ''}`}
       style={style}
     >
-      <Header site={site} base={base} />
+      {theme.navigationStyle !== 'none' && <Header site={activeSite} base={base} />}
       <main id="main">{children}</main>
       <Footer site={site} base={base} />
     </div>

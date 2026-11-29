@@ -81,5 +81,217 @@
     "path": ["theme", "navigationStyle"],
     "value": "floating",
     "valid": false
+  },
+  {
+    "name": "nested functional layouts",
+    "path": ["pages", 0, "blocks"],
+    "value": [
+      {
+        "id": "module-example",
+        "kind": "layout",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [
+          {
+            "id": "menu",
+            "kind": "navigation",
+            "title": "A place for everything\nin between.",
+            "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+            "href": "/journal",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "home",
+            "layout": "grid",
+            "children": [],
+            "settings": {}
+          },
+          {
+            "id": "table",
+            "kind": "spreadsheet",
+            "title": "A place for everything\nin between.",
+            "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+            "href": "/journal",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "home",
+            "layout": "grid",
+            "children": [],
+            "settings": {
+              "columnHeaders": ["A", "B"],
+              "cells": [["1", "=A1+2"]]
+            }
+          }
+        ],
+        "settings": {
+          "columns": 2,
+          "ratio": "sidebar-left"
+        }
+      }
+    ],
+    "valid": true
+  },
+  {
+    "name": "application modules cannot hold arbitrary children",
+    "path": ["pages", 0, "blocks"],
+    "value": [
+      {
+        "id": "module-example",
+        "kind": "markdown",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [
+          {
+            "id": "child",
+            "kind": "markdown",
+            "title": "A place for everything\nin between.",
+            "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+            "href": "/journal",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "home",
+            "layout": "grid",
+            "children": [],
+            "settings": {}
+          }
+        ],
+        "settings": {}
+      }
+    ],
+    "valid": false
+  },
+  {
+    "name": "spreadsheet row widths are checked",
+    "path": ["pages", 0, "blocks"],
+    "value": [
+      {
+        "id": "module-example",
+        "kind": "spreadsheet",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {
+          "columnHeaders": ["One"],
+          "cells": [["one", "extra"]]
+        }
+      }
+    ],
+    "valid": false
+  },
+  {
+    "name": "hosted checkout card",
+    "path": ["pages", 0, "blocks"],
+    "value": [
+      {
+        "id": "module-example",
+        "kind": "product",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {
+          "checkoutUrl": "https://buy.stripe.com/example",
+          "currency": "GBP",
+          "amount": 4.99
+        }
+      }
+    ],
+    "valid": true
+  },
+  {
+    "name": "arbitrary checkout providers are rejected",
+    "path": ["pages", 0, "blocks"],
+    "value": [
+      {
+        "id": "module-example",
+        "kind": "product",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {
+          "checkoutUrl": "https://evil.example/checkout"
+        }
+      }
+    ],
+    "valid": false
+  },
+  {
+    "name": "meeting rooms cannot inject URL options",
+    "path": ["pages", 0, "blocks"],
+    "value": [
+      {
+        "id": "module-example",
+        "kind": "call",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {
+          "callRoom": "room-1234#options"
+        }
+      }
+    ],
+    "valid": false
+  },
+  {
+    "name": "template-specific navigation",
+    "path": ["templates"],
+    "value": [
+      {
+        "id": "custom",
+        "name": "Custom page",
+        "navigationStyle": "none",
+        "composition": "dashboard",
+        "navigation": [
+          {
+            "label": "Home",
+            "path": "/"
+          }
+        ],
+        "blocks": [
+          {
+            "id": "module-example",
+            "kind": "navigation",
+            "title": "A place for everything\nin between.",
+            "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+            "href": "/journal",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "home",
+            "layout": "grid",
+            "children": [],
+            "settings": {}
+          }
+        ]
+      }
+    ],
+    "valid": true
   }
 ]

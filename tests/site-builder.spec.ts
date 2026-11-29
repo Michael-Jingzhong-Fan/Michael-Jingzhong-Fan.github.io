@@ -1,11 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-const env = Object.fromEntries(
-  readFileSync('.env.deploy', 'utf8')
-    .split('\n')
-    .filter((l) => l.includes('='))
-    .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
-);
+import { ownerKey } from './support/config';
+
 test('create an independent website, section and template in the UI; preview, publish and restore without repo edits', async ({
   page,
   browser,
@@ -15,7 +10,7 @@ test('create an independent website, section and template in the UI; preview, pu
   let revision = 1;
   await page.request.post('/api/auth/login', {
     headers: { origin: 'http://127.0.0.1:3000' },
-    data: { key: env.ADMIN_KEY },
+    data: { key: ownerKey },
   });
   try {
     await page.goto('/studio/sites');
@@ -23,7 +18,9 @@ test('create an independent website, section and template in the UI; preview, pu
     await page.getByLabel('New website ID', { exact: true }).fill(id);
     await page.getByLabel('New website name', { exact: true }).fill('A separate reading room');
     await page.getByRole('button', { name: 'Create website', exact: true }).click();
-    await expect(page.getByRole('status')).toHaveText('New private website created.');
+    await expect(page.getByRole('status', { name: 'Site operation' })).toHaveText(
+      'New private website created.',
+    );
     const anon = await browser.newContext();
     const other = await anon.newPage();
     await other.goto('/sites/' + id);
@@ -52,7 +49,7 @@ test('create an independent website, section and template in the UI; preview, pu
       .getByRole('combobox', { name: 'Post visibility', exact: true })
       .selectOption('published');
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Draft saved');
+    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     revision = 2;
     const preview = await page.context().newPage();
     await preview.goto(`/studio/sites/${id}/preview/reviews/first-book`);
@@ -67,7 +64,9 @@ test('create an independent website, section and template in the UI; preview, pu
     await expect(other).toHaveURL(/\/studio$/);
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Publish saved site', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Site published');
+    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
+      'Site published',
+    );
     await other.goto(`/sites/${id}/reviews/first-book`);
     await expect(
       other.getByRole('heading', { name: 'A book worth keeping', exact: true }),
@@ -77,14 +76,16 @@ test('create an independent website, section and template in the UI; preview, pu
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Website name', { exact: true }).fill('An unpublished identity');
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Draft saved');
+    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     revision = 3;
     await other.reload();
     await expect(other.locator('.brand')).toContainText('A SEPARATE READING ROOM');
     await page.getByRole('button', { name: 'History', exact: true }).click();
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Restore revision 2', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('restored as a private draft');
+    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
+      'restored as a private draft',
+    );
     revision = 4;
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();

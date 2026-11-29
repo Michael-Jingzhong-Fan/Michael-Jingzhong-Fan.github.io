@@ -1,0 +1,1 @@
+CREATE TABLE video_assets(id UUID PRIMARY KEY,mime TEXT NOT NULL CHECK(mime IN('video/mp4','video/webm')),bytes BIGINT NOT NULL CHECK(bytes>0 AND bytes<=67108864),created_at TIMESTAMPTZ NOT NULL DEFAULT now());

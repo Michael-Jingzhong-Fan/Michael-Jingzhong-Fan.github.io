@@ -1,10 +1,15 @@
 {$SITE_ADDRESS} {
-    encode zstd gzip
-    request_body {
-        max_size 14MB
-    }
-    reverse_proxy gate:3000
+	encode zstd gzip
+	@video_upload path /api/admin/assets
+	@ordinary_request not path /api/admin/assets
+	request_body @video_upload {
+		max_size 68157440
+	}
+	request_body @ordinary_request {
+		max_size 14680064
+	}
+	reverse_proxy gate:3000
 }
 www.michaelfan.dev {
-    redir https://michaelfan.dev{uri} permanent
+	redir https://michaelfan.dev{uri} permanent
 }
