@@ -1,0 +1,67 @@
+name: Validate reconstructed full stack
+on:
+  push:
+    branches: [main, 'recovery/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_USER: inbetween
+          POSTGRES_DB: inbetween
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U inbetween" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://inbetween:ci-only@127.0.0.1:5432/inbetween
+      TEST_DATABASE_URL: postgres://inbetween:ci-only@127.0.0.1:5432/inbetween
+      ADMIN_KEY: ci-only-publishing-key-with-more-than-32-chars
+      E2E_ADMIN_KEY: ci-only-publishing-key-with-more-than-32-chars
+      SITE_URL: http://127.0.0.1:3000
+      BACKEND_URL: http://127.0.0.1:8090
+      BIND_ADDRESS: 127.0.0.1:8090
+      UPLOAD_DIR: /tmp/in-between-ci-uploads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - run: cargo fmt --manifest-path backend/Cargo.toml --check
+      - run: npm run backend:check
+      - run: npm run backend:test
+      - run: cargo build --locked --manifest-path backend/Cargo.toml
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      - run: npm run typecheck
+      - name: Start API
+        run: |
+          backend/target/debug/in-between-api > /tmp/in-between-api.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8090/health/ready; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - run: npx playwright install --with-deps chromium firefox
+      - run: npm run test:e2e
+      - run: npm run test:e2e:firefox
+      - name: Preserve browser failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failures
+          path: |
+            test-results/
+            firefox-test-results/

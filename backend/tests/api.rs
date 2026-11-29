@@ -1,0 +1,618 @@
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+};
+use in_between_api::{AppState, Config, connect_with_push, notifications::Push, router};
+use serde_json::{Value, json};
+use sqlx::{PgPool, Row};
+use tower::ServiceExt;
+use uuid::Uuid;
+const ORIGIN: &str = "http://127.0.0.1:3000";
+const KEY: &str = "test-only-publishing-key-at-least-32-characters";
+const INTEGRATION: &str = "test-only-integration-key-at-least-32-characters";
+struct Fixture {
+    state: AppState,
+    app: Router,
+    config: Config,
+    base: PgPool,
+    name: String,
+}
+impl Fixture {
+    async fn new(push: bool) -> Self {
+        let base_url=std::env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL must point to a disposable PostgreSQL server; tests create isolated databases");
+        let base = PgPool::connect(&base_url).await.unwrap();
+        let name = format!("recovery_test_{}", Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE DATABASE {name}"))
+            .execute(&base)
+            .await
+            .unwrap();
+        let mut url = url::Url::parse(&base_url).unwrap();
+        url.set_path(&name);
+        let config = Config {
+            database_url: url.to_string(),
+            admin_key: KEY.into(),
+            integration_key: Some(INTEGRATION.into()),
+            origin: ORIGIN.into(),
+            upload_dir: std::env::temp_dir().join(&name),
+            bind: "127.0.0.1:0".into(),
+            seed: true,
+        };
+        let p = if push {
+            Push::new(
+                Some("IQ9Ur0ykXoHS9gzfYX0aBjy9lvdrjx_PFUXmie9YRcY".into()),
+                Some("mailto:test@example.com".into()),
+            )
+            .unwrap()
+        } else {
+            Push::new(None, None).unwrap()
+        };
+        let state = connect_with_push(config.clone(), p).await.unwrap();
+        let app = router(state.clone());
+        Self {
+            state,
+            app,
+            config,
+            base,
+            name,
+        }
+    }
+    async fn close(self) {
+        drop(self.app);
+        self.state.pool.close().await;
+        sqlx::query(&format!("DROP DATABASE {} WITH (FORCE)", self.name))
+            .execute(&self.base)
+            .await
+            .unwrap();
+        self.base.close().await;
+        std::fs::remove_dir_all(self.config.upload_dir).unwrap();
+    }
+    async fn login(&self) -> String {
+        let (status, headers, _) = raw(
+            &self.app,
+            "POST",
+            "/api/auth/login",
+            None,
+            Some(ORIGIN),
+            Some(json!({"key":KEY})),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        headers
+            .get("set-cookie")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .into()
+    }
+}
+async fn raw(
+    app: &Router,
+    method: &str,
+    path: &str,
+    cookie: Option<&str>,
+    origin: Option<&str>,
+    data: Option<Value>,
+    bearer: Option<&str>,
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+    let mut r = Request::builder().method(method).uri(path);
+    if let Some(c) = cookie {
+        r = r.header("cookie", c);
+    }
+    if let Some(o) = origin {
+        r = r.header("origin", o);
+    }
+    if let Some(b) = bearer {
+        r = r.header("authorization", format!("Bearer {b}"));
+    }
+    let body = if let Some(v) = data {
+        r = r.header("content-type", "application/json");
+        Body::from(serde_json::to_vec(&v).unwrap())
+    } else {
+        Body::empty()
+    };
+    let response = app.clone().oneshot(r.body(body).unwrap()).await.unwrap();
+    let (parts, body) = response.into_parts();
+    (
+        parts.status,
+        parts.headers,
+        to_bytes(body, 20 * 1024 * 1024).await.unwrap().to_vec(),
+    )
+}
+async fn api(
+    f: &Fixture,
+    method: &str,
+    path: &str,
+    cookie: Option<&str>,
+    data: Option<Value>,
+    expected: u16,
+) -> Value {
+    let (s, h, b) = raw(&f.app, method, path, cookie, Some(ORIGIN), data, None).await;
+    assert_eq!(
+        s.as_u16(),
+        expected,
+        "{method} {path}: {}",
+        String::from_utf8_lossy(&b)
+    );
+    assert_eq!(h["cache-control"], "no-store");
+    assert!(h.contains_key("x-request-id"));
+    if b.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&b).unwrap()
+    }
+}
+fn entry(id: &str) -> Value {
+    json!({"slug":id,"title":"A recovery 🌹 test","excerpt":"Remembering clearly","body":"# Safe Markdown\n\nAn ordinary test entry.","date":"2026-11-29","category":"Thoughts","tags":["test"],"art":"orbit","featured":false,"sample":false,"imageUrl":null,"status":"draft"})
+}
+fn memory(id: &str, image: Value) -> Value {
+    json!({"id":id,"title":"Photograph","subtitle":"Kept with care","note":"Private memory 🌹","mark":"01","room":1,"category":"Places","art":"window","sample":false,"imageUrl":image,"status":"draft"})
+}
+fn sub(endpoint: &str) -> Value {
+    json!({"subscription":{"endpoint":endpoint,"expirationTime":null,"keys":{"p256dh":"BGa4N1PI79lboMR_YrwCiCsgp35DRvedt7opHcf0yM3iOBTSoQYqQLwWxAfRKE6tsDnReWmhsImkhDF_DBdkNSU","auth":"EvcWjEgzr4rbvhfi3yds0A"}}})
+}
+#[tokio::test]
+async fn content_auth_csrf_search_revisions_and_atomic_import() {
+    let f = Fixture::new(false).await;
+    api(&f, "GET", "/health/ready", None, None, 200).await;
+    api(&f, "GET", "/api/admin/entries", None, None, 401).await;
+    let (s, _, _) = raw(
+        &f.app,
+        "POST",
+        "/api/auth/login",
+        None,
+        Some("https://evil.example"),
+        Some(json!({"key":KEY})),
+        None,
+    )
+    .await;
+    assert_eq!(s, 403);
+    let cookie = f.login().await;
+    let all = api(&f, "GET", "/api/entries?limit=1", None, None, 200).await;
+    assert_eq!(all["entries"].as_array().unwrap().len(), 1);
+    assert!(all["total"].as_u64().unwrap() >= 3);
+    assert!(all["entries"][0].get("body").is_none());
+    api(&f, "GET", "/api/entries?limit=0", None, None, 400).await;
+    api(&f, "GET", "/api/entries?category=Objects", None, None, 400).await;
+    let mut e = entry("private-test");
+    let (s, _, _) = raw(
+        &f.app,
+        "POST",
+        "/api/admin/entries",
+        Some(&cookie),
+        None,
+        Some(e.clone()),
+        None,
+    )
+    .await;
+    assert_eq!(s, 403);
+    let saved = api(
+        &f,
+        "POST",
+        "/api/admin/entries",
+        Some(&cookie),
+        Some(e.clone()),
+        200,
+    )
+    .await;
+    assert_eq!(saved["revision"], 1);
+    api(&f, "GET", "/api/entries/private-test", None, None, 404).await;
+    e["status"] = json!("published");
+    e["revision"] = json!(1);
+    let updated = api(
+        &f,
+        "PUT",
+        "/api/admin/entries/private-test",
+        Some(&cookie),
+        Some(e.clone()),
+        200,
+    )
+    .await;
+    assert_eq!(updated["revision"], 2);
+    api(
+        &f,
+        "PUT",
+        "/api/admin/entries/private-test",
+        Some(&cookie),
+        Some(e),
+        409,
+    )
+    .await;
+    let result = api(
+        &f,
+        "GET",
+        "/api/entries?q=recovery&category=Thoughts",
+        None,
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(result["total"], 1);
+    let body = api(&f, "GET", "/api/entries/private-test", None, None, 200).await;
+    assert!(body["body"].as_str().unwrap().contains("Markdown"));
+    let mut bad = entry("invalid-date");
+    bad["date"] = json!("2026-02-30");
+    api(
+        &f,
+        "POST",
+        "/api/admin/entries",
+        Some(&cookie),
+        Some(bad),
+        400,
+    )
+    .await;
+    let archive = api(&f, "GET", "/api/admin/export", Some(&cookie), None, 200).await;
+    assert!(archive["entries"][0].get("minutes").is_none());
+    let batch = json!({"version":1,"entries":[entry("rollback-this"),entry("private-test")],"keepsakes":[]});
+    api(
+        &f,
+        "POST",
+        "/api/admin/import",
+        Some(&cookie),
+        Some(batch),
+        409,
+    )
+    .await;
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM documents WHERE id='rollback-this')")
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    assert!(!exists);
+    api(
+        &f,
+        "DELETE",
+        "/api/admin/entries/private-test?revision=1",
+        Some(&cookie),
+        None,
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "DELETE",
+        "/api/admin/entries/private-test?revision=2",
+        Some(&cookie),
+        None,
+        204,
+    )
+    .await;
+    // Exports are an additive import format. Import into an empty collection and preserve bodies.
+    sqlx::query("DELETE FROM documents")
+        .execute(&f.state.pool)
+        .await
+        .unwrap();
+    api(
+        &f,
+        "POST",
+        "/api/admin/import",
+        Some(&cookie),
+        Some(archive),
+        200,
+    )
+    .await;
+    api(&f, "GET", "/api/entries/private-test", None, None, 200).await;
+    api(&f, "POST", "/api/auth/logout", Some(&cookie), None, 204).await;
+    api(&f, "GET", "/api/auth/session", Some(&cookie), None, 401).await;
+    f.close().await;
+}
+#[tokio::test]
+async fn media_is_processed_private_until_published_and_private_again_after_unpublish() {
+    let f = Fixture::new(false).await;
+    let cookie = f.login().await;
+    let image = image::DynamicImage::new_rgb8(2200, 600);
+    let mut encoded = std::io::Cursor::new(vec![]);
+    image
+        .write_to(&mut encoded, image::ImageFormat::Png)
+        .unwrap();
+    let mut body=b"--test-boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"photo.png\"\r\nContent-Type: image/png\r\n\r\n".to_vec();
+    body.extend(encoded.into_inner());
+    body.extend(b"\r\n--test-boundary--\r\n");
+    let response = f
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/admin/media")
+                .header("origin", ORIGIN)
+                .header("cookie", &cookie)
+                .header(
+                    "content-type",
+                    "multipart/form-data; boundary=test-boundary",
+                )
+                .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 2000).await.unwrap();
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&bytes));
+    let upload: Value = serde_json::from_slice(&bytes).unwrap();
+    let path = upload["imageUrl"].as_str().unwrap();
+    api(&f, "GET", path, None, None, 404).await;
+    let (s, h, b) = raw(&f.app, "GET", path, Some(&cookie), None, None, None).await;
+    assert_eq!(s, 200);
+    assert_eq!(h["content-type"], "image/jpeg");
+    let full = image::load_from_memory(&b).unwrap();
+    assert_eq!(full.width(), 2048);
+    let (_, _, b) = raw(
+        &f.app,
+        "GET",
+        &format!("{path}?thumb=true"),
+        Some(&cookie),
+        None,
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(image::load_from_memory(&b).unwrap().width(), 512);
+    let mut m = memory("photo", upload["imageUrl"].clone());
+    api(
+        &f,
+        "POST",
+        "/api/admin/keepsakes",
+        Some(&cookie),
+        Some(m.clone()),
+        200,
+    )
+    .await;
+    api(&f, "GET", path, None, None, 404).await;
+    m["status"] = json!("published");
+    m["revision"] = json!(1);
+    api(
+        &f,
+        "PUT",
+        "/api/admin/keepsakes/photo",
+        Some(&cookie),
+        Some(m.clone()),
+        200,
+    )
+    .await;
+    let (s, _, _) = raw(&f.app, "GET", path, None, None, None, None).await;
+    assert_eq!(s, 200);
+    m["status"] = json!("draft");
+    m["revision"] = json!(2);
+    api(
+        &f,
+        "PUT",
+        "/api/admin/keepsakes/photo",
+        Some(&cookie),
+        Some(m),
+        200,
+    )
+    .await;
+    api(&f, "GET", path, None, None, 404).await;
+    f.close().await;
+}
+#[tokio::test]
+async fn notifications_capabilities_owner_privacy_dedup_capacity_and_key_rotation() {
+    let f = Fixture::new(true).await;
+    let cookie = f.login().await;
+    let device = api(
+        &f,
+        "POST",
+        "/api/notifications/subscriptions",
+        None,
+        Some(sub("https://fcm.googleapis.com/test/recovery")),
+        200,
+    )
+    .await;
+    let id = device["id"].as_str().unwrap();
+    let token = device["token"].clone();
+    let base = format!("/api/admin/notifications/devices/{id}");
+    api(
+        &f,
+        "POST",
+        &format!("{base}/status"),
+        Some(&cookie),
+        Some(json!({"token":"a".repeat(64)})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &base,
+        None,
+        Some(json!({"token":token,"enabled":true})),
+        401,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &base,
+        Some(&cookie),
+        Some(json!({"token":token,"enabled":true})),
+        200,
+    )
+    .await;
+    let event = json!({"source":"tasks","externalId":"42","title":"Secret project title","body":"Secret progress details","url":"https://example.com/task/42"});
+    let (s, _, b) = raw(
+        &f.app,
+        "POST",
+        "/api/integrations/events",
+        None,
+        None,
+        Some(event.clone()),
+        Some(INTEGRATION),
+    )
+    .await;
+    assert_eq!(s, 201);
+    let ingested: Value = serde_json::from_slice(&b).unwrap();
+    assert_eq!(ingested["notificationsQueued"], 1);
+    let payload: Value = sqlx::query_scalar("SELECT payload FROM push_outbox")
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(payload["url"], "/studio");
+    assert!(!payload.to_string().contains("Secret"));
+    let (s, _, b) = raw(
+        &f.app,
+        "POST",
+        "/api/integrations/events",
+        None,
+        None,
+        Some(event),
+        Some(INTEGRATION),
+    )
+    .await;
+    assert_eq!(s, 200);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&b).unwrap()["notificationsQueued"],
+        0
+    );
+    api(&f, "GET", "/api/admin/integrations/events", None, None, 401).await;
+    let events = api(
+        &f,
+        "GET",
+        "/api/admin/integrations/events",
+        Some(&cookie),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(events["events"].as_array().unwrap().len(), 1);
+    let eid = ingested["id"].as_str().unwrap();
+    api(
+        &f,
+        "POST",
+        &format!("/api/admin/integrations/events/{eid}/read"),
+        Some(&cookie),
+        None,
+        204,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &base,
+        Some(&cookie),
+        Some(json!({"token":token,"enabled":false})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM push_outbox")
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap(),
+        0
+    );
+    api(
+        &f,
+        "POST",
+        &format!("/api/notifications/subscriptions/{id}/test"),
+        None,
+        Some(json!({"token":token})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &format!("/api/notifications/subscriptions/{id}/test"),
+        None,
+        Some(json!({"token":token})),
+        429,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/notifications",
+        Some(&cookie),
+        Some(json!({"title":"Hello","body":"Public update","url":"//evil.test"})),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &base,
+        Some(&cookie),
+        Some(json!({"token":token,"enabled":true})),
+        200,
+    )
+    .await;
+    sqlx::query("INSERT INTO push_outbox(id,subscription_id,payload) SELECT gen_random_uuid(),$1,'{}'::jsonb FROM generate_series(1,1999)").bind(Uuid::parse_str(id).unwrap()).execute(&f.state.pool).await.unwrap();
+    let full = json!({"source":"tasks","externalId":"full","title":"Full queue","body":"Try again","url":null});
+    let (s, _, _) = raw(
+        &f.app,
+        "POST",
+        "/api/integrations/events",
+        None,
+        None,
+        Some(full.clone()),
+        Some(INTEGRATION),
+    )
+    .await;
+    assert_eq!(s, 429);
+    let n: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM integration_events WHERE external_id='full'")
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(n, 0, "full queue must roll back event so sender can retry");
+    sqlx::query("DELETE FROM push_outbox")
+        .execute(&f.state.pool)
+        .await
+        .unwrap();
+    let (s, _, _) = raw(
+        &f.app,
+        "POST",
+        "/api/integrations/events",
+        None,
+        None,
+        Some(full),
+        Some(INTEGRATION),
+    )
+    .await;
+    assert_eq!(s, 201);
+    let mut config = f.config.clone();
+    config.admin_key = "a-rotated-test-admin-key-at-least-32-characters".into();
+    let rotated = connect_with_push(config, Push::new(None, None).unwrap())
+        .await
+        .unwrap();
+    let (s, _, _) = raw(
+        &router(rotated.clone()),
+        "GET",
+        "/api/auth/session",
+        Some(&cookie),
+        None,
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(s, 401);
+    let row = sqlx::query("SELECT owner_digest FROM push_subscriptions WHERE id=$1")
+        .bind(Uuid::parse_str(id).unwrap())
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap();
+    assert!(row.get::<Option<String>, _>("owner_digest").is_none());
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM push_outbox WHERE audience='owner'")
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap(),
+        0
+    );
+    rotated.pool.close().await;
+    api(
+        &f,
+        "DELETE",
+        &format!("/api/notifications/subscriptions/{id}"),
+        None,
+        Some(json!({"token":token})),
+        204,
+    )
+    .await;
+    f.close().await;
+}
