@@ -112,7 +112,9 @@ try{for(const name of ['michaelfan.dev','www.michaelfan.dev']){
 NODE
 then
   "${compose[@]}" --profile https up -d --no-build --wait --wait-timeout 300
-  curl -fsS --retry 12 --retry-delay 5 --retry-connrefused --max-time 15 https://michaelfan.dev/api/health
+  # Caddy can be running before its first certificate is issued. Curl error 35
+  # is not retried by default, so include handshake failures in bounded retries.
+  curl -fsS --retry 12 --retry-delay 5 --retry-all-errors --max-time 15 https://michaelfan.dev/api/health
   echo 'The website is running with HTTPS at https://michaelfan.dev'
 else
   echo 'Application setup is complete, but domain DNS is not pointing directly to this VPS yet.'
