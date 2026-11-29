@@ -48,6 +48,9 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       HOSTNAME: 0.0.0.0
       PORT: 3000
+    networks:
+      default:
+        aliases: [published-web]
     ports: ['127.0.0.1:${WEB_PORT:-3000}:3000']
     depends_on:
       api:
@@ -74,11 +77,12 @@ services:
     cap_drop: [ALL]
     environment:
       SITE_URL: ${SITE_URL:-http://localhost:3000}
+      SITE_PRIVATE: ${SITE_PRIVATE:-true}
       SITE_PASSWORD_HASH: ${SITE_PASSWORD_HASH:-}
       GATE_COOKIE_SECRET: ${GATE_COOKIE_SECRET:-}
       ADMIN_KEY: ${ADMIN_KEY:?Run npm run configure first}
       INTEGRATION_KEY: ${INTEGRATION_KEY:-}
-      PUBLISHED_UPSTREAM: http://web:3000
+      PUBLISHED_UPSTREAM: http://published-web:3000
     volumes:
       - ./.releases:/releases:ro
       - ./.releases/jobs:/releases/jobs

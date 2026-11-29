@@ -4,7 +4,9 @@ import { z } from 'zod';
 const status = z.object({
   enabled: z.literal(true),
   developer: z.boolean(),
+  privateSite: z.boolean().default(true),
   preview: z.string().nullable(),
+  previewUnavailable: z.boolean().default(false),
   published: z.string(),
   maintenance: z.boolean(),
 });
@@ -21,22 +23,32 @@ export function ReleaseControls() {
       .catch(() => {});
     return () => abort.abort();
   }, []);
-  if (!state) return null;
+  if (!state || (!state.privateSite && !state.developer && !state.previewUnavailable)) return null;
   return (
     <aside className="release-controls" aria-label="Private site controls">
-      <span>{state.preview ? `PREVIEW · ${state.preview.slice(0, 12)}` : 'PRIVATE SITE'}</span>
+      <span>
+        {state.previewUnavailable
+          ? 'PREVIEW PAUSED'
+          : state.preview
+            ? `PREVIEW · ${state.preview.slice(0, 12)}`
+            : state.privateSite
+              ? 'PRIVATE SITE'
+              : 'PUBLISHED SITE'}
+      </span>
       <a href="/_releases">
         {state.developer ? 'Developer releases' : 'Unlock developer previews'}
       </a>
-      {state.preview && (
-        <form action="/_releases/select" method="post">
+      {(state.preview || state.previewUnavailable) && (
+        <form action="/_access/clear-preview" method="post">
           <input type="hidden" name="release" value="published" />
           <button>Return to published</button>
         </form>
       )}
-      <form action="/_access/logout" method="post">
-        <button>Sign out of site</button>
-      </form>
+      {(state.privateSite || state.developer) && (
+        <form action="/_access/logout" method="post">
+          <button>Sign out of site</button>
+        </form>
+      )}
     </aside>
   );
 }

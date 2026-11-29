@@ -14,6 +14,7 @@ if [[ $# -gt 1 || ( $mode != install && $mode != --enable-https ) ]]; then usage
 trap 'echo "Setup stopped at line $LINENO. Existing credentials and data were preserved; inspect the error above before retrying." >&2' ERR
 
 if [[ $mode == install ]]; then
+  if [[ -f $app_dir/.env.gate ]]; then echo 'Private releases are configured. Use the developer release panel instead of rebuilding published image tags.' >&2; exit 2; fi
   . /etc/os-release
   [[ $ID == ubuntu && ( $VERSION_ID == 24.04 || $VERSION_ID == 26.04 ) ]] || { echo 'This installer supports Ubuntu 24.04 or 26.04.' >&2; exit 1; }
   echo 'Installing system prerequisites…'

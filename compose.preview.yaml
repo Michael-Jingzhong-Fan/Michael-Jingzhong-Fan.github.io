@@ -2,6 +2,7 @@
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: inbetween
       POSTGRES_DB: inbetween
@@ -14,6 +15,7 @@ services:
       retries: 30
   api:
     image: ${API_IMAGE:?}
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgres://inbetween:${POSTGRES_PASSWORD}@db:5432/inbetween
       ADMIN_KEY: ${ADMIN_KEY:?}
@@ -30,6 +32,7 @@ services:
       retries: 40
   web:
     image: ${WEB_IMAGE:?}
+    restart: unless-stopped
     environment:
       BACKEND_URL: http://api:8080
       SITE_URL: ${SITE_URL:?}

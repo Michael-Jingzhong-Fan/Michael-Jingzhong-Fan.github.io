@@ -34,7 +34,7 @@ export function createGate(config) {
     throw Error(
       'Configure the private site password hash, cookie secret and publishing key before starting the gateway.',
     );
-  const upstream = new URL(config.upstream || 'http://web:3000');
+  const upstream = new URL(config.upstream || 'http://published-web:3000');
   if (
     upstream.protocol !== 'http:' ||
     upstream.username ||
@@ -45,6 +45,7 @@ export function createGate(config) {
   )
     throw Error('Invalid published upstream.');
   const secure = origin.startsWith('https://');
+  const privateSite = config.privateSite !== false;
   const prefix = secure ? '__Host-ib-' : 'ib-';
   const names = {
     site: prefix + 'access',
@@ -108,16 +109,19 @@ export function createGate(config) {
       !Array.isArray(s.releases) ||
       s.releases.length > 100 ||
       !s.releases.some((r) => r.id === s.published) ||
-      s.releases.some((r) => !shaPattern.test(r.id))
+      s.releases.some(
+        (r) =>
+          !shaPattern.test(r.id) || !shaPattern.test(r.schema) || typeof r.preview !== 'boolean',
+      ) ||
+      new Set(s.releases.map((r) => r.id)).size !== s.releases.length ||
+      typeof s.maintenance !== 'boolean'
     )
       throw Error('Invalid release state');
     return s;
   }
   function selected(s, c, developer) {
     const p = developer && check('preview', config.adminKey, c[names.preview]);
-    return p && p.id !== s.published && s.releases.some((r) => r.id === p.id && r.preview)
-      ? p.id
-      : null;
+    return p && s.releases.some((r) => r.id === p.id && r.preview) ? p.id : null;
   }
   async function jobStatus(id) {
     if (!uuidPattern.test(id || '')) return null;
@@ -219,7 +223,7 @@ export function createGate(config) {
       const u = new URL(req.url, 'http://local');
       const p = u.pathname;
       const c = cookies(req.headers.cookie);
-      const site = check('site', config.passwordHash, c[names.site]);
+      const site = !privateSite || check('site', config.passwordHash, c[names.site]);
       const developer = !!(site && check('developer', config.adminKey, c[names.developer]));
       if (p === '/_access/ready' && ['GET', 'HEAD'].includes(req.method)) {
         await state();
@@ -298,6 +302,11 @@ export function createGate(config) {
           return json(res, 401, { error: 'Sign in to view this private website.' });
         return redirect(res, `/_access/login?next=${encodeURIComponent(localPath(req.url))}`);
       }
+      if (p === '/_access/clear-preview' && req.method === 'POST') {
+        await form(req);
+        res.setHeader('Set-Cookie', cookie('preview', '', 0));
+        return redirect(res, '/');
+      }
       if (p === '/_access/logout' && req.method === 'POST') {
         await form(req);
         res.setHeader(
@@ -305,7 +314,7 @@ export function createGate(config) {
           Object.keys(names).map((t) => cookie(t, '', 0)),
         );
         res.setHeader('Clear-Site-Data', '"cache"');
-        return redirect(res, '/_access/login');
+        return redirect(res, privateSite ? '/_access/login' : '/');
       }
       if (p === '/_releases/login' && req.method === 'GET')
         return developer
@@ -316,8 +325,10 @@ export function createGate(config) {
           preview = selected(s, c, developer);
         return json(res, 200, {
           enabled: true,
+          privateSite,
           developer,
           preview,
+          previewUnavailable: !!c[names.preview] && !preview,
           published: s.published,
           maintenance: !!s.maintenance,
         });
@@ -342,7 +353,18 @@ export function createGate(config) {
         if (p === '/_releases/review' && req.method === 'GET') {
           const r = s.releases.find((r) => r.id === u.searchParams.get('release'));
           return r && r.id !== s.published
-            ? send(res, 200, reviewPage(r, s.published))
+            ? send(
+                res,
+                200,
+                reviewPage(
+                  {
+                    ...r,
+                    schemaChanged:
+                      r.schema !== s.releases.find((item) => item.id === s.published)?.schema,
+                  },
+                  s.published,
+                ),
+              )
             : json(res, 404, { error: 'Release not found.' });
         }
         if (p === '/_releases/jobs' && req.method === 'POST') {
@@ -406,8 +428,28 @@ export function createGate(config) {
         }
         return json(res, 404, { error: 'Not found.' });
       }
-      if (p.startsWith('/_access/')) return json(res, 404, { error: 'Not found.' });
       const s = await state();
+      const activePreview = selected(s, c, developer);
+      if (c[names.preview] && !activePreview) {
+        if (
+          p.startsWith('/api/') ||
+          p.startsWith('/_next/') ||
+          !['GET', 'HEAD'].includes(req.method)
+        )
+          return json(res, 409, {
+            error:
+              'This preview expired or is unavailable. Open developer controls to reselect it, or explicitly return to published before continuing.',
+          });
+        return send(
+          res,
+          409,
+          page(
+            'Preview unavailable',
+            `<div class="eyebrow">PREVIEW PAUSED</div><h1>Your test space is paused.</h1><p>The preview or developer session has expired, or this preview has been retired. No request was sent to live content. Unlock developer controls to choose a preview, or explicitly return to published.</p><div class="actions"><a class="button quiet" href="/_releases">Developer controls</a><form method="post" action="/_access/clear-preview"><button>Return to published version</button></form></div>`,
+          ),
+        );
+      }
+      if (p.startsWith('/_access/')) return json(res, 404, { error: 'Not found.' });
       if (s.maintenance)
         return send(
           res,
@@ -417,7 +459,7 @@ export function createGate(config) {
             '<h1>A new chapter is arriving.</h1><p>Please try again shortly.</p><a href="/_releases">Developer controls</a>',
           ),
         );
-      const preview = selected(s, c, developer);
+      const preview = activePreview;
       return await proxy(
         req,
         res,
@@ -447,6 +489,7 @@ export function createGate(config) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createGate({
     origin: process.env.SITE_URL,
+    privateSite: process.env.SITE_PRIVATE !== 'false',
     passwordHash: process.env.SITE_PASSWORD_HASH,
     secret: process.env.GATE_COOKIE_SECRET,
     adminKey: process.env.ADMIN_KEY,

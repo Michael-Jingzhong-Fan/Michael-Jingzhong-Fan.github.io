@@ -17,7 +17,7 @@ npm run dev:full
 Open `http://127.0.0.1:3000`. `/studio` uses the `ADMIN_KEY` in the private `.env.deploy` file. The native API runs on loopback port 8090, PostgreSQL on loopback port 5433. Keep the terminal open; Ctrl+C stops the app processes, while the database volume persists. `npm run dev` alone runs only the frontend. For a production-style local container deployment:
 
 ```sh
-docker compose --env-file .env.deploy up -d --build --wait
+docker compose --env-file .env.deploy up -d --build --wait db api web
 ```
 
 Do not run native and container frontends on the same port simultaneously. GitHub Pages serves static files and cannot run this Next.js server, Rust API or PostgreSQL. No frontend API keys are required.
@@ -34,11 +34,16 @@ Do not run native and container frontends on the same port simultaneously. GitHu
 - RSS, sitemap, robots rules, social image, local fonts, error/empty states, legacy `/Programming.html` redirect, mobile navigation and global keyboard search.
 - Non-root application containers, PostgreSQL, automatic HTTPS via Caddy, health checks, matching database/upload backup and restore scripts, validation CI and optional GitHub-to-server container releases.
 
+## Private access and release previews
+
+Production HTTPS now passes through a cookie-authenticated gateway. [Enable it on the existing VPS](docs/PRIVATE-RELEASES.md) to hide the entire unfinished site, remember sign-in for 30 days, build isolated previews from Git commits and publish or roll back code through developer controls. Preview data is disposable; publication preserves live content. Git pushes create development code, while publication is a separate reviewed action.
+
 ## Architecture and contracts
 
 ```mermaid
 flowchart LR
-  Browser[React / optional Three.js] --> Next[Next.js pages and same-origin API proxy]
+  Browser[React / optional Three.js] --> Gate[Private cookie gate and release router]
+  Gate --> Next[Next.js pages and same-origin API proxy]
   Next --> Rust[Rust / Axum]
   Rust --> PG[(PostgreSQL)]
   Rust --> Images[Private upload volume]

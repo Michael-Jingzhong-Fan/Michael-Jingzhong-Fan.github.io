@@ -20,9 +20,11 @@ Clone the reviewed recovery commit/branch into `/opt/in-between` on the server. 
 
 ```sh
 npm run configure -- michaelfan.dev
-docker compose --env-file .env.deploy up -d --build --wait
+docker compose --env-file .env.deploy up -d --build --wait db api web
 docker compose --env-file .env.deploy ps
 ```
+
+Run the private-site setup described in [PRIVATE-RELEASES.md](PRIVATE-RELEASES.md) before starting Caddy. The bootstrap installer performs that setup automatically for a fresh server. Direct Caddy access fails closed until the private gateway is configured.
 
 `.env.deploy` contains fresh credentials and must remain private. Save ADMIN_KEY in a password manager; it signs into `/studio`. The web service initially listens only on the server’s loopback port 3000. You can inspect `/api/health` over SSH. Build images in GitHub Actions later to avoid Rust build memory usage on the server.
 
@@ -36,7 +38,7 @@ The recorded DNS state was GitHub Pages root A records `185.199.108.153`, `.109.
 Replace the four website A records and old www CNAME; leave mail/MX/TXT and unrelated records intact. Add AAAA only if you have configured/tested IPv6. Use a 300-second TTL during migration if supported. Enable Caddy once both domain names reach the server:
 
 ```sh
-docker compose --env-file .env.deploy --profile https up -d --wait
+docker compose --env-file .env.deploy --env-file .env.push --env-file .env.gate --env-file .env.release --profile https up -d --no-build --wait
 ```
 
 `deploy/Caddyfile` serves the root and redirects www to `https://michaelfan.dev`. Caddy requests/renews public certificates automatically; no separate certificate purchase. `.dev` requires HTTPS in modern browsers. Verify the homepage, `/api/health`, an article, Studio login, a photo upload, a published memory, the palace and www redirect. Set up backups before keeping irreplaceable records. `SEED_CONTENT=false` skips sample insertion on a new database; existing sample items can be deleted in Studio.
@@ -65,15 +67,9 @@ bash scripts/restore.sh backups/TIMESTAMP.dump backups/TIMESTAMP-uploads.tar.gz 
 
 It keeps writers stopped if restoration fails, to avoid exposing a partial result. Never mix timestamps. Verify a known record and the exact uploaded image after restoration. This reconstruction starts from a fresh migration history; inspect/migrate any unknown prior production schema separately rather than overwriting it blindly.
 
-## Automatic GitHub releases
+## Automatic GitHub previews and publication
 
-Validation runs on pull requests and main/recovery branch pushes. Optional `.github/workflows/deploy.yml` is disabled until repository variable `ENABLE_DEPLOYMENT=true` is set. It runs full validation, builds commit-tagged API/web images in GHCR, then deploys over pinned-host-key SSH. It does not require GitHub Pages. No deployment has been run here.
-
-1. Complete the first manual deployment. Keep a trusted application checkout at `/opt/in-between`; the deploy script uses its Compose/Caddy files. Review and update those files on the server when infrastructure changes.
-2. Create a GitHub `production` environment and configure approval rules if desired. Set secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (verify the real SSH host fingerprint out of band). The user needs Docker access, which is privileged access to that server. Keep this key limited to the intended deployment account.
-3. Make the two GHCR packages public, or privately authenticate the server to GHCR with a read-packages credential; the workflow’s build token does not automatically authenticate the server. Never commit a registry credential.
-4. Enable the repository variable, then use workflow_dispatch or push reviewed changes to main. Validation gates release. Images are tagged with the Git commit; the server writes only image selection to `.env.release`, preserving credentials and volumes. Caddy uses HTTPS, so configure real domain DNS before enabling this workflow.
-5. Take a matching backup before schema-changing releases. `.env.release.previous` records the preceding image selection. Rolling back images is safe only when migrations remain compatible; restore the pre-release database/upload pair when necessary. The script reports failure rather than claiming a successful deploy when health checks fail. There is brief single-host downtime; this is not a zero-downtime release system.
+See [private access and releases](PRIVATE-RELEASES.md) for the current workflow. GitHub pushes build/stage private previews only when `ENABLE_DEPLOYMENT=true` and the pushed branch matches `PREVIEW_BRANCH` (default `recovery/in-between`). The server's `.env.gate` DEVELOPMENT_BRANCH must match. The GitHub environment is `preview`, with the existing DEPLOY_HOST/DEPLOY_USER/DEPLOY_SSH_KEY/DEPLOY_KNOWN_HOSTS secrets. Publishing is a separate reviewed website action; a push never replaces live code automatically. GHCR packages must be public or the VPS must have private read-package access. See the runbook before granting the deployment account permission to run the release manager through sudo.
 
 Cloud development preview and public hosting are separate. This environment provides local processes and browser tests, but no user-visible preview URL was available during recovery; no preview link or compatibility with a separate “Sites” publishing product is claimed. Container builds behind a corporate TLS proxy may use optional BuildKit secret `build_ca`; do not disable certificate verification.
 

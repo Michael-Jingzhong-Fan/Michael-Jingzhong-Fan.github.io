@@ -43,7 +43,12 @@ def read_json(path, limit=1024*1024):
 
 def state():
     s=read_json(STATE/'state.json')
-    if s.get('version')!=1 or not SHA.fullmatch(s.get('published','')): raise ValueError('Invalid release state')
+    items=s.get('releases')
+    if (s.get('version')!=1 or not SHA.fullmatch(s.get('published','')) or not isinstance(items,list) or not 1<=len(items)<=100
+        or any(not isinstance(item,dict) or not SHA.fullmatch(item.get('id','')) or not SHA.fullmatch(item.get('schema','')) or not isinstance(item.get('preview'),bool) for item in items)
+        or len({item['id'] for item in items})!=len(items) or not any(item['id']==s['published'] for item in items)
+        or not isinstance(s.get('maintenance'),bool)):
+        raise ValueError('Invalid release state')
     return s
 
 def compose(preview=None):
@@ -61,6 +66,15 @@ def root_config():
     branch=c.get('DEVELOPMENT_BRANCH','recovery/in-between')
     if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._/-]{0,150}',branch) or '..' in branch:raise ValueError('Invalid development branch')
     return c,branch
+
+def command_env(extra=None):
+    result=os.environ.copy()
+    # Compose must use the selected deployment's files, not a caller's unrelated exports.
+    for key in ['SITE_URL','WEB_PORT','ADMIN_KEY','INTEGRATION_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT','POSTGRES_PASSWORD','API_IMAGE','WEB_IMAGE','GATE_IMAGE','GATE_COOKIE_SECRET','SITE_PASSWORD_HASH','RELEASE_SHA','PREVIEW_ALIAS','COMPOSE_FILE','COMPOSE_PROFILES','COMPOSE_ENV_FILES','COMPOSE_DISABLE_ENV_FILE']:
+        result.pop(key,None)
+    result['COMPOSE_PROJECT_NAME']=PROJECT
+    if extra:result.update(extra)
+    return result
 
 class Runner:
     def __init__(self,job=None):
@@ -82,8 +96,8 @@ class Runner:
         if self.job:
             self.job['message']=message;atomic(STATE/'jobs'/f"{self.job['id']}.json",self.job)
         self.log(message)
-    def run(self,args,*,cwd=APP,stdin=None,stdout=None,env=None,timeout=1800):
-        result=subprocess.run(args,cwd=cwd,stdin=stdin,stdout=stdout or subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=timeout)
+    def run(self,args,*,cwd=None,stdin=None,stdout=None,env=None,timeout=1800):
+        result=subprocess.run(args,cwd=cwd or APP,stdin=stdin,stdout=stdout or subprocess.PIPE,stderr=subprocess.PIPE,env=command_env(env),timeout=timeout)
         output=result.stdout.decode(errors='replace') if result.stdout else ''
         errors=result.stderr.decode(errors='replace') if result.stderr else ''
         if output.strip(): self.log(output[-16000:])
@@ -91,7 +105,7 @@ class Runner:
         if result.returncode:raise RuntimeError(f'{args[0]} command failed (exit {result.returncode}); see deployment log.')
         return output.strip()
     def capture(self,args):
-        result=subprocess.run(args,cwd=APP,capture_output=True,text=True,check=True,timeout=120)
+        result=subprocess.run(args,cwd=APP,capture_output=True,text=True,check=True,timeout=120,env=command_env())
         return result.stdout.strip()
 
 def initialise(runner):
@@ -142,6 +156,9 @@ def stage(runner, requested=None, image_base=None):
     commit=requested or head
     if not SHA.fullmatch(commit):raise ValueError('Invalid commit')
     current=state()
+    if current['published']==commit:
+        runner.phase('The latest development commit is already published. Push a new commit to create another preview.');return commit
+    if shutil.disk_usage(APP).free < 8*1024**3:raise RuntimeError('Less than 8 GiB is free. Reclaim disposable build cache before staging; production data was not changed.')
     if any(r['id']==commit and r.get('preview') for r in current['releases']):
         runner.phase('This commit already has a ready private preview.');return commit
     if len(current['releases'])>=100 and not any(r['id']==commit for r in current['releases']):raise RuntimeError('Release history is full. Export the registry and prune old releases deliberately.')
@@ -153,7 +170,9 @@ def stage(runner, requested=None, image_base=None):
     else:runner.run(['git','worktree','add','--detach',str(tree),commit])
     api,web=images(commit)
     runner.phase('Preparing immutable application images…')
-    if image_base:
+    if any(item['id']==commit for item in current['releases']):
+        for tag in (api,web):runner.run(['docker','image','inspect','--format','{{.Id}}',tag])
+    elif image_base:
         if not REGISTRY.fullmatch(image_base):raise ValueError('Invalid image registry')
         for service,tag in [('api',api),('web',web)]:
             source=f'{image_base}-{service}:{commit}'
@@ -232,6 +251,18 @@ def publish(runner, commit, allow_migrations=False):
         else:runner.phase('Migration publication failed. Maintenance remains on; use the matching backup for deliberate recovery.')
         raise
 
+def recover(runner, reviewed=False):
+    current=state()
+    if not current.get('maintenance'):
+        runner.phase('No release recovery is needed.');return
+    if not reviewed:raise RuntimeError('Review the database and matching backup first; use --database-reviewed to confirm.')
+    # Never restore data automatically: operators must handle incompatible migrations deliberately.
+    write_selection(current['published'])
+    runner.run(compose()+['up','-d','--no-build','--wait','--wait-timeout','300','api','web'])
+    runner.run(compose()+['exec','-T','api','curl','-fsS','http://127.0.0.1:8080/health/ready'])
+    current['maintenance']=False;atomic(STATE/'state.json',current)
+    runner.phase('The previously published images are healthy. Maintenance is off.')
+
 def process_job(path):
     job=read_json(path,200000)
     if job.get('status')!='queued':return
@@ -277,6 +308,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='command',required=True)
     sub.add_parser('init');sub.add_parser('worker')
+    recovery=sub.add_parser('recover');recovery.add_argument('--database-reviewed',action='store_true')
     stage_args=sub.add_parser('stage');stage_args.add_argument('--sha');stage_args.add_argument('--image-base')
     pub=sub.add_parser('publish');pub.add_argument('sha');pub.add_argument('--allow-migrations',action='store_true')
     args=parser.parse_args()
@@ -287,4 +319,5 @@ def main():
         if args.command=='init':initialise(runner)
         elif args.command=='stage':stage(runner,args.sha,args.image_base)
         elif args.command=='publish':publish(runner,args.sha,args.allow_migrations)
+        elif args.command=='recover':recover(runner,args.database_reviewed)
 if __name__=='__main__':main()

@@ -11,6 +11,15 @@ if [[ $mode == --help ]]; then echo 'Usage: sudo bash enable-private-releases.sh
 cd "$app_dir"
 [[ $(git remote get-url origin) == "$repo_url" && $(git branch --show-current) == recovery/in-between ]] || { echo 'Unexpected checkout; stopping.' >&2; exit 1; }
 initial_sha=$(git rev-parse HEAD)
+if [[ -d .releases/jobs ]]; then
+  python3 - <<'PY_CHECK'
+import json
+from pathlib import Path
+for p in Path('.releases/jobs').glob('*.json'):
+    if not p.is_symlink() and json.loads(p.read_text()).get('status') in ['queued','running']:
+        raise SystemExit('A release job is active. Finish it before upgrading the release worker.')
+PY_CHECK
+fi
 if [[ $mode == upgrade ]]; then
   [[ -z $(git status --porcelain) ]] || { echo 'The checkout has local edits; stopping to preserve them.' >&2; exit 1; }
   git fetch origin recovery/in-between
@@ -34,7 +43,7 @@ compose=(docker compose --env-file .env.deploy --env-file .env.gate)
 if [[ -f .env.push ]]; then compose+=(--env-file .env.push); fi
 if [[ -f .env.release ]]; then compose+=(--env-file .env.release); fi
 "${compose[@]}" build gate
-"${compose[@]}" up -d --no-build --wait --wait-timeout 180 gate
+"${compose[@]}" up -d --no-build --wait --wait-timeout 180 db api web gate
 cat > /etc/systemd/system/in-between-releases.service <<'UNIT'
 [Unit]
 Description=Private preview and publication worker for The In-Between
@@ -53,7 +62,8 @@ UMask=0077
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable --now in-between-releases.service
+systemctl enable in-between-releases.service
+systemctl restart in-between-releases.service
 if [[ $mode != --configure-only ]]; then
   # A mounted Caddyfile update alone does not trigger a configuration reload.
   "${compose[@]}" --profile https up -d --no-build --no-deps --force-recreate --wait caddy

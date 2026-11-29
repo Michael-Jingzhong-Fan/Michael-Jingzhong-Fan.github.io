@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    if: vars.ENABLE_DEPLOYMENT == 'true'
+    if: vars.ENABLE_DEPLOYMENT == 'true' && github.ref_name == (vars.PREVIEW_BRANCH || 'recovery/in-between')
     uses: ./.github/workflows/ci.yml
   release:
     needs: validate
-    if: vars.ENABLE_DEPLOYMENT == 'true'
+    if: vars.ENABLE_DEPLOYMENT == 'true' && github.ref_name == (vars.PREVIEW_BRANCH || 'recovery/in-between')
     environment: preview
     runs-on: ubuntu-latest
     permissions:

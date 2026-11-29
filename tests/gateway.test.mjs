@@ -23,7 +23,7 @@ async function listen(server) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return 'http://127.0.0.1:' + server.address().port;
 }
-async function fixture() {
+async function fixture(options = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'private-gate-'));
   await mkdir(join(dir, 'jobs'));
   const s = {
@@ -32,8 +32,20 @@ async function fixture() {
     branch: 'develop',
     maintenance: false,
     releases: [
-      { id: published, label: 'Published', createdAt: new Date().toISOString(), preview: false },
-      { id: preview, label: 'Candidate', createdAt: new Date().toISOString(), preview: true },
+      {
+        id: published,
+        label: 'Published',
+        schema: '1'.repeat(40),
+        createdAt: new Date().toISOString(),
+        preview: false,
+      },
+      {
+        id: preview,
+        label: 'Candidate',
+        schema: '1'.repeat(40),
+        createdAt: new Date().toISOString(),
+        preview: true,
+      },
     ],
   };
   const save = () => writeFile(join(dir, 'state.json'), JSON.stringify(s));
@@ -58,6 +70,7 @@ async function fixture() {
   const hash = await hashPassword(password);
   const server = createGate({
     origin,
+    ...options,
     passwordHash: hash,
     secret,
     adminKey,
@@ -213,7 +226,11 @@ test('preview routing requires both site and developer sessions; ordinary browse
     r = await f.request('/', { cookie: both + '; ' + selected });
     assert.equal(await r.text(), 'private unfinished content preview');
     r = await f.request('/', { cookie: site + '; ' + selected });
-    assert.equal(await r.text(), 'private unfinished content published');
+    assert.equal(r.status, 409);
+    assert.equal(
+      await (await f.request('/', { cookie: site })).text(),
+      'private unfinished content published',
+    );
     assert.equal(
       (await f.request('/_releases/status', { cookie: both + '; ' + selected })).status,
       200,
@@ -239,8 +256,8 @@ test('preview routing requires both site and developer sessions; ordinary browse
     r = await f.request('/', { cookie: both + '; ' + selected });
     assert.equal(
       await r.text(),
-      'private unfinished content published',
-      'publication clears preview routing without copying its data',
+      'private unfinished content preview',
+      'publication must keep an existing test browser isolated until it explicitly returns to published',
     );
   } finally {
     await f.close();
@@ -323,6 +340,79 @@ test('integration bearer exception stays on published data and failed-password a
       (await f.request('/_access/login', { method: 'POST', body: { password } })).status,
       429,
     );
+  } finally {
+    await f.close();
+  }
+});
+
+test('finished published pages can be public while previews and publishing remain developer-only', async () => {
+  const f = await fixture({ privateSite: false });
+  try {
+    const publicPage = await f.request('/');
+    assert.equal(publicPage.status, 200);
+    assert.equal(await publicPage.text(), 'private unfinished content published');
+    assert.equal((await f.request('/_releases')).status, 303);
+    assert.equal(
+      (await f.request('/_releases/select', { method: 'POST', body: { release: preview } })).status,
+      403,
+    );
+    const dev = await f.login(true);
+    const selected = await f.request('/_releases/select', {
+      method: 'POST',
+      cookie: dev,
+      body: { release: preview },
+    });
+    const chosen = selected.headers.get('set-cookie').split(';')[0];
+    assert.equal(
+      await (await f.request('/', { cookie: dev + '; ' + chosen })).text(),
+      'private unfinished content preview',
+    );
+    assert.equal((await f.request('/', { cookie: chosen })).status, 409);
+  } finally {
+    await f.close();
+  }
+});
+
+test('expired developer sessions and retired previews never redirect test writes to production', async () => {
+  const f = await fixture();
+  try {
+    const site = await f.login(),
+      dev = await f.login(true, site);
+    const selected = await f.request('/_releases/select', {
+      method: 'POST',
+      cookie: site + '; ' + dev,
+      body: { release: preview },
+    });
+    const chosen = selected.headers.get('set-cookie').split(';')[0];
+    let before = f.calls.length;
+    let response = await f.request('/api/admin/entries', {
+      method: 'POST',
+      cookie: site + '; ' + chosen,
+      body: { title: 'must not reach live' },
+    });
+    assert.equal(response.status, 409);
+    assert.equal(f.calls.length, before);
+    f.s.releases[1].preview = false;
+    await f.save();
+    response = await f.request('/api/admin/entries', {
+      method: 'POST',
+      cookie: site + '; ' + dev + '; ' + chosen,
+      body: { title: 'must stay paused' },
+    });
+    assert.equal(response.status, 409);
+    assert.equal(f.calls.length, before);
+    const status = await (
+      await f.request('/_releases/status', { cookie: site + '; ' + chosen })
+    ).json();
+    assert.equal(status.previewUnavailable, true);
+    assert.equal((await f.request('/', { cookie: site + '; ' + chosen })).status, 409);
+    const clear = await f.request('/_access/clear-preview', {
+      method: 'POST',
+      cookie: site + '; ' + chosen,
+      body: {},
+    });
+    assert.equal(clear.status, 303);
+    assert.match(clear.headers.get('set-cookie'), /Max-Age=0/);
   } finally {
     await f.close();
   }

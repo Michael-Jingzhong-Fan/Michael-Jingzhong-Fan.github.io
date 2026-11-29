@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 const config: NextConfig = {
   output: 'standalone',
+  deploymentId: process.env.RELEASE_SHA,
   poweredByHeader: false,
   async redirects() {
     return [{ source: '/Programming.html', destination: '/journal', permanent: true }];

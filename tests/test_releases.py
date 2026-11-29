@@ -16,7 +16,7 @@ class Releases(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.old=(r.APP,r.STATE)
         r.APP=Path(self.tmp.name);r.STATE=r.APP/'.releases';r.STATE.mkdir();(r.STATE/'jobs').mkdir()
-        self.base={'version':1,'published':OLD,'maintenance':False,'releases':[{'id':OLD,'schema':'schema1','preview':False},{'id':NEW,'schema':'schema1','preview':True}]}
+        self.base={'version':1,'published':OLD,'maintenance':False,'releases':[{'id':OLD,'schema':'1'*40,'preview':False},{'id':NEW,'schema':'1'*40,'preview':True}]}
         r.atomic(r.STATE/'state.json',self.base);r.write_selection(OLD)
     def tearDown(self):r.APP,r.STATE=self.old;self.tmp.cleanup()
     def test_publish_preserves_live_data_and_requires_images_backup_and_readiness(self):
@@ -37,7 +37,7 @@ class Releases(unittest.TestCase):
         self.assertIn(f'RELEASE_SHA={OLD}',(r.APP/'.env.release').read_text())
         self.assertEqual(sum('up' in c for c in runner.commands),2)
     def test_migration_publication_needs_review_and_failed_migration_stays_in_maintenance(self):
-        self.base['releases'][1]['schema']='schema2';r.atomic(r.STATE/'state.json',self.base)
+        self.base['releases'][1]['schema']='2'*40;r.atomic(r.STATE/'state.json',self.base)
         runner=FakeRunner()
         with self.assertRaisesRegex(RuntimeError,'Review'):r.publish(runner,NEW)
         self.assertEqual(runner.commands,[])
@@ -46,7 +46,7 @@ class Releases(unittest.TestCase):
         self.assertTrue(r.state()['maintenance']);self.assertEqual(r.state()['published'],OLD)
         self.assertEqual(sum('up' in c for c in runner.commands),1)
     def test_migration_rollback_is_not_an_automatic_database_downgrade(self):
-        self.base['releases'][1].update(schema='schema2',preview=False);r.atomic(r.STATE/'state.json',self.base)
+        self.base['releases'][1].update(schema='2'*40,preview=False);r.atomic(r.STATE/'state.json',self.base)
         with self.assertRaisesRegex(RuntimeError,'deliberate database restore'):r.publish(FakeRunner(),NEW,True)
     def test_maintenance_and_unknown_releases_cannot_be_published(self):
         with self.assertRaises(ValueError):r.publish(FakeRunner(),'c'*40)
@@ -64,6 +64,22 @@ class Releases(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Invalid release job'):r.process_job(path)
         r.atomic(path,{'id':'different','action':'stage','status':'queued'})
         with self.assertRaisesRegex(ValueError,'Invalid release job'):r.process_job(path)
+    def test_recovery_requires_review_and_a_healthy_previous_release(self):
+        self.base['maintenance']=True;r.atomic(r.STATE/'state.json',self.base)
+        with self.assertRaisesRegex(RuntimeError,'Review'):r.recover(FakeRunner())
+        self.assertTrue(r.state()['maintenance'])
+        r.recover(FakeRunner(),True);self.assertFalse(r.state()['maintenance'])
+        self.assertIn(f'RELEASE_SHA={OLD}',(r.APP/'.env.release').read_text())
+    def test_corrupt_or_ambiguous_registry_is_rejected(self):
+        self.base['releases'].append(self.base['releases'][0]);r.atomic(r.STATE/'state.json',self.base)
+        with self.assertRaises(ValueError):r.state()
+        self.base['releases']=self.base['releases'][:2];self.base['releases'][0]['schema']='unknown';r.atomic(r.STATE/'state.json',self.base)
+        with self.assertRaises(ValueError):r.state()
+    def test_compose_environment_cannot_override_the_selected_database_or_project(self):
+        with patch.dict(os.environ,{'API_IMAGE':'unrelated','POSTGRES_PASSWORD':'wrong','COMPOSE_PROJECT_NAME':'wrong','COMPOSE_FILE':'elsewhere.yaml'}):
+            env=r.command_env()
+        self.assertEqual(env['COMPOSE_PROJECT_NAME'],r.PROJECT)
+        self.assertNotIn('API_IMAGE',env);self.assertNotIn('POSTGRES_PASSWORD',env);self.assertNotIn('COMPOSE_FILE',env)
     def test_secret_values_are_redacted_from_deployment_logs(self):
         (r.APP/'.env.deploy').write_text('ADMIN_KEY=only-a-test-secret-value\n')
         runner=r.Runner();self.assertEqual(runner.redact('failure only-a-test-secret-value'), 'failure [redacted]')

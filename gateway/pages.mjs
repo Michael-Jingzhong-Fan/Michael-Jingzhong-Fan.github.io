@@ -24,7 +24,7 @@ export function releasesPage(state, { preview, job, notice = '' }) {
       .reverse()
       .map(
         (r) =>
-          `<article class="panel"><div class="badge">${r.id === state.published ? 'PUBLISHED' : r.preview ? 'PRIVATE PREVIEW' : 'PREVIOUS RELEASE'}</div><h2>${escape(r.label || r.id.slice(0, 12))}</h2><p><code>${escape(r.id)}</code><br><small>${escape(r.createdAt)}${r.schemaChanged ? ' · Database migration changes' : ''}</small></p><div class="actions">${r.preview && r.id !== state.published ? `<form method="post" action="/_releases/select"><input type="hidden" name="release" value="${escape(r.id)}"><button class="quiet">Preview in this browser</button></form>` : ''}${r.id !== state.published ? `<a class="button" href="/_releases/review?release=${escape(r.id)}">Review ${r.preview ? 'publication' : 'rollback'}</a>` : ''}</div></article>`,
+          `<article class="panel"><div class="badge">${r.id === state.published ? 'PUBLISHED' : r.preview ? 'PRIVATE PREVIEW' : 'PREVIOUS RELEASE'}</div><h2>${escape(r.label || r.id.slice(0, 12))}</h2><p><code>${escape(r.id)}</code><br><small>${escape(r.createdAt)}${r.schemaChanged ? ' · Database migration changes' : ''}</small></p><div class="actions">${r.preview ? `<form method="post" action="/_releases/select"><input type="hidden" name="release" value="${escape(r.id)}"><button class="quiet">Preview in this browser</button></form>` : ''}${r.id !== state.published ? `<a class="button" href="/_releases/review?release=${escape(r.id)}">Review ${r.preview ? 'publication' : 'rollback'}</a>` : ''}</div></article>`,
       )
       .join(
         '',

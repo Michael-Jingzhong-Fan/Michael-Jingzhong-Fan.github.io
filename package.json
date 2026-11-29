@@ -21,7 +21,8 @@
     "backend:test": "cargo test --locked --manifest-path backend/Cargo.toml",
     "backend:check": "cargo clippy --locked --manifest-path backend/Cargo.toml --all-targets -- -D warnings",
     "backup": "bash scripts/backup.sh",
-    "dev:full": "node scripts/dev.mjs"
+    "dev:full": "node scripts/dev.mjs",
+    "test:gate": "playwright test --config playwright.gate.config.ts"
   },
   "dependencies": {
     "next": "16.4.6",
