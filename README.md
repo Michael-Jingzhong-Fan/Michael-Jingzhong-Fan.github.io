@@ -1,0 +1,80 @@
+# The In-Between
+
+Michael Fan’s personal space for writing, keepsakes, a browser-local productivity workshop and a navigable memory gallery. Responsive black and rose gold design; local fonts, restrained CSS animation and optional, demand-rendered WebGL.
+
+This is the reconstruction of the application lost from the earlier cloud workspace. [Recovery inventory](docs/RECOVERY-CHECKLIST.md) maps the conversation’s requirements to source and checks. Exact former source, wording and pixels were unavailable; example writing and memories are explicitly labelled samples. Source is saved on `recovery/in-between`; publishing the cloud environment does **not** publish Git commits or back up application data.
+
+## Run locally
+
+Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.
+
+```sh
+npm ci
+npm run configure -- http://127.0.0.1:3000
+npm run dev:full
+```
+
+Open `http://127.0.0.1:3000`. `/studio` uses the `ADMIN_KEY` in the private `.env.deploy` file. The native API runs on loopback port 8090, PostgreSQL on loopback port 5433. Keep the terminal open; Ctrl+C stops the app processes, while the database volume persists. `npm run dev` alone runs only the frontend. For a production-style local container deployment:
+
+```sh
+docker compose --env-file .env.deploy up -d --build --wait
+```
+
+Do not run native and container frontends on the same port simultaneously. GitHub Pages serves static files and cannot run this Next.js server, Rust API or PostgreSQL. No frontend API keys are required.
+
+## What is included
+
+- Journal, category/text filters, grid/list views, Markdown article pages, reading bookmarks, eight-visible-second reading tracking, activity charts and exports.
+- Keepsake categories, dialogs and permanent pages; owner photo uploads; daily memory rediscovery.
+- An owner Studio for drafts, publishing, revision-checked edits/deletion, Markdown preview and atomic additive JSON imports/exports. Drafts and unreferenced uploads stay private.
+- A lazy React Three Fiber/Three.js memory palace with three rooms, paged objects, photo planes, mouse/touch/keyboard orbit and zoom, reset, optional animation and accessible HTML alternatives. It is an orbit-based gallery, not a first-person world editor.
+- Browser-local tasks, notes, time capsules, tool shortcuts, deadline-based focus sessions and completion inbox; validated export/review/replace import. No account sync. Capsules hide text in the view, not cryptographically. Focus completion is checked while open or on return, not scheduled after closing the site.
+- Explicit opt-in standard Web Push and a persistent, bounded PostgreSQL outbox. Local focus reminders work without VAPID. Studio has a reviewed public announcement composer and separate opt-in owner alerts for generic private-inbox updates.
+- A private webhook inbox for tool/build/calendar automations, authenticated by a separate integration key, with idempotent ingestion, filtering, read state and dismissal. This is a generic adapter endpoint, not native OAuth integrations with those services.
+- RSS, sitemap, robots rules, social image, local fonts, error/empty states, legacy `/Programming.html` redirect, mobile navigation and global keyboard search.
+- Non-root application containers, PostgreSQL, automatic HTTPS via Caddy, health checks, matching database/upload backup and restore scripts, validation CI and optional GitHub-to-server container releases.
+
+## Architecture and contracts
+
+```mermaid
+flowchart LR
+  Browser[React / optional Three.js] --> Next[Next.js pages and same-origin API proxy]
+  Next --> Rust[Rust / Axum]
+  Rust --> PG[(PostgreSQL)]
+  Rust --> Images[Private upload volume]
+  Rust --> Push[Allowlisted browser push services]
+  Tools[External automations] -->|separate bearer key| Rust
+```
+
+`lib/contracts.ts` validates data at the browser/server boundary; `backend/src/content.rs` validates all authoritative writes. Read models contain revision/update metadata and computed reading time; write models exclude computed fields. Uploaded image URLs are server-generated UUID paths. `lib/server.ts` handles server-only reads, `lib/api.ts` browser requests, `lib/local-store.ts` private browser persistence. Domain routes share authentication, origin checks and JSON errors from `backend/src/lib.rs`. API and privacy details: [contracts](docs/API.md).
+
+The Rust worker uses leased outbox records, bounded concurrency, retry limits and delivery-time owner consent checks. The webhook event and its owner jobs commit together. Delivery is at least once; a crash after delivery can cause a duplicate. Chrome/Firefox use the standard Push API; actual background display depends on provider access, browser/OS settings and a real HTTPS deployment. [Notification setup and limits](docs/NOTIFICATIONS.md).
+
+## Deploy and preserve
+
+Follow [the hosting runbook](docs/HOSTING.md) for `michaelfan.dev`, Ubuntu, Docker/Caddy, DNS, credentials, backups and optional GitHub Actions deployment. A modest Linux VPS is sufficient; AWS is optional. No hosting account, DNS change, public deployment or paid resource is created by this reconstruction.
+
+Save source to GitHub or download the recovery bundle. Back up PostgreSQL **and** uploaded files together. Browser-local records require their own exports; server backups cannot include them. The reconstructed migration is a fresh schema; do not apply it blindly to an unknown older deployment database.
+
+## Verify
+
+```sh
+npm run lint
+npm run format:check
+npm test
+npm run build
+npm run typecheck
+cargo fmt --manifest-path backend/Cargo.toml --check
+npm run backend:check
+```
+
+Rust tests require a disposable PostgreSQL server with database-creation permission. Set both `DATABASE_URL` and `TEST_DATABASE_URL` to its URL; tests create isolated databases and never send real push requests. With the normal API running, set `E2E_ADMIN_KEY` and `INTEGRATION_KEY` to the API’s local test values, then:
+
+```sh
+npm run backend:test
+npx playwright install --with-deps chromium firefox
+npm run test:e2e
+npm run test:e2e:firefox
+```
+
+Do not run browser tests against a personal production database: they create and delete test content. The Chromium suite includes WebGL and automated accessibility checks; Firefox exercises the shared functional routes, with the headless notification-permission limitation recorded explicitly. Current reconstruction results are in [validation](docs/VALIDATION.md). CI repeats the checks against fresh PostgreSQL.

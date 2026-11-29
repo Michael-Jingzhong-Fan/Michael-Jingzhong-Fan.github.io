@@ -8,10 +8,7 @@
       "body": "Some things do not need a destination. A notebook can hold the loose ends: an ordinary afternoon, an unfinished thought, a question worth living with.\n\n## A small beginning\n\nThis is a sample entry. Replace it with a story of your own in the private Studio.",
       "excerpt": "Some things do not need a destination. A notebook can hold the loose ends: an ordinary afternoon, an unfinished thought, a question worth living with.",
       "date": "2026-11-01",
-      "tags": [
-        "memory",
-        "notes"
-      ],
+      "tags": ["memory", "notes"],
       "featured": true,
       "sample": true,
       "status": "published",
@@ -25,10 +22,7 @@
       "body": "What if a memory were a room?\n\n## Begin with one room\n\nLight at the window. A photograph on a wall. An object that opens a story. The palace is a small experiment in giving memories an address. This is sample content.",
       "excerpt": "What if a memory were a room?",
       "date": "2026-11-01",
-      "tags": [
-        "memory",
-        "notes"
-      ],
+      "tags": ["memory", "notes"],
       "featured": false,
       "sample": true,
       "status": "published",
@@ -42,10 +36,7 @@
       "body": "A reminder to look at what is already here. Rain on glass, a cup still warm, a door left open.\n\nThis is sample content, waiting for your own words.",
       "excerpt": "A reminder to look at what is already here. Rain on glass, a cup still warm, a door left open.",
       "date": "2026-11-01",
-      "tags": [
-        "memory",
-        "notes"
-      ],
+      "tags": ["memory", "notes"],
       "featured": false,
       "sample": true,
       "status": "published",

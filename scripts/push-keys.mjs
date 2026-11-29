@@ -9,6 +9,7 @@ try {
 }
 if (
   !['mailto:', 'https:'].includes(url.protocol) ||
+  subject.length > 300 ||
   /[\u0000-\u0020\u007f]/.test(subject) ||
   url.username ||
   url.password ||

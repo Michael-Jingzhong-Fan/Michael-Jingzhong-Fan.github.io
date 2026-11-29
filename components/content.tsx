@@ -10,7 +10,11 @@ export function EntryCard({ entry: e }: { entry: Entry }) {
   return (
     <article className="entry-card">
       <Link href={`/journal/${e.slug}`} aria-label={`Read ${e.title}`}>
-        <Art kind={e.art} />
+        {e.imageUrl ? (
+          <img className="entry-cover" src={`${e.imageUrl}?thumb=true`} alt="" loading="lazy" />
+        ) : (
+          <Art kind={e.art} />
+        )}
       </Link>
       <div className="entry-meta">
         <span>{e.category}</span>

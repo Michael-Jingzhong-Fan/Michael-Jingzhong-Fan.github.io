@@ -1,11 +1,14 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
-const c = Object.fromEntries(
-  readFileSync('.env.deploy', 'utf8')
-    .split('\n')
-    .filter((l) => l.includes('=') && !l.startsWith('#'))
-    .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
-);
+function readEnv(file) {
+  return Object.fromEntries(
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((l) => l.includes('=') && !l.startsWith('#'))
+      .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
+  );
+}
+const c = { ...readEnv('.env.deploy'), ...(existsSync('.env.push') ? readEnv('.env.push') : {}) };
 const u = new URL(c.SITE_URL);
 if (u.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(u.hostname))
   throw new Error('Use a separate local HTTP configuration for native development.');
@@ -36,6 +39,8 @@ const env = {
   BIND_ADDRESS: '127.0.0.1:8090',
   UPLOAD_DIR: `${process.cwd()}/data/uploads`,
   INTEGRATION_KEY: c.INTEGRATION_KEY || process.env.INTEGRATION_KEY,
+  VAPID_PRIVATE_KEY: c.VAPID_PRIVATE_KEY || process.env.VAPID_PRIVATE_KEY,
+  VAPID_SUBJECT: c.VAPID_SUBJECT || process.env.VAPID_SUBJECT,
 };
 const api = spawn('cargo', ['run', '--locked', '--manifest-path', 'backend/Cargo.toml'], {
   env,

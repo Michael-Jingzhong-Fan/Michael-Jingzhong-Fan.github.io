@@ -35,7 +35,10 @@ export const entryInput = z.object({
   body: text(1, 100000),
   date: z.iso.date(),
   category: z.enum(categories),
-  tags: z.array(text(1, 40)).max(12),
+  tags: z
+    .array(text(1, 40))
+    .max(12)
+    .transform((tags) => [...new Set(tags.map((t) => t.trim()))]),
   featured: z.boolean().default(false),
   revision: z.number().int().positive().optional(),
 });

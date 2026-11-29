@@ -106,6 +106,14 @@ pub fn validate(k: &str, mut data: Value) -> ApiResult<(String, Value, Option<i6
         {
             return Err(bad("Use at most 12 tags of 1–40 characters"));
         }
+        let mut normalized = Vec::new();
+        for tag in tags {
+            let tag = tag.as_str().unwrap().trim();
+            if !normalized.contains(&tag) {
+                normalized.push(tag);
+            }
+        }
+        data["tags"] = json!(normalized);
         data["minutes"] = json!(
             data["body"]
                 .as_str()

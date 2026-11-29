@@ -5,6 +5,7 @@ import { EntryCard } from '@/components/content';
 export const dynamic = 'force-dynamic';
 export default async function Home() {
   const all = await entries();
+  const fresh = [...all].sort((a, b) => Number(b.featured) - Number(a.featured));
   return (
     <>
       <div className="container">
@@ -54,7 +55,7 @@ export default async function Home() {
           <Link href="/journal">All entries ↗</Link>
         </div>
         <div className="entries-grid">
-          {all.slice(0, 3).map((e) => (
+          {fresh.slice(0, 3).map((e) => (
             <EntryCard entry={e} key={e.slug} />
           ))}
         </div>

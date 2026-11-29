@@ -5,8 +5,15 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
 jobs:
+  validate:
+    if: vars.ENABLE_DEPLOYMENT == 'true'
+    uses: ./.github/workflows/ci.yml
   release:
+    needs: validate
     if: vars.ENABLE_DEPLOYMENT == 'true'
     environment: production
     runs-on: ubuntu-latest

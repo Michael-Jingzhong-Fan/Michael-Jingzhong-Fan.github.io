@@ -170,12 +170,19 @@ async fn subscribe(
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
     s.push.require()?;
-    let expires = input.subscription["expirationTime"].as_f64();
+    if input
+        .subscription
+        .get("expirationTime")
+        .is_some_and(|v| !v.is_null() && !v.is_i64())
+    {
+        return Err(bad("expirationTime must be null or integer milliseconds"));
+    }
+    let expires = input.subscription["expirationTime"].as_i64();
     let sub = subscription(input.subscription)?;
     let now = chrono::Utc::now();
     let default = now + chrono::Duration::days(180);
     let expires = match expires {
-        Some(v) => chrono::DateTime::from_timestamp_millis(v as i64)
+        Some(v) => chrono::DateTime::from_timestamp_millis(v)
             .filter(|d| *d > now)
             .ok_or_else(|| bad("Subscription expired"))?
             .min(default),
@@ -523,6 +530,9 @@ pub fn spawn_worker(s: AppState) -> tokio::task::JoinHandle<()> {
         }
     })
 }
+async fn claim(pool: &PgPool) -> Result<Vec<sqlx::postgres::PgRow>, sqlx::Error> {
+    sqlx::query("UPDATE push_outbox SET attempts=attempts+1,available_at=now()+interval '60 seconds' WHERE id IN(SELECT id FROM push_outbox WHERE finished_at IS NULL AND attempts<5 AND available_at<=now() ORDER BY available_at LIMIT 8 FOR UPDATE SKIP LOCKED) RETURNING *").fetch_all(pool).await
+}
 async fn run_batch(s: &AppState) -> ApiResult<()> {
     sqlx::query("DELETE FROM sessions WHERE expires_at<now()")
         .execute(&s.pool)
@@ -537,7 +547,7 @@ async fn run_batch(s: &AppState) -> ApiResult<()> {
     if !s.push.enabled() {
         return Ok(());
     }
-    let jobs=sqlx::query("UPDATE push_outbox SET attempts=attempts+1,available_at=now()+interval '60 seconds' WHERE id IN(SELECT id FROM push_outbox WHERE finished_at IS NULL AND attempts<5 AND available_at<=now() ORDER BY available_at LIMIT 8 FOR UPDATE SKIP LOCKED) RETURNING *").fetch_all(&s.pool).await?;
+    let jobs = claim(&s.pool).await?;
     let mut tasks = tokio::task::JoinSet::new();
     for row in jobs {
         let s = s.clone();
@@ -611,5 +621,90 @@ mod tests {
         assert!(ece::decrypt(&components, &auth, &corrupt).is_err());
         assert!(Push::new(Some("bad".into()), Some("mailto:test@example.com".into())).is_err());
         assert!(Push::new(None, Some("mailto:test@example.com".into())).is_err());
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    async fn claims_are_bounded_exclusive_and_recover_after_a_lease(pool: PgPool) {
+        let sid = Uuid::new_v4();
+        sqlx::query("INSERT INTO push_subscriptions(id,endpoint,subscription,token_hash,expires_at) VALUES($1,'https://fcm.googleapis.com/test','{}','test',now()+interval '1 day')").bind(sid).execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO push_outbox(id,subscription_id,payload) SELECT gen_random_uuid(),$1,'{}'::jsonb FROM generate_series(1,10)").bind(sid).execute(&pool).await.unwrap();
+        let (a, b) = tokio::join!(claim(&pool), claim(&pool));
+        let a = a.unwrap();
+        let b = b.unwrap();
+        assert!(a.len() <= 8 && b.len() <= 8);
+        assert_eq!(a.len() + b.len(), 10);
+        let ids: std::collections::HashSet<Uuid> =
+            a.iter().chain(b.iter()).map(|r| r.get("id")).collect();
+        assert_eq!(ids.len(), 10);
+        assert!(claim(&pool).await.unwrap().is_empty());
+        let attempts: i32 = sqlx::query_scalar("SELECT max(attempts) FROM push_outbox")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(attempts, 1);
+        sqlx::query("UPDATE push_outbox SET available_at=now()-interval '1 second'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let again = claim(&pool).await.unwrap();
+        assert_eq!(again.len(), 8);
+        assert!(again.iter().all(|r| r.get::<i32, _>("attempts") == 2));
+    }
+    #[sqlx::test(migrations = "./migrations")]
+    async fn disabled_push_still_expires_subscriptions_sessions_and_abandoned_jobs(pool: PgPool) {
+        let sid = Uuid::new_v4();
+        let expired = Uuid::new_v4();
+        for (id, days) in [(sid, 1), (expired, -1)] {
+            sqlx::query("INSERT INTO push_subscriptions(id,endpoint,subscription,token_hash,expires_at) VALUES($1,$2,'{}','test',now()+make_interval(days=>$3))").bind(id).bind(format!("https://fcm.googleapis.com/{id}")).bind(days).execute(&pool).await.unwrap();
+        }
+        sqlx::query("INSERT INTO sessions VALUES('expired',now()-interval '1 day')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO push_outbox(id,subscription_id,payload,created_at,available_at) VALUES(gen_random_uuid(),$1,'{}',now()-interval '2 days',now()-interval '1 day')").bind(sid).execute(&pool).await.unwrap();
+        let dir = std::env::temp_dir().join(format!("push-test-{}", Uuid::new_v4()));
+        let state = AppState {
+            pool: pool.clone(),
+            config: Arc::new(Config {
+                database_url: String::new(),
+                admin_key: "test".into(),
+                integration_key: None,
+                origin: "http://localhost:3000".into(),
+                upload_dir: dir,
+                bind: String::new(),
+                seed: false,
+            }),
+            push: Arc::new(Push::new(None, None).unwrap()),
+            image_slots: Arc::new(tokio::sync::Semaphore::new(1)),
+            attempts: Arc::new(Mutex::new((Instant::now(), 0))),
+        };
+        run_batch(&state).await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sessions")
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM push_subscriptions")
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, String>("SELECT outcome FROM push_outbox")
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            "failed"
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i32>("SELECT attempts FROM push_outbox")
+                .fetch_one(&pool)
+                .await
+                .unwrap(),
+            0
+        );
     }
 }

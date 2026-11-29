@@ -337,7 +337,7 @@ small {
   box-shadow: 24px 20px 50px #0009;
   animation: breathe 8s ease-in-out infinite;
 }
-.art-orbit {
+.art-ring {
   position: absolute;
   width: 63%;
   height: 24%;
@@ -1248,4 +1248,21 @@ summary {
 }
 .category-bars {
   margin-top: 24px;
+}
+
+.entry-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.4;
+  object-fit: cover;
+}
+.memory-card > img {
+  object-fit: cover;
+}
+
+.editor-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
 }

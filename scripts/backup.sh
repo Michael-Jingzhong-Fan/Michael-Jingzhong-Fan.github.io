@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+set -o noclobber
 umask 077
 mkdir -p backups
 stamp=$(date -u +%Y%m%dT%H%M%SZ)

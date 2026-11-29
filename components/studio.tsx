@@ -331,251 +331,256 @@ export function Studio() {
                 });
               }}
             >
-              <div className="two-columns">
+              <fieldset className="form-grid editor-fields" disabled={busy}>
+                <div className="two-columns">
+                  <label>
+                    {kind === 'entries' ? 'Slug' : 'Memory ID'}
+                    <input
+                      required
+                      disabled={!!editor.revision || busy}
+                      value={String(editor[kind === 'entries' ? 'slug' : 'id'])}
+                      pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                      maxLength={100}
+                      onChange={(e) => field(kind === 'entries' ? 'slug' : 'id', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Visibility
+                    <select
+                      value={String(editor.status)}
+                      onChange={(e) => field('status', e.target.value)}
+                    >
+                      <option value="draft">Private draft</option>
+                      <option value="published">Published</option>
+                    </select>
+                  </label>
+                </div>
                 <label>
-                  {kind === 'entries' ? 'Slug' : 'Memory ID'}
+                  Title
                   <input
                     required
-                    disabled={!!editor.revision || busy}
-                    value={String(editor[kind === 'entries' ? 'slug' : 'id'])}
-                    pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                    maxLength={100}
-                    onChange={(e) => field(kind === 'entries' ? 'slug' : 'id', e.target.value)}
+                    value={String(editor.title)}
+                    maxLength={180}
+                    onChange={(e) => field('title', e.target.value)}
                   />
                 </label>
-                <label>
-                  Visibility
-                  <select
-                    value={String(editor.status)}
-                    onChange={(e) => field('status', e.target.value)}
-                  >
-                    <option value="draft">Private draft</option>
-                    <option value="published">Published</option>
-                  </select>
-                </label>
-              </div>
-              <label>
-                Title
-                <input
-                  required
-                  value={String(editor.title)}
-                  maxLength={180}
-                  onChange={(e) => field('title', e.target.value)}
-                />
-              </label>
-              <div className="two-columns">
-                <label>
-                  Category
-                  <select
-                    value={String(editor.category)}
-                    onChange={(e) => field('category', e.target.value)}
-                  >
-                    {(kind === 'entries' ? categories : memoryCategories).map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Artwork
-                  <select value={String(editor.art)} onChange={(e) => field('art', e.target.value)}>
-                    {artworks.map((a) => (
-                      <option key={a}>{a}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {kind === 'entries' ? (
-                <>
+                <div className="two-columns">
                   <label>
-                    Date
-                    <input
-                      type="date"
-                      required
-                      value={String(editor.date)}
-                      onChange={(e) => field('date', e.target.value)}
-                    />
+                    Category
+                    <select
+                      value={String(editor.category)}
+                      onChange={(e) => field('category', e.target.value)}
+                    >
+                      {(kind === 'entries' ? categories : memoryCategories).map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
                   </label>
                   <label>
-                    Excerpt
-                    <textarea
-                      required
-                      value={String(editor.excerpt)}
-                      maxLength={500}
-                      onChange={(e) => field('excerpt', e.target.value)}
-                    />
+                    Artwork
+                    <select
+                      value={String(editor.art)}
+                      onChange={(e) => field('art', e.target.value)}
+                    >
+                      {artworks.map((a) => (
+                        <option key={a}>{a}</option>
+                      ))}
+                    </select>
                   </label>
-                  <label>
-                    Tags (comma separated)
-                    <input
-                      value={Array.isArray(editor.tags) ? editor.tags.join(', ') : ''}
-                      onChange={(e) =>
-                        field(
-                          'tags',
-                          e.target.value
-                            .split(',')
-                            .map((t) => t.trim())
-                            .filter(Boolean),
-                        )
-                      }
-                    />
-                  </label>
-                  <label>
-                    Markdown body
-                    <textarea
-                      required
-                      className="body-editor"
-                      value={String(editor.body)}
-                      maxLength={100000}
-                      onChange={(e) => field('body', e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    <span>Featured entry</span>
-                    <input
-                      type="checkbox"
-                      checked={!!editor.featured}
-                      onChange={(e) => field('featured', e.target.checked)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => setPreview(!preview)}
-                  >
-                    {preview ? 'Hide' : 'Show'} Markdown preview
-                  </button>
-                  {preview && (
-                    <div className="article-content">
-                      <Markdown>{String(editor.body)}</Markdown>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <>
-                  <label>
-                    Subtitle
-                    <input
-                      required
-                      maxLength={300}
-                      value={String(editor.subtitle)}
-                      onChange={(e) => field('subtitle', e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Memory note
-                    <textarea
-                      required
-                      maxLength={20000}
-                      value={String(editor.note)}
-                      onChange={(e) => field('note', e.target.value)}
-                    />
-                  </label>
-                  <div className="two-columns">
+                </div>
+                {kind === 'entries' ? (
+                  <>
                     <label>
-                      Display mark
+                      Date
                       <input
+                        type="date"
                         required
-                        maxLength={12}
-                        value={String(editor.mark)}
-                        onChange={(e) => field('mark', e.target.value)}
+                        value={String(editor.date)}
+                        onChange={(e) => field('date', e.target.value)}
                       />
                     </label>
                     <label>
-                      Palace room
-                      <select
-                        value={String(editor.room)}
-                        onChange={(e) => field('room', Number(e.target.value))}
-                      >
-                        <option value="0">The quiet atrium</option>
-                        <option value="1">The memory room</option>
-                        <option value="2">The idea garden</option>
-                      </select>
+                      Excerpt
+                      <textarea
+                        required
+                        value={String(editor.excerpt)}
+                        maxLength={500}
+                        onChange={(e) => field('excerpt', e.target.value)}
+                      />
                     </label>
-                  </div>
-                </>
-              )}
-              <label>
-                <span>Sample content label</span>
-                <input
-                  type="checkbox"
-                  checked={!!editor.sample}
-                  onChange={(e) => field('sample', e.target.checked)}
-                />
-              </label>
-              <div className="studio-upload">
-                <label>
-                  Upload image (JPEG, PNG or WebP; up to 12 MiB)
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    disabled={busy}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!f) return;
-                      void perform(async () => {
-                        if (f.size > 12 * 1024 * 1024) throw new Error('Image exceeds 12 MiB');
-                        const form = new FormData();
-                        form.set('file', f);
-                        const result = z
-                          .object({ imageUrl: mediaUrl })
-                          .parse(await request('admin/media', { method: 'POST', body: form }));
-                        field('imageUrl', result.imageUrl);
-                        setNotice('Image uploaded. Save the item to attach it.');
-                      });
-                    }}
-                  />
-                </label>
-                {typeof editor.imageUrl === 'string' && (
-                  <>
-                    <img
-                      className="upload-preview"
-                      src={editor.imageUrl}
-                      alt="Uploaded image preview"
-                    />
+                    <label>
+                      Tags (comma separated)
+                      <input
+                        value={Array.isArray(editor.tags) ? editor.tags.join(', ') : ''}
+                        onChange={(e) =>
+                          field(
+                            'tags',
+                            e.target.value
+                              .split(',')
+                              .map((t) => t.trim())
+                              .filter(Boolean),
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
+                      Markdown body
+                      <textarea
+                        required
+                        className="body-editor"
+                        value={String(editor.body)}
+                        maxLength={100000}
+                        onChange={(e) => field('body', e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      <span>Featured entry</span>
+                      <input
+                        type="checkbox"
+                        checked={!!editor.featured}
+                        onChange={(e) => field('featured', e.target.checked)}
+                      />
+                    </label>
                     <button
-                      className="text-button"
                       type="button"
-                      onClick={() => field('imageUrl', null)}
+                      className="text-button"
+                      onClick={() => setPreview(!preview)}
                     >
-                      Remove image from item
+                      {preview ? 'Hide' : 'Show'} Markdown preview
                     </button>
+                    {preview && (
+                      <div className="article-content">
+                        <Markdown>{String(editor.body)}</Markdown>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <label>
+                      Subtitle
+                      <input
+                        required
+                        maxLength={300}
+                        value={String(editor.subtitle)}
+                        onChange={(e) => field('subtitle', e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Memory note
+                      <textarea
+                        required
+                        maxLength={20000}
+                        value={String(editor.note)}
+                        onChange={(e) => field('note', e.target.value)}
+                      />
+                    </label>
+                    <div className="two-columns">
+                      <label>
+                        Display mark
+                        <input
+                          required
+                          maxLength={12}
+                          value={String(editor.mark)}
+                          onChange={(e) => field('mark', e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Palace room
+                        <select
+                          value={String(editor.room)}
+                          onChange={(e) => field('room', Number(e.target.value))}
+                        >
+                          <option value="0">The quiet atrium</option>
+                          <option value="1">The memory room</option>
+                          <option value="2">The idea garden</option>
+                        </select>
+                      </label>
+                    </div>
                   </>
                 )}
-              </div>
-              <div className="actions">
-                <button className="button gold" disabled={busy}>
-                  {editor.status === 'published' ? 'Save & publish' : 'Save draft'}
-                </button>
-                {!!editor.revision && (
-                  <button
-                    type="button"
-                    className="button outline"
-                    disabled={busy}
-                    onClick={() => {
-                      if (!window.confirm('Delete this item? This cannot be undone.')) return;
-                      void perform(async () => {
-                        const id = String(editor[kind === 'entries' ? 'slug' : 'id']);
-                        await mutate(
-                          `admin/${kind}/${id}?revision=${editor.revision}`,
-                          z.null(),
-                          undefined,
-                          'DELETE',
-                        );
-                        setEditor(null);
-                        setDirty(false);
-                        setItems(await load(kind));
-                        setNotice('Deleted.');
-                      });
-                    }}
-                  >
-                    Delete item
+                <label>
+                  <span>Sample content label</span>
+                  <input
+                    type="checkbox"
+                    checked={!!editor.sample}
+                    onChange={(e) => field('sample', e.target.checked)}
+                  />
+                </label>
+                <div className="studio-upload">
+                  <label>
+                    Upload image (JPEG, PNG or WebP; up to 12 MiB)
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={busy}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
+                        void perform(async () => {
+                          if (f.size > 12 * 1024 * 1024) throw new Error('Image exceeds 12 MiB');
+                          const form = new FormData();
+                          form.set('file', f);
+                          const result = z
+                            .object({ imageUrl: mediaUrl })
+                            .parse(await request('admin/media', { method: 'POST', body: form }));
+                          field('imageUrl', result.imageUrl);
+                          setNotice('Image uploaded. Save the item to attach it.');
+                        });
+                      }}
+                    />
+                  </label>
+                  {typeof editor.imageUrl === 'string' && (
+                    <>
+                      <img
+                        className="upload-preview"
+                        src={editor.imageUrl}
+                        alt="Uploaded image preview"
+                      />
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() => field('imageUrl', null)}
+                      >
+                        Remove image from item
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className="actions">
+                  <button className="button gold" disabled={busy}>
+                    {editor.status === 'published' ? 'Save & publish' : 'Save draft'}
                   </button>
+                  {!!editor.revision && (
+                    <button
+                      type="button"
+                      className="button outline"
+                      disabled={busy}
+                      onClick={() => {
+                        if (!window.confirm('Delete this item? This cannot be undone.')) return;
+                        void perform(async () => {
+                          const id = String(editor[kind === 'entries' ? 'slug' : 'id']);
+                          await mutate(
+                            `admin/${kind}/${id}?revision=${editor.revision}`,
+                            z.null(),
+                            undefined,
+                            'DELETE',
+                          );
+                          setEditor(null);
+                          setDirty(false);
+                          setItems(await load(kind));
+                          setNotice('Deleted.');
+                        });
+                      }}
+                    >
+                      Delete item
+                    </button>
+                  )}
+                </div>
+                {dirty && (
+                  <p className="small">Unsaved changes · navigating away may discard this edit.</p>
                 )}
-              </div>
-              {dirty && (
-                <p className="small">Unsaved changes · navigating away may discard this edit.</p>
-              )}
+              </fieldset>
             </form>
           )}
         </section>

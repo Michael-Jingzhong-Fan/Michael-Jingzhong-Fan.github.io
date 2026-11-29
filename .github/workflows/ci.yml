@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, 'recovery/**']
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -24,6 +25,7 @@ jobs:
       E2E_ADMIN_KEY: ci-only-publishing-key-with-more-than-32-chars
       SITE_URL: http://127.0.0.1:3000
       BACKEND_URL: http://127.0.0.1:8090
+      INTEGRATION_KEY: local-only-test-integration-key-32-characters
       BIND_ADDRESS: 127.0.0.1:8090
       UPLOAD_DIR: /tmp/in-between-ci-uploads
     steps:

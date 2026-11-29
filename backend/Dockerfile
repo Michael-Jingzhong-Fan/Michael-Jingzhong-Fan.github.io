@@ -1,7 +1,7 @@
 FROM rust:1.100-bookworm AS build
 WORKDIR /app/backend
 COPY backend/Cargo.toml backend/Cargo.lock ./
-RUN mkdir src && printf 'fn main() {}\n' > src/main.rs && cargo build --locked --release --jobs 2
+RUN --mount=type=secret,id=build_ca if [ -f /run/secrets/build_ca ]; then export CARGO_HTTP_CAINFO=/run/secrets/build_ca; fi; mkdir src && printf 'fn main() {}\n' > src/main.rs && cargo build --locked --release --jobs 2
 COPY backend/src ./src
 COPY backend/migrations ./migrations
 COPY backend/seed.json ./seed.json
