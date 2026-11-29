@@ -11,3 +11,8 @@ next-env.d.ts
 test-results/
 firefox-test-results/
 playwright-report/
+
+.releases/
+__pycache__/
+
+!.env.gate.example

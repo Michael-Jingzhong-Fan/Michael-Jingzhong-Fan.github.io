@@ -63,6 +63,37 @@ services:
       interval: 20s
       timeout: 8s
       retries: 10
+  gate:
+    image: ${GATE_IMAGE:-in-between-gate:latest}
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      SITE_PASSWORD_HASH: ${SITE_PASSWORD_HASH:-}
+      GATE_COOKIE_SECRET: ${GATE_COOKIE_SECRET:-}
+      ADMIN_KEY: ${ADMIN_KEY:?Run npm run configure first}
+      INTEGRATION_KEY: ${INTEGRATION_KEY:-}
+      PUBLISHED_UPSTREAM: http://web:3000
+    volumes:
+      - ./.releases:/releases:ro
+      - ./.releases/jobs:/releases/jobs
+    networks: [default, releases]
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/_access/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 30
   caddy:
     image: caddy:2-alpine
     profiles: [https]
@@ -72,8 +103,11 @@ services:
     ports: ['80:80', '443:443', '443:443/udp']
     volumes: ['./deploy/Caddyfile:/etc/caddy/Caddyfile:ro', caddy-data:/data, caddy-config:/config]
     depends_on:
-      web:
+      gate:
         condition: service_healthy
+networks:
+  releases:
+    name: in-between-releases
 volumes:
   postgres-data:
   uploads:

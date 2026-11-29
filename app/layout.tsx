@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Header, Footer } from '@/components/shell';
 import './globals.css';
+import { ReleaseControls } from '@/components/release-controls';
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || 'https://michaelfan.dev'),
   title: { default: 'The In-Between · Michael Fan', template: '%s · The In-Between' },
@@ -19,6 +20,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <Header />
         <main id="main">{children}</main>
         <Footer />
+        <ReleaseControls />
       </body>
     </html>
   );

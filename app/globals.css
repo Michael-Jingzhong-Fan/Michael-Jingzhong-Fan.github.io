@@ -1266,3 +1266,25 @@ summary {
   margin: 0;
   min-width: 0;
 }
+
+.release-controls {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding: 16px 5%;
+  font-size: 11px;
+  color: var(--gold);
+  background: var(--bg);
+}
+.release-controls a,
+.release-controls button {
+  text-decoration: underline;
+}
+.release-controls form {
+  margin: 0;
+}
+.release-controls span {
+  letter-spacing: 1px;
+}

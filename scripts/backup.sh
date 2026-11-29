@@ -5,6 +5,7 @@ umask 077
 mkdir -p backups
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 compose=(docker compose --env-file .env.deploy)
+if [[ -f .env.gate ]]; then compose+=(--env-file .env.gate); fi
 if [[ -f .env.push ]]; then compose+=(--env-file .env.push); fi
 if [[ -f .env.release ]]; then compose+=(--env-file .env.release); fi
 # Briefly stop writers so the database and uploads form one consistent backup set.

@@ -14,6 +14,7 @@ if printf '%s\n' "$listing" | awk '$0 !~ /^uploads\// || $0 ~ /(^|\/)\.\.(\/|$)/
 fi
 pg_archive="$1"
 compose=(docker compose --env-file .env.deploy)
+if [[ -f .env.gate ]]; then compose+=(--env-file .env.gate); fi
 if [[ -f .env.push ]]; then compose+=(--env-file .env.push); fi
 if [[ -f .env.release ]]; then compose+=(--env-file .env.release); fi
 "${compose[@]}" run --rm --no-deps -T --entrypoint pg_restore db --list < "$pg_archive" >/dev/null

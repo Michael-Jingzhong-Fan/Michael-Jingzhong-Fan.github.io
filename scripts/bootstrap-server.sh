@@ -61,12 +61,17 @@ NODE
   chmod 0600 .env.deploy .env.push
 fi
 compose=(docker compose --env-file .env.deploy)
+if [[ -f .env.gate ]]; then compose+=(--env-file .env.gate); fi
 if [[ -f .env.push ]]; then compose+=(--env-file .env.push); fi
 if [[ -f .env.release ]]; then compose+=(--env-file .env.release); fi
 if [[ $mode == install ]]; then
   echo 'Building and starting the website, Rust API and PostgreSQL. The first build can take several minutes…'
   "${compose[@]}" up -d --build --wait --wait-timeout 600 db api web
   curl -fsS --max-time 20 http://127.0.0.1:3000/api/health
+  if [[ ! -f .env.gate ]]; then
+    bash scripts/enable-private-releases.sh --configure-only
+    compose+=(--env-file .env.gate)
+  fi
   # These matching backups are local. An independent off-host copy still needs configuring.
   cat > /etc/systemd/system/in-between-backup.service <<'UNIT'
 [Unit]
@@ -114,7 +119,7 @@ then
   "${compose[@]}" --profile https up -d --no-build --wait --wait-timeout 300
   # Caddy can be running before its first certificate is issued. Curl error 35
   # is not retried by default, so include handshake failures in bounded retries.
-  curl -fsS --retry 12 --retry-delay 5 --retry-all-errors --max-time 15 https://michaelfan.dev/api/health
+  curl -fsS --retry 12 --retry-delay 5 --retry-all-errors --max-time 15 https://michaelfan.dev/_access/ready
   echo 'The website is running with HTTPS at https://michaelfan.dev'
 else
   echo 'Application setup is complete, but domain DNS is not pointing directly to this VPS yet.'

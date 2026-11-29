@@ -1,7 +1,7 @@
 name: Validate reconstructed full stack
 on:
   push:
-    branches: [main, 'recovery/**']
+    branches: [main, develop, 'recovery/**']
   pull_request:
   workflow_call:
 permissions:
@@ -46,6 +46,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      - run: python3 -m unittest discover -s tests -p "test_releases.py"
       - run: npm run build
       - run: npm run typecheck
       - name: Start API

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+if [[ -f .env.gate ]]; then echo "Private releases are enabled. Use scripts/releases.py stage instead of direct publication." >&2; exit 2; fi
 # Run from the trusted application checkout on the server; secrets stay in .env.deploy.
 [[ $# == 2 && $1 =~ ^[0-9a-f]{40}$ && $2 =~ ^ghcr.io/[a-z0-9_.-]+/[a-z0-9_.-]+$ ]] || { echo 'Usage: deploy-images.sh COMMIT_SHA ghcr.io/owner/repository' >&2; exit 2; }
 [[ -f .env.deploy ]] || { echo 'Configure the server first.' >&2; exit 2; }

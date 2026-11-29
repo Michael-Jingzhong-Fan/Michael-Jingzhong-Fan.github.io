@@ -9,6 +9,9 @@ RUN touch src/lib.rs src/main.rs && cargo build --locked --release --jobs 2
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* && useradd --uid 10001 --create-home app && mkdir -p /data/uploads && chown -R app:app /data
 COPY --from=build /app/backend/target/release/in-between-api /usr/local/bin/in-between-api
+ARG RELEASE_SHA=unknown
+LABEL org.opencontainers.image.revision=$RELEASE_SHA
+
 USER app
 ENV BIND_ADDRESS=0.0.0.0:8080 UPLOAD_DIR=/data/uploads
 EXPOSE 8080
