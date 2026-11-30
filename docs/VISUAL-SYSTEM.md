@@ -20,6 +20,8 @@ Official projects reviewed on 29 November 2026:
 
 These are official repository/documentation sources, not claims that their code was copied into this project. Puck's license is preserved in `docs/licenses/puck-MIT.txt`.
 
+The [30 November competitor and source review](COMPETITOR-REVIEW.md) extends this initial comparison with official product documentation, nine cloned source repositories, licensing distinctions, verified current gaps, and a proposed roadmap for data-aware reusable capabilities. Its recommendations are research, not implemented features.
+
 ## Authoring flow
 
 Open **Website builder → Design canvas → Open visual page canvas**. Choose a page layout, then drag from the categorized component dock. Menus snap to page edges and automatically orient horizontally or vertically. Right-click components for configuration, duplication, arranging, reusable-section capture and removal. The inspector's Actions button, keyboard shortcuts and + insertion support other input methods. Use Templates for shared visual editing and Reuse for independent copies. See [DESIGN-WORKFLOW.md](DESIGN-WORKFLOW.md) for the complete authoring flow. **Apply canvas to site draft** updates the local draft, then **Save → Preview → Publish** handles persistence and publication.

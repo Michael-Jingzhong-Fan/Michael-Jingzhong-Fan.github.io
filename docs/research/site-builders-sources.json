@@ -1,0 +1,879 @@
+{
+  "review_date": "2026-11-30",
+  "reviewed_application_commit": "0856aef617c2c1a1cdccb8786c7afd13b8b057a3",
+  "method": "Official documentation fetches and focused static source inspection; no competitor installation, runtime, usability, security audit, or performance benchmark. Default branches are not guaranteed released product versions.",
+  "repositories": [
+    {
+      "remote": "https://github.com/appsmithorg/appsmith.git",
+      "commit": "60e5c4005e3b5612d7517163a30904ddb6c117b7",
+      "branch": "release",
+      "commit_date": "2026-11-30T09:29:25Z",
+      "sparse_checkout": "true",
+      "name": "appsmith",
+      "local_checkout": "/workspace/research/site-builders/repos/appsmith",
+      "license_observation": "Apache-2.0 community repository",
+      "inspected_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "566320e116dc7f9ee1846e2e7b0d3e39ecb74468e56b8542d7fb3e2322fae3b3"
+        },
+        {
+          "path": "README.md",
+          "sha256": "72cc207105ff9cd86cbaba208369c5a325612b667bb0a73fd50a537a3d16635e"
+        },
+        {
+          "path": "app/client/src/WidgetProvider/factory/index.tsx",
+          "sha256": "709efaf1a83be47a0616b59bff83e300f1e9eb8e493d8ceada2276e2e59f9c42"
+        },
+        {
+          "path": "app/client/src/widgets/TableWidgetV2/widget/index.tsx",
+          "sha256": "726c97b1ed8b6653d257a02a18e6838900fc4ba331f030f3c4fe98ebc7969e97"
+        },
+        {
+          "path": "app/client/src/widgets/TableWidgetV2/widget/propertyConfig/contentConfig.ts",
+          "sha256": "d1e0bb47e045d59a68220d636f49aa84e08384202dab26aa6d6531ebe4181882"
+        },
+        {
+          "path": "app/client/src/workers/common/DataTreeEvaluator/index.ts",
+          "sha256": "18b4a2bc76ba88620b9989163b7571c15f346fef7e178de48b11179a3ab78790"
+        },
+        {
+          "path": "app/client/src/entities/DataTree/dataTreeWidget.ts",
+          "sha256": "46035470a42cb920cfb8d4827fb2272d561461c7a42468cb07c384169258e49d"
+        },
+        {
+          "path": "app/server/appsmith-server/src/main/java/com/appsmith/server/datasources/base/DatasourceServiceCEImpl.java",
+          "sha256": "2c5ef6c02d0c9a44c53c3e050629d1a275038d4be90e8c71ca1bc44fa43545b0"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    },
+    {
+      "remote": "https://github.com/GrapesJS/grapesjs.git",
+      "commit": "b2c8cadfd87d22e06a51f62493dc7e68a0707db6",
+      "branch": "dev",
+      "commit_date": "2026-11-28T21:00:45-03:00",
+      "sparse_checkout": "false",
+      "name": "grapesjs",
+      "local_checkout": "/workspace/research/site-builders/repos/grapesjs",
+      "license_observation": "BSD-3-Clause",
+      "inspected_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "1a7603ac82661e3ec4f0ad015e37f68ab62c85c725f07659b81760edb459ff8d"
+        },
+        {
+          "path": "packages/core/src/data_sources/model/DataSource.ts",
+          "sha256": "006dc0ba421a17970b15526c030e6e27b9a9c4f24ad93916ddc14ad9643cbf2c"
+        },
+        {
+          "path": "packages/core/src/data_sources/model/ComponentDataVariable.ts",
+          "sha256": "2b8f1fcf34cce34d56119f3a4bd280317b3a33932f17164d015617640cb1f38b"
+        },
+        {
+          "path": "packages/core/src/dom_components/model/Symbols.ts",
+          "sha256": "fde7df68b3cee2867891b609f1be54adfeee2b4f7e7c252ef940093742020025"
+        },
+        {
+          "path": "packages/core/src/dom_components/model/SymbolUtils.ts",
+          "sha256": "7ead0fb3fead1ae725f6ba38d000474ee587b284e1789ed49a366b1eb430d3cb"
+        },
+        {
+          "path": "packages/core/src/storage_manager/model/IStorage.ts",
+          "sha256": "c934c110ac08fdcd0cc7919464dafd986fc97a1fc47a6dc615d5d5fe4838bfad"
+        },
+        {
+          "path": "packages/core/src/storage_manager/index.ts",
+          "sha256": "a83b02719fcdca526a761c88986113a2e4ab0a125c314ecbd5c24c91a5b38fbd"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    },
+    {
+      "remote": "https://github.com/penpot/penpot.git",
+      "commit": "29e916cbaa3408e94eca74772f5eafafc1289a19",
+      "branch": "develop",
+      "commit_date": "2026-11-30T15:17:42+01:00",
+      "sparse_checkout": "true",
+      "name": "penpot",
+      "local_checkout": "/workspace/research/site-builders/repos/penpot",
+      "license_observation": "MPL-2.0",
+      "inspected_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+        },
+        {
+          "path": "common/src/app/common/logic/libraries.cljc",
+          "sha256": "4f3af23deb716b519d0b7070d676d2096d8124b888fc5f3994d6a4210f44bf67"
+        },
+        {
+          "path": "common/src/app/common/files/tokens.cljc",
+          "sha256": "b650ce0dcfd203f4a804113ec4599c3345df7d3ceb0930f3440bde9721a9370a"
+        },
+        {
+          "path": "common/src/app/common/types/tokens_lib.cljc",
+          "sha256": "8d726da7d9854aacbaf3e27cb922ac07ea584ac5040eaf2508865157b0d76513"
+        },
+        {
+          "path": "common/src/app/common/files/migrations.cljc",
+          "sha256": "c78c43715d321aa40e586218ccdb0b97a928b9c175c6ee1bfb720374e88df607"
+        },
+        {
+          "path": "frontend/src/app/main/data/persistence/commits.cljs",
+          "sha256": "d54dd8a758f9919bfa51e91aad50bcde41b129b7fdbe8cff65db5690a84ecf7c"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    },
+    {
+      "remote": "https://github.com/plasmicapp/plasmic.git",
+      "commit": "33253fe2a1532692df1f8e1a76a4e5062c9a0034",
+      "branch": "master",
+      "commit_date": "2026-11-30T01:07:29Z",
+      "sparse_checkout": "true",
+      "name": "plasmic",
+      "local_checkout": "/workspace/research/site-builders/repos/plasmic",
+      "license_observation": "MIT outside platform/; AGPL-3.0 platform/",
+      "inspected_files": [
+        {
+          "path": "LICENSE.md",
+          "sha256": "1fcfb9c599df9b450a614a512054fba9d2d81f000c085c9185bde64d6d155f2e"
+        },
+        {
+          "path": "LICENSE.platform.md",
+          "sha256": "e6019f600e775082d768cba5a389e10117e6734855ea2afa5f585605a8b2a5c4"
+        },
+        {
+          "path": "README.md",
+          "sha256": "697e5220325b4de4f02672f204cf7a8c242d5c74b6fc0c166d0781b04071d417"
+        },
+        {
+          "path": "packages/host/src/registerComponent.ts",
+          "sha256": "863d0c2ce91c7703fcbacd075f086dbd075eae53ed35d161307f74623808ab49"
+        },
+        {
+          "path": "packages/host/src/types/component-types.ts",
+          "sha256": "140078392f85b04279f27b40a1ceb916d8f2cfd44b3b48ec4458cdb91ba35847"
+        },
+        {
+          "path": "packages/host/src/data.tsx",
+          "sha256": "17056ca14861f74dc77161142c1c3ee035ffe024c8c5d12d0d322a6ea3a68859"
+        },
+        {
+          "path": "plasmicpkgs/antd5/src/form/registerForm.tsx",
+          "sha256": "a1a73e34600810c13d536d4ed71411c14c5cd31e924e7df6014f3024943ae72c"
+        },
+        {
+          "path": "packages/data-sources/src/types.ts",
+          "sha256": "fe0296a8ae1af4c2de8eac6fab64292bf9c6eccd7897ca69ebbe1b792636147e"
+        },
+        {
+          "path": "packages/data-sources/src/serverQueries/types.ts",
+          "sha256": "a8b042bffc72b28c0ed586f93734ee35eaf398f0ac702aab3af26285e32f8b6f"
+        },
+        {
+          "path": "packages/data-sources/src/serverQueries/client.ts",
+          "sha256": "a6be53d32f71e4a6ff855d5c32488ea32747c2f4dddb11219041bb41b61adf13"
+        },
+        {
+          "path": "packages/data-sources/src/serverQueries/makeQueryCacheKey.ts",
+          "sha256": "dc0da1c474757adf370b408e79db6dcab61e4ffe68971a4728e41a48842b8c6b"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    },
+    {
+      "remote": "https://github.com/puckeditor/puck.git",
+      "commit": "6ac475f794631dcf65df2cea061fcc0230e67a7e",
+      "branch": "main",
+      "commit_date": "2026-11-30T10:39:33Z",
+      "sparse_checkout": "false",
+      "name": "puck",
+      "local_checkout": "/workspace/research/site-builders/repos/puck",
+      "license_observation": "MIT",
+      "inspected_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "74e836dc790cba90f8c818b0d2bdf4625910708e45419d4cf613af7df87736e9"
+        },
+        {
+          "path": "packages/core/package.json",
+          "sha256": "b0d941a7c81f8f6487f77fd17d6fdd14155009db4f2121f4de42d7b746fc2965"
+        },
+        {
+          "path": "packages/core/types/Config.tsx",
+          "sha256": "80d6b3c6a1e2caa1680f96f5bcf6fdaa38b1ae9e063eea747511f1a18cb99b81"
+        },
+        {
+          "path": "packages/core/types/Fields.ts",
+          "sha256": "63676857bb181b993c53690083b1e2ea4a172edd0e8f00eaca2139fe4160da01"
+        },
+        {
+          "path": "packages/core/lib/migrate.ts",
+          "sha256": "b35994bd03fab5b50f9491d5471bb86521c9eb5cd98d013480e13d11c43257af"
+        },
+        {
+          "path": "packages/core/lib/insert-component.ts",
+          "sha256": "50fb4deb72c18606bbad2947389c6f8bcbf9725f8105cf94b204aea4d39cd99c"
+        },
+        {
+          "path": "packages/core/store/slices/history.ts",
+          "sha256": "554ad0074be5eb1abb14b59f238529b3e90a3325292a7af3fd120bd6aeca1f35"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    },
+    {
+      "remote": "https://github.com/webstudio-is/webstudio.git",
+      "commit": "6ffbee1e241d93400171e8e5687659d6ef4361d3",
+      "branch": "main",
+      "commit_date": "2026-11-30T13:29:02Z",
+      "sparse_checkout": "false",
+      "name": "webstudio",
+      "local_checkout": "/workspace/research/site-builders/repos/webstudio",
+      "license_observation": "AGPL-3.0-or-later SDK/core packages; proprietary sdk-components-animation package",
+      "inspected_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "4df3c306dddaaf4baffdff5ca820cc679ac8cd6dc263c6a74517783e42fa7a3b"
+        },
+        {
+          "path": "packages/sdk/package.json",
+          "sha256": "b635b785ff9768b691a5128faa84c5a3b0dcbb909845609ecf877d194ff3df28"
+        },
+        {
+          "path": "packages/sdk-components-animation/package.json",
+          "sha256": "5c00c891897bcad5ea3d90205130957963630c2be635bd56eddf6d47a17f5031"
+        },
+        {
+          "path": "packages/sdk-components-animation/LICENSE",
+          "sha256": "7c29593404e6fd43fd45b52d57695ff9338cc1532f3abc3ffb6e3779ee2b8d6c"
+        },
+        {
+          "path": "packages/sdk/src/schema/instances.ts",
+          "sha256": "cfd3b7109638e894dad6a1e253dadbf1eb7ea0e29f3fcabde362b835f0aaf137"
+        },
+        {
+          "path": "packages/sdk/src/schema/props.ts",
+          "sha256": "12b878ab0be52b14917e44bddfc670d3a93aef5f3c7deea8a9c5d351195a1fb2"
+        },
+        {
+          "path": "packages/sdk/src/schema/resources.ts",
+          "sha256": "558b61ee18660bfd5e5d79cb6e21c911917418b318b5f63c187fa8a0c7dbe0a1"
+        },
+        {
+          "path": "packages/sdk/src/schema/style-sources.ts",
+          "sha256": "d2a4ee0185eb48f78e47016c43e3ff65d036435fc55c83b61603f49a4b5a324f"
+        },
+        {
+          "path": "packages/sdk/src/schema/styles.ts",
+          "sha256": "ea8495073469eeee17e4ecc3e89075f87c5cff27761b8b19bd0eb01a9a722b0a"
+        },
+        {
+          "path": "packages/sdk/src/schema/data-sources.ts",
+          "sha256": "a1fe2e9a875c795074125ae21fed4fb69c3e88d9e9556f6096ff37f834b39198"
+        },
+        {
+          "path": "packages/sdk/src/schema/component-meta.ts",
+          "sha256": "6c0ddb3a0257647487464a785923201a1cc1e626d92a19e5013932fde6cbbc3d"
+        },
+        {
+          "path": "packages/sdk/src/protected-resource-fetch-node.ts",
+          "sha256": "d5835ce360467659f8551b5ec0e8c9e27dcba16f1802f672120a64725968beba"
+        },
+        {
+          "path": "packages/project-migrations/src/index.ts",
+          "sha256": "117057bd998823cb4f79f302dc85eff9a4e78d8758b64b59dcfdbca436fc8979"
+        },
+        {
+          "path": "packages/sync-client/src/multiplayer/collab-state.ts",
+          "sha256": "48bc9c5f7f252d817261d2b2fc4151241cb6cf0be2410bc96a2fbf0acd2e4377"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    },
+    {
+      "remote": "https://github.com/weweb-assets/ww-datagrid-ag.git",
+      "commit": "159a63f252e919f0efcbd0e93d81d978a777826a",
+      "branch": "main",
+      "commit_date": "2026-05-21T03:27:03+02:00",
+      "sparse_checkout": "false",
+      "name": "weweb-ag-grid",
+      "local_checkout": "/workspace/research/site-builders/repos/weweb-ag-grid",
+      "license_observation": "No license grant found in tracked files or package metadata; public source only",
+      "inspected_files": [
+        {
+          "path": "package.json",
+          "sha256": "369ca72ee1e8e7d668c80b643766ba9442a0b62e1be37616c8c83be9d9dcbe4e"
+        },
+        {
+          "path": "ww-config.js",
+          "sha256": "118353c2fc0fc17d6c3f2f9f333bd6b70341dbc9904155a7f03ae65feff05e00"
+        },
+        {
+          "path": "src/wwElement.vue",
+          "sha256": "728cd4af8f7f125d695dbf4dc5f92b32145b4f6e0101e25fce304ac90bd0c536"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    },
+    {
+      "remote": "https://github.com/weweb-assets/ww-data-grid.git",
+      "commit": "f92e90928ec3e866916d3ed71852bc8913f3ad9b",
+      "branch": "main",
+      "commit_date": "2024-09-26T11:04:04+02:00",
+      "sparse_checkout": "false",
+      "name": "weweb-data-grid",
+      "local_checkout": "/workspace/research/site-builders/repos/weweb-data-grid",
+      "license_observation": "MIT",
+      "inspected_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "c352b55d5d1cd2531ca5be7e3f561beecc976ede07641e02f6fedb49538550da"
+        },
+        {
+          "path": "package.json",
+          "sha256": "a96f6967b1b85a4e7749af73f44d20027fc9857ebf9fd7b410c00f6b169c445a"
+        },
+        {
+          "path": "ww-config.js",
+          "sha256": "e607161201c592d749fa2b373bf32ec6197189963e90675766f62d8dce313192"
+        },
+        {
+          "path": "src/wwElement.vue",
+          "sha256": "b3e8970e0435741961ad921af27f8ddb00619bd65a77beb8b7022aecafab7a0d"
+        },
+        {
+          "path": "src/DataGridRow.vue",
+          "sha256": "3c58af59b27fa33e33731e002c179cfc9a86beac72d16e0381846ac027084c8c"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    },
+    {
+      "remote": "https://github.com/weweb-assets/ww-form-container.git",
+      "commit": "dc5d82e6ff6060e8f58199cd5c066305c80d9cba",
+      "branch": "main",
+      "commit_date": "2026-11-18T09:13:53+01:00",
+      "sparse_checkout": "false",
+      "name": "weweb-form",
+      "local_checkout": "/workspace/research/site-builders/repos/weweb-form",
+      "license_observation": "MIT",
+      "inspected_files": [
+        {
+          "path": "LICENSE",
+          "sha256": "59f9caffea91532f348f53f285abc273b4e3dacb26e31b87630778d63964e29f"
+        },
+        {
+          "path": "ww-config.js",
+          "sha256": "10d150a02e1298209482110b3f1e46a459b7504cbd03614b67f209bcabc4402c"
+        },
+        {
+          "path": "src/composables/useFormInputs.js",
+          "sha256": "9af73f807f13ec20f7ed9091c459bfc741856852ee10c8a867de9be8dd972bf0"
+        },
+        {
+          "path": "src/composables/useFormState.js",
+          "sha256": "cc54c42c1b49188904bcc71ba5cb01cfa3851d0564b7543fb6e5248ef249784d"
+        },
+        {
+          "path": "src/composables/useFormSubmission.js",
+          "sha256": "59a4e4d00c32957cba5f961d22a00096742f3f8b73f8b5b56209399bab9ac6d3"
+        },
+        {
+          "path": "test/updateFormData.test.mjs",
+          "sha256": "24d500b773517338e3dd96281afa6809f4f8fb1dab981f38de00085d3135dde3"
+        }
+      ],
+      "runtime_tested": false,
+      "reused_in_application_by_this_review": false,
+      "clean_checkout": true
+    }
+  ],
+  "web_sources": [
+    {
+      "key": "framer-marketplace",
+      "requested_url": "https://www.framer.com/marketplace/",
+      "accessed_utc": "2026-11-30T14:23:22.298238+00:00",
+      "status": 200,
+      "final_url": "https://www.framer.com/marketplace/templates/",
+      "bytes": 384936,
+      "sha256": "c9a54aa9138b5586a2ef685df6c6f3051ed77caa67af7a6309ad6d8869fd926a"
+    },
+    {
+      "key": "framer-components",
+      "requested_url": "https://www.framer.com/developers/components-introduction/",
+      "accessed_utc": "2026-11-30T14:23:22.299259+00:00",
+      "status": 200,
+      "final_url": "https://www.framer.com/developers/components-introduction",
+      "bytes": 905705,
+      "sha256": "1e5d3c6da2c35519f35b0eb5514067a7de58cbafaf69a37b1f59d7ea3fe2e258"
+    },
+    {
+      "key": "framer-hosting",
+      "requested_url": "https://www.framer.com/help/articles/can-i-export-my-website-and-host-it-elsewhere/",
+      "accessed_utc": "2026-11-30T14:23:22.299770+00:00",
+      "error": "HTTP Error 404: Not Found",
+      "status": 404
+    },
+    {
+      "key": "weweb-features",
+      "requested_url": "https://www.weweb.io/",
+      "accessed_utc": "2026-11-30T14:23:22.300271+00:00",
+      "status": 200,
+      "final_url": "https://www.weweb.io/",
+      "bytes": 87702,
+      "sha256": "9a652e9ad9a52bba4878b81ff33019868a3cb5e0dba2782b3ede57cf1bf6b945"
+    },
+    {
+      "key": "weweb-docs",
+      "requested_url": "https://docs.weweb.io/",
+      "accessed_utc": "2026-11-30T14:23:22.713676+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/",
+      "bytes": 139872,
+      "sha256": "3f75f1997b6f569b0ed930525f5d808be7546ecc9c708ed2a9346b7945ce7bcd"
+    },
+    {
+      "key": "weweb-export",
+      "requested_url": "https://docs.weweb.io/settings-billing-code-export/hosting-and-code-export.html",
+      "accessed_utc": "2026-11-30T14:23:23.067747+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/settings-billing-code-export/hosting-and-code-export.html",
+      "bytes": 145583,
+      "sha256": "1d829f696684ec3066da58ceb8f7ed9cc68b6184ef7dbd2354e88dcd637d6f2f"
+    },
+    {
+      "key": "webflow-features",
+      "requested_url": "https://webflow.com/",
+      "accessed_utc": "2026-11-30T14:23:24.034674+00:00",
+      "status": 200,
+      "final_url": "https://webflow.com/",
+      "bytes": 575152,
+      "sha256": "141568324515cfca2d3690106560d74d5c4678ef31f41d86277a85e07da22b80"
+    },
+    {
+      "key": "webflow-components",
+      "requested_url": "https://help.webflow.com/hc/en-us/articles/33961276284051-Components-overview",
+      "accessed_utc": "2026-11-30T14:23:24.276186+00:00",
+      "error": "HTTP Error 404: Not Found",
+      "status": 404
+    },
+    {
+      "key": "webflow-apps",
+      "requested_url": "https://webflow.com/apps",
+      "accessed_utc": "2026-11-30T14:23:24.717531+00:00",
+      "status": 200,
+      "final_url": "https://webflow.com/apps",
+      "bytes": 1469022,
+      "sha256": "e7f5dbc8f2f093f8365a5cbf72410f85b5d8bba2ff35b7466dfc75b0940a3392"
+    },
+    {
+      "key": "bubble-features",
+      "requested_url": "https://bubble.io/features",
+      "accessed_utc": "2026-11-30T14:23:24.758466+00:00",
+      "status": 200,
+      "final_url": "https://bubble.io/features",
+      "bytes": 48179,
+      "sha256": "99ca6b24f1d1fadfb059978becdc4e2e252e643662c549955a472f0e119c4fd0"
+    },
+    {
+      "key": "bubble-manual",
+      "requested_url": "https://manual.bubble.io/",
+      "accessed_utc": "2026-11-30T14:23:25.023645+00:00",
+      "status": 200,
+      "final_url": "https://manual.bubble.io/",
+      "bytes": 7287,
+      "sha256": "00623fadb69c28b0f166b00a5488573b52d68b5be295f2d09e85556c3960893e"
+    },
+    {
+      "key": "softr-features",
+      "requested_url": "https://www.softr.io/",
+      "accessed_utc": "2026-11-30T14:23:25.273257+00:00",
+      "status": 200,
+      "final_url": "https://www.softr.io/",
+      "bytes": 519930,
+      "sha256": "43d6192ebd8e77d4ad67fe98921b09e1685d35c61ef3e636733b5ee8f2eacc23"
+    },
+    {
+      "key": "softr-docs",
+      "requested_url": "https://docs.softr.io/",
+      "accessed_utc": "2026-11-30T14:23:25.338961+00:00",
+      "status": 200,
+      "final_url": "https://docs.softr.io/",
+      "bytes": 167932,
+      "sha256": "8bde85493e619152242981409d7360596217128d96793514af72ef207f335b3e"
+    },
+    {
+      "key": "figma-sites",
+      "requested_url": "https://www.figma.com/sites/",
+      "accessed_utc": "2026-11-30T14:23:25.348188+00:00",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>"
+    },
+    {
+      "key": "figma-sites-intro",
+      "requested_url": "https://www.figma.com/blog/introducing-figma-sites/",
+      "accessed_utc": "2026-11-30T14:23:25.352595+00:00",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>"
+    },
+    {
+      "key": "wix-studio",
+      "requested_url": "https://www.wix.com/studio",
+      "accessed_utc": "2026-11-30T14:23:25.356279+00:00",
+      "status": 200,
+      "final_url": "https://www.wix.com/studio",
+      "bytes": 2151323,
+      "sha256": "5f9831cadebec2bcde2690453b51062faa13f49c4fb13f4d510274ab6852ed50"
+    },
+    {
+      "key": "wix-dev",
+      "requested_url": "https://dev.wix.com/docs/develop-websites/articles/getting-started/overview",
+      "accessed_utc": "2026-11-30T14:23:25.771132+00:00",
+      "error": "HTTP Error 404: Not Found",
+      "status": 404
+    },
+    {
+      "key": "squarespace-fluid",
+      "requested_url": "https://www.squarespace.com/fluid-engine",
+      "accessed_utc": "2026-11-30T14:23:26.049534+00:00",
+      "error": "HTTP Error 404: Not Found",
+      "status": 404
+    },
+    {
+      "key": "webstudio-docs",
+      "requested_url": "https://docs.webstudio.is/",
+      "accessed_utc": "2026-11-30T14:23:26.664738+00:00",
+      "status": 200,
+      "final_url": "https://docs.webstudio.is/",
+      "bytes": 4248,
+      "sha256": "f03b12ec0092d5bddc759ebe9996861eb26e7fb1208d19e96de5ccea9f134deb"
+    },
+    {
+      "key": "plasmic-docs",
+      "requested_url": "https://docs.plasmic.app/learn/",
+      "accessed_utc": "2026-11-30T14:23:26.704808+00:00",
+      "status": 200,
+      "final_url": "https://docs.plasmic.app/learn/",
+      "bytes": 348250,
+      "sha256": "03796ae3f9140bc4cae8e60714732936b5da57b40cf197bf02c40ecc6d04ba2c"
+    },
+    {
+      "key": "appsmith-docs",
+      "requested_url": "https://docs.appsmith.com/",
+      "accessed_utc": "2026-11-30T14:23:27.031361+00:00",
+      "status": 200,
+      "final_url": "https://docs.appsmith.com/",
+      "bytes": 42167,
+      "sha256": "6adb84b05c3e5822669cea11233ce51cce93f471c23eed28ba80ece31395a6b0"
+    },
+    {
+      "key": "penpot-features",
+      "requested_url": "https://penpot.app/",
+      "accessed_utc": "2026-11-30T14:23:27.587004+00:00",
+      "status": 200,
+      "final_url": "https://penpot.app/",
+      "bytes": 1448986,
+      "sha256": "5b96b038c481e6ebcf5bd9addda9a1226aef1dd3ce431b6ed3ce94b6bc3edf7c"
+    },
+    {
+      "key": "puck-docs",
+      "requested_url": "https://puckeditor.com/docs",
+      "accessed_utc": "2026-11-30T14:23:27.617848+00:00",
+      "status": 200,
+      "final_url": "https://puckeditor.com/docs/editor/overview",
+      "bytes": 139405,
+      "sha256": "f74a27f2ecaab93bc613c90a1c7996b088e3bbe029dc12932cb66d8f8c33bc64"
+    },
+    {
+      "key": "grapesjs-docs",
+      "requested_url": "https://grapesjs.com/docs/",
+      "accessed_utc": "2026-11-30T14:23:27.624532+00:00",
+      "status": 200,
+      "final_url": "https://grapesjs.com/docs/",
+      "bytes": 28668,
+      "sha256": "332be0c6c8f4a29730620756d5cb9022ee11a85be42b72217be932b927cda95a"
+    },
+    {
+      "key": "weweb-sitemap",
+      "requested_url": "https://docs.weweb.io/sitemap.xml",
+      "accessed_utc": "2026-11-30T14:25:09.258517+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/sitemap.xml",
+      "bytes": 40393,
+      "sha256": "ed7b8c8905da222a94bff748ca0fda226ff7efe8914b1e777a30ff3181d98749"
+    },
+    {
+      "key": "weweb-marketplace",
+      "requested_url": "https://docs.weweb.io/libraries/intro-to-the-marketplace.html",
+      "accessed_utc": "2026-11-30T14:25:09.259468+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/libraries/intro-to-the-marketplace.html",
+      "bytes": 140920,
+      "sha256": "67170b92b4c8d1d4b1df61a02e696e2c1f397f1d60ac8f9e1615fa43b1dbabb1"
+    },
+    {
+      "key": "weweb-component-props",
+      "requested_url": "https://docs.weweb.io/components/advanced-properties.html",
+      "accessed_utc": "2026-11-30T14:25:09.260024+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/components/advanced-properties.html",
+      "bytes": 138909,
+      "sha256": "4b5e36b677c6bf3a9e7b0e340724ea2f9f859f4e8e5d452d90e126d0845cb298"
+    },
+    {
+      "key": "weweb-component-events",
+      "requested_url": "https://docs.weweb.io/components/component-events.html",
+      "accessed_utc": "2026-11-30T14:25:09.260496+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/components/component-events.html",
+      "bytes": 142885,
+      "sha256": "3ee314725fb67b4252ecaeefb87520c37ea9a9d4fd0e9e3baacbe3ddb84d3ee0"
+    },
+    {
+      "key": "weweb-component-versions",
+      "requested_url": "https://docs.weweb.io/editor/development/component-versions.html",
+      "accessed_utc": "2026-11-30T14:25:10.943611+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/editor/development/component-versions.html",
+      "bytes": 137329,
+      "sha256": "29a55abe4fefa6ebddef8a271d7caffd72013fd7e4baced9c073f680f808cda3"
+    },
+    {
+      "key": "weweb-backend",
+      "requested_url": "https://docs.weweb.io/web-development-basics/frontend-vs-backend.html",
+      "accessed_utc": "2026-11-30T14:25:11.331922+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/web-development-basics/frontend-vs-backend.html",
+      "bytes": 151994,
+      "sha256": "704de1a9aef2b8346ee39acd733e9c3958d1e1f2a39f6a6d8c7956cf708be870"
+    },
+    {
+      "key": "softr-permissions",
+      "requested_url": "https://docs.softr.io/user-groups-and-permissions/global-data-restrictions",
+      "accessed_utc": "2026-11-30T14:25:11.393755+00:00",
+      "status": 200,
+      "final_url": "https://docs.softr.io/user-groups-and-permissions/global-data-restrictions",
+      "bytes": 165659,
+      "sha256": "ac61fac7251026d8beef4fd33ea79f3047d4e1087f6007ea4d2262dc9a54f3a6"
+    },
+    {
+      "key": "softr-table",
+      "requested_url": "https://docs.softr.io/building-blocks/table-block-",
+      "accessed_utc": "2026-11-30T14:25:11.553526+00:00",
+      "status": 200,
+      "final_url": "https://docs.softr.io/building-blocks/table-block-",
+      "bytes": 172912,
+      "sha256": "cc5f32aa9705aee83f6f5d2fb02d27290f7e55dee0bb1701aacb8fa131a70e2a"
+    },
+    {
+      "key": "softr-kanban",
+      "requested_url": "https://docs.softr.io/building-blocks/kanban",
+      "accessed_utc": "2026-11-30T14:25:11.620281+00:00",
+      "status": 200,
+      "final_url": "https://docs.softr.io/building-blocks/kanban",
+      "bytes": 164235,
+      "sha256": "2aa0c38fae2c7a1afdb2a7681a751b86196d3fd9dcca6f631fcd0519ce22db3c"
+    },
+    {
+      "key": "softr-calendar",
+      "requested_url": "https://docs.softr.io/building-blocks/calendar",
+      "accessed_utc": "2026-11-30T14:25:11.708804+00:00",
+      "status": 200,
+      "final_url": "https://docs.softr.io/building-blocks/calendar",
+      "bytes": 176920,
+      "sha256": "6574cc9410d3198788138977340e43e1db1ca3977cf7975db47ea5653136953d"
+    },
+    {
+      "key": "webflow-components-new",
+      "requested_url": "https://help.webflow.com/hc/en-us/articles/33961303934611-Components-overview",
+      "accessed_utc": "2026-11-30T14:25:11.808276+00:00",
+      "status": 200,
+      "final_url": "https://help.webflow.com/hc/en-us/articles/33961303934611-Components-overview",
+      "bytes": 82216,
+      "sha256": "ee3cba6cf2335ba7a0c72198519c141f76821eb2f706ff665e0695f5f76b08de"
+    },
+    {
+      "key": "webflow-code-components",
+      "requested_url": "https://webflow.com/feature/code-components",
+      "accessed_utc": "2026-11-30T14:25:11.882647+00:00",
+      "status": 200,
+      "final_url": "https://webflow.com/feature/code-components",
+      "bytes": 360442,
+      "sha256": "6751e6e6ca05a981011cf30b32cccaaa21069bb781c38b2baf0ba26a0ec658cd"
+    },
+    {
+      "key": "webflow-logic",
+      "requested_url": "https://help.webflow.com/hc/en-us/articles/36050892553491-Logic-and-User-Accounts-sunset",
+      "accessed_utc": "2026-11-30T14:25:12.034115+00:00",
+      "error": "HTTP Error 404: Not Found",
+      "status": 404
+    },
+    {
+      "key": "squarespace-layout",
+      "requested_url": "https://support.squarespace.com/hc/en-us/articles/6421525446541-Editing-your-site-with-Fluid-Engine",
+      "accessed_utc": "2026-11-30T14:25:12.063714+00:00",
+      "status": 200,
+      "final_url": "https://support.squarespace.com/hc/en-us/articles/6421525446541-Edit-your-site-with-Fluid-Engine",
+      "bytes": 120277,
+      "sha256": "ab93bafefc05f8ea39932c2f0ef898285fec9b9763eb0004f94ae5328ecef6b9"
+    },
+    {
+      "key": "framer-export",
+      "requested_url": "https://www.framer.com/help/articles/porting-your-data-from-framer/",
+      "accessed_utc": "2026-11-30T14:25:12.471632+00:00",
+      "status": 200,
+      "final_url": "https://www.framer.com/help/articles/porting-your-data-from-framer/",
+      "bytes": 963435,
+      "sha256": "7f653442e610d7d41ccf5850d468ff6c54d997afeb41cdda8d80bc716db6df80"
+    },
+    {
+      "key": "framer-help-sitemap",
+      "requested_url": "https://www.framer.com/sitemap.xml",
+      "accessed_utc": "2026-11-30T14:25:12.707834+00:00",
+      "status": 200,
+      "final_url": "https://www.framer.com/sitemap.xml",
+      "bytes": 260,
+      "sha256": "578556cee4007d7d36e4c35c4625d9480169c887f4d18dece5d9f42b6d66c76a"
+    },
+    {
+      "key": "figma-help",
+      "requested_url": "https://help.figma.com/hc/en-us/search?query=Figma%20Sites%20publish",
+      "accessed_utc": "2026-11-30T14:25:12.975668+00:00",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>"
+    },
+    {
+      "key": "figma-dev-sites",
+      "requested_url": "https://developers.figma.com/docs/code/",
+      "accessed_utc": "2026-11-30T14:25:12.980043+00:00",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>"
+    },
+    {
+      "key": "bubble-security",
+      "requested_url": "https://manual.bubble.io/help-guides/data/the-database/protecting-data-with-privacy-rules",
+      "accessed_utc": "2026-11-30T14:25:12.983280+00:00",
+      "status": 200,
+      "final_url": "https://manual.bubble.io/help-guides/data/the-database/protecting-data-with-privacy-rules",
+      "bytes": 29069,
+      "sha256": "316a2a0bf22a6bee22b8609f2ecea149b5e733b6893acb523ce90655b4fc6acb"
+    },
+    {
+      "key": "bubble-export",
+      "requested_url": "https://manual.bubble.io/help-guides/infrastructure/hosting-and-scaling",
+      "accessed_utc": "2026-11-30T14:25:13.121615+00:00",
+      "status": 200,
+      "final_url": "https://manual.bubble.io/help-guides/optimizing-an-application/hosting-and-scaling.md",
+      "bytes": 3059,
+      "sha256": "42275c9f1533bd8b003689c21ae29a84fd7a811ecb78820b2850b7159d49e2bf"
+    },
+    {
+      "key": "weweb-grid",
+      "requested_url": "https://docs.weweb.io/elements/data-grid.html",
+      "accessed_utc": "2026-11-30T14:26:41.578504+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/elements/data-grid.html",
+      "bytes": 359586,
+      "sha256": "40a1b8faac4c68d6a5cc56ac6c03b391bf1574216bc63a3f9b38a58c0eeb97a6"
+    },
+    {
+      "key": "weweb-kanban",
+      "requested_url": "https://docs.weweb.io/elements/kanban.html",
+      "accessed_utc": "2026-11-30T14:26:41.579331+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/elements/kanban.html",
+      "bytes": 61584,
+      "sha256": "459a124ce16fd6c14ea77927f625ae78431b35a5a7c54259efdb54a454451cd2"
+    },
+    {
+      "key": "weweb-calendar",
+      "requested_url": "https://docs.weweb.io/elements/calendar.html",
+      "accessed_utc": "2026-11-30T14:26:41.579920+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/elements/calendar.html",
+      "bytes": 108366,
+      "sha256": "853a997fd793f352f849119214881a047112676b1aa344a3a390ebc31bdecba7"
+    },
+    {
+      "key": "weweb-security",
+      "requested_url": "https://docs.weweb.io/database-and-apis/api-workflows/securing-backend-workflows.html",
+      "accessed_utc": "2026-11-30T14:26:41.580475+00:00",
+      "status": 200,
+      "final_url": "https://docs.weweb.io/database-and-apis/api-workflows/securing-backend-workflows.html",
+      "bytes": 70118,
+      "sha256": "5a221d8cd58fd0e5bf9c764b9684f4a197f9c6fc4ceb722dfc64390f18269203"
+    },
+    {
+      "key": "framer-export-direct",
+      "requested_url": "https://www.framer.com/help/articles/can-i-export-my-website-to-html-and-self-host-it/",
+      "accessed_utc": "2026-11-30T14:26:42.891032+00:00",
+      "status": 200,
+      "final_url": "https://www.framer.com/help/articles/can-i-export-my-website-to-html-and-self-host-it/",
+      "bytes": 964931,
+      "sha256": "ac43c0c8bccaa91b25bad29e675ab503198f8a577e0eeb456cea54663dd083ac"
+    },
+    {
+      "key": "framer-properties",
+      "requested_url": "https://www.framer.com/developers/property-controls",
+      "accessed_utc": "2026-11-30T14:26:43.342067+00:00",
+      "status": 200,
+      "final_url": "https://www.framer.com/developers/property-controls",
+      "bytes": 2018337,
+      "sha256": "a443cc0bca95f44838260edf48dec3ce2e2e5f18fbd3a5737dd5b31a8ebf84d1"
+    },
+    {
+      "key": "bubble-plugins",
+      "requested_url": "https://manual.bubble.io/core-resources/plugins",
+      "accessed_utc": "2026-11-30T14:26:43.512894+00:00",
+      "status": 200,
+      "final_url": "https://manual.bubble.io/core-resources/plugins",
+      "bytes": 2169,
+      "sha256": "3470c6e6e6ab44d3efa27cd42d23ea773123dc9b6217786a0941ab50b2e9c749"
+    },
+    {
+      "key": "bubble-fullstack",
+      "requested_url": "https://bubble.io/full-stack-ai",
+      "accessed_utc": "2026-11-30T14:26:43.924064+00:00",
+      "error": "HTTP Error 404: Not Found",
+      "status": 404
+    },
+    {
+      "key": "weweb-github",
+      "requested_url": "https://api.github.com/orgs/weweb-assets/repos?per_page=100",
+      "accessed_utc": "2026-11-30T14:26:44.225306+00:00",
+      "status": 200,
+      "final_url": "https://api.github.com/orgs/weweb-assets/repos?per_page=100",
+      "bytes": 564586,
+      "sha256": "e0f4530e96e2b3c3826314bc7cc0e7d18eecb6effb9deacc66cc229384bea366"
+    },
+    {
+      "key": "weweb-io-github",
+      "requested_url": "https://api.github.com/orgs/weweb-io/repos?per_page=100",
+      "accessed_utc": "2026-11-30T14:26:44.586266+00:00",
+      "error": "HTTP Error 404: Not Found",
+      "status": 404
+    }
+  ],
+  "limitations": [
+    "Figma main, help and developer official sites blocked by cloud proxy; current feature and plan details not verified.",
+    "Framer official export documentation contains conflicting statements; independent deployment suitability remains unresolved.",
+    "Public source with no license is not treated as open-source permission.",
+    "Cloned snapshots and documentation may differ from a running commercial service.",
+    "Source and documentation are outside the application repository; this manifest and report are the durable records."
+  ]
+}
