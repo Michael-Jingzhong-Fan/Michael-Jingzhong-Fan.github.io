@@ -184,7 +184,7 @@ export function Studio() {
       <div className="studio-toolbar">
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="button outline" href="/studio/sites">
-          Pages, templates & websites ↗
+          Website builder ↗
         </a>
         <button
           className="button outline"

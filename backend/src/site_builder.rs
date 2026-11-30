@@ -38,12 +38,28 @@ struct Nav {
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Page {
+    #[serde(default)]
+    frame: Frame,
     id: String,
     path: String,
     title: String,
     description: String,
     template_id: String,
     blocks: Vec<Block>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+struct Frame {
+    navigation_style: String,
+    composition: String,
+}
+impl Default for Frame {
+    fn default() -> Self {
+        Self {
+            navigation_style: "inherit".into(),
+            composition: "inherit".into(),
+        }
+    }
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
@@ -109,6 +125,14 @@ struct Item {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    navigation_edge: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    navigation_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    navigation_sticky: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    navigation_links: Option<Vec<Nav>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     columns: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     ratio: Option<String>,
@@ -172,6 +196,18 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 }
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
+    require(
+        s.navigation_edge
+            .as_deref()
+            .is_none_or(|v| ["flow", "top", "left", "right", "bottom"].contains(&v))
+            && s.navigation_mode
+                .as_deref()
+                .is_none_or(|v| ["expanded", "collapsible"].contains(&v))
+            && s.navigation_links.as_ref().is_none_or(|links| {
+                links.len() <= 16 && links.iter().all(|n| text(&n.label, 1, 80) && link(&n.path))
+            }),
+        "Invalid navigation dock",
+    )?;
     require(
         s.ratio
             .as_deref()
@@ -380,7 +416,19 @@ fn validate(value: Value) -> ApiResult<Definition> {
             content::address(&p.id)
                 && text(&p.title, 1, 180)
                 && text(&p.description, 0, 500)
-                && template(&p.template_id),
+                && template(&p.template_id)
+                && [
+                    "inherit",
+                    "top",
+                    "sidebar",
+                    "sidebar-right",
+                    "bottom",
+                    "minimal",
+                    "none",
+                ]
+                .contains(&p.frame.navigation_style.as_str())
+                && ["inherit", "stack", "magazine", "dashboard"]
+                    .contains(&p.frame.composition.as_str()),
             "Invalid page or missing template",
         )?;
     }
@@ -388,7 +436,6 @@ fn validate(value: Value) -> ApiResult<Definition> {
         require(
             content::address(&t.id)
                 && text(&t.name, 1, 100)
-                && !t.blocks.is_empty()
                 && [
                     "inherit",
                     "top",

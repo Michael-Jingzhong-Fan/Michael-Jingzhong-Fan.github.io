@@ -4,6 +4,7 @@ import { Art } from './art';
 import { SiteCapability } from './site-capabilities';
 import type { SiteBlock } from '@/lib/site-builder';
 import { siteHref } from '@/lib/site-links';
+import { SiteNavigation } from './site-navigation';
 export function SitePrimitive({
   block: b,
   base = '',
@@ -18,18 +19,7 @@ export function SitePrimitive({
   navigation?: { label: string; path: string }[];
 }) {
   if (b.kind === 'navigation')
-    return (
-      <nav
-        className={`module-nav module-nav-${b.layout}`}
-        aria-label={b.title || 'Page navigation'}
-      >
-        {navigation.map((n, i) => (
-          <Link key={i} href={siteHref(base, n.path)}>
-            {n.label}
-          </Link>
-        ))}
-      </nav>
-    );
+    return <SiteNavigation block={b} base={base} navigation={navigation} editing={editing} />;
   if (['video', 'spreadsheet', 'call', 'product'].includes(b.kind))
     return <SiteCapability block={b} editing={editing} />;
   if (b.kind === 'hero')
@@ -64,6 +54,12 @@ export function SitePrimitive({
   if (b.kind === 'image')
     return (
       <figure className="container builder-image">
+        {!b.imageUrl && editing && (
+          <div className="canvas-media-placeholder">
+            <strong>Photograph</strong>
+            <p>Right-click → Configure to upload an image and caption.</p>
+          </div>
+        )}
         {b.imageUrl && <img src={b.imageUrl} alt={b.title} loading="lazy" />}
         {b.text && <figcaption>{b.text}</figcaption>}
       </figure>

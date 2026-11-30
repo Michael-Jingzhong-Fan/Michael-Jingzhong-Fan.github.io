@@ -90,7 +90,7 @@ export function Footer({ site, base = '' }: { site: SiteChrome; base?: string })
             <Link href={siteHref(base, '/about')}>About</Link>
           )}
           <Link href="/studio">Studio</Link>
-          <Link href="/studio/sites">Site workshop</Link>
+          <Link href="/studio/sites">Website builder</Link>
           <Link href="/studio/account">Account</Link>
           <a href="/feed.xml">RSS</a>
           <a href="https://github.com/Michael-Jingzhong-Fan/Michael-Jingzhong-Fan.github.io">

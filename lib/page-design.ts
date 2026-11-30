@@ -1,0 +1,323 @@
+import {
+  newBlock,
+  type SiteBlock,
+  type SitePage,
+  type PageFrame,
+  type SiteDefinition,
+} from './site-builder';
+import { dockEdges, type DockEdge } from './site-modules';
+
+export type PageRegions = Record<DockEdge, SiteBlock[]> & { content: SiteBlock[] };
+/** Docked navigation belongs to the page frame, even when moved out of a nested section. */
+export function pageRegions(blocks: SiteBlock[]): PageRegions {
+  const regions: PageRegions = { top: [], left: [], right: [], bottom: [], content: [] };
+  function visit(items: SiteBlock[]): SiteBlock[] {
+    return items.flatMap((item) => {
+      const edge = item.settings.navigationEdge;
+      if (item.kind === 'navigation' && edge && edge !== 'flow') {
+        regions[edge].push(item);
+        return [];
+      }
+      return [{ ...item, children: visit(item.children) }];
+    });
+  }
+  regions.content = visit(blocks);
+  return regions;
+}
+export function freshBlocks(blocks: SiteBlock[]): SiteBlock[] {
+  return blocks.map((b) => ({
+    ...structuredClone(b),
+    id: 'part-' + crypto.randomUUID(),
+    children: freshBlocks(b.children),
+  }));
+}
+/** Capture the effective page, including inherited sections and frame choices. */
+export function capturePagePreset(
+  site: SiteDefinition,
+  page: Pick<SitePage, 'blocks' | 'frame' | 'templateId'>,
+  name: string,
+  id: string,
+): SiteDefinition['templates'][number] {
+  const inherited = site.templates.find((t) => t.id === page.templateId);
+  return {
+    id,
+    name,
+    blocks: freshBlocks([...(inherited?.blocks || []), ...page.blocks]),
+    navigationStyle:
+      page.frame.navigationStyle !== 'inherit'
+        ? page.frame.navigationStyle
+        : inherited && inherited.navigationStyle !== 'inherit'
+          ? inherited.navigationStyle
+          : site.theme.navigationStyle,
+    composition:
+      page.frame.composition !== 'inherit'
+        ? page.frame.composition
+        : inherited?.composition || 'stack',
+    navigation: structuredClone(
+      inherited?.navigation.length ? inherited.navigation : site.navigation,
+    ),
+  };
+}
+export type LayoutPreset = {
+  id: string;
+  name: string;
+  description: string;
+  diagram: string;
+  build: () => { blocks: SiteBlock[]; frame: PageFrame };
+};
+const text = (title: string, body = 'Add your writing here.') => ({
+  ...newBlock('markdown'),
+  title,
+  text: body,
+});
+const nav = (edge: DockEdge, collapsible = false): SiteBlock => ({
+  ...newBlock('navigation'),
+  title: edge === 'left' || edge === 'right' ? 'Explore' : 'Navigation',
+  settings: {
+    navigationEdge: edge,
+    navigationMode: collapsible ? 'collapsible' : 'expanded',
+    navigationSticky: true,
+  },
+});
+const columns = (
+  children: SiteBlock[],
+  count = 2,
+  ratio: 'even' | 'sidebar-left' = 'even',
+): SiteBlock => ({
+  ...newBlock('layout'),
+  title: 'Content region',
+  settings: { columns: count, ratio },
+  children,
+});
+const frame: PageFrame = { navigationStyle: 'none', composition: 'stack' };
+export const layoutPresets: LayoutPreset[] = [
+  {
+    id: 'scroll',
+    name: 'Scrolling story',
+    description: 'One top menu and a clear sequence of full-width sections.',
+    diagram: 'story',
+    build: () => ({
+      frame,
+      blocks: [
+        nav('top'),
+        { ...newBlock('hero'), title: 'A space for your story', text: 'Introduce your world.' },
+        text('The next chapter'),
+        text('Keep exploring'),
+      ],
+    }),
+  },
+  {
+    id: 'sidebar',
+    name: 'Sidebar workspace',
+    description: 'A collapsible side menu beside a spacious main column.',
+    diagram: 'sidebar',
+    build: () => ({
+      frame,
+      blocks: [
+        nav('left', true),
+        { ...newBlock('hero'), title: 'Your workspace', layout: 'list' },
+        text('Start here'),
+      ],
+    }),
+  },
+  {
+    id: 'dashboard',
+    name: 'Dashboard',
+    description: 'Top navigation, a side dock and boxes for your tools.',
+    diagram: 'dashboard',
+    build: () => ({
+      frame,
+      blocks: [
+        nav('top'),
+        nav('left', true),
+        text('At a glance', 'A home for your tools and updates.'),
+        columns([text('Today'), text('Notes'), newBlock('spreadsheet')], 3),
+      ],
+    }),
+  },
+  {
+    id: 'magazine',
+    name: 'Magazine',
+    description: 'A headline followed by two columns for stories and keepsakes.',
+    diagram: 'magazine',
+    build: () => ({
+      frame,
+      blocks: [
+        nav('top'),
+        { ...newBlock('hero'), title: 'From the margins' },
+        columns([text('A longer story'), text('Small things worth keeping')]),
+      ],
+    }),
+  },
+  {
+    id: 'gallery',
+    name: 'Gallery',
+    description: 'A quiet introduction, three content boxes and a bottom menu.',
+    diagram: 'gallery',
+    build: () => ({
+      frame,
+      blocks: [
+        { ...newBlock('hero'), title: 'A collection of moments', layout: 'list' },
+        columns([text('First collection'), text('Second collection'), text('Third collection')], 3),
+        nav('bottom'),
+      ],
+    }),
+  },
+  {
+    id: 'blank',
+    name: 'Empty canvas',
+    description: 'No global menu. Add your own navigation and content regions.',
+    diagram: 'blank',
+    build: () => ({ frame, blocks: [] }),
+  },
+];
+
+export const dockCategories = [
+  {
+    id: 'structure',
+    name: 'Sections & boxes',
+    hint: 'Arrange the page before adding its contents.',
+  },
+  { id: 'navigation', name: 'Navigation', hint: 'Drop a menu at any highlighted frame edge.' },
+  { id: 'writing', name: 'Writing & links', hint: 'Headlines, stories and places to explore.' },
+  { id: 'media', name: 'Photos & video', hint: 'Use your own uploaded media.' },
+  {
+    id: 'tools',
+    name: 'Data & applications',
+    hint: 'Working tables, dashboards and the memory palace.',
+  },
+  {
+    id: 'connections',
+    name: 'Calls & checkout',
+    hint: 'Connect meeting rooms and hosted payments.',
+  },
+] as const;
+export type LibraryItem = {
+  type: string;
+  kind: SiteBlock['kind'];
+  name: string;
+  description: string;
+  category: string;
+  symbol: string;
+  make: () => SiteBlock;
+};
+const item = (
+  kind: SiteBlock['kind'],
+  name: string,
+  description: string,
+  category: string,
+  symbol: string,
+  make = () => newBlock(kind),
+): LibraryItem => ({ type: kind, kind, name, description, category, symbol, make });
+export const componentLibrary: LibraryItem[] = [
+  item(
+    'layout',
+    'Two boxes',
+    'A responsive section with two content regions.',
+    'structure',
+    '▥',
+    () => columns([text('Left region'), text('Right region')]),
+  ),
+  {
+    ...item(
+      'layout',
+      'Three boxes',
+      'Three equal regions; stacks on mobile.',
+      'structure',
+      '▤',
+      () => columns([text('First region'), text('Second region'), text('Third region')], 3),
+    ),
+    type: 'three-boxes',
+  },
+  {
+    ...item(
+      'layout',
+      'Sidebar + content',
+      'A narrow box beside a wide content region.',
+      'structure',
+      '◧',
+      () => columns([text('Sidebar'), text('Main region')], 2, 'sidebar-left'),
+    ),
+    type: 'sidebar-boxes',
+  },
+  item(
+    'navigation',
+    'Navigation dock',
+    'Horizontal at top/bottom; vertical at either side.',
+    'navigation',
+    '☰',
+  ),
+  item(
+    'hero',
+    'Heading & introduction',
+    'A headline, introduction and optional action.',
+    'writing',
+    'H',
+  ),
+  item('markdown', 'Text & article', 'Formatted writing with headings and links.', 'writing', '¶'),
+  item('links', 'Link card', 'A clear action that opens another page.', 'writing', '↗'),
+  item(
+    'collection',
+    'Content library',
+    'A searchable section of posts. Choose its source after placing it.',
+    'writing',
+    '▧',
+  ),
+  item('image', 'Photograph', 'Upload a photo and add a caption.', 'media', '▣'),
+  item('video', 'Video player', 'Upload MP4/WebM with native playback and seeking.', 'media', '▶'),
+  item('spreadsheet', 'Spreadsheet', 'Editable data, formulas, filtering and CSV.', 'tools', '▦'),
+  item(
+    'feature',
+    'Application',
+    'Reuse the journal, keepsakes, productivity dashboard or 3D palace.',
+    'tools',
+    '◇',
+  ),
+  item('call', 'Meeting room', 'An explicit click-to-join Jitsi room.', 'connections', '◉'),
+  item(
+    'product',
+    'Product & checkout',
+    'A product card linked to your payment provider.',
+    'connections',
+    '◈',
+  ),
+];
+export function libraryForSite(site: SiteDefinition): LibraryItem[] {
+  return [
+    ...componentLibrary,
+    ...site.templates
+      .filter((t) => t.blocks.length > 0)
+      .map((t, index) => {
+        const kind = t.blocks.length === 1 ? t.blocks[0].kind : 'layout';
+        return {
+          type: 'preset-' + kind + '-' + index,
+          kind,
+          name: t.name,
+          description: 'Reusable sections from your own template.',
+          category: 'saved',
+          symbol: '✦',
+          make: () =>
+            t.blocks.length === 1
+              ? freshBlocks(t.blocks)[0]
+              : {
+                  ...newBlock('layout'),
+                  title: t.name,
+                  settings: { columns: 2 },
+                  children: freshBlocks(t.blocks),
+                },
+        };
+      }),
+  ];
+}
+export function libraryKind(type: string): SiteBlock['kind'] {
+  if (type.startsWith('preset-')) {
+    const kind = type.split('-')[1];
+    const found = componentLibrary.find((i) => i.kind === kind);
+    if (!found) throw Error('Unknown reusable component');
+    return found.kind;
+  }
+  const found = componentLibrary.find((i) => i.type === type);
+  if (!found) throw Error('Unknown component in canvas');
+  return found.kind;
+}
+export { dockEdges };

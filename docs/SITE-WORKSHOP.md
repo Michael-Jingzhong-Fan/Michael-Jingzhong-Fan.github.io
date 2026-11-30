@@ -4,9 +4,11 @@ The website now has a document-driven runtime. A versioned site definition conta
 
 The main website is bootstrapped from `backend/default-site.json` once. Its homepage, about page, navigation and page tree are definitions in the same format as every other website. Journal, keepsake cabinet, observatory/productivity tools and the lazy 3D palace are native feature blocks in that definition. Existing journal/memory URLs, uploads, notifications, webhook inbox and Studio remain available. Startup never overwrites an edited site definition. `/studio`, API and deployment-control routes are reserved application infrastructure, not editable pages.
 
+Start with the [layout-first visual design guide](DESIGN-WORKFLOW.md): choose a frame, drag categorized components into it, then configure and reuse them. The workshop opens on **Design canvas**. Detailed forms remain available for content and advanced editing.
+
 ## Use it
 
-1. Open `/studio/sites`, or choose **Pages, templates & websites** in Studio. Sign in with the existing Studio `ADMIN_KEY` or your invited/named account. Use `/studio/account` for account creation and invitations.
+1. Open `/studio/sites`, or choose **Website builder** in Studio. Sign in with the existing Studio `ADMIN_KEY` or your invited/named account. Use `/studio/account` for account creation and invitations.
 2. Select the main website or create a separate website with a unique ID. New websites start as private drafts. Their published address is `/sites/<id>/`; the main website stays at `/`.
 3. **Pages:** add pages, choose paths and template presets, add/reorder/duplicate/remove blocks. Use structured blocks or open the Puck visual canvas: hero, Markdown, uploaded image/video, link card, searchable content section, native feature, nested columns, spreadsheet, meeting room, product/checkout and navigation. See VISUAL-SYSTEM.md for setup and provider boundaries.
 4. **Templates:** edit shared page layouts, or turn a page into a preset. Changing a template changes every page using it in the draft. Page-specific blocks follow template blocks. Article templates substitute `{{title}}`, `{{summary}}`, `{{body}}` and custom field IDs into text. This is single-pass string substitution, not code execution.
@@ -36,7 +38,7 @@ API: public `GET /api/sites` and `/api/sites/:id` return only published data; au
 
 ## Deploy this update
 
-These features add migrations `0002_site_builder.sql`, `0003_video_assets.sql` and `0004_collaboration.sql`. First refresh the gateway/worker/Caddy infrastructure on the VPS. The helper keeps saved credentials and the current published application images:
+These features add migrations `0002_site_builder.sql`, `0003_video_assets.sql` and `0004_collaboration.sql` and `0005_canvas_frames.sql`. First refresh the gateway/worker/Caddy infrastructure on the VPS. The helper keeps saved credentials and the current published application images:
 
 ```sh
 sudo bash /opt/in-between/scripts/enable-private-releases.sh

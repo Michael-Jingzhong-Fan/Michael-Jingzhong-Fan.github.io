@@ -11,6 +11,8 @@ import Observatory from './native/observatory';
 import Palace from './native/palace';
 import About from './native/about';
 import { SiteCollectionBrowser } from './site-collection';
+import { pageRegions } from '@/lib/page-design';
+import { PageSurface } from './page-surface';
 const features = {
   home: Home,
   journal: Journal,
@@ -97,10 +99,14 @@ export async function RenderSite({
   const page = site.pages.find((p) => p.path === path);
   if (page)
     return (
-      <Blocks
+      <FramedBlocks
         site={site}
         blocks={resolveBlocks(site, page)}
-        composition={site.templates.find((t) => t.id === page.templateId)?.composition}
+        composition={
+          page.frame.composition !== 'inherit'
+            ? page.frame.composition
+            : site.templates.find((t) => t.id === page.templateId)?.composition
+        }
         navigation={
           site.templates.find((t) => t.id === page.templateId)?.navigation.length
             ? site.templates.find((t) => t.id === page.templateId)!.navigation
@@ -127,7 +133,7 @@ export async function RenderSite({
     (i) => path === collection.path + '/' + i.id && (preview || i.status === 'published'),
   );
   if (!item) notFound();
-  const blocks = collection.templateId
+  const blocks = site.templates.find((t) => t.id === collection.templateId)?.blocks.length
     ? resolveBlocks(
         site,
         { templateId: collection.templateId },
@@ -167,7 +173,7 @@ export async function RenderSite({
         <Link href={siteHref(base, collection.path)}>← {collection.name}</Link>
         {item.status === 'draft' && <p className="notice">Private draft item</p>}
       </div>
-      <Blocks
+      <FramedBlocks
         site={site}
         blocks={blocks}
         base={base}
@@ -222,4 +228,21 @@ export async function MainPage({ path }: { path: string }) {
   const record = await siteDefinition();
   if (!record) notFound();
   return <RenderSite site={record.site} path={path} />;
+}
+async function FramedBlocks(props: Parameters<typeof Blocks>[0]) {
+  const regions = pageRegions(props.blocks);
+  const dock = (edge: 'top' | 'left' | 'right' | 'bottom') =>
+    regions[edge].length ? (
+      <Blocks {...props} blocks={regions[edge]} composition="stack" />
+    ) : undefined;
+  return (
+    <PageSurface
+      top={dock('top')}
+      left={dock('left')}
+      right={dock('right')}
+      bottom={dock('bottom')}
+    >
+      <Blocks {...props} blocks={regions.content} />
+    </PageSurface>
+  );
 }

@@ -22,7 +22,7 @@ These are official repository/documentation sources, not claims that their code 
 
 ## Authoring flow
 
-Open **Studio → Pages, templates & websites → Pages → Open visual page canvas**. Drag modules from the library, nest them inside column sections, select modules to edit properties, and use the canvas undo/redo controls. **Apply canvas to site draft** updates your unsaved document. Then **Save site draft → Preview saved draft → Publish saved site**. Applying the canvas never publishes.
+Open **Website builder → Design canvas → Open visual page canvas**. Choose a page layout, then drag from the categorized component dock. Menus snap to page edges and automatically orient horizontally or vertically. Right-click components for configuration, duplication, arranging, reusable-section capture and removal. The inspector's Actions button, keyboard shortcuts and + insertion support other input methods. Use Templates for shared visual editing and Reuse for independent copies. See [DESIGN-WORKFLOW.md](DESIGN-WORKFLOW.md) for the complete authoring flow. **Apply canvas to site draft** updates the local draft, then **Save → Preview → Publish** handles persistence and publication.
 
 Structured forms remain available for precise content/data editing. Templates can choose stack, magazine or dashboard composition, override navigation links, and select top, left/right sidebar, bottom, minimal or no global navigation. A navigation module can be placed anywhere in nested regions, including a narrow column beside wider content. This supports different page structures without exposing raw CSS. Mobile layouts collapse columns and keep table/video content inside the viewport.
 

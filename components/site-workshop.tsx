@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { navigationStyles } from '@/lib/site-modules';
+import { LayoutPicker } from './layout-picker';
+import { layoutPresets, capturePagePreset } from '@/lib/page-design';
 import { ModuleSettingsEditor } from './module-settings';
 const VisualCanvas = dynamic(() => import('./visual-canvas'), {
   ssr: false,
@@ -16,6 +18,7 @@ import { uploadImage, uploadVideo } from '@/lib/media-upload';
 import {
   siteSchema,
   templatePackSchema,
+  themePackSchema,
   siteRecord,
   blankSite,
   newBlock,
@@ -33,14 +36,15 @@ export function SiteWorkshop() {
     [peers, setPeers] = useState<{ name: string; role: string; label: string }[]>([]),
     [remote, setRemote] = useState(false);
   const selectedId = useRef('');
-  const [canvas, setCanvas] = useState(false);
+  const [canvas, setCanvas] = useState<'page' | 'template' | null>(null);
+  const [starter, setStarter] = useState('scroll');
   const [sourceDirty, setSourceDirty] = useState(false);
   const [signed, setSigned] = useState<boolean | null>(null),
     [key, setKey] = useState('');
   const [records, setRecords] = useState<Record[]>([]),
     [record, setRecord] = useState<Record | null>(null),
     [site, setSite] = useState<SiteDefinition | null>(null);
-  const [tab, setTab] = useState('pages'),
+  const [tab, setTab] = useState('design'),
     [pageIndex, setPageIndex] = useState(0),
     [templateIndex, setTemplateIndex] = useState(0),
     [collectionIndex, setCollectionIndex] = useState(0),
@@ -56,6 +60,7 @@ export function SiteWorkshop() {
     { revision: number; createdAt: string; author?: string }[]
   >([]);
   const presetFile = useRef<HTMLInputElement>(null);
+  const themeFile = useRef<HTMLInputElement>(null);
   const pending = useRef(false),
     importFile = useRef<HTMLInputElement>(null);
   const choose = useCallback((r: Record) => {
@@ -346,20 +351,44 @@ export function SiteWorkshop() {
       ))}
     </>
   );
-  if (canvas && site && page)
+  const canvasTarget = canvas === 'template' ? template : page;
+  if (canvas && site && canvasTarget)
     return (
       <VisualCanvas
         site={site}
-        blocks={page.blocks}
-        title={page.title}
-        templateId={page.templateId}
-        onClose={() => setCanvas(false)}
-        onApply={(blocks) => {
+        blocks={canvasTarget.blocks}
+        title={canvas === 'template' ? template!.name : page!.title}
+        templateId={canvas === 'page' ? page!.templateId : ''}
+        editingTemplate={canvas === 'template'}
+        frame={
+          canvas === 'page'
+            ? page!.frame
+            : { navigationStyle: template!.navigationStyle, composition: template!.composition }
+        }
+        onClose={() => setCanvas(null)}
+        onApply={({ blocks, frame, preset }) => {
           edit((s) => {
-            s.pages[pageIndex].blocks = blocks;
+            if (canvas === 'template') {
+              s.templates[templateIndex].blocks = blocks;
+              s.templates[templateIndex].navigationStyle = frame.navigationStyle;
+              s.templates[templateIndex].composition =
+                frame.composition === 'inherit' ? 'stack' : frame.composition;
+            } else {
+              s.pages[pageIndex].blocks = blocks;
+              s.pages[pageIndex].frame = frame;
+            }
+            if (preset) s.templates.push(preset);
           });
-          setCanvas(false);
-          setNotice('Canvas applied. Save the site draft, preview, then publish when ready.');
+          setCanvas(null);
+          if (preset) {
+            setTemplateIndex(site.templates.length);
+            setTab('templates');
+          }
+          setNotice(
+            preset
+              ? 'Canvas applied and reusable preset added. Save the site draft to keep both.'
+              : 'Canvas applied. Save the site draft, preview, then publish when ready.',
+          );
         }}
       />
     );
@@ -367,7 +396,7 @@ export function SiteWorkshop() {
     <div className="container inner-page site-workshop">
       <div className="page-heading">
         <div className="eyebrow">THE SITE WORKSHOP</div>
-        <h1>Make the framework your canvas.</h1>
+        <h1>Design a space of your own.</h1>
         <p>
           Create pages, content types, templates and complete websites. Save privately, preview,
           then publish a reviewed revision.
@@ -404,7 +433,15 @@ export function SiteWorkshop() {
                   await request('admin/sites', {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify(blankSite(newId, newName)),
+                    body: JSON.stringify(
+                      (() => {
+                        const s = blankSite(newId, newName);
+                        const design = layoutPresets.find((p) => p.id === starter)!.build();
+                        s.pages[0].blocks = design.blocks;
+                        s.pages[0].frame = design.frame;
+                        return s;
+                      })(),
+                    ),
                   }),
                 );
                 setRecords((r) => [...r, saved]);
@@ -433,6 +470,8 @@ export function SiteWorkshop() {
                 onChange={(e) => setNewName(e.target.value)}
               />
             </label>
+            <p>Start with a layout; customize its navigation, regions and contents afterward.</p>
+            <LayoutPicker selected={starter} onChoose={setStarter} />
             <button className="button outline" disabled={busy || role !== 'owner'}>
               Create website
             </button>
@@ -553,6 +592,7 @@ export function SiteWorkshop() {
           </div>
           <div className="pills builder-tabs" aria-label="Site editor sections">
             {[
+              'design',
               'pages',
               'templates',
               'collections',
@@ -589,7 +629,11 @@ export function SiteWorkshop() {
                     );
                 }}
               >
-                {t[0].toUpperCase() + t.slice(1)}
+                {t === 'design'
+                  ? 'Design canvas'
+                  : t === 'source'
+                    ? 'Advanced source'
+                    : t[0].toUpperCase() + t.slice(1)}
               </button>
             ))}
           </div>
@@ -599,6 +643,65 @@ export function SiteWorkshop() {
             </p>
           )}
           <fieldset className="panel form-grid builder-fields" disabled={busy || role === 'viewer'}>
+            {tab === 'design' && (
+              <>
+                <div className="workshop-design-intro">
+                  <span className="eyebrow">LAYOUT → COMPONENTS → PREVIEW</span>
+                  <h2>Start with the shape. Fill it with things.</h2>
+                  <p>
+                    Use a ready-made layout or build your own. Drag navigation to the page edges,
+                    add sections and boxes, then place writing, photos and working tools inside.
+                    Right-click a component for actions.
+                  </p>
+                </div>
+                <label>
+                  Page to design
+                  <select value={pageIndex} onChange={(e) => setPageIndex(Number(e.target.value))}>
+                    {site.pages.map((p, i) => (
+                      <option key={p.id} value={i}>
+                        {p.title} · {p.path}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="button gold design-launch"
+                  onClick={() => setCanvas('page')}
+                >
+                  Open visual page canvas
+                </button>
+                <h3>Quick-start layouts</h3>
+                <p>
+                  Choose a preset to replace this page’s editable regions. Existing content remains
+                  in saved revision history.
+                </p>
+                <LayoutPicker
+                  onChoose={(id) => {
+                    if (
+                      !window.confirm(
+                        'Replace this page’s editable regions with the selected layout?',
+                      )
+                    )
+                      return;
+                    const p = layoutPresets.find((p) => p.id === id)!.build();
+                    edit((s) => {
+                      s.pages[pageIndex].blocks = p.blocks;
+                      s.pages[pageIndex].frame = p.frame;
+                    });
+                    setCanvas('page');
+                  }}
+                />
+                <details>
+                  <summary>How shared templates work</summary>
+                  <p>
+                    Create a template in the Templates tab, or save a design as a reusable template.
+                    Pages can inherit its shared sections; edit those through the template canvas.
+                    Use the Reuse dock to insert independent copies of saved sections.
+                  </p>
+                </details>
+              </>
+            )}
             {tab === 'pages' && (
               <>
                 <div className="actions">
@@ -623,6 +726,7 @@ export function SiteWorkshop() {
                       edit((s) =>
                         s.pages.push({
                           id,
+                          frame: { navigationStyle: 'inherit', composition: 'inherit' },
                           path: '/' + id,
                           title: 'New page',
                           description: '',
@@ -690,20 +794,23 @@ export function SiteWorkshop() {
                         {templates}
                       </select>
                     </label>
-                    <button type="button" className="button gold" onClick={() => setCanvas(true)}>
+                    <button type="button" className="button gold" onClick={() => setCanvas('page')}>
                       Open visual page canvas
                     </button>
-                    <BlockEditor
-                      blocks={page.blocks}
-                      collections={site.collections}
-                      siteId={site.id}
-                      onChange={(blocks) =>
-                        edit((s) => {
-                          s.pages[pageIndex].blocks = blocks;
-                        })
-                      }
-                      upload={(f, set) => void perform(() => upload(f, set))}
-                    />
+                    <details>
+                      <summary>Advanced component forms</summary>
+                      <BlockEditor
+                        blocks={page.blocks}
+                        collections={site.collections}
+                        siteId={site.id}
+                        onChange={(blocks) =>
+                          edit((s) => {
+                            s.pages[pageIndex].blocks = blocks;
+                          })
+                        }
+                        upload={(f, set) => void perform(() => upload(f, set))}
+                      />
+                    </details>
                     <div className="actions">
                       <button
                         type="button"
@@ -717,18 +824,16 @@ export function SiteWorkshop() {
                       <button
                         type="button"
                         className="button outline"
-                        disabled={!page.blocks.length}
                         onClick={() => {
                           const id = 'template-' + uuid();
                           edit((s) => {
-                            s.templates.push({
+                            s.templates.push(
+                              capturePagePreset(s, s.pages[pageIndex], page.title + ' preset', id),
+                            );
+                            s.pages[pageIndex].frame = {
                               navigationStyle: 'inherit',
-                              composition: 'stack',
-                              navigation: [],
-                              id,
-                              name: page.title + ' preset',
-                              blocks: structuredClone(page.blocks),
-                            });
+                              composition: 'inherit',
+                            };
                             s.pages[pageIndex].templateId = id;
                             s.pages[pageIndex].blocks = [];
                           });
@@ -949,17 +1054,27 @@ export function SiteWorkshop() {
                         }
                       />
                     </label>
-                    <BlockEditor
-                      blocks={template.blocks}
-                      collections={site.collections}
-                      siteId={site.id}
-                      onChange={(blocks) =>
-                        edit((s) => {
-                          s.templates[templateIndex].blocks = blocks;
-                        })
-                      }
-                      upload={(f, set) => void perform(() => upload(f, set))}
-                    />
+                    <button
+                      type="button"
+                      className="button gold"
+                      onClick={() => setCanvas('template')}
+                    >
+                      Open visual template canvas
+                    </button>
+                    <details>
+                      <summary>Advanced template component forms</summary>
+                      <BlockEditor
+                        blocks={template.blocks}
+                        collections={site.collections}
+                        siteId={site.id}
+                        onChange={(blocks) =>
+                          edit((s) => {
+                            s.templates[templateIndex].blocks = blocks;
+                          })
+                        }
+                        upload={(f, set) => void perform(() => upload(f, set))}
+                      />
+                    </details>
                     <button
                       type="button"
                       className="text-button"
@@ -1466,6 +1581,53 @@ export function SiteWorkshop() {
                   </div>
                 )}
 
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="button outline"
+                    onClick={() =>
+                      download(site.id + '-theme.json', {
+                        format: 'in-between-theme',
+                        schemaVersion: 1,
+                        theme: site.theme,
+                      })
+                    }
+                  >
+                    Export reusable theme
+                  </button>
+                  <button
+                    type="button"
+                    className="button outline"
+                    onClick={() => themeFile.current?.click()}
+                  >
+                    Import reusable theme
+                  </button>
+                  <input
+                    ref={themeFile}
+                    type="file"
+                    accept="application/json,.json"
+                    hidden
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      void perform(async () => {
+                        if (file.size > 20000) throw Error('Theme packs must be under 20 KB');
+                        const pack = themePackSchema.parse(JSON.parse(await file.text()));
+                        edit((s) => {
+                          s.theme = pack.theme;
+                        });
+                        setNotice(
+                          'Theme imported into the private draft. Preview before publishing.',
+                        );
+                      });
+                    }}
+                  />
+                </div>
+                <p>
+                  Share colors, typography and global menu style without exporting pages, posts or
+                  account data.
+                </p>
                 <label>
                   Website name
                   <input

@@ -293,5 +293,91 @@
       }
     ],
     "valid": true
+  },
+  {
+    "name": "page frame overrides inherited presentation",
+    "path": ["pages", 0, "frame"],
+    "value": {
+      "navigationStyle": "none",
+      "composition": "dashboard"
+    },
+    "valid": true
+  },
+  {
+    "name": "page frame rejects unknown settings",
+    "path": ["pages", 0, "frame"],
+    "value": {
+      "navigationStyle": "none",
+      "position": "absolute"
+    },
+    "valid": false
+  },
+  {
+    "name": "page frame rejects unsupported layout",
+    "path": ["pages", 0, "frame"],
+    "value": {
+      "composition": "free-css"
+    },
+    "valid": false
+  },
+  {
+    "name": "navigation dock settings",
+    "path": ["pages", 0, "blocks", 0, "settings"],
+    "value": {
+      "navigationEdge": "left",
+      "navigationMode": "collapsible",
+      "navigationSticky": true,
+      "navigationLinks": [
+        {
+          "label": "Home",
+          "path": "/"
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "navigation rejects unsupported edge",
+    "path": ["pages", 0, "blocks", 0, "settings"],
+    "value": {
+      "navigationEdge": "diagonal"
+    },
+    "valid": false
+  },
+  {
+    "name": "navigation links reject executable URLs",
+    "path": ["pages", 0, "blocks", 0, "settings"],
+    "value": {
+      "navigationLinks": [
+        {
+          "label": "Bad",
+          "path": "javascript:alert(1)"
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "navigation rejects nonboolean sticky value",
+    "path": ["pages", 0, "blocks", 0, "settings"],
+    "value": {
+      "navigationSticky": "yes"
+    },
+    "valid": false
+  },
+  {
+    "name": "frame-only templates can omit content regions",
+    "path": ["templates"],
+    "value": [
+      {
+        "id": "frame-only",
+        "name": "Frame only",
+        "navigationStyle": "none",
+        "composition": "stack",
+        "navigation": [],
+        "blocks": []
+      }
+    ],
+    "valid": true
   }
 ]

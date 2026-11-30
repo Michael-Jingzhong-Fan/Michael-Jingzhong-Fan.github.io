@@ -1,12 +1,21 @@
-import type { Data, Slot } from '@puckeditor/core';
+import type { Data as PuckData, Slot, DefaultComponents } from '@puckeditor/core';
 import { blockSchema, type SiteBlock } from './site-builder';
+import { pageFrameSchema, type PageFrame } from './site-builder';
+import { pageRegions, libraryKind, dockEdges } from './page-design';
+export type CanvasData = PuckData<DefaultComponents, { title?: string; [key: string]: unknown }>;
+type Data = CanvasData;
 /** Puck is an editor adapter; our versioned document stays the persistence contract. */
-export function toCanvas(blocks: SiteBlock[]): Data {
-  const encode = (b: SiteBlock): Slot[number] => {
-    const { id, kind, children, ...props } = b;
-    return { type: kind, props: { ...props, id, children: children.map(encode) } };
+export function toCanvas(blocks: SiteBlock[], frame?: PageFrame): Data {
+  const regions = pageRegions(blocks);
+  return {
+    root: {
+      props: {
+        ...frame,
+        ...Object.fromEntries(dockEdges.map((edge) => [edge, encodeCanvasBlocks(regions[edge])])),
+      },
+    },
+    content: encodeCanvasBlocks(regions.content),
   };
-  return { root: { props: {} }, content: blocks.map(encode) };
 }
 export function fromCanvas(data: Data): SiteBlock[] {
   function decode(node: Slot[number], depth: number): SiteBlock {
@@ -14,11 +23,48 @@ export function fromCanvas(data: Data): SiteBlock[] {
     const props = node.props;
     return blockSchema.parse({
       ...props,
-      kind: node.type,
+      kind: libraryKind(node.type),
       children: Array.isArray(props.children)
         ? props.children.map((child) => decode(child, depth + 1))
         : [],
     });
   }
-  return data.content.map((node) => decode(node, 0));
+  function flow(block: SiteBlock): SiteBlock {
+    return {
+      ...block,
+      settings:
+        block.kind === 'navigation' &&
+        block.settings.navigationEdge &&
+        block.settings.navigationEdge !== 'flow'
+          ? { ...block.settings, navigationEdge: 'flow' }
+          : block.settings,
+      children: block.children.map(flow),
+    };
+  }
+  const blocks = data.content.map((node) => flow(decode(node, 0)));
+  for (const edge of dockEdges) {
+    const values = data.root.props?.[edge];
+    if (!Array.isArray(values)) continue;
+    for (const node of values) {
+      const b = decode(node, 0);
+      if (b.kind !== 'navigation')
+        throw Error('Only navigation docks can be placed at a page edge');
+      blocks.push({ ...b, settings: { ...b.settings, navigationEdge: edge } });
+    }
+  }
+  return blocks;
+}
+export function canvasFrame(data: Data) {
+  return pageFrameSchema.parse({
+    navigationStyle: data.root.props?.navigationStyle,
+    composition: data.root.props?.composition,
+  });
+}
+
+export function encodeCanvasBlocks(blocks: SiteBlock[]): Slot {
+  const encode = (b: SiteBlock): Slot[number] => {
+    const { id, kind, children, ...props } = b;
+    return { type: kind, props: { ...props, id, children: children.map(encode) } };
+  };
+  return blocks.map(encode);
 }

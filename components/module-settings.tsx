@@ -70,6 +70,90 @@ export function ModuleSettingsEditor({
           </label>
         </>
       )}
+      {kind === 'navigation' && (
+        <>
+          <label>
+            Menu behavior
+            <select
+              value={value.navigationMode || 'expanded'}
+              onChange={(e) =>
+                change({ navigationMode: e.target.value as 'expanded' | 'collapsible' })
+              }
+            >
+              <option value="expanded">Always visible</option>
+              <option value="collapsible">Collapsible menu</option>
+            </select>
+          </label>
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={value.navigationSticky || false}
+              onChange={(e) => change({ navigationSticky: e.target.checked })}
+            />
+            Keep menu visible while scrolling
+          </label>
+          <p>
+            Drag this menu to a page edge, or use its Actions menu to snap it there. Top/bottom
+            menus are horizontal; side menus are vertical.
+          </p>
+          <details>
+            <summary>Custom menu links</summary>
+            <p>Leave empty to use the website links.</p>
+            {(value.navigationLinks || []).map((n, i) => (
+              <div className="form-grid" key={i}>
+                <label>
+                  Link label
+                  <input
+                    value={n.label}
+                    onChange={(e) =>
+                      change({
+                        navigationLinks: value.navigationLinks!.map((v, j) =>
+                          j === i ? { ...v, label: e.target.value } : v,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Link path
+                  <input
+                    value={n.path}
+                    onChange={(e) =>
+                      change({
+                        navigationLinks: value.navigationLinks!.map((v, j) =>
+                          j === i ? { ...v, path: e.target.value } : v,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    change({ navigationLinks: value.navigationLinks!.filter((_, j) => j !== i) })
+                  }
+                >
+                  Remove link {i + 1}
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              disabled={(value.navigationLinks?.length || 0) >= 16}
+              onClick={() =>
+                change({
+                  navigationLinks: [
+                    ...(value.navigationLinks || []),
+                    { label: 'New link', path: '/' },
+                  ],
+                })
+              }
+            >
+              Add menu link
+            </button>
+          </details>
+        </>
+      )}
       {kind === 'video' && (
         <>
           <label>

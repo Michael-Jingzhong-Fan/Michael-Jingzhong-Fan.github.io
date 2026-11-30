@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { text } from './contracts';
+import { siteLink } from './site-paths';
+export const dockEdges = ['top', 'left', 'right', 'bottom'] as const;
+export type DockEdge = (typeof dockEdges)[number];
 export const videoUrl = z
   .string()
   .regex(/^\/api\/assets\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/);
@@ -37,6 +40,13 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    navigationEdge: z.enum(['flow', ...dockEdges]).optional(),
+    navigationMode: z.enum(['expanded', 'collapsible']).optional(),
+    navigationSticky: z.boolean().optional(),
+    navigationLinks: z
+      .array(z.strictObject({ label: text(1, 80), path: siteLink }))
+      .max(16)
+      .optional(),
     ratio: z.enum(['even', 'sidebar-left', 'sidebar-right']).optional(),
     columns: z.number().int().min(2).max(3).optional(),
     gap: z.enum(['small', 'medium', 'large']).optional(),

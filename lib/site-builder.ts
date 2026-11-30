@@ -2,30 +2,15 @@ import { z } from 'zod';
 import { moduleSettings, navigationStyles, videoUrl } from './site-modules';
 import { address, text, mediaUrl } from './contracts';
 
-export const sitePath = z
-  .string()
-  .max(300)
-  .regex(/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/)
-  .refine(
-    (p) =>
-      p === '/' ||
-      p
-        .slice(1)
-        .split('/')
-        .every((segment) => address.safeParse(segment).success),
-  );
-export const siteLink = z
-  .string()
-  .max(2000)
-  .refine((s) => {
-    if (sitePath.safeParse(s).success) return true;
-    try {
-      const u = new URL(s);
-      return u.protocol === 'https:' && !u.username && !u.password && !/[\s\u0000-\u001f]/.test(s);
-    } catch {
-      return false;
-    }
-  }, 'Use a local page path or HTTPS URL');
+import { sitePath, siteLink } from './site-paths';
+export { sitePath, siteLink } from './site-paths';
+export const pageFrameSchema = z
+  .strictObject({
+    navigationStyle: z.enum(['inherit', ...navigationStyles]).default('inherit'),
+    composition: z.enum(['inherit', 'stack', 'magazine', 'dashboard']).default('inherit'),
+  })
+  .default({ navigationStyle: 'inherit', composition: 'inherit' });
+export type PageFrame = z.infer<typeof pageFrameSchema>;
 export const featureNames = [
   'home',
   'journal',
@@ -64,6 +49,7 @@ export const blockSchema = z.strictObject({
   },
 });
 export const pageSchema = z.strictObject({
+  frame: pageFrameSchema,
   id: address,
   path: sitePath,
   title: text(1, 180),
@@ -80,7 +66,7 @@ export const templateSchema = z.strictObject({
     .default([]),
   id: address,
   name: text(1, 100),
-  blocks: z.array(blockSchema).min(1).max(50),
+  blocks: z.array(blockSchema).max(50),
 });
 export const templatePackSchema = z.strictObject({
   format: z.literal('in-between-template'),
@@ -110,6 +96,20 @@ export const collectionSchema = z.strictObject({
   fields: z.array(fieldSchema).max(20),
   items: z.array(itemSchema).max(500),
 });
+export const siteThemeSchema = z.strictObject({
+  background: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  foreground: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  surface: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  font: z.enum(['serif', 'sans']),
+  motion: z.enum(['full', 'reduced']),
+  navigationStyle: z.enum(navigationStyles).default('top'),
+});
+export const themePackSchema = z.strictObject({
+  format: z.literal('in-between-theme'),
+  schemaVersion: z.literal(1),
+  theme: siteThemeSchema,
+});
 export const siteSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
@@ -117,15 +117,7 @@ export const siteSchema = z
     name: text(1, 100),
     description: text(0, 500),
     footer: text(0, 500),
-    theme: z.strictObject({
-      background: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-      foreground: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-      accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-      surface: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-      font: z.enum(['serif', 'sans']),
-      motion: z.enum(['full', 'reduced']),
-      navigationStyle: z.enum(navigationStyles).default('top'),
-    }),
+    theme: siteThemeSchema,
     navigation: z.array(z.strictObject({ label: text(1, 80), path: siteLink })).max(16),
     pages: z.array(pageSchema).min(1).max(50),
     templates: z.array(templateSchema).max(30),
@@ -312,6 +304,7 @@ export function blankSite(id: string, name: string): SiteDefinition {
     pages: [
       {
         id: 'home',
+        frame: { navigationStyle: 'inherit', composition: 'inherit' },
         path: '/',
         title: name,
         description: '',
@@ -392,7 +385,10 @@ export function siteChrome(site: SiteDefinition): SiteChrome {
       return {
         path: p.path,
         section: p.section,
-        navigationStyle: t?.navigationStyle || 'inherit',
+        navigationStyle:
+          'frame' in p && p.frame.navigationStyle !== 'inherit'
+            ? p.frame.navigationStyle
+            : t?.navigationStyle || 'inherit',
         navigation: t?.navigation || [],
       };
     }),

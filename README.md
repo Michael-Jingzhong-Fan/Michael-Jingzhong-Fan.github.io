@@ -91,3 +91,5 @@ Open `/studio/sites` to build pages, reusable template presets, custom blog sect
 The optional [Puck visual canvas](docs/VISUAL-SYSTEM.md) supports nested responsive layouts and real modules for uploaded video, spreadsheets, meeting rooms and hosted checkout. Templates can change menu position, links and page composition; navigation can also be placed as a module anywhere in a page. Portable template packs provide a sharing format without requiring authors to write React/CSS.
 
 Visual page composition and functional modules: [VISUAL-SYSTEM.md](docs/VISUAL-SYSTEM.md). Named accounts, invitations, shared draft editing and template sharing: [COLLABORATION.md](docs/COLLABORATION.md).
+
+The [layout-first designer](docs/DESIGN-WORKFLOW.md) starts with ready-made page frames, categorized drag-and-drop components, navigation edge snapping, context actions and reusable sections. The accepted baseline is on `main`; new development previews continue from `recovery/in-between` through the reviewed VPS release panel.
