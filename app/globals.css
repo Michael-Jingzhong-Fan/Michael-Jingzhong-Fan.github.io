@@ -1605,6 +1605,191 @@ summary {
 .site-block {
   min-width: 0;
 }
+
+/* Capability presentation is a bounded vocabulary, shared by canvas and runtime. */
+.site-block {
+  scroll-margin-top: 100px;
+  font-size: calc(1rem * var(--content-scale, 1));
+}
+.site-block:focus {
+  outline-offset: 5px;
+}
+.site-block.surface-panel,
+.site-block.surface-accent {
+  border-radius: var(--section-radius, 10px);
+  margin-block: var(--section-space, 24px);
+  padding: var(--section-space, 24px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.site-block.surface-accent {
+  border-inline-start: 3px solid var(--gold);
+}
+.site-block.align-center {
+  text-align: center;
+}
+.site-block.align-end {
+  text-align: end;
+}
+.site-block.space-compact {
+  padding-block: 8px;
+}
+.site-block.space-comfortable {
+  padding-block: 24px;
+}
+.site-block.space-spacious {
+  padding-block: 48px;
+}
+.section-heading,
+.section-quote,
+.section-callout,
+.section-toc,
+.page-directory,
+.structured-toggle,
+.structured-tabs,
+.section-action {
+  margin-block: var(--section-space, 24px);
+}
+.section-heading h2 {
+  font-family: var(--serif);
+  font-size: clamp(1.6rem, 3vw, 2.7rem);
+}
+.section-divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin-block: var(--section-space, 24px);
+}
+.section-quote blockquote {
+  border-inline-start: 2px solid var(--gold);
+  padding-inline-start: 24px;
+  font: italic 1.5em var(--serif);
+}
+.section-quote figcaption {
+  color: var(--muted);
+  padding-inline-start: 24px;
+}
+.section-callout {
+  display: flex;
+  gap: 16px;
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--section-radius, 10px);
+}
+.section-callout > span {
+  color: var(--gold);
+}
+.section-callout h2 {
+  font-size: 1.1rem;
+  margin-bottom: 8px;
+}
+.section-toc ol {
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 10px;
+}
+.page-directory ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.page-directory a {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--section-radius, 10px);
+}
+.page-directory small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.structured-toggle {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--section-radius, 10px);
+}
+.structured-toggle > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.structured-toggle > .site-composition {
+  padding-top: 16px;
+}
+.structured-tabs [role='tablist'] {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.structured-tabs [role='tab'] {
+  flex: 0 0 auto;
+  padding: 12px 18px;
+  color: var(--muted);
+}
+.structured-tabs [role='tab'][aria-selected='true'] {
+  color: var(--gold);
+  border-bottom: 2px solid var(--gold);
+}
+.structured-tabs [role='tabpanel'] {
+  min-width: 0;
+}
+.site-block[hidden],
+.structured-tabs [hidden] {
+  display: none !important;
+}
+.linked-component-preview > small {
+  display: block;
+  background: var(--panel);
+  color: var(--gold);
+  padding: 6px 12px;
+  border: 1px dashed var(--gold);
+}
+.canvas-tabs > .site-composition > div {
+  padding: 12px;
+  border: 1px dashed var(--line);
+  margin-block: 8px;
+}
+.canvas-recovery,
+.library-review {
+  padding: 16px 24px;
+}
+.appearance-options {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.appearance-options label {
+  margin-block: 12px;
+}
+.library-review label,
+.section-library fieldset {
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+@media (min-width: 701px) {
+  .site-block.device-mobile {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .site-block.device-desktop {
+    display: none;
+  }
+  .site-block.mobile-columns-keep > .module-layout.module-columns-2 > .site-composition {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .site-block.mobile-columns-keep > .module-layout.module-columns-3 > .site-composition {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .structured-tabs .container,
+  .structured-toggle .container {
+    width: 100%;
+    padding-inline: 0;
+  }
+}
 .visual-workshop {
   padding: 20px 2%;
   color: #24272b;
@@ -2566,4 +2751,21 @@ summary {
     max-height: 48px;
     overflow: hidden;
   }
+}
+
+.page-breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  gap: 10px;
+  padding: 16px 0;
+  color: var(--muted);
+}
+.page-breadcrumbs li + li::before {
+  content: '/';
+  margin-inline-end: 10px;
+}
+
+.module-columns-1 > .site-composition {
+  grid-template-columns: minmax(0, 1fr);
 }

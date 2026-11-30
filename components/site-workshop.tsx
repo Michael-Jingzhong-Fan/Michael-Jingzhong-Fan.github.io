@@ -5,6 +5,10 @@ import dynamic from 'next/dynamic';
 import { navigationStyles } from '@/lib/site-modules';
 import { LayoutPicker } from './layout-picker';
 import { layoutPresets, capturePagePreset } from '@/lib/page-design';
+import { SectionLibrary } from './section-library';
+import { exportPageTemplate } from '@/lib/library-packs';
+import { nextSnippetVersion } from '@/lib/site-library';
+import type { CanvasResult } from './visual-canvas';
 import { ModuleSettingsEditor } from './module-settings';
 const VisualCanvas = dynamic(() => import('./visual-canvas'), {
   ssr: false,
@@ -36,7 +40,8 @@ export function SiteWorkshop() {
     [peers, setPeers] = useState<{ name: string; role: string; label: string }[]>([]),
     [remote, setRemote] = useState(false);
   const selectedId = useRef('');
-  const [canvas, setCanvas] = useState<'page' | 'template' | null>(null);
+  const [canvas, setCanvas] = useState<'page' | 'template' | 'component' | null>(null);
+  const [componentId, setComponentId] = useState('');
   const [starter, setStarter] = useState('scroll');
   const [sourceDirty, setSourceDirty] = useState(false);
   const [signed, setSigned] = useState<boolean | null>(null),
@@ -263,6 +268,7 @@ export function SiteWorkshop() {
     setSite((current) => {
       if (!current) return current;
       const copy = structuredClone(current);
+      copy.schemaVersion = 2;
       fn(copy);
       return copy;
     });
@@ -351,43 +357,98 @@ export function SiteWorkshop() {
       ))}
     </>
   );
-  const canvasTarget = canvas === 'template' ? template : page;
+  const component = site?.snippets.find((s) => s.id === componentId);
+  const componentVersion = component?.versions.at(-1);
+  const canvasTarget =
+    canvas === 'component'
+      ? componentVersion && { blocks: [componentVersion.root], id: componentId }
+      : canvas === 'template'
+        ? template
+        : page;
+  function canvasSite(result: CanvasResult) {
+    const next = structuredClone(site!);
+    next.schemaVersion = 2;
+    if (canvas === 'component') {
+      if (!component || !componentVersion) throw Error('Component no longer exists');
+      const root =
+        result.blocks.length === 1
+          ? result.blocks[0]
+          : { ...newBlock('layout'), settings: { columns: 1 }, children: result.blocks };
+      next.snippets
+        .find((s) => s.id === componentId)!
+        .versions.push(nextSnippetVersion(component, root, componentVersion.inputs));
+    } else if (canvas === 'template') {
+      Object.assign(next.templates[templateIndex], {
+        blocks: result.blocks,
+        navigationStyle: result.frame.navigationStyle,
+        composition: result.frame.composition === 'inherit' ? 'stack' : result.frame.composition,
+        footerStyle: result.frame.footerStyle,
+      });
+    } else {
+      next.pages[pageIndex].blocks = result.blocks;
+      next.pages[pageIndex].frame = result.frame;
+    }
+    if (result.preset) next.templates.push(result.preset);
+    if (result.snippet) next.snippets.push(result.snippet);
+    return next;
+  }
   if (canvas && site && canvasTarget)
     return (
       <VisualCanvas
         site={site}
         blocks={canvasTarget.blocks}
-        title={canvas === 'template' ? template!.name : page!.title}
+        title={
+          canvas === 'component'
+            ? component!.name
+            : canvas === 'template'
+              ? template!.name
+              : page!.title
+        }
         templateId={canvas === 'page' ? page!.templateId : ''}
-        editingTemplate={canvas === 'template'}
+        editingTemplate={canvas !== 'page'}
+        recoveryKey={`in-between:canvas:${site.id}:${canvas}:${canvasTarget.id}`}
         frame={
           canvas === 'page'
             ? page!.frame
-            : { navigationStyle: template!.navigationStyle, composition: template!.composition }
+            : canvas === 'template'
+              ? {
+                  navigationStyle: template!.navigationStyle,
+                  composition: template!.composition,
+                  footerStyle: template!.footerStyle,
+                }
+              : { navigationStyle: 'none', composition: 'stack' }
         }
         onClose={() => setCanvas(null)}
-        onApply={({ blocks, frame, preset }) => {
-          edit((s) => {
-            if (canvas === 'template') {
-              s.templates[templateIndex].blocks = blocks;
-              s.templates[templateIndex].navigationStyle = frame.navigationStyle;
-              s.templates[templateIndex].composition =
-                frame.composition === 'inherit' ? 'stack' : frame.composition;
-            } else {
-              s.pages[pageIndex].blocks = blocks;
-              s.pages[pageIndex].frame = frame;
-            }
-            if (preset) s.templates.push(preset);
-          });
+        onSave={async (result) => {
+          if (!record) throw Error('Reload the saved site before saving');
+          const definition = siteSchema.parse(canvasSite(result));
+          const saved = siteRecord.parse(
+            await request('admin/sites/' + site.id, {
+              method: 'PUT',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ revision: record.revision, definition }),
+            }),
+          );
+          choose(saved);
           setCanvas(null);
-          if (preset) {
+          setNotice('Design saved privately. Preview it, then publish when ready.');
+          if (canvas === 'component') setTab('library');
+        }}
+        onApply={(result) => {
+          setSite(canvasSite(result));
+          setDirty(true);
+          setCanvas(null);
+          if (result.snippet || canvas === 'component') setTab('library');
+          else if (result.preset) {
             setTemplateIndex(site.templates.length);
             setTab('templates');
           }
           setNotice(
-            preset
-              ? 'Canvas applied and reusable preset added. Save the site draft to keep both.'
-              : 'Canvas applied. Save the site draft, preview, then publish when ready.',
+            result.preset
+              ? 'Canvas applied and reusable preset added. Save site draft to keep both.'
+              : result.snippet
+                ? 'Linked component added to your library. Save site draft to keep it.'
+                : 'Canvas applied to the local draft. Save site draft to keep it.',
           );
         }}
       />
@@ -595,6 +656,7 @@ export function SiteWorkshop() {
               'design',
               'pages',
               'templates',
+              'library',
               'collections',
               'appearance',
               'navigation',
@@ -702,6 +764,16 @@ export function SiteWorkshop() {
                 </details>
               </>
             )}
+            {tab === 'library' && (
+              <SectionLibrary
+                site={site}
+                edit={edit}
+                onOpen={(id) => {
+                  setComponentId(id);
+                  setCanvas('component');
+                }}
+              />
+            )}
             {tab === 'pages' && (
               <>
                 <div className="actions">
@@ -738,6 +810,42 @@ export function SiteWorkshop() {
                     }}
                   >
                     Add page
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!page || site.pages.length >= 50}
+                    onClick={() => {
+                      const id = 'page-' + uuid();
+                      edit((s) =>
+                        s.pages.push({
+                          id,
+                          path: (page!.path === '/' ? '' : page!.path) + '/' + id,
+                          title: 'New subpage',
+                          description: '',
+                          templateId: '',
+                          frame: { navigationStyle: 'inherit', composition: 'inherit' },
+                          blocks: [{ ...newBlock('hero'), title: 'New subpage' }],
+                        }),
+                      );
+                      setPageIndex(site.pages.length);
+                    }}
+                  >
+                    Add subpage
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!page || site.pages.length >= 50}
+                    onClick={() => {
+                      const id = 'page-' + uuid();
+                      const copy = structuredClone(page!);
+                      copy.id = id;
+                      copy.path = (page!.path === '/' ? '/page' : page!.path) + '-copy-' + uuid();
+                      copy.title += ' copy';
+                      edit((s) => s.pages.push(copy));
+                      setPageIndex(site.pages.length);
+                    }}
+                  >
+                    Duplicate page
                   </button>
                 </div>
                 {page && (
@@ -882,6 +990,17 @@ export function SiteWorkshop() {
                     }}
                   >
                     Export template preset
+                  </button>
+                  <button
+                    type="button"
+                    className="button outline"
+                    disabled={!template}
+                    onClick={() => {
+                      if (template)
+                        download(template.id + '-library.json', exportPageTemplate(site, template));
+                    }}
+                  >
+                    Export template with dependencies
                   </button>
                   <button
                     type="button"
@@ -1530,6 +1649,48 @@ export function SiteWorkshop() {
             )}
             {tab === 'appearance' && (
               <>
+                <h2>Shared design tokens</h2>
+                <label>
+                  Website footer
+                  <select
+                    value={site.theme.footerStyle || 'standard'}
+                    onChange={(e) =>
+                      edit((s) => {
+                        s.theme.footerStyle = e.target.value as 'standard' | 'none';
+                      })
+                    }
+                  >
+                    <option value="standard">Standard footer</option>
+                    <option value="none">No footer — design your own page ending</option>
+                  </select>
+                </label>
+                {(
+                  [
+                    ['spacing', ['compact', 'comfortable', 'spacious']],
+                    ['radius', ['square', 'soft', 'rounded']],
+                    ['typography', ['small', 'regular', 'large']],
+                  ] as const
+                ).map(([key, options]) => (
+                  <label key={key}>
+                    {key}
+                    <select
+                      value={site.theme[key] || ''}
+                      onChange={(e) =>
+                        edit((s) => {
+                          if (e.target.value) Object.assign(s.theme, { [key]: e.target.value });
+                          else delete s.theme[key];
+                        })
+                      }
+                    >
+                      <option value="">Automatic</option>
+                      {options.map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
                 {site.id !== 'main' && (
                   <div className="actions">
                     <button

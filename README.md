@@ -95,3 +95,5 @@ Visual page composition and functional modules: [VISUAL-SYSTEM.md](docs/VISUAL-S
 The [layout-first designer](docs/DESIGN-WORKFLOW.md) starts with ready-made page frames, categorized drag-and-drop components, navigation edge snapping, context actions and reusable sections. The accepted baseline is on `main`; new development previews continue from `recovery/in-between` through the reviewed VPS release panel.
 
 The [competitor and source review](docs/COMPETITOR-REVIEW.md) evaluates the visual-builder product claims and records practices worth adopting from nine public repositories, with a proposed implementation order. Research recommendations are separate from the implemented feature inventory.
+
+The [general builder guide](docs/BUILDER-CAPABILITIES.md) covers structured content, Notion-inspired page layouts, linked component versions, dependency-aware library sharing, presentation presets, local actions, and direct canvas saving/recovery. Shared operational-record editing remains deferred.

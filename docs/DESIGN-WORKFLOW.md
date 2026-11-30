@@ -35,7 +35,7 @@ For shared page layouts, choose a template in **Pages → Page template**. Use *
 
 ## 4. Review and publish
 
-**Apply canvas to site draft → Save site draft → Preview saved draft → Publish saved site.** Applying or saving a design never publishes it. Owners retain publication control; invited editors can co-edit saved drafts, and viewers can preview them. Existing conflict protection and history apply to page frames and navigation too.
+**Save draft → Preview saved draft → Publish saved site.** The canvas now saves directly through the Rust API. **Apply canvas to site draft → Save site draft** remains available for staging local changes. Applying or saving a design never publishes it. Owners retain publication control; invited editors can co-edit saved drafts, and viewers can preview them. Existing conflict protection and history apply to page frames and navigation too.
 
 Site data belongs to the environment you are viewing. Experiments made in a code-release preview stay in that preview database. Return to the published code environment for real content changes, or deliberately transfer a reviewed exported document.
 
@@ -46,3 +46,5 @@ Site data belongs to the environment you are viewing. Experiments made in a code
 Migration `0005_canvas_frames.sql` records this additive document-contract boundary in the release registry without rewriting existing site content. Older runtimes reject the new fields; use the reviewed migration release workflow and matching backup procedure instead of an image-only downgrade.
 
 The previously accepted release `a7dc728` was fast-forwarded to GitHub `main` on 30 November 2026. This redesign is developed on `recovery/in-between` for the next private preview. Moving a Git branch does not change the VPS's published-image pointer. Use `/_releases` to build and select the new development preview, then review and publish after testing. Saved credentials are unchanged.
+
+See [the general builder guide](BUILDER-CAPABILITIES.md) for the expanded layout/content library, linked components, portable dependencies, Notion-inspired pages, appearance controls and browser recovery.

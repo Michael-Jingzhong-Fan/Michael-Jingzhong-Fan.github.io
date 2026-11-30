@@ -1,0 +1,3044 @@
+[
+  {
+    "name": "pinned component with exposed overrides",
+    "valid": true,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "missing library version",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 2,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "unknown override",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading",
+                  "secret": "x"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "unsafe overridden URL",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading",
+                  "link": "javascript:alert(1)"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "overlong overridden heading",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "unknown capability version",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 2,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "cyclic library dependency",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "cycle",
+                "version": 1,
+                "kind": "instance",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {
+                  "snippetId": "shared",
+                  "snippetVersion": 1
+                },
+                "children": []
+              },
+              "inputs": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid input target",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "missing",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "appearance cannot contain executable CSS",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                },
+                "appearance": {
+                  "surface": "url(javascript:bad)"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid mobile layout mode",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                },
+                "appearance": {
+                  "mobileColumns": "absolute"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "ordinary blocks cannot contain children",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": [
+                  {
+                    "id": "child",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  }
+                ]
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "structured container and typed appearance",
+    "valid": true,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "toggle",
+              "version": 1,
+              "kind": "toggle",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "initiallyOpen": true,
+                "appearance": {
+                  "surface": "panel",
+                  "align": "center",
+                  "space": "compact",
+                  "device": "all",
+                  "mobileColumns": "stack"
+                }
+              },
+              "children": [
+                {
+                  "id": "tabs",
+                  "version": 1,
+                  "kind": "tabs",
+                  "title": "Example",
+                  "text": "A note",
+                  "href": "",
+                  "imageUrl": null,
+                  "collectionId": "",
+                  "feature": "journal",
+                  "layout": "grid",
+                  "settings": {},
+                  "children": [
+                    {
+                      "id": "chapter",
+                      "version": 1,
+                      "kind": "heading",
+                      "title": "Example",
+                      "text": "A note",
+                      "href": "",
+                      "imageUrl": null,
+                      "collectionId": "",
+                      "feature": "journal",
+                      "layout": "grid",
+                      "settings": {},
+                      "children": []
+                    },
+                    {
+                      "id": "note",
+                      "version": 1,
+                      "kind": "callout",
+                      "title": "Example",
+                      "text": "A note",
+                      "href": "",
+                      "imageUrl": null,
+                      "collectionId": "",
+                      "feature": "journal",
+                      "layout": "grid",
+                      "settings": {},
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "button",
+              "version": 1,
+              "kind": "button",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "action": "toggle",
+                "targetId": "toggle"
+              },
+              "children": []
+            },
+            {
+              "id": "contents",
+              "version": 1,
+              "kind": "toc",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "directory",
+              "version": 1,
+              "kind": "pages",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "parentPath": "/"
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid directory path",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "directory",
+              "version": 1,
+              "kind": "pages",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "parentPath": "//evil"
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "unknown action",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "button",
+              "version": 1,
+              "kind": "button",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "action": "execute-js"
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "unsafe theme token",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top",
+        "radius": "expression"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "valid theme tokens",
+    "valid": true,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top",
+        "radius": "rounded",
+        "spacing": "compact",
+        "typography": "large"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "old schema remains readable",
+    "valid": true,
+    "site": {
+      "schemaVersion": 1,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "Local heading"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "expanded references share one page budget",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance-0",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            },
+            {
+              "id": "instance-1",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            },
+            {
+              "id": "instance-2",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            },
+            {
+              "id": "instance-3",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            },
+            {
+              "id": "instance-4",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            },
+            {
+              "id": "instance-5",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            },
+            {
+              "id": "instance-6",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "layout",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": [
+                  {
+                    "id": "child-0",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-1",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-2",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-3",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-4",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-5",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-6",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-7",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-8",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-9",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-10",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-11",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-12",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-13",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-14",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-15",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-16",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-17",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-18",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-19",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-20",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-21",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-22",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-23",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-24",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-25",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-26",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-27",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-28",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-29",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-30",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-31",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-32",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-33",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-34",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-35",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-36",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-37",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-38",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-39",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-40",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-41",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-42",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-43",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-44",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-45",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-46",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-47",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-48",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  },
+                  {
+                    "id": "child-49",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "Example",
+                    "text": "A note",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  }
+                ]
+              },
+              "inputs": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "inherited and local identities cannot collide",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "layout",
+          "blocks": [
+            {
+              "id": "card",
+              "version": 1,
+              "kind": "markdown",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [
+        {
+          "id": "layout",
+          "name": "Layout",
+          "blocks": [
+            {
+              "id": "card",
+              "version": 1,
+              "kind": "markdown",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ],
+          "navigationStyle": "inherit",
+          "composition": "stack",
+          "navigation": []
+        }
+      ],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Unicode override heading with 180 characters",
+    "valid": true,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Unicode override heading with 181 characters",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1,
+                "overrides": {
+                  "label": "\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39\ud83c\udf39"
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "markdown",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": []
+              },
+              "inputs": [
+                {
+                  "id": "label",
+                  "label": "Heading",
+                  "targetId": "card",
+                  "property": "title"
+                },
+                {
+                  "id": "link",
+                  "label": "Link",
+                  "targetId": "card",
+                  "property": "href"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "content components cannot own page frame edges",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "navigation",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {
+                  "navigationEdge": "left"
+                },
+                "children": []
+              },
+              "inputs": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "content components can share menus in page flow",
+    "valid": true,
+    "site": {
+      "schemaVersion": 2,
+      "id": "main",
+      "name": "The In-Between",
+      "description": "A personal collection",
+      "footer": "A little space for a curious mind. Always a work in progress.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [],
+      "pages": [
+        {
+          "id": "home",
+          "path": "/",
+          "title": "The In-Between",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "instance",
+              "version": 1,
+              "kind": "instance",
+              "title": "Example",
+              "text": "A note",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "snippetId": "shared",
+                "snippetVersion": 1
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "templates": [],
+      "collections": [],
+      "snippets": [
+        {
+          "id": "shared",
+          "name": "Shared card",
+          "description": "",
+          "versions": [
+            {
+              "version": 1,
+              "root": {
+                "id": "card",
+                "version": 1,
+                "kind": "navigation",
+                "title": "Example",
+                "text": "A note",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {
+                  "navigationEdge": "flow"
+                },
+                "children": []
+              },
+              "inputs": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

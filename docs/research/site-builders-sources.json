@@ -875,5 +875,65 @@
     "Public source with no license is not treated as open-source permission.",
     "Cloned snapshots and documentation may differ from a running commercial service.",
     "Source and documentation are outside the application repository; this manifest and report are the durable records."
-  ]
+  ],
+  "notion_follow_up": {
+    "date": "2026-11-30",
+    "purpose": "Builder implementation: composable content, synced sections, page hierarchy, templates and simple button actions; shared-record editing remains deferred.",
+    "web_sources": [
+      {
+        "key": "notion-blocks",
+        "requested_url": "https://www.notion.com/help/writing-and-editing-basics",
+        "accessed_utc": "2026-11-30T15:53:37.913504+00:00",
+        "status": 200,
+        "final_url": "https://www.notion.com/help/writing-and-editing-basics",
+        "bytes": 663804,
+        "sha256": "fe8e5e5159d91888d9dc40ab73e4a6f3b1c4d4a353163cc38fb6fd7f64fa03b5"
+      },
+      {
+        "key": "notion-synced",
+        "requested_url": "https://www.notion.com/help/synced-blocks",
+        "accessed_utc": "2026-11-30T15:53:37.914392+00:00",
+        "status": 200,
+        "final_url": "https://www.notion.com/help/synced-blocks",
+        "bytes": 496300,
+        "sha256": "4c1b6970a5afc9f586ef5a78402c133f7d0ebac0df6c4955d3ae56f95af24afe"
+      },
+      {
+        "key": "notion-pages",
+        "requested_url": "https://www.notion.com/help/create-a-subpage",
+        "accessed_utc": "2026-11-30T15:53:37.914950+00:00",
+        "status": 200,
+        "final_url": "https://www.notion.com/help/create-a-subpage",
+        "bytes": 377322,
+        "sha256": "961b522c0c41a84ceaea783097f8db4587e8c85a50414687c23ef03509d886e7"
+      },
+      {
+        "key": "notion-toc",
+        "requested_url": "https://www.notion.com/help/columns-headings-and-dividers",
+        "accessed_utc": "2026-11-30T15:53:37.915715+00:00",
+        "status": 200,
+        "final_url": "https://www.notion.com/help/columns-headings-and-dividers",
+        "bytes": 605202,
+        "sha256": "97d08156e255943e47f4961225cacef77217769fdff5ddc43d5159e8746f2d11"
+      },
+      {
+        "key": "notion-buttons",
+        "requested_url": "https://www.notion.com/help/buttons",
+        "accessed_utc": "2026-11-30T15:53:38.196994+00:00",
+        "status": 200,
+        "final_url": "https://www.notion.com/help/buttons",
+        "bytes": 538317,
+        "sha256": "dd6837d3eba5d239ad600a925d7a469dc7e56c936503a81ad2a1b99b53d72e62"
+      },
+      {
+        "key": "notion-templates",
+        "requested_url": "https://www.notion.com/help/guides/start-with-a-template",
+        "accessed_utc": "2026-11-30T15:53:39.044301+00:00",
+        "status": 200,
+        "final_url": "https://www.notion.com/help/guides/start-with-a-template",
+        "bytes": 140622,
+        "sha256": "15c73cd777f57c97ae6d9b890ee47bddd32060ccfa635ac1b25e7b20c5a0381e"
+      }
+    ]
+  }
 }

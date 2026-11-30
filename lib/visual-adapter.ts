@@ -58,6 +58,7 @@ export function canvasFrame(data: Data) {
   return pageFrameSchema.parse({
     navigationStyle: data.root.props?.navigationStyle,
     composition: data.root.props?.composition,
+    ...(data.root.props?.footerStyle ? { footerStyle: data.root.props.footerStyle } : {}),
   });
 }
 

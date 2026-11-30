@@ -5,6 +5,8 @@ import {
   type PageFrame,
   type SiteDefinition,
 } from './site-builder';
+import { capabilities, capabilityKinds } from './capabilities';
+import { linkedInstance } from './site-library';
 import { dockEdges, type DockEdge } from './site-modules';
 
 export type PageRegions = Record<DockEdge, SiteBlock[]> & { content: SiteBlock[] };
@@ -25,11 +27,15 @@ export function pageRegions(blocks: SiteBlock[]): PageRegions {
   return regions;
 }
 export function freshBlocks(blocks: SiteBlock[]): SiteBlock[] {
-  return blocks.map((b) => ({
-    ...structuredClone(b),
-    id: 'part-' + crypto.randomUUID(),
-    children: freshBlocks(b.children),
-  }));
+  const copy = structuredClone(blocks);
+  const all = (items: SiteBlock[]): SiteBlock[] => items.flatMap((b) => [b, ...all(b.children)]);
+  const ids = new Map(all(copy).map((b) => [b.id, 'part-' + crypto.randomUUID()]));
+  for (const b of all(copy)) {
+    b.id = ids.get(b.id)!;
+    if (b.settings.targetId && ids.has(b.settings.targetId))
+      b.settings.targetId = ids.get(b.settings.targetId);
+  }
+  return copy;
 }
 /** Capture the effective page, including inherited sections and frame choices. */
 export function capturePagePreset(
@@ -43,6 +49,10 @@ export function capturePagePreset(
     id,
     name,
     blocks: freshBlocks([...(inherited?.blocks || []), ...page.blocks]),
+    footerStyle:
+      page.frame.footerStyle && page.frame.footerStyle !== 'inherit'
+        ? page.frame.footerStyle
+        : inherited?.footerStyle,
     navigationStyle:
       page.frame.navigationStyle !== 'inherit'
         ? page.frame.navigationStyle
@@ -164,11 +174,87 @@ export const layoutPresets: LayoutPreset[] = [
     }),
   },
   {
+    id: 'knowledge',
+    name: 'Knowledge notebook',
+    description: 'A Notion-inspired reading space with contents, callouts and expandable notes.',
+    diagram: 'sidebar',
+    build: () => ({
+      frame,
+      blocks: [
+        nav('left', true),
+        {
+          ...newBlock('hero'),
+          layout: 'list',
+          title: 'A living notebook',
+          text: 'Ideas, references, and things worth keeping.',
+        },
+        newBlock('toc'),
+        { ...newBlock('heading'), title: 'Start here' },
+        {
+          ...newBlock('callout'),
+          title: 'A thought worth keeping',
+          text: 'Use callouts for context, reminders and useful links.',
+        },
+        { ...newBlock('toggle'), title: 'Read the background' },
+        newBlock('pages'),
+      ],
+    }),
+  },
+  {
+    id: 'documentation',
+    name: 'Documentation hub',
+    description: 'Navigation, a page directory and tabbed reference material.',
+    diagram: 'sidebar',
+    build: () => ({
+      frame,
+      blocks: [
+        nav('top'),
+        nav('left', true),
+        { ...newBlock('hero'), layout: 'list', title: 'Find your way around' },
+        newBlock('pages'),
+        { ...newBlock('tabs'), title: 'Quick reference' },
+      ],
+    }),
+  },
+  {
+    id: 'faq',
+    name: 'Questions & answers',
+    description: 'A simple, expandable FAQ with clear sections.',
+    diagram: 'story',
+    build: () => ({
+      frame,
+      blocks: [
+        nav('top'),
+        { ...newBlock('hero'), layout: 'list', title: 'A few useful answers' },
+        ...['How does this work?', 'Where should I begin?', 'What happens next?'].map((title) => ({
+          ...newBlock('toggle'),
+          title,
+        })),
+      ],
+    }),
+  },
+  {
+    id: 'profile',
+    name: 'Personal link page',
+    description: 'A compact introduction and a collection of useful destinations.',
+    diagram: 'story',
+    build: () => ({
+      frame,
+      blocks: [
+        { ...newBlock('hero'), layout: 'list', title: 'Hello, I’m Michael.' },
+        { ...newBlock('button'), title: 'Read my journal', href: '/journal' },
+        { ...newBlock('links'), title: 'A place for things worth keeping', href: '/collections' },
+        { ...newBlock('quote'), title: 'A note to myself', text: 'Pay a little more attention.' },
+        nav('bottom'),
+      ],
+    }),
+  },
+  {
     id: 'blank',
     name: 'Empty canvas',
     description: 'No global menu. Add your own navigation and content regions.',
     diagram: 'blank',
-    build: () => ({ frame, blocks: [] }),
+    build: () => ({ frame: { ...frame, footerStyle: 'none' }, blocks: [] }),
   },
 ];
 
@@ -285,6 +371,18 @@ export const componentLibrary: LibraryItem[] = [
 export function libraryForSite(site: SiteDefinition): LibraryItem[] {
   return [
     ...componentLibrary,
+    ...capabilityKinds
+      .filter((kind) => !componentLibrary.some((i) => i.kind === kind) && kind !== 'instance')
+      .map((kind) => ({ type: kind, kind, ...capabilities[kind], make: () => newBlock(kind) })),
+    ...site.snippets.map((snippet, index) => ({
+      type: 'linked-instance-' + index,
+      kind: 'instance' as const,
+      name: snippet.name,
+      description: 'Linked · version ' + snippet.versions.at(-1)!.version,
+      category: 'saved',
+      symbol: '⟲',
+      make: () => linkedInstance(snippet),
+    })),
     ...site.templates
       .filter((t) => t.blocks.length > 0)
       .map((t, index) => {
@@ -302,7 +400,7 @@ export function libraryForSite(site: SiteDefinition): LibraryItem[] {
               : {
                   ...newBlock('layout'),
                   title: t.name,
-                  settings: { columns: 2 },
+                  settings: { columns: 1 },
                   children: freshBlocks(t.blocks),
                 },
         };
@@ -310,6 +408,8 @@ export function libraryForSite(site: SiteDefinition): LibraryItem[] {
   ];
 }
 export function libraryKind(type: string): SiteBlock['kind'] {
+  if (type.startsWith('linked-instance-')) return 'instance';
+  if (type in capabilities) return type as SiteBlock['kind'];
   if (type.startsWith('preset-')) {
     const kind = type.split('-')[1];
     const found = componentLibrary.find((i) => i.kind === kind);
@@ -321,3 +421,13 @@ export function libraryKind(type: string): SiteBlock['kind'] {
   return found.kind;
 }
 export { dockEdges };
+
+/** Tab interiors are separate active views, so page-wide links target the tabbed section itself. */
+export function addressableBlocks(blocks: SiteBlock[]): SiteBlock[] {
+  return blocks.flatMap((b) => [b, ...(b.kind === 'tabs' ? [] : addressableBlocks(b.children))]);
+}
+export function contentsOutline(blocks: SiteBlock[]) {
+  return addressableBlocks(blocks)
+    .filter((b) => b.title && ['heading', 'markdown', 'toggle', 'tabs'].includes(b.kind))
+    .map((b) => ({ id: b.id, title: b.title }));
+}

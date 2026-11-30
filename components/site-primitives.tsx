@@ -4,6 +4,7 @@ import { Art } from './art';
 import { SiteCapability } from './site-capabilities';
 import type { SiteBlock } from '@/lib/site-builder';
 import { siteHref } from '@/lib/site-links';
+import { SectionAction } from './section-interactions';
 import { SiteNavigation } from './site-navigation';
 export function SitePrimitive({
   block: b,
@@ -11,13 +12,91 @@ export function SitePrimitive({
   name = '',
   editing = false,
   navigation = [],
+  outline = [],
+  pages = [],
 }: {
   block: SiteBlock;
+  outline?: { id: string; title: string }[];
+  pages?: { path: string; title: string }[];
   base?: string;
   name?: string;
   editing?: boolean;
   navigation?: { label: string; path: string }[];
 }) {
+  if (b.kind === 'divider') return <hr className="container section-divider" />;
+  if (b.kind === 'heading')
+    return (
+      <header className="container section-heading">
+        <h2>{b.title}</h2>
+      </header>
+    );
+  if (b.kind === 'quote')
+    return (
+      <figure className="container section-quote">
+        <blockquote>
+          <Markdown>{b.text}</Markdown>
+        </blockquote>
+        {b.title && <figcaption>— {b.title}</figcaption>}
+      </figure>
+    );
+  if (b.kind === 'callout')
+    return (
+      <aside className="container section-callout">
+        <span aria-hidden="true">✦</span>
+        <div>
+          {b.title && <h2>{b.title}</h2>}
+          <Markdown>{b.text}</Markdown>
+        </div>
+      </aside>
+    );
+  if (b.kind === 'toc')
+    return (
+      <nav className="container section-toc" aria-label={b.title || 'On this page'}>
+        <h2>{b.title || 'On this page'}</h2>
+        <ol>
+          {outline.map((h) => (
+            <li key={h.id}>
+              <a href={'#' + h.id}>{h.title}</a>
+            </li>
+          ))}
+        </ol>
+        {!outline.length && <p>Add headings to create a contents list.</p>}
+      </nav>
+    );
+  if (b.kind === 'pages')
+    return (
+      <nav className="container page-directory" aria-label={b.title || 'Pages'}>
+        <h2>{b.title || 'Explore this space'}</h2>
+        <ul>
+          {pages
+            .filter(
+              (p) =>
+                p.path !== '/' &&
+                (!b.settings.parentPath ||
+                  b.settings.parentPath === '/' ||
+                  p.path.startsWith(b.settings.parentPath + '/')),
+            )
+            .map((p) => (
+              <li key={p.path}>
+                <Link href={siteHref(base, p.path)}>
+                  {p.title}
+                  <small>{p.path}</small>
+                </Link>
+              </li>
+            ))}
+        </ul>
+      </nav>
+    );
+  if (b.kind === 'button')
+    return b.settings.action && b.settings.action !== 'navigate' ? (
+      <SectionAction block={b} editing={editing} />
+    ) : (
+      <div className="container section-action">
+        <Link className="button gold" href={siteHref(base, b.href || '/')}>
+          {b.title || 'Continue'} ↗
+        </Link>
+      </div>
+    );
   if (b.kind === 'navigation')
     return <SiteNavigation block={b} base={base} navigation={navigation} editing={editing} />;
   if (['video', 'spreadsheet', 'call', 'product'].includes(b.kind))

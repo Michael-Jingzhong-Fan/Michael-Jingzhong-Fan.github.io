@@ -16,16 +16,30 @@ struct Definition {
     pages: Vec<Page>,
     templates: Vec<Template>,
     collections: Vec<Collection>,
+    #[serde(default)]
+    snippets: Vec<Snippet>,
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct Theme {
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        rename = "footerStyle"
+    )]
+    footer_style: Option<String>,
     background: String,
     foreground: String,
     accent: String,
     surface: String,
     font: String,
     motion: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    spacing: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    radius: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    typography: Option<String>,
     #[serde(default = "top_navigation", rename = "navigationStyle")]
     navigation_style: String,
 }
@@ -50,6 +64,8 @@ struct Page {
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Frame {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    footer_style: Option<String>,
     navigation_style: String,
     composition: String,
 }
@@ -57,6 +73,7 @@ impl Default for Frame {
     fn default() -> Self {
         Self {
             navigation_style: "inherit".into(),
+            footer_style: None,
             composition: "inherit".into(),
         }
     }
@@ -64,6 +81,12 @@ impl Default for Frame {
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct Template {
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        rename = "footerStyle"
+    )]
+    footer_style: Option<String>,
     #[serde(default = "inherit_navigation", rename = "navigationStyle")]
     navigation_style: String,
     #[serde(default = "stack_composition")]
@@ -78,6 +101,8 @@ struct Template {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Block {
     id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    version: Option<u8>,
     kind: String,
     title: String,
     text: String,
@@ -125,6 +150,23 @@ struct Item {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    initially_open: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    action: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    snippet_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    snippet_version: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    overrides: Option<std::collections::BTreeMap<String, String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    appearance: Option<Appearance>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
     navigation_edge: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     navigation_mode: Option<String>,
@@ -154,6 +196,220 @@ struct Settings {
     column_headers: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cells: Option<Vec<Vec<String>>>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
+struct Snippet {
+    id: String,
+    name: String,
+    description: String,
+    versions: Vec<SnippetVersion>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
+struct SnippetVersion {
+    version: u8,
+    root: Block,
+    inputs: Vec<SnippetInput>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SnippetInput {
+    id: String,
+    label: String,
+    target_id: String,
+    property: String,
+}
+#[derive(Default, Deserialize, Serialize, Clone)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+struct Appearance {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    surface: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    align: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    space: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    device: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mobile_columns: Option<String>,
+}
+fn registry() -> &'static Value {
+    static REGISTRY: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(|| {
+        serde_json::from_str(include_str!("../../lib/capabilities.json"))
+            .expect("checked-in capability registry")
+    })
+}
+fn groups(d: &Definition) -> impl Iterator<Item = &[Block]> {
+    d.pages
+        .iter()
+        .map(|p| p.blocks.as_slice())
+        .chain(d.templates.iter().map(|t| t.blocks.as_slice()))
+        .chain(
+            d.snippets
+                .iter()
+                .flat_map(|s| s.versions.iter().map(|v| std::slice::from_ref(&v.root))),
+        )
+}
+fn snippet_version<'a>(d: &'a Definition, b: &Block) -> Option<&'a SnippetVersion> {
+    d.snippets
+        .iter()
+        .find(|s| Some(s.id.as_str()) == b.settings.snippet_id.as_deref())?
+        .versions
+        .iter()
+        .find(|v| Some(v.version) == b.settings.snippet_version)
+}
+fn expanded(
+    d: &Definition,
+    blocks: &[Block],
+    depth: usize,
+    count: &mut usize,
+    chain: &mut Vec<String>,
+) -> ApiResult<()> {
+    require(
+        depth <= 6,
+        "Expanded components may nest at most six levels",
+    )?;
+    for b in blocks {
+        *count += 1;
+        require(
+            *count <= 300,
+            "Expanded designs may contain at most 300 components",
+        )?;
+        if b.kind == "instance" {
+            let v = snippet_version(d, b).ok_or_else(|| bad("Missing linked component version"))?;
+            let key = format!(
+                "{}@{}",
+                b.settings.snippet_id.as_deref().unwrap_or(""),
+                v.version
+            );
+            require(
+                !chain.contains(&key),
+                "Linked components cannot contain a reference cycle",
+            )?;
+            chain.push(key);
+            expanded(d, std::slice::from_ref(&v.root), depth + 1, count, chain)?;
+            chain.pop();
+        } else {
+            expanded(d, &b.children, depth + 1, count, chain)?;
+        }
+    }
+    Ok(())
+}
+fn validate_library(d: &Definition) -> ApiResult<()> {
+    require(
+        d.snippets.len() <= 30 && unique(d.snippets.iter().map(|s| s.id.as_str())),
+        "Invalid component library",
+    )?;
+    for snippet in &d.snippets {
+        require(
+            content::address(&snippet.id)
+                && text(&snippet.name, 1, 100)
+                && text(&snippet.description, 0, 500)
+                && !snippet.versions.is_empty()
+                && snippet.versions.len() <= 20,
+            "Invalid reusable component",
+        )?;
+        let mut previous = 0;
+        for v in &snippet.versions {
+            require(
+                v.version > previous
+                    && v.version <= 20
+                    && v.inputs.len() <= 30
+                    && unique(v.inputs.iter().map(|i| i.id.as_str())),
+                "Invalid component versions or inputs",
+            )?;
+            previous = v.version;
+            let mut nodes = Vec::new();
+            flatten(std::slice::from_ref(&v.root), 0, &mut nodes)?;
+            require(
+                !nodes.iter().any(|b| {
+                    b.kind == "navigation"
+                        && b.settings
+                            .navigation_edge
+                            .as_deref()
+                            .is_some_and(|v| v != "flow")
+                }),
+                "Linked components contain page content; share edge navigation through a page template",
+            )?;
+            for input in &v.inputs {
+                require(
+                    content::address(&input.id)
+                        && text(&input.label, 1, 80)
+                        && ["title", "text", "href"].contains(&input.property.as_str())
+                        && nodes
+                            .iter()
+                            .any(|b| b.id == input.target_id && b.kind != "instance"),
+                    "Invalid component input target",
+                )?;
+            }
+        }
+    }
+    for blocks in groups(d) {
+        let mut nodes = Vec::new();
+        flatten(blocks, 0, &mut nodes)?;
+        for b in nodes.iter().filter(|b| b.kind == "instance") {
+            let v = snippet_version(d, b).ok_or_else(|| bad("Missing linked component version"))?;
+            if let Some(overrides) = &b.settings.overrides {
+                require(overrides.len() <= 30, "Too many component overrides")?;
+                for (id, value) in overrides {
+                    let input = v
+                        .inputs
+                        .iter()
+                        .find(|i| i.id == *id)
+                        .ok_or_else(|| bad("Unknown component input"))?;
+                    require(
+                        text(
+                            value,
+                            0,
+                            match input.property.as_str() {
+                                "title" => 180,
+                                "href" => 2000,
+                                _ => 100000,
+                            },
+                        ) && (input.property != "href" || value.is_empty() || link(value)),
+                        "Invalid component input value",
+                    )?;
+                }
+            }
+        }
+        expanded(d, blocks, 0, &mut 0, &mut Vec::new())?;
+    }
+    for page in &d.pages {
+        let mut composed = d
+            .templates
+            .iter()
+            .find(|t| t.id == page.template_id)
+            .map(|t| t.blocks.clone())
+            .unwrap_or_default();
+        composed.extend(page.blocks.clone());
+        let mut flat = Vec::new();
+        flatten(&composed, 0, &mut flat)?;
+        require(
+            unique(flat.iter().map(|b| b.id.as_str())),
+            "Inherited and page components must have distinct identities",
+        )?;
+        expanded(d, &composed, 0, &mut 0, &mut Vec::new())?;
+    }
+    Ok(())
+}
+fn preserve_versions(previous: &Value, next: &Definition) -> ApiResult<()> {
+    let previous: Definition =
+        serde_json::from_value(previous.clone()).map_err(|_| bad("Invalid saved definition"))?;
+    for old in &previous.snippets {
+        if let Some(new) = next.snippets.iter().find(|s| s.id == old.id) {
+            for v in &old.versions {
+                if let Some(replacement) = new.versions.iter().find(|n| n.version == v.version) {
+                    require(
+                        serde_json::to_value(v).ok() == serde_json::to_value(replacement).ok(),
+                        "Saved component versions are immutable; create a new version or import as a new component",
+                    )?;
+                }
+            }
+        }
+    }
+    Ok(())
 }
 fn inherit_navigation() -> String {
     "inherit".into()
@@ -197,6 +453,37 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
     require(
+        b.version.is_none_or(|v| v == 1)
+            && s.parent_path.as_deref().is_none_or(path)
+            && s.action
+                .as_deref()
+                .is_none_or(|v| registry()["button"]["actions"].get(v).is_some())
+            && s.target_id.as_deref().is_none_or(content::address)
+            && s.snippet_id.as_deref().is_none_or(content::address)
+            && s.snippet_version.is_none_or(|v| (1..=20).contains(&v)),
+        "Invalid capability settings",
+    )?;
+    if let Some(a) = &s.appearance {
+        require(
+            a.surface
+                .as_deref()
+                .is_none_or(|v| ["plain", "panel", "accent"].contains(&v))
+                && a.align
+                    .as_deref()
+                    .is_none_or(|v| ["start", "center", "end"].contains(&v))
+                && a.space
+                    .as_deref()
+                    .is_none_or(|v| ["compact", "comfortable", "spacious"].contains(&v))
+                && a.device
+                    .as_deref()
+                    .is_none_or(|v| ["all", "desktop", "mobile"].contains(&v))
+                && a.mobile_columns
+                    .as_deref()
+                    .is_none_or(|v| ["stack", "keep"].contains(&v)),
+            "Invalid component appearance",
+        )?;
+    }
+    require(
         s.navigation_edge
             .as_deref()
             .is_none_or(|v| ["flow", "top", "left", "right", "bottom"].contains(&v))
@@ -215,7 +502,7 @@ fn settings(b: &Block) -> ApiResult<()> {
         "Invalid column proportions",
     )?;
     require(
-        s.columns.is_none_or(|v| (2..=3).contains(&v))
+        s.columns.is_none_or(|v| (1..=3).contains(&v))
             && s.gap
                 .as_deref()
                 .is_none_or(|v| ["small", "medium", "large"].contains(&v))
@@ -274,7 +561,12 @@ fn settings(b: &Block) -> ApiResult<()> {
         )?;
     }
     require(
-        b.kind == "layout" || b.children.is_empty(),
+        registry()
+            .get(&b.kind)
+            .and_then(|r| r.get("container"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+            || b.children.is_empty(),
         "Only layout modules can contain children",
     )?;
     Ok(())
@@ -341,7 +633,7 @@ fn validate(value: Value) -> ApiResult<Definition> {
     let d: Definition = serde_json::from_value(value)
         .map_err(|_| bad("Invalid or unknown site definition field"))?;
     require(
-        d.schema_version == 1
+        [1, 2].contains(&d.schema_version)
             && content::address(&d.id)
             && text(&d.name, 1, 100)
             && text(&d.description, 0, 500)
@@ -360,6 +652,40 @@ fn validate(value: Value) -> ApiResult<Definition> {
         .contains(&d.theme.navigation_style.as_str()),
         "Invalid navigation style",
     )?;
+    require(
+        d.theme
+            .spacing
+            .as_deref()
+            .is_none_or(|v| ["compact", "comfortable", "spacious"].contains(&v))
+            && d.theme
+                .radius
+                .as_deref()
+                .is_none_or(|v| ["square", "soft", "rounded"].contains(&v))
+            && d.theme
+                .typography
+                .as_deref()
+                .is_none_or(|v| ["small", "regular", "large"].contains(&v)),
+        "Invalid theme tokens",
+    )?;
+    require(
+        d.theme
+            .footer_style
+            .as_deref()
+            .is_none_or(|v| ["standard", "none"].contains(&v))
+            && d.pages.iter().all(|p| {
+                p.frame
+                    .footer_style
+                    .as_deref()
+                    .is_none_or(|v| ["inherit", "standard", "none"].contains(&v))
+            })
+            && d.templates.iter().all(|t| {
+                t.footer_style
+                    .as_deref()
+                    .is_none_or(|v| ["inherit", "standard", "none"].contains(&v))
+            }),
+        "Invalid footer presentation",
+    )?;
+    validate_library(&d)?;
     for color in [
         &d.theme.background,
         &d.theme.foreground,
@@ -454,12 +780,7 @@ fn validate(value: Value) -> ApiResult<Definition> {
             "Invalid template",
         )?;
     }
-    for blocks in d
-        .pages
-        .iter()
-        .map(|p| &p.blocks)
-        .chain(d.templates.iter().map(|t| &t.blocks))
-    {
+    for blocks in groups(&d) {
         let mut flat = Vec::new();
         flatten(blocks, 0, &mut flat)?;
         require(
@@ -470,21 +791,7 @@ fn validate(value: Value) -> ApiResult<Definition> {
             settings(b)?;
             require(
                 content::address(&b.id)
-                    && [
-                        "hero",
-                        "markdown",
-                        "image",
-                        "links",
-                        "collection",
-                        "feature",
-                        "layout",
-                        "video",
-                        "spreadsheet",
-                        "call",
-                        "product",
-                        "navigation",
-                    ]
-                    .contains(&b.kind.as_str())
+                    && registry().get(&b.kind).is_some()
                     && text(&b.title, 0, 180)
                     && text(&b.text, 0, 100000)
                     && (b.href.is_empty() || link(&b.href))
@@ -672,9 +979,35 @@ async fn preview(
         json!({"site":row.get::<Value,_>("draft"),"revision":row.get::<i64,_>("revision")}),
     ))
 }
+fn contains_media_reference(d: &Definition, url: &str) -> bool {
+    fn in_blocks(blocks: &[Block], url: &str) -> bool {
+        blocks.iter().any(|b| {
+            b.image_url.as_deref() == Some(url)
+                || b.settings.video_url.as_deref() == Some(url)
+                || in_blocks(&b.children, url)
+        })
+    }
+    groups(d).any(|blocks| in_blocks(blocks, url))
+        || d.collections.iter().any(|c| {
+            c.fields
+                .iter()
+                .filter(|f| ["image", "video"].contains(&f.r#type.as_str()))
+                .any(|f| {
+                    c.items
+                        .iter()
+                        .any(|i| i.values.get(&f.id).and_then(Value::as_str) == Some(url))
+                })
+        })
+}
+async fn public_reference_connection(conn: &mut sqlx::PgConnection, url: &str) -> ApiResult<bool> {
+    let rows: Vec<Value> = sqlx::query_scalar("SELECT published FROM site_projects WHERE published IS NOT NULL AND jsonb_path_exists(published, '$.** ? (@ == $url)', jsonb_build_object('url', to_jsonb($1::text)))").bind(url).fetch_all(conn).await?;
+    Ok(rows.into_iter().any(|v| {
+        serde_json::from_value::<Definition>(v).is_ok_and(|d| contains_media_reference(&d, url))
+    }))
+}
 pub async fn public_reference(pool: &PgPool, url: &str) -> ApiResult<bool> {
-    let query = "SELECT EXISTS(SELECT 1 FROM site_projects WHERE published IS NOT NULL AND jsonb_path_exists(published, '$.** ? (@ == $url)', jsonb_build_object('url', to_jsonb($1::text))))";
-    Ok(sqlx::query_scalar(query).bind(url).fetch_one(pool).await?)
+    let mut conn = pool.acquire().await?;
+    public_reference_connection(&mut conn, url).await
 }
 async fn check_media(
     tx: &mut sqlx::PgConnection,
@@ -682,12 +1015,7 @@ async fn check_media(
     actor: &accounts::Actor,
 ) -> ApiResult<()> {
     let mut flat = Vec::new();
-    for blocks in d
-        .pages
-        .iter()
-        .map(|p| &p.blocks)
-        .chain(d.templates.iter().map(|t| &t.blocks))
-    {
+    for blocks in groups(d) {
         flatten(blocks, 0, &mut flat)?;
     }
     let mut images: HashSet<&str> = flat.iter().filter_map(|b| b.image_url.as_deref()).collect();
@@ -735,7 +1063,7 @@ async fn check_media(
                     .await?;
                 }
             } else if scope.is_none() {
-                let public:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM site_projects WHERE published IS NOT NULL AND jsonb_path_exists(published, '$.** ? (@ == $url)', jsonb_build_object('url', to_jsonb($1::text))))").bind(url).fetch_one(&mut *tx).await?;
+                let public = public_reference_connection(tx, url).await?;
                 require(
                     public,
                     "This private owner upload is not shared with collaborators",
@@ -804,6 +1132,13 @@ async fn save(
     let d = validate(input.definition.clone())?;
     require(id == d.id, "Site IDs cannot change")?;
     let mut tx = s.pool.begin().await?;
+    let previous: Value =
+        sqlx::query_scalar("SELECT draft FROM site_projects WHERE id=$1 FOR UPDATE")
+            .bind(&id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(missing)?;
+    preserve_versions(&previous, &d)?;
     check_media(&mut tx, &d, &actor).await?;
     let row=sqlx::query("UPDATE site_projects SET draft=$3,revision=revision+1,updated_at=now() WHERE id=$1 AND revision=$2 RETURNING id,draft,revision,published_revision").bind(&id).bind(input.revision).bind(&input.definition).fetch_optional(&mut *tx).await?.ok_or_else(||ApiError(StatusCode::CONFLICT,"Site changed; reload before saving".into()))?;
     snapshot(
@@ -847,6 +1182,7 @@ async fn publish(
     for c in &mut d.collections {
         c.items.retain(|i| i.status == "published");
     }
+    prune_library(&mut d);
     let public = serde_json::to_value(d).map_err(|_| bad("Invalid site"))?;
     sqlx::query("UPDATE site_projects SET published=$2,published_revision=revision WHERE id=$1")
         .bind(id)
@@ -855,6 +1191,55 @@ async fn publish(
         .await?;
     tx.commit().await?;
     Ok(Json(json!({"publishedRevision":input.revision})))
+}
+/// Unused library versions remain private even when the site is published.
+fn prune_library(d: &mut Definition) {
+    let templates: HashSet<String> = d
+        .pages
+        .iter()
+        .map(|p| p.template_id.clone())
+        .chain(d.collections.iter().map(|c| c.template_id.clone()))
+        .collect();
+    d.templates.retain(|t| templates.contains(&t.id));
+    fn references(blocks: &[Block], pending: &mut Vec<(String, u8)>) {
+        for b in blocks {
+            if b.kind == "instance"
+                && let (Some(id), Some(version)) =
+                    (&b.settings.snippet_id, b.settings.snippet_version)
+            {
+                pending.push((id.clone(), version));
+            }
+            references(&b.children, pending);
+        }
+    }
+    let mut pending = Vec::new();
+    for blocks in d
+        .pages
+        .iter()
+        .map(|p| p.blocks.as_slice())
+        .chain(d.templates.iter().map(|t| t.blocks.as_slice()))
+    {
+        references(blocks, &mut pending);
+    }
+    let mut used = HashSet::new();
+    while let Some((id, version)) = pending.pop() {
+        if !used.insert((id.clone(), version)) {
+            continue;
+        }
+        if let Some(v) = d
+            .snippets
+            .iter()
+            .find(|s| s.id == id)
+            .and_then(|s| s.versions.iter().find(|v| v.version == version))
+        {
+            references(std::slice::from_ref(&v.root), &mut pending);
+        }
+    }
+    for s in &mut d.snippets {
+        s.versions
+            .retain(|v| used.contains(&(s.id.clone(), v.version)));
+    }
+    d.snippets.retain(|s| !s.versions.is_empty());
 }
 async fn versions(
     State(s): State<AppState>,
@@ -950,6 +1335,47 @@ async fn delete_site(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn capability_contract_fixtures() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/capability-sites.json"))
+                .unwrap();
+        for case in cases {
+            assert_eq!(
+                validate(case["site"].clone()).is_ok(),
+                case["valid"].as_bool().unwrap(),
+                "{}",
+                case["name"]
+            );
+        }
+    }
+    #[test]
+    fn unused_library_versions_stay_private_and_saved_versions_cannot_mutate() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/capability-sites.json"))
+                .unwrap();
+        let mut d = validate(cases[0]["site"].clone()).unwrap();
+        let mut second = d.snippets[0].versions[0].clone();
+        second.version = 2;
+        second.root.text = "Private next version".into();
+        d.snippets[0].versions.push(second);
+        let before = serde_json::to_value(&d).unwrap();
+        d.snippets[0].versions[0].root.text = "Tampered".into();
+        assert!(preserve_versions(&before, &d).is_err());
+        let mut d = validate(before).unwrap();
+        prune_library(&mut d);
+        assert_eq!(d.snippets[0].versions.len(), 1);
+        assert!(
+            !serde_json::to_string(&d)
+                .unwrap()
+                .contains("Private next version")
+        );
+        let url = "/api/media/00000000-0000-4000-8000-000000000001";
+        d.snippets[0].versions[0].root.text = url.into();
+        assert!(!contains_media_reference(&d, url));
+        d.snippets[0].versions[0].root.image_url = Some(url.into());
+        assert!(contains_media_reference(&d, url));
+    }
     #[test]
     fn shared_site_contract_examples() {
         let original: Value = serde_json::from_str(include_str!("../default-site.json")).unwrap();
@@ -1054,7 +1480,7 @@ fn patch(mut current: Value, input: &Edits) -> ApiResult<Value> {
             "Invalid or duplicate edit path",
         )?;
         require(
-            matches!(op.path.first(),Some(Segment::Key(k)) if ["name","description","footer","theme","navigation","pages","templates","collections"].contains(&k.as_str())),
+            matches!(op.path.first(),Some(Segment::Key(k)) if ["schemaVersion","snippets","name","description","footer","theme","navigation","pages","templates","collections"].contains(&k.as_str())),
             "Site identity cannot be edited",
         )?;
         let mut prefix = Vec::new();
@@ -1214,6 +1640,7 @@ async fn collaborate(
     }
     let definition = validate(next.clone())?;
     require(definition.id == id, "Site identity cannot change")?;
+    preserve_versions(&row.get::<Value, _>("draft"), &definition)?;
     check_media(&mut tx, &definition, &actor).await?;
     let row=sqlx::query("UPDATE site_projects SET draft=$2,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING id,draft,revision,published_revision").bind(&id).bind(&next).fetch_one(&mut *tx).await?;
     snapshot(&mut tx, &id, row.get("revision"), &next, actor.account_id).await?;

@@ -1,13 +1,16 @@
 import { z } from 'zod';
+import { capabilityKinds, canContain, capabilities } from './capabilities';
 import { moduleSettings, navigationStyles, videoUrl } from './site-modules';
 import { address, text, mediaUrl } from './contracts';
 
 import { sitePath, siteLink } from './site-paths';
+import { validateSnippets, expandSnippets } from './site-library';
 export { sitePath, siteLink } from './site-paths';
 export const pageFrameSchema = z
   .strictObject({
     navigationStyle: z.enum(['inherit', ...navigationStyles]).default('inherit'),
     composition: z.enum(['inherit', 'stack', 'magazine', 'dashboard']).default('inherit'),
+    footerStyle: z.enum(['inherit', 'standard', 'none']).optional(),
   })
   .default({ navigationStyle: 'inherit', composition: 'inherit' });
 export type PageFrame = z.infer<typeof pageFrameSchema>;
@@ -19,22 +22,10 @@ export const featureNames = [
   'palace',
   'about',
 ] as const;
-export const blockKinds = [
-  'hero',
-  'markdown',
-  'image',
-  'links',
-  'collection',
-  'feature',
-  'layout',
-  'video',
-  'spreadsheet',
-  'call',
-  'product',
-  'navigation',
-] as const;
+export const blockKinds = capabilityKinds;
 export const blockSchema = z.strictObject({
   id: address,
+  version: z.literal(1).optional(),
   kind: z.enum(blockKinds),
   title: text(0, 180),
   text: text(0, 100000),
@@ -48,6 +39,25 @@ export const blockSchema = z.strictObject({
     return z.array(blockSchema).max(50).default([]);
   },
 });
+export const snippetInputSchema = z.strictObject({
+  id: address,
+  label: text(1, 80),
+  targetId: address,
+  property: z.enum(['title', 'text', 'href']),
+});
+export const snippetVersionSchema = z.strictObject({
+  version: z.number().int().min(1).max(20),
+  root: blockSchema,
+  inputs: z.array(snippetInputSchema).max(30),
+});
+export const snippetSchema = z.strictObject({
+  id: address,
+  name: text(1, 100),
+  description: text(0, 500),
+  versions: z.array(snippetVersionSchema).min(1).max(20),
+});
+export type Snippet = z.infer<typeof snippetSchema>;
+export type SnippetVersion = z.infer<typeof snippetVersionSchema>;
 export const pageSchema = z.strictObject({
   frame: pageFrameSchema,
   id: address,
@@ -58,6 +68,7 @@ export const pageSchema = z.strictObject({
   blocks: z.array(blockSchema).max(50),
 });
 export const templateSchema = z.strictObject({
+  footerStyle: z.enum(['inherit', 'standard', 'none']).optional(),
   navigationStyle: z.enum(['inherit', ...navigationStyles]).default('inherit'),
   composition: z.enum(['stack', 'magazine', 'dashboard']).default('stack'),
   navigation: z
@@ -97,6 +108,7 @@ export const collectionSchema = z.strictObject({
   items: z.array(itemSchema).max(500),
 });
 export const siteThemeSchema = z.strictObject({
+  footerStyle: z.enum(['standard', 'none']).optional(),
   background: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   foreground: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -104,6 +116,9 @@ export const siteThemeSchema = z.strictObject({
   font: z.enum(['serif', 'sans']),
   motion: z.enum(['full', 'reduced']),
   navigationStyle: z.enum(navigationStyles).default('top'),
+  spacing: z.enum(['compact', 'comfortable', 'spacious']).optional(),
+  radius: z.enum(['square', 'soft', 'rounded']).optional(),
+  typography: z.enum(['small', 'regular', 'large']).optional(),
 });
 export const themePackSchema = z.strictObject({
   format: z.literal('in-between-theme'),
@@ -112,7 +127,8 @@ export const themePackSchema = z.strictObject({
 });
 export const siteSchema = z
   .strictObject({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    snippets: z.array(snippetSchema).max(30).default([]),
     id: address,
     name: text(1, 100),
     description: text(0, 500),
@@ -125,6 +141,10 @@ export const siteSchema = z
   })
   .superRefine((site, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message });
+    if (new TextEncoder().encode(JSON.stringify(site)).length > 900000) {
+      error('Site documents must be under 900 KB');
+      return;
+    }
     const unique = (values: string[], label: string) => {
       if (new Set(values).size !== values.length) error(`Duplicate ${label}`);
     };
@@ -147,6 +167,7 @@ export const siteSchema = z
     if (!site.pages.some((p) => p.path === '/')) error('A homepage at / is required');
     const templates = new Set(site.templates.map((t) => t.id)),
       collections = new Set(site.collections.map((c) => c.id));
+    validateSnippets(site, error);
     const paths = [...site.pages.map((p) => p.path), ...site.collections.map((c) => c.path)];
     for (const path of paths) if (reservedPath(path)) error(`Reserved path: ${path}`);
     for (const c of site.collections)
@@ -155,7 +176,11 @@ export const siteSchema = z
     for (const entry of [...site.pages, ...site.collections])
       if (entry.templateId && !templates.has(entry.templateId))
         error(`Missing template ${entry.templateId}`);
-    for (const group of [...site.pages, ...site.templates]) {
+    for (const group of [
+      ...site.pages,
+      ...site.templates,
+      ...site.snippets.flatMap((s) => s.versions.map((v) => ({ blocks: [v.root] }))),
+    ]) {
       const flat: SiteBlock[] = [];
       function visit(blocks: SiteBlock[], depth: number) {
         if (depth > 6) {
@@ -174,8 +199,7 @@ export const siteSchema = z
         'block ID',
       );
       for (const b of flat) {
-        if (b.kind !== 'layout' && b.children.length)
-          error('Only layout modules can contain children');
+        if (!canContain(b.kind) && b.children.length) error('This module cannot contain children');
         if (b.kind === 'collection' && !collections.has(b.collectionId))
           error(`Missing collection ${b.collectionId}`);
         if (b.kind === 'image' && !b.imageUrl) error('Image blocks need an uploaded image');
@@ -255,38 +279,35 @@ export function reservedPath(path: string) {
 export { siteBase, siteHref } from './site-links';
 export function newBlock(kind: SiteBlock['kind'] = 'markdown'): SiteBlock {
   const id = 'block-' + crypto.randomUUID().slice(0, 8);
-  return {
+  const defaults = capabilities[kind].defaults;
+  return blockSchema.parse({
     id,
     kind,
-    title: kind === 'product' ? 'A product' : kind === 'call' ? 'A meeting room' : '',
+    version: 1,
     text: '',
     href: '',
     imageUrl: null,
     collectionId: '',
     feature: 'journal',
     layout: 'grid',
-    children: [],
-    settings:
-      kind === 'layout'
-        ? { columns: 2, gap: 'medium' }
-        : kind === 'spreadsheet'
-          ? {
-              columnHeaders: ['Item', 'Value'],
-              cells: [
-                ['Example', '1'],
-                ['Total', '=SUM(B1:B1)'],
-              ],
-            }
-          : kind === 'call'
-            ? { callRoom: 'room-' + crypto.randomUUID() }
-            : kind === 'product'
-              ? { currency: 'GBP', amount: 0 }
-              : {},
-  };
+    settings: {},
+    ...defaults,
+    ...(kind === 'call' ? { settings: { callRoom: 'room-' + crypto.randomUUID() } } : {}),
+    children:
+      kind === 'tabs'
+        ? [
+            { ...newBlock('markdown'), title: 'First view' },
+            { ...newBlock('markdown'), title: 'Second view' },
+          ]
+        : kind === 'toggle'
+          ? [{ ...newBlock('markdown'), text: 'Add the details here.' }]
+          : [],
+  });
 }
 export function blankSite(id: string, name: string): SiteDefinition {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
+    snippets: [],
     id,
     name,
     description: '',
@@ -335,10 +356,10 @@ export function resolveBlocks(
   page: { templateId: string; blocks?: SiteBlock[] },
   values: Record<string, string | number | boolean> = {},
 ) {
-  const blocks = [
+  const blocks = expandSnippets(site, [
     ...(site.templates.find((t) => t.id === page.templateId)?.blocks || []),
     ...(page.blocks || []),
-  ];
+  ]);
   function resolve(b: SiteBlock): SiteBlock {
     return {
       ...b,
@@ -365,6 +386,7 @@ export type SiteChrome = Pick<
     path: string;
     section: boolean;
     navigationStyle: SiteDefinition['templates'][number]['navigationStyle'];
+    footerStyle?: 'inherit' | 'standard' | 'none';
     navigation: { label: string; path: string }[];
   }[];
 };
@@ -385,6 +407,10 @@ export function siteChrome(site: SiteDefinition): SiteChrome {
       return {
         path: p.path,
         section: p.section,
+        footerStyle:
+          'frame' in p && p.frame.footerStyle && p.frame.footerStyle !== 'inherit'
+            ? p.frame.footerStyle
+            : t?.footerStyle,
         navigationStyle:
           'frame' in p && p.frame.navigationStyle !== 'inherit'
             ? p.frame.navigationStyle

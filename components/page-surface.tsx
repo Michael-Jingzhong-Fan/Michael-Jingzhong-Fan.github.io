@@ -16,6 +16,7 @@ export function PageSurface({
 }) {
   return (
     <div
+      data-site-document
       className={`page-surface ${left ? 'has-left' : ''} ${right ? 'has-right' : ''} ${editing ? 'surface-editing' : ''}`}
     >
       {top && <div className="surface-top">{top}</div>}

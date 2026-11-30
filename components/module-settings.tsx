@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import type { SiteBlock } from '@/lib/site-builder';
+import type { SiteDefinition, SiteBlock } from '@/lib/site-builder';
 import { moduleSettings, type ModuleSettings } from '@/lib/site-modules';
 import { uploadImage, uploadVideo } from '@/lib/media-upload';
 import { columnLabel, parseCsv } from '@/lib/spreadsheet';
@@ -9,8 +9,12 @@ export function ModuleSettingsEditor({
   value,
   onChange,
   siteId,
+  site,
+  targets = [],
 }: {
   kind: SiteBlock['kind'];
+  site?: SiteDefinition;
+  targets?: { id: string; title: string }[];
   siteId?: string;
   value: ModuleSettings;
   onChange: (s: ModuleSettings) => void;
@@ -22,6 +26,163 @@ export function ModuleSettingsEditor({
   }
   return (
     <div className="module-settings form-grid">
+      {kind === 'toggle' && (
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={value.initiallyOpen || false}
+            onChange={(e) => change({ initiallyOpen: e.target.checked })}
+          />
+          Start expanded
+        </label>
+      )}
+      {kind === 'pages' && (
+        <label>
+          Pages under
+          <select
+            value={value.parentPath || '/'}
+            onChange={(e) => change({ parentPath: e.target.value })}
+          >
+            <option value="/">All pages</option>
+            {site?.pages
+              .filter((p) => p.path !== '/')
+              .map((p) => (
+                <option key={p.id} value={p.path}>
+                  {p.title}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {kind === 'button' && (
+        <>
+          <label>
+            When clicked
+            <select
+              value={value.action || 'navigate'}
+              onChange={(e) =>
+                change({ action: e.target.value as 'navigate' | 'scroll' | 'toggle' })
+              }
+            >
+              <option value="navigate">Open the configured link</option>
+              <option value="scroll">Scroll to a section</option>
+              <option value="toggle">Show or hide a section</option>
+            </select>
+          </label>
+          {value.action && value.action !== 'navigate' && (
+            <label>
+              Target section
+              <select
+                value={value.targetId || ''}
+                onChange={(e) => {
+                  const next = { ...value };
+                  if (e.target.value) next.targetId = e.target.value;
+                  else delete next.targetId;
+                  onChange(next);
+                }}
+              >
+                <option value="">Choose a section</option>
+                {targets.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title || t.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </>
+      )}
+      {kind === 'instance' && site && (
+        <>
+          <label>
+            Reusable component
+            <select
+              value={value.snippetId || ''}
+              onChange={(e) => {
+                const s = site.snippets.find((s) => s.id === e.target.value);
+                if (s)
+                  change({
+                    snippetId: s.id,
+                    snippetVersion: s.versions.at(-1)!.version,
+                    overrides: {},
+                  });
+              }}
+            >
+              <option value="">Choose a component</option>
+              {site.snippets.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {site.snippets
+            .filter((s) => s.id === value.snippetId)
+            .map((s) => (
+              <div key={s.id}>
+                <p>
+                  {s.description ||
+                    'Linked design. Change its content here; edit the shared design in the Library.'}
+                </p>
+                <label>
+                  Pinned version
+                  <select
+                    value={value.snippetVersion || 1}
+                    onChange={(e) => {
+                      const v = s.versions.find((v) => v.version === Number(e.target.value))!;
+                      if (
+                        window.confirm(
+                          `Use version ${v.version} of ${s.name}? Layout changes will apply here. Matching content inputs are preserved; removed inputs are dropped. Review the canvas before saving.`,
+                        )
+                      )
+                        change({
+                          snippetVersion: v.version,
+                          overrides: Object.fromEntries(
+                            Object.entries(value.overrides || {}).filter(([key]) =>
+                              v.inputs.some((i) => i.id === key),
+                            ),
+                          ),
+                        });
+                    }}
+                  >
+                    {s.versions.map((v) => (
+                      <option key={v.version} value={v.version}>
+                        Version {v.version}
+                        {v.version === s.versions.at(-1)!.version ? ' · latest' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {s.versions
+                  .find((v) => v.version === value.snippetVersion)
+                  ?.inputs.map((input) => (
+                    <label key={input.id}>
+                      {input.label}
+                      <textarea
+                        value={value.overrides?.[input.id] ?? ''}
+                        placeholder="Use shared default"
+                        onChange={(e) => {
+                          const overrides = { ...value.overrides };
+                          overrides[input.id] = e.target.value;
+                          change({ overrides });
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const overrides = { ...value.overrides };
+                          delete overrides[input.id];
+                          change({ overrides });
+                        }}
+                      >
+                        Reset to shared default
+                      </button>
+                    </label>
+                  ))}
+              </div>
+            ))}
+        </>
+      )}
       {kind === 'layout' && (
         <>
           <label>
@@ -30,6 +191,7 @@ export function ModuleSettingsEditor({
               value={value.columns || 2}
               onChange={(e) => change({ columns: Number(e.target.value) })}
             >
+              <option value={1}>Vertical stack / shared section</option>
               <option value={2}>Two responsive columns</option>
               <option value={3}>Three responsive columns</option>
             </select>
@@ -396,6 +558,39 @@ export function ModuleSettingsEditor({
           {error}
         </p>
       )}
+      <details className="appearance-options">
+        <summary>Appearance & responsive options</summary>
+        {(
+          [
+            ['surface', 'Surface', ['plain', 'panel', 'accent']],
+            ['align', 'Text alignment', ['start', 'center', 'end']],
+            ['space', 'Spacing', ['compact', 'comfortable', 'spacious']],
+            ['device', 'Show on', ['all', 'desktop', 'mobile']],
+            ['mobileColumns', 'Columns on mobile', ['stack', 'keep']],
+          ] as const
+        ).map(([key, label, options]) => (
+          <label key={key}>
+            {label}
+            <select
+              value={value.appearance?.[key] || ''}
+              onChange={(e) => {
+                const appearance = { ...value.appearance };
+                if (e.target.value) Object.assign(appearance, { [key]: e.target.value });
+                else delete appearance[key];
+                change({ appearance });
+              }}
+            >
+              <option value="">Use theme / automatic</option>
+              {options.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <p>Device visibility changes presentation only; it does not protect private content.</p>
+      </details>
     </div>
   );
 }

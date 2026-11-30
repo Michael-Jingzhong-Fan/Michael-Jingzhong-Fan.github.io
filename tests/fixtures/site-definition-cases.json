@@ -13,7 +13,7 @@
   {
     "name": "unsupported schema",
     "path": ["schemaVersion"],
-    "value": 2,
+    "value": 99,
     "valid": false
   },
   {

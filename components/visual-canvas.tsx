@@ -1,6 +1,7 @@
 'use client';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -23,6 +24,8 @@ import {
 import { navigationStyles, type ModuleSettings, type DockEdge } from '@/lib/site-modules';
 import {
   capturePagePreset,
+  addressableBlocks,
+  contentsOutline,
   layoutPresets,
   libraryForSite,
   libraryKind,
@@ -38,6 +41,11 @@ import {
   encodeCanvasBlocks,
   type CanvasData as Data,
 } from '@/lib/visual-adapter';
+import { capabilities, canContain } from '@/lib/capabilities';
+import { captureSnippet, expandSnippets, detachInstance, walkBlocks } from '@/lib/site-library';
+import { blockClass } from '@/lib/site-presentation';
+import type { Snippet } from '@/lib/site-builder';
+import { download } from '@/lib/api';
 import { SitePrimitive } from './site-primitives';
 import { ModuleSettingsEditor, ModuleImagePicker } from './module-settings';
 
@@ -51,11 +59,13 @@ type Root = {
   bottom: Slot;
   navigationStyle: PageFrame['navigationStyle'];
   composition: PageFrame['composition'];
+  footerStyle?: PageFrame['footerStyle'];
 };
 export type CanvasResult = {
   blocks: SiteBlock[];
   frame: PageFrame;
   preset?: SiteDefinition['templates'][number];
+  snippet?: Snippet;
 };
 type MenuState = { id: string; x: number; y: number };
 const MenuContext = createContext({
@@ -64,46 +74,65 @@ const MenuContext = createContext({
   },
   close: () => {},
 });
-function CanvasFrameEvents({ children }: { children: ReactNode }) {
+const ContentsContext = createContext<{ id: string; title: string }[]>([]);
+function CanvasFrameEvents({
+  children,
+  site,
+  inherited,
+}: {
+  children: ReactNode;
+  site: SiteDefinition;
+  inherited?: SiteBlock[];
+}) {
   const menu = useContext(MenuContext);
-  const root = usePuck<DesignConfig>().appState.data.root.props;
+  const data = usePuck<DesignConfig>().appState.data;
+  const root = data.root.props;
+  const outline = useMemo(() => {
+    try {
+      return contentsOutline(expandSnippets(site, [...(inherited || []), ...fromCanvas(data)]));
+    } catch {
+      return [];
+    }
+  }, [site, inherited, data]);
   const left = Array.isArray(root?.left) && root.left.length > 0;
   const right = Array.isArray(root?.right) && root.right.length > 0;
   return (
-    <div
-      className={`canvas-page ${left ? '' : 'empty-edge-left'} ${right ? '' : 'empty-edge-right'}`}
-      style={
-        {
-          '--surface-left-size': left ? '220px' : '42px',
-          '--surface-right-size': right ? '220px' : '42px',
-        } as CSSProperties
-      }
-      onClickCapture={(e) => {
-        if ((e.target as HTMLElement).closest('a')) e.preventDefault();
-      }}
-      onContextMenuCapture={(e) => {
-        const component = (e.target as HTMLElement).closest(
-          '[data-canvas-component], [data-puck-component]',
-        );
-        const id =
-          component?.getAttribute('data-canvas-component') ||
-          component?.getAttribute('data-puck-component');
-        if (!id) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const frame = e.currentTarget.ownerDocument.defaultView
-          ?.frameElement as HTMLIFrameElement | null;
-        const bounds = frame?.getBoundingClientRect();
-        const scale = bounds && frame ? bounds.width / frame.offsetWidth : 1;
-        menu.open({
-          id,
-          x: (bounds?.left || 0) + e.clientX * scale,
-          y: (bounds?.top || 0) + e.clientY * scale,
-        });
-      }}
-    >
-      {children}
-    </div>
+    <ContentsContext.Provider value={outline}>
+      <div
+        className={`canvas-page ${left ? '' : 'empty-edge-left'} ${right ? '' : 'empty-edge-right'}`}
+        style={
+          {
+            '--surface-left-size': left ? '220px' : '42px',
+            '--surface-right-size': right ? '220px' : '42px',
+          } as CSSProperties
+        }
+        onClickCapture={(e) => {
+          if ((e.target as HTMLElement).closest('a')) e.preventDefault();
+        }}
+        onContextMenuCapture={(e) => {
+          const component = (e.target as HTMLElement).closest(
+            '[data-canvas-component], [data-puck-component]',
+          );
+          const id =
+            component?.getAttribute('data-canvas-component') ||
+            component?.getAttribute('data-puck-component');
+          if (!id) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const frame = e.currentTarget.ownerDocument.defaultView
+            ?.frameElement as HTMLIFrameElement | null;
+          const bounds = frame?.getBoundingClientRect();
+          const scale = bounds && frame ? bounds.width / frame.offsetWidth : 1;
+          menu.open({
+            id,
+            x: (bounds?.left || 0) + e.clientX * scale,
+            y: (bounds?.top || 0) + e.clientY * scale,
+          });
+        }}
+      >
+        {children}
+      </div>
+    </ContentsContext.Provider>
   );
 }
 function ContextOverlay({ children, componentId }: { children: ReactNode; componentId: string }) {
@@ -142,6 +171,44 @@ function ModuleContent({
   site: SiteDefinition;
   navigation: SiteDefinition['navigation'];
 }) {
+  const outline = useContext(ContentsContext);
+  if (block.kind === 'instance') {
+    let expanded: SiteBlock[];
+    try {
+      expanded = expandSnippets(site, [block]);
+    } catch {
+      expanded = [];
+    }
+    return expanded.length ? (
+      <div className="linked-component-preview">
+        <small>
+          ⟲ {site.snippets.find((s) => s.id === block.settings.snippetId)?.name} · v
+          {block.settings.snippetVersion}
+        </small>
+        <InheritedContent blocks={expanded} site={site} navigation={navigation} />
+      </div>
+    ) : (
+      <p>Choose a linked component in Configure.</p>
+    );
+  }
+  if (block.kind === 'toggle')
+    return (
+      <details className="container structured-toggle" open>
+        <summary>{block.title || 'More details'}</summary>
+        {children}
+      </details>
+    );
+  if (block.kind === 'tabs')
+    return (
+      <section className="container structured-tabs canvas-tabs">
+        <h2>{block.title || 'Tabbed section'}</h2>
+        <small>
+          Each child is a tab. All views are shown while designing; switch tabs in the saved
+          preview.
+        </small>
+        {children}
+      </section>
+    );
   if (block.kind === 'layout')
     return (
       <section
@@ -170,6 +237,8 @@ function ModuleContent({
       base={siteBase(site.id, true)}
       navigation={navigation}
       editing
+      pages={site.pages}
+      outline={outline}
     />
   );
 }
@@ -198,7 +267,11 @@ function CanvasModule({
         }
       : props.settings;
   return (
-    <div className="canvas-module" data-canvas-component={props.id}>
+    <div
+      className={'canvas-module ' + blockClass({ ...props, settings, kind, children: [] })}
+      data-canvas-component={props.id}
+      data-section-id={props.id}
+    >
       <ModuleContent
         block={{ ...props, settings, kind, children: [] }}
         site={site}
@@ -236,6 +309,8 @@ export default function VisualCanvas({
   title,
   onApply,
   onClose,
+  onSave,
+  recoveryKey,
   templateId = '',
   frame = { navigationStyle: 'inherit', composition: 'inherit' },
   editingTemplate = false,
@@ -245,6 +320,8 @@ export default function VisualCanvas({
   title: string;
   onApply: (result: CanvasResult) => void;
   onClose: () => void;
+  onSave?: (result: CanvasResult) => Promise<void>;
+  recoveryKey?: string;
   templateId?: string;
   frame?: PageFrame;
   editingTemplate?: boolean;
@@ -263,6 +340,7 @@ export default function VisualCanvas({
       void _id;
       void _kind;
       const kind = entry.kind;
+      const metadata = capabilities[kind];
       components[entry.type] = {
         label: entry.name,
         defaultProps: { ...defaults, children: encodeCanvasBlocks(defaults.children) },
@@ -273,7 +351,11 @@ export default function VisualCanvas({
             label: 'Text / Markdown',
             visible: !['layout', 'navigation'].includes(kind),
           },
-          href: { type: 'text', label: 'Link', visible: ['hero', 'links'].includes(kind) },
+          href: {
+            type: 'text',
+            label: 'Link',
+            visible: ['hero', 'links', 'button'].includes(kind),
+          },
           imageUrl: {
             type: 'custom',
             label: 'Photograph / poster',
@@ -318,11 +400,10 @@ export default function VisualCanvas({
           settings: {
             type: 'custom',
             label: 'Component settings',
-            visible: ['layout', 'navigation', 'video', 'spreadsheet', 'call', 'product'].includes(
-              kind,
-            ),
+            visible: true,
             render: ({ value, onChange }) => (
-              <ModuleSettingsEditor
+              <CanvasSettings
+                site={site}
                 siteId={site.id}
                 kind={kind}
                 value={value as ModuleSettings}
@@ -332,9 +413,18 @@ export default function VisualCanvas({
           },
           children: { type: 'slot', visible: false },
         },
+        resolveFields: (_data, { fields }) =>
+          Object.fromEntries(
+            Object.entries(fields).filter(
+              ([key]) =>
+                key === 'children' ||
+                key === 'settings' ||
+                (metadata.fields as readonly string[]).includes(key),
+            ),
+          ) as typeof fields,
         render: ({ children: Children, ...props }) => (
           <CanvasModule {...props} kind={kind} site={site} navigation={navigation}>
-            {kind === 'layout' && <Children className="site-composition composition-nested" />}
+            {canContain(kind) && <Children className="site-composition composition-nested" />}
           </CanvasModule>
         ),
         resolveData: (data, { trigger }) => {
@@ -364,8 +454,13 @@ export default function VisualCanvas({
           bottom: [],
           navigationStyle: frame.navigationStyle,
           composition: frame.composition,
+          footerStyle: frame.footerStyle,
         },
         fields: {
+          footerStyle: {
+            type: 'select',
+            options: ['inherit', 'standard', 'none'].map((value) => ({ label: value, value })),
+          },
           top: { type: 'slot' },
           left: { type: 'slot' },
           right: { type: 'slot' },
@@ -389,6 +484,7 @@ export default function VisualCanvas({
           bottom: Bottom,
           navigationStyle,
           composition,
+          footerStyle,
           children,
         }) => {
           const effective = {
@@ -396,6 +492,12 @@ export default function VisualCanvas({
             navigation,
             theme: {
               ...site.theme,
+              footerStyle:
+                !footerStyle || footerStyle === 'inherit'
+                  ? inherited?.footerStyle && inherited.footerStyle !== 'inherit'
+                    ? inherited.footerStyle
+                    : site.theme.footerStyle
+                  : footerStyle,
               navigationStyle:
                 navigationStyle === 'inherit'
                   ? inherited?.navigationStyle && inherited.navigationStyle !== 'inherit'
@@ -416,7 +518,7 @@ export default function VisualCanvas({
             </div>
           );
           return (
-            <CanvasFrameEvents>
+            <CanvasFrameEvents site={site} inherited={inherited?.blocks}>
               <SiteFrame
                 site={{ ...siteChrome(effective), rules: [] }}
                 base={siteBase(site.id, true)}
@@ -450,8 +552,20 @@ export default function VisualCanvas({
         },
       },
     };
-  }, [library, site, navigation, inherited, frame.navigationStyle, frame.composition]);
-  function apply(data: Data, presetBlocks?: SiteBlock[], scope: 'page' | 'section' = 'section') {
+  }, [
+    library,
+    site,
+    navigation,
+    inherited,
+    frame.navigationStyle,
+    frame.composition,
+    frame.footerStyle,
+  ]);
+  function apply(
+    data: Data,
+    presetBlocks?: SiteBlock[],
+    scope: 'page' | 'section' | 'linked' = 'section',
+  ) {
     try {
       const name = presetBlocks
         ? window.prompt('Name this reusable template', title + ' preset')
@@ -460,7 +574,9 @@ export default function VisualCanvas({
       if (name && (name.trim().length < 1 || name.trim().length > 100))
         throw Error('Use a template name from 1 to 100 characters');
       const result: CanvasResult = { blocks: fromCanvas(data), frame: canvasFrame(data) };
-      if (presetBlocks) {
+      if (presetBlocks && scope === 'linked') {
+        result.snippet = captureSnippet(presetBlocks[0], name!.trim());
+      } else if (presetBlocks) {
         const id = 'template-' + crypto.randomUUID();
         result.preset =
           scope === 'page'
@@ -509,6 +625,9 @@ export default function VisualCanvas({
             menu={menu}
             closeMenu={() => setMenu(null)}
             editingTemplate={editingTemplate}
+            onSave={onSave}
+            recoveryKey={recoveryKey}
+            site={site}
           />
         </Puck>
       </MenuContext.Provider>
@@ -525,15 +644,21 @@ function Workbench({
   menu,
   closeMenu,
   editingTemplate,
+  onSave,
+  recoveryKey,
+  site,
 }: {
   title: string;
   library: LibraryItem[];
   initial: Data;
-  onApply: (d: Data, preset?: SiteBlock[], scope?: 'page' | 'section') => void;
+  onApply: (d: Data, preset?: SiteBlock[], scope?: 'page' | 'section' | 'linked') => void;
   onClose: () => void;
   menu: MenuState | null;
   closeMenu: () => void;
   editingTemplate: boolean;
+  onSave?: (result: CanvasResult) => Promise<void>;
+  recoveryKey?: string;
+  site: SiteDefinition;
 }) {
   const api = usePuck<DesignConfig>(),
     getPuck = useGetPuck();
@@ -543,9 +668,34 @@ function Workbench({
     [query, setQuery] = useState(''),
     [inspector, setInspector] = useState(true),
     [device, setDevice] = useState(() => (window.innerWidth < 680 ? 390 : 1120)),
-    [available, setAvailable] = useState(700);
+    [available, setAvailable] = useState(700),
+    [saving, setSaving] = useState(false),
+    [saveError, setSaveError] = useState(''),
+    [recover, setRecover] = useState<null | { base: string; data: Data }>(() =>
+      readRecovery(recoveryKey),
+    ),
+    [keepRecovery, setKeepRecovery] = useState(() => !!readRecovery(recoveryKey)),
+    [recoveryNotice, setRecoveryNotice] = useState('');
   const viewport = useRef<HTMLDivElement>(null),
     menuElement = useRef<HTMLDivElement>(null);
+  const persistRecovery = useCallback(
+    (data: Data) => {
+      if (!recoveryKey || !keepRecovery || recover) return;
+      try {
+        const item = JSON.stringify({
+          base: JSON.stringify(initial),
+          data,
+          expires: Date.now() + 7 * 86400000,
+        });
+        if (item.length > 1800000) throw Error('Recovery limit exceeded');
+        localStorage.setItem(recoveryKey, item);
+        setRecoveryNotice('Copy saved');
+      } catch {
+        setRecoveryNotice('Browser storage unavailable; download your design');
+      }
+    },
+    [recoveryKey, keepRecovery, recover, initial],
+  );
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
@@ -565,13 +715,32 @@ function Workbench({
   useEffect(() => {
     const prevent = (e: BeforeUnloadEvent) => {
       if (hasChanges()) {
+        persistRecovery(getPuck().appState.data);
         e.preventDefault();
         e.returnValue = '';
       }
     };
+    const flush = () => persistRecovery(getPuck().appState.data);
+    const visibility = () => {
+      if (document.hidden) flush();
+    };
     window.addEventListener('beforeunload', prevent);
-    return () => window.removeEventListener('beforeunload', prevent);
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.removeEventListener('beforeunload', prevent);
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', visibility);
+    };
   });
+  useEffect(() => {
+    if (!recoveryKey || !keepRecovery || recover) return;
+    const timer = setTimeout(() => {
+      if (JSON.stringify(api.appState.data) !== JSON.stringify(initial))
+        persistRecovery(api.appState.data);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [api.appState.data, recoveryKey, keepRecovery, recover, initial, persistRecovery]);
   function hasChanges() {
     try {
       return (
@@ -585,7 +754,10 @@ function Workbench({
     }
   }
   function close() {
-    if (!hasChanges() || window.confirm('Discard unapplied design changes?')) onClose();
+    if (!hasChanges() || window.confirm('Discard unapplied design changes?')) {
+      persistRecovery(getPuck().appState.data);
+      onClose();
+    }
   }
   function rootChange(patch: Partial<Root>) {
     const data = getPuck().appState.data;
@@ -616,7 +788,7 @@ function Workbench({
     const current = getPuck();
     const selected = current.selectedItem;
     const zone =
-      selected && libraryKind(selected.type) === 'layout'
+      selected && canContain(libraryKind(selected.type))
         ? selected.props.id + ':children'
         : 'root:default-zone';
     const count =
@@ -676,9 +848,35 @@ function Workbench({
           destinationZone: zone,
         });
     }
-    if (name === 'preset') {
+    if (name.startsWith('turn-')) {
+      const kind = name.slice(5) as SiteBlock['kind'];
+      api.dispatch({
+        type: 'replace',
+        destinationZone: zone,
+        destinationIndex: selector.index,
+        data: { ...node, type: kind, props: { ...node.props, children: [] } },
+      });
+    }
+    if (name === 'detach') {
+      const block = fromCanvas({ root: { props: {} }, content: [node] })[0];
+      const detached = detachInstance(site, block);
+      const oldId = detached.id;
+      detached.id = block.id;
+      for (const child of walkBlocks([detached]))
+        if (child.settings.targetId === oldId) child.settings.targetId = block.id;
+      api.dispatch({
+        type: 'replace',
+        destinationZone: zone,
+        destinationIndex: selector.index,
+        data: {
+          ...encodeCanvasBlocks([detached])[0],
+          props: { ...encodeCanvasBlocks([detached])[0].props, id: block.id },
+        },
+      });
+    }
+    if (name === 'preset' || name === 'linked') {
       const block = fromCanvas({ root: { props: {} }, content: [node] });
-      onApply(current.appState.data, block);
+      onApply(current.appState.data, block, name === 'linked' ? 'linked' : 'section');
     }
     if (name.startsWith('snap-')) {
       const edge = name.slice(5);
@@ -739,7 +937,32 @@ function Workbench({
           ))}
         </>
       )}
+      {selectedKind && ['markdown', 'heading', 'quote', 'callout'].includes(selectedKind) && (
+        <>
+          <hr />
+          {(['markdown', 'heading', 'quote', 'callout'] as const)
+            .filter((k) => k !== selectedKind)
+            .map((kind) => (
+              <button
+                role="menuitem"
+                key={kind}
+                disabled={!historyReady}
+                onClick={() => action('turn-' + kind)}
+              >
+                Turn into {capabilities[kind].name.toLowerCase()}
+              </button>
+            ))}
+        </>
+      )}
       <hr />
+      <button role="menuitem" onClick={() => action('linked')}>
+        Save as linked component
+      </button>
+      {selectedKind === 'instance' && (
+        <button role="menuitem" disabled={!historyReady} onClick={() => action('detach')}>
+          Detach independent copy
+        </button>
+      )}
       <button role="menuitem" onClick={() => action('preset')}>
         Save as reusable section
       </button>
@@ -751,8 +974,19 @@ function Workbench({
   return (
     <div
       className="design-workbench"
+      aria-busy={saving}
       onKeyDown={(e) => {
         if (e.key === 'Escape') closeMenu();
+        if (
+          e.key === '/' &&
+          !(e.target as HTMLElement).closest('input,textarea,[contenteditable=true]')
+        ) {
+          e.preventDefault();
+          setPanel('components');
+          requestAnimationFrame(() =>
+            document.querySelector<HTMLInputElement>('.design-library input[type=search]')?.focus(),
+          );
+        }
         if (e.shiftKey && e.key === 'F10' && selected) {
           e.preventDefault();
           document.querySelector<HTMLButtonElement>('.component-actions-trigger')?.click();
@@ -767,18 +1001,53 @@ function Workbench({
         <div className="design-toolbar-actions">
           <button
             onClick={() => api.history.back()}
-            disabled={!api.history.hasPast || !historyReady}
+            disabled={saving || !api.history.hasPast || !historyReady}
           >
             ↶ Undo
           </button>
           <button
             onClick={() => api.history.forward()}
-            disabled={!api.history.hasFuture || !historyReady}
+            disabled={saving || !api.history.hasFuture || !historyReady}
           >
             ↷ Redo
           </button>
-          <button onClick={close}>Return to workshop</button>
-          <button className="design-primary" onClick={() => onApply(getPuck().appState.data)}>
+          <button disabled={saving} onClick={close}>
+            Return to workshop
+          </button>
+          {onSave && (
+            <button
+              className="design-primary"
+              disabled={saving}
+              onClick={() => {
+                closeMenu();
+                setSaving(true);
+                setSaveError('');
+                void (async () => {
+                  try {
+                    await onSave({
+                      blocks: fromCanvas(getPuck().appState.data),
+                      frame: canvasFrame(getPuck().appState.data),
+                    });
+                    if (recoveryKey) {
+                      try {
+                        localStorage.removeItem(recoveryKey);
+                      } catch {}
+                    }
+                  } catch (e) {
+                    persistRecovery(getPuck().appState.data);
+                    setSaveError(
+                      e instanceof Error ? e.message : 'Saving failed; your design remains here.',
+                    );
+                  } finally {
+                    setSaving(false);
+                  }
+                })();
+              }}
+            >
+              {saving ? 'Saving…' : 'Save draft'}
+            </button>
+          )}
+          <button disabled={saving} onClick={() => onApply(getPuck().appState.data)}>
             Apply canvas to site draft
           </button>
         </div>
@@ -787,7 +1056,74 @@ function Workbench({
         Choose a layout → drag components into the frame → right-click to configure, duplicate or
         snap. Apply updates a private draft.
       </div>
-      <div className="design-workspace">
+      {saveError && (
+        <div role="alert" className="design-error">
+          {saveError}{' '}
+          <button
+            onClick={() =>
+              download('unsaved-page.json', {
+                format: 'in-between-canvas-recovery',
+                schemaVersion: 1,
+                data: getPuck().appState.data,
+              })
+            }
+          >
+            Download unsaved design
+          </button>
+        </div>
+      )}
+      <details className="canvas-recovery">
+        <summary>Browser recovery {recoveryNotice && '· ' + recoveryNotice}</summary>
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={keepRecovery}
+            onChange={(e) => {
+              setKeepRecovery(e.target.checked);
+              if (!e.target.checked && recoveryKey) {
+                localStorage.removeItem(recoveryKey);
+                setRecover(null);
+              }
+            }}
+          />
+          Keep a private recovery copy on this browser for up to seven days
+        </label>
+        <p>
+          Use on a trusted device. Copies include page content and are separate from saved server
+          drafts.
+        </p>
+      </details>
+      {recover && (
+        <div className="notice">
+          <p>
+            A recoverable design exists.{' '}
+            {recover.base !== JSON.stringify(initial)
+              ? 'The saved design has changed; download the copy to reconcile it.'
+              : 'Restore it only if you want to replace the current canvas.'}
+          </p>
+          <button
+            disabled={recover.base !== JSON.stringify(initial)}
+            onClick={() => {
+              api.dispatch({ type: 'setData', data: recover.data, recordHistory: true });
+              setRecover(null);
+            }}
+          >
+            Restore browser copy
+          </button>
+          <button onClick={() => download('recovered-page.json', recover.data)}>
+            Download recovery copy
+          </button>
+          <button
+            onClick={() => {
+              if (recoveryKey) localStorage.removeItem(recoveryKey);
+              setRecover(null);
+            }}
+          >
+            Discard recovery copy
+          </button>
+        </div>
+      )}
+      <div className="design-workspace" inert={saving}>
         <aside className="design-library" aria-label="Component dock">
           <div className="design-steps" role="tablist" aria-label="Design workflow">
             {[
@@ -988,6 +1324,19 @@ function Workbench({
                   </select>
                 </label>
                 <label>
+                  Page footer
+                  <select
+                    value={String(root?.footerStyle || 'inherit')}
+                    onChange={(e) =>
+                      rootChange({ footerStyle: e.target.value as PageFrame['footerStyle'] })
+                    }
+                  >
+                    <option value="inherit">Use template / website footer</option>
+                    <option value="standard">Standard footer</option>
+                    <option value="none">No footer — design your own</option>
+                  </select>
+                </label>
+                <label>
                   Content arrangement
                   <select
                     value={String(root?.composition || 'inherit')}
@@ -1014,7 +1363,7 @@ function Workbench({
           </aside>
         )}
       </div>
-      {menu && (
+      {menu && !saving && (
         <>
           <div className="design-menu-dismiss" onPointerDown={closeMenu} />
           <div
@@ -1024,7 +1373,12 @@ function Workbench({
             className="design-context-menu"
             style={{
               left: Math.max(8, Math.min(menu.x, window.innerWidth - 264)),
-              top: Math.max(8, Math.min(menu.y, window.innerHeight - 410)),
+              top: Math.max(
+                8,
+                Math.min(menu.y, window.innerHeight - Math.min(500, window.innerHeight - 16)),
+              ),
+              maxHeight: Math.min(500, window.innerHeight - 16),
+              overflowY: 'auto',
             }}
             onKeyDown={(e) => {
               if (e.key === 'Escape' || e.key === 'Tab') {
@@ -1034,7 +1388,7 @@ function Workbench({
               if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
                 e.preventDefault();
                 const buttons = Array.from(
-                  e.currentTarget.querySelectorAll<HTMLButtonElement>('button'),
+                  e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
                 );
                 const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
                 buttons[
@@ -1055,5 +1409,38 @@ function Workbench({
   );
   function menuContextOpen(value: MenuState) {
     menuContext.open(value);
+  }
+}
+
+function CanvasSettings(props: React.ComponentProps<typeof ModuleSettingsEditor>) {
+  const api = usePuck<DesignConfig>();
+  let targets: { id: string; title: string }[] = [];
+  try {
+    targets = addressableBlocks(fromCanvas(api.appState.data))
+      .filter((b) => b.kind !== 'button')
+      .map((b) => ({ id: b.id, title: b.title || capabilities[b.kind].name }));
+  } catch {}
+  return <ModuleSettingsEditor {...props} targets={targets} />;
+}
+
+function readRecovery(key?: string): null | { base: string; data: Data } {
+  if (!key) return null;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const item = JSON.parse(raw);
+    if (
+      !Number.isFinite(item.expires) ||
+      item.expires < Date.now() ||
+      typeof item.base !== 'string'
+    ) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    fromCanvas(item.data);
+    canvasFrame(item.data);
+    return item;
+  } catch {
+    return null;
   }
 }

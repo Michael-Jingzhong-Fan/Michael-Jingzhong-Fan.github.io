@@ -26,6 +26,10 @@ export function SiteFrame({
     navigation: rule?.navigation.length ? rule.navigation : site.navigation,
     theme: {
       ...site.theme,
+      footerStyle:
+        rule?.footerStyle && rule.footerStyle !== 'inherit'
+          ? rule.footerStyle
+          : site.theme.footerStyle,
       navigationStyle:
         rule && rule.navigationStyle !== 'inherit'
           ? rule.navigationStyle
@@ -43,6 +47,10 @@ export function SiteFrame({
           font: 'serif',
           motion: 'full',
           navigationStyle: 'top',
+          footerStyle: 'standard' as const,
+          spacing: 'comfortable',
+          radius: 'soft',
+          typography: 'regular',
         }
       : activeSite.theme;
   const style = {
@@ -50,6 +58,12 @@ export function SiteFrame({
     '--text': theme.foreground,
     '--gold': theme.accent,
     '--panel': theme.surface,
+    '--section-space':
+      theme.spacing === 'compact' ? '12px' : theme.spacing === 'spacious' ? '48px' : '24px',
+    '--section-radius':
+      theme.radius === 'square' ? '0px' : theme.radius === 'rounded' ? '24px' : '10px',
+    '--content-scale':
+      theme.typography === 'small' ? '0.9' : theme.typography === 'large' ? '1.15' : '1',
     '--serif': theme.font === 'sans' ? 'var(--sans)' : "'Cormorant Garamond', Georgia, serif",
   } as CSSProperties;
   return (
@@ -59,7 +73,7 @@ export function SiteFrame({
     >
       {theme.navigationStyle !== 'none' && <Header site={activeSite} base={base} />}
       <main id="main">{children}</main>
-      <Footer site={site} base={base} />
+      {theme.footerStyle !== 'none' && <Footer site={site} base={base} />}
     </div>
   );
 }

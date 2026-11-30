@@ -1,0 +1,327 @@
+{
+  "hero": {
+    "name": "Introduction",
+    "category": "writing",
+    "description": "Headline, introduction and optional artwork.",
+    "symbol": "H",
+    "fields": ["title", "text", "href", "imageUrl", "layout"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "markdown": {
+    "name": "Article",
+    "category": "writing",
+    "description": "Formatted writing, lists and links.",
+    "symbol": "\u00b6",
+    "fields": ["title", "text"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "heading": {
+    "name": "Heading",
+    "category": "writing",
+    "description": "A named section, included in the contents list.",
+    "symbol": "T",
+    "fields": ["title"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "New heading"
+    },
+    "events": {}
+  },
+  "quote": {
+    "name": "Quotation",
+    "category": "writing",
+    "description": "A quotation and attribution.",
+    "symbol": "\u275e",
+    "fields": ["title", "text"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Attribution"
+    },
+    "events": {}
+  },
+  "callout": {
+    "name": "Callout",
+    "category": "writing",
+    "description": "A useful note, warning or highlighted idea.",
+    "symbol": "!",
+    "fields": ["title", "text"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "A useful note"
+    },
+    "events": {}
+  },
+  "divider": {
+    "name": "Divider",
+    "category": "structure",
+    "description": "A quiet break between sections.",
+    "symbol": "\u2014",
+    "fields": [],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "toggle": {
+    "name": "Collapsible section",
+    "category": "structure",
+    "description": "Hide extra detail behind a clear heading.",
+    "symbol": "\u25b8",
+    "fields": ["title", "settings"],
+    "container": true,
+    "version": 1,
+    "defaults": {
+      "title": "More details"
+    },
+    "events": {
+      "visibilityChanged": {
+        "open": "boolean"
+      }
+    }
+  },
+  "tabs": {
+    "name": "Tabbed section",
+    "category": "structure",
+    "description": "Several views in the same space; child titles name the tabs.",
+    "symbol": "\u25a4",
+    "fields": ["title"],
+    "container": true,
+    "version": 1,
+    "defaults": {
+      "title": "Several ways in"
+    },
+    "events": {
+      "selectionChanged": {
+        "index": "number"
+      }
+    }
+  },
+  "layout": {
+    "name": "Columns / section",
+    "category": "structure",
+    "description": "Responsive boxes and subsections.",
+    "symbol": "\u25a5",
+    "fields": ["title", "settings"],
+    "container": true,
+    "version": 1,
+    "defaults": {
+      "title": "",
+      "settings": {
+        "columns": 2,
+        "gap": "medium"
+      }
+    },
+    "events": {}
+  },
+  "navigation": {
+    "name": "Navigation menu",
+    "category": "navigation",
+    "description": "A menu in the page or snapped to a frame edge.",
+    "symbol": "\u2630",
+    "fields": ["title", "layout", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "toc": {
+    "name": "Table of contents",
+    "category": "navigation",
+    "description": "Automatic links to headings and sections on this page.",
+    "symbol": "\u2261",
+    "fields": ["title"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "pages": {
+    "name": "Page directory",
+    "category": "navigation",
+    "description": "A directory of this website's pages, optionally under a parent.",
+    "symbol": "\u25a7",
+    "fields": ["title", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "button": {
+    "name": "Action button",
+    "category": "navigation",
+    "description": "Open a page, scroll to a section, or show and hide it.",
+    "symbol": "\u2197",
+    "fields": ["title", "href", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Continue"
+    },
+    "events": {
+      "activate": {}
+    },
+    "actions": {
+      "navigate": {
+        "label": "Open the configured link",
+        "target": "href"
+      },
+      "scroll": {
+        "label": "Scroll to a section",
+        "target": "targetId"
+      },
+      "toggle": {
+        "label": "Show or hide a section",
+        "target": "targetId"
+      }
+    }
+  },
+  "links": {
+    "name": "Link card",
+    "category": "writing",
+    "description": "Connect a thought to another page or resource.",
+    "symbol": "\u2197",
+    "fields": ["title", "text", "href"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "image": {
+    "name": "Photograph",
+    "category": "media",
+    "description": "Uploaded images and captions.",
+    "symbol": "\u25a7",
+    "fields": ["title", "text", "imageUrl"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "video": {
+    "name": "Video player",
+    "category": "media",
+    "description": "Uploaded video with browser playback.",
+    "symbol": "\u25b7",
+    "fields": ["title", "text", "imageUrl", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "collection": {
+    "name": "Content library",
+    "category": "writing",
+    "description": "Search and browse a custom content section.",
+    "symbol": "\u25a6",
+    "fields": ["title", "collectionId", "layout"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "feature": {
+    "name": "Application feature",
+    "category": "tools",
+    "description": "Journal, keepsakes, productivity or the 3D palace.",
+    "symbol": "\u25c7",
+    "fields": ["feature"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  },
+  "spreadsheet": {
+    "name": "Spreadsheet",
+    "category": "tools",
+    "description": "Author-managed cells, formulas and CSV.",
+    "symbol": "\u25a6",
+    "fields": ["title", "text", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "",
+      "settings": {
+        "columnHeaders": ["Item", "Value"],
+        "cells": [
+          ["Example", "1"],
+          ["Total", "=SUM(B1:B1)"]
+        ]
+      }
+    },
+    "events": {}
+  },
+  "call": {
+    "name": "Meeting room",
+    "category": "connections",
+    "description": "Join a configured meeting when ready.",
+    "symbol": "\u25c9",
+    "fields": ["title", "text", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "A meeting room"
+    },
+    "events": {}
+  },
+  "product": {
+    "name": "Product / checkout",
+    "category": "connections",
+    "description": "A product linked to hosted checkout.",
+    "symbol": "\u00a3",
+    "fields": ["title", "text", "imageUrl", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "A product",
+      "settings": {
+        "currency": "GBP",
+        "amount": 0
+      }
+    },
+    "events": {}
+  },
+  "instance": {
+    "name": "Linked component",
+    "category": "saved",
+    "description": "A pinned reusable design with editable content.",
+    "symbol": "\u27f2",
+    "fields": ["settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": ""
+    },
+    "events": {}
+  }
+}
