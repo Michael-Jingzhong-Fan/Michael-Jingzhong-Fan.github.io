@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { text, address } from './contracts';
 import { capabilities, capabilityKinds, actionKinds } from './capabilities';
 import { siteLink, sitePath } from './site-paths';
+import { recordDesignSchema } from './record-design';
 import { recordViews } from './records';
 export const dockEdges = ['top', 'left', 'right', 'bottom'] as const;
 export type DockEdge = (typeof dockEdges)[number];
@@ -42,6 +43,7 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    recordDesign: recordDesignSchema.optional(),
     resourceId: z.uuid().optional(),
     recordView: z.enum(recordViews).optional(),
     audioUrl: videoUrl.optional(),

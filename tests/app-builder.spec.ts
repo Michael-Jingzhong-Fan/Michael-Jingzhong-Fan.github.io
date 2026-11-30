@@ -108,6 +108,19 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
       .locator('.design-inspector')
       .getByRole('combobox', { name: 'Show as', exact: true })
       .selectOption('board');
+    const inspector = page.locator('.design-inspector');
+    await expect(
+      inspector.getByRole('combobox', { name: 'Entry style', exact: true }),
+    ).not.toBeVisible();
+    await inspector.getByText('Customize entries', { exact: true }).click();
+    await inspector
+      .getByRole('combobox', { name: 'Entry style', exact: true })
+      .selectOption('compact');
+    await inspector.getByText('Choose fields', { exact: true }).click();
+    await inspector.getByRole('combobox', { name: 'group', exact: true }).selectOption('stage');
+    await inspector.getByText('Arrange entry content', { exact: true }).click();
+    await inspector.getByRole('checkbox', { name: 'writing', exact: true }).check();
+    await inspector.getByRole('button', { name: 'Move heading up', exact: true }).click();
     await page
       .locator('.design-inspector')
       .getByRole('combobox', { name: 'Presentation', exact: true })
@@ -117,6 +130,11 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
       'Design saved privately',
     );
     const saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
+    const connected = saved.draft.pages.flatMap((p) => p.blocks).find((b) => b.kind === 'records');
+    expect(connected?.settings.recordDesign?.preset).toBe('compact');
+    expect(connected?.settings.recordDesign?.order?.[0]).toBe('heading');
+    expect(connected?.settings.recordDesign?.hidden).not.toContain('writing');
+    expect(connected?.settings.recordDesign?.bindings?.group).toBe('stage');
     expect(
       (
         await page.request.post(`/api/admin/sites/${id}/publish`, {

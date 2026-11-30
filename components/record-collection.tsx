@@ -1,0 +1,174 @@
+'use client';
+import { z } from 'zod';
+import type { ReactNode } from 'react';
+import type { Resource, AppRecord, recordViews } from '@/lib/records';
+export function RecordCollection({
+  resource,
+  records,
+  view,
+  busy,
+  stageField,
+  dateField,
+  card,
+  onEdit,
+  move,
+  month,
+  setMonth,
+  profile,
+  setProfile,
+}: {
+  resource: Resource;
+  records: AppRecord[];
+  view: (typeof recordViews)[number];
+  busy: boolean;
+  stageField?: Resource['fields'][number];
+  dateField?: Resource['fields'][number];
+  card: (r: AppRecord) => ReactNode;
+  onEdit: (r: AppRecord) => void;
+  move: (r: AppRecord, field: string, value: string) => Promise<void>;
+  month: string;
+  setMonth: (v: string) => void;
+  profile: number;
+  setProfile: (v: number | ((n: number) => number)) => void;
+}) {
+  return view === 'table' ? (
+    <div className="sheet-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            {resource.fields.map((f) => (
+              <th key={f.id}>{f.label}</th>
+            ))}
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {records.map((r) => (
+            <tr key={r.id}>
+              <th>{r.title}</th>
+              {resource.fields.map((f) => (
+                <td key={f.id}>
+                  {f.type === 'image' && r.values[f.id] ? (
+                    <img
+                      className="record-table-image"
+                      alt={r.title}
+                      src={String(r.values[f.id])}
+                    />
+                  ) : (
+                    String(r.values[f.id] ?? '')
+                  )}
+                </td>
+              ))}
+              <td>
+                {r.canEdit && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      onEdit(r);
+                    }}
+                  >
+                    Edit {r.title}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ) : view === 'board' && stageField ? (
+    <div className="record-board">
+      {[...(stageField.options || []), ''].map((stage) => (
+        <section
+          className="record-lane"
+          key={stage}
+          aria-label={stage || 'Unassigned'}
+          onDragOver={(e) => {
+            if (!busy) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const id = e.dataTransfer.getData('application/x-in-between-record');
+            const r = records.find((r) => r.id === id);
+            if (r?.canEdit && !busy) void move(r, stageField.id, stage);
+          }}
+        >
+          <h3>{stage || 'Unassigned'}</h3>
+          <div className="record-lane-items">
+            {records
+              .filter((r) => String(r.values[stageField.id] || '') === stage)
+              .map((r) => (
+                <div
+                  className="board-entry"
+                  draggable={r.canEdit && !busy}
+                  onDragStart={(e) =>
+                    e.dataTransfer.setData('application/x-in-between-record', r.id)
+                  }
+                  key={r.id}
+                >
+                  {card(r)}
+                  {r.canEdit && (
+                    <label>
+                      Move {r.title}
+                      <select
+                        disabled={busy}
+                        value={String(r.values[stageField.id] || '')}
+                        onChange={(e) => void move(r, stageField.id, e.target.value)}
+                      >
+                        <option value="">Unassigned</option>
+                        {stageField.options?.map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  ) : view === 'calendar' && dateField ? (
+    <>
+      <label>
+        Month
+        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+      </label>
+      <div className="record-calendar">
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+          <strong key={day}>{day}</strong>
+        ))}
+        {Array.from({ length: new Date(month + '-01T00:00:00Z').getUTCDay() || 0 }, (_, i) => (
+          <div key={'empty-' + i} />
+        ))}
+        {Array.from({ length: 31 }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
+          .filter((date) => z.iso.date().safeParse(date).success)
+          .map((date) => (
+            <section key={date}>
+              <time>{date.slice(-2)}</time>
+              {records.filter((r) => r.values[dateField.id] === date).map(card)}
+            </section>
+          ))}
+      </div>
+    </>
+  ) : view === 'profiles' ? (
+    <>
+      <div className="profile-deck">
+        {records.length > 0 && card(records[Math.min(profile, records.length - 1)])}
+      </div>
+      <div className="actions">
+        <button disabled={profile === 0} onClick={() => setProfile((i) => Math.max(0, i - 1))}>
+          Previous profile
+        </button>
+        <button disabled={profile >= records.length - 1} onClick={() => setProfile((i) => i + 1)}>
+          Next profile
+        </button>
+      </div>
+    </>
+  ) : (
+    <div className="record-results">
+      {(view === 'chat' ? [...records].reverse() : records).map(card)}
+    </div>
+  );
+}

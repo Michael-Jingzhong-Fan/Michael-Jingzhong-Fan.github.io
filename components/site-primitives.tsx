@@ -39,6 +39,7 @@ export function SitePrimitive({
       </section>
     ) : (
       <RecordView
+        design={b.settings.recordDesign}
         layout={b.layout}
         base={base}
         siteId={siteId}

@@ -1,29 +1,26 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { request, download, ApiError } from '@/lib/api';
+import { request, download } from '@/lib/api';
 import Link from 'next/link';
 import {
-  appRecord,
   resourceSchema,
   resourcePresets,
   recordViews,
-  validateRecord,
   type Resource,
   type RecordInput,
   type AppRecord,
 } from '@/lib/records';
-import { uploadImage, uploadAudio, uploadVideo } from '@/lib/media-upload';
+import { useRecordData } from './use-record-data';
+import { RecordDesignEditor } from './record-design-editor';
+import { RecordForm } from './record-form';
+export { RecordForm } from './record-form';
+import { RecordCard } from './record-card';
+import { RecordCollection } from './record-collection';
+import { resolveRecordField, type RecordDesign } from '@/lib/record-design';
+import { saveRecord, deleteRecord } from '@/lib/record-client';
 import type { ModuleSettings } from '@/lib/site-modules';
-import { siteBase, siteHref } from '@/lib/site-links';
-const resultSchema = z.object({
-  resource: resourceSchema,
-  records: z.array(appRecord),
-  total: z.number(),
-  canCreate: z.boolean(),
-  canManage: z.boolean(),
-});
-type Result = z.infer<typeof resultSchema>;
+import { siteBase } from '@/lib/site-links';
 export function ResourceSetup({
   siteId,
   value,
@@ -83,6 +80,16 @@ export function ResourceSetup({
           ))}
         </select>
       </label>
+      <RecordDesignEditor
+        value={value.recordDesign}
+        resource={resources.find((r) => r.id === value.resourceId)}
+        onChange={(design) => {
+          const next = { ...value };
+          if (design) next.recordDesign = design;
+          else delete next.recordDesign;
+          onChange(next);
+        }}
+      />
       <details>
         <summary>Create a data source</summary>
         <label>
@@ -127,161 +134,6 @@ export function ResourceSetup({
     </div>
   );
 }
-export function RecordForm({
-  resource,
-  initial,
-  onSave,
-  onCancel,
-  busy,
-  error,
-  editing = false,
-}: {
-  resource: Resource;
-  initial: RecordInput;
-  onSave: (v: RecordInput) => void;
-  onCancel: () => void;
-  busy: boolean;
-  error: string;
-  editing?: boolean;
-}) {
-  const [draft, setDraft] = useState(initial),
-    [localError, setLocalError] = useState(''),
-    [uploading, setUploading] = useState(false);
-  function value(id: string, v: string | number | boolean) {
-    setDraft((d) => ({ ...d, values: { ...d.values, [id]: v } }));
-  }
-  return (
-    <form
-      className="panel form-grid record-editor"
-      aria-label="Record editor"
-      onSubmit={(e) => {
-        e.preventDefault();
-        try {
-          setLocalError('');
-          onSave(validateRecord(resource, draft));
-        } catch (e) {
-          setLocalError(e instanceof Error ? e.message : 'Invalid record');
-        }
-      }}
-    >
-      <h3>{editing ? 'Edit entry' : 'Add entry'}</h3>
-      <fieldset disabled={busy || uploading}>
-        <label>
-          Title
-          <input
-            value={draft.title}
-            maxLength={180}
-            required
-            onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-          />
-        </label>
-        <label>
-          Writing
-          <textarea
-            value={draft.body}
-            maxLength={20000}
-            rows={4}
-            onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
-          />
-        </label>
-        {resource.fields.map((f) => (
-          <label key={f.id}>
-            {f.label}
-            {f.required ? ' *' : ''}
-            {f.type === 'boolean' ? (
-              <input
-                type="checkbox"
-                checked={draft.values[f.id] === true}
-                onChange={(e) => value(f.id, e.target.checked)}
-              />
-            ) : f.type === 'select' ? (
-              <select
-                value={String(draft.values[f.id] ?? '')}
-                required={f.required}
-                onChange={(e) => value(f.id, e.target.value)}
-              >
-                <option value="">Choose</option>
-                {f.options?.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            ) : ['image', 'audio', 'video'].includes(f.type) ? (
-              <>
-                <input
-                  type="file"
-                  aria-label={f.label}
-                  accept={
-                    f.type === 'image'
-                      ? 'image/jpeg,image/png,image/webp'
-                      : f.type === 'video'
-                        ? 'video/mp4,video/webm'
-                        : 'audio/mpeg,audio/ogg,audio/wav,audio/mp4,.mp3,.ogg,.wav,.m4a'
-                  }
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setUploading(true);
-                    setLocalError('');
-                    void (
-                      f.type === 'image'
-                        ? uploadImage(file, resource.siteId, resource.id)
-                        : f.type === 'video'
-                          ? uploadVideo(file, resource.siteId, resource.id)
-                          : uploadAudio(file, resource.siteId, resource.id)
-                    )
-                      .then((url) => value(f.id, url))
-                      .catch((e) => setLocalError(e.message))
-                      .finally(() => setUploading(false));
-                  }}
-                />
-                {draft.values[f.id] && (
-                  <>
-                    <small>Uploaded asset attached</small>
-                    <button type="button" onClick={() => value(f.id, '')}>
-                      Remove attachment
-                    </button>
-                  </>
-                )}
-              </>
-            ) : f.type === 'longtext' ? (
-              <textarea
-                maxLength={5000}
-                value={String(draft.values[f.id] ?? '')}
-                required={f.required}
-                onChange={(e) => value(f.id, e.target.value)}
-              />
-            ) : (
-              <input
-                type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
-                step={f.type === 'number' ? 'any' : undefined}
-                maxLength={5000}
-                value={String(draft.values[f.id] ?? '')}
-                required={f.required}
-                onChange={(e) =>
-                  value(
-                    f.id,
-                    f.type === 'number' && e.target.value !== ''
-                      ? Number(e.target.value)
-                      : e.target.value,
-                  )
-                }
-              />
-            )}
-          </label>
-        ))}
-        <div className="actions">
-          <button className="button gold" type="submit">
-            {busy ? 'Saving…' : 'Save entry'}
-          </button>
-          <button type="button" onClick={onCancel}>
-            Cancel
-          </button>
-        </div>
-      </fieldset>
-      {(error || localError) && <p role="alert">{error || localError}</p>}
-    </form>
-  );
-}
 export function RecordView({
   siteId,
   resourceId,
@@ -289,6 +141,7 @@ export function RecordView({
   title,
   base,
   layout = 'grid',
+  design,
 }: {
   siteId: string;
   resourceId?: string;
@@ -296,11 +149,9 @@ export function RecordView({
   title?: string;
   base?: string;
   layout?: 'grid' | 'list';
+  design?: RecordDesign;
 }) {
-  const [data, setData] = useState<Result | null>(null),
-    [error, setError] = useState(''),
-    [loadError, setLoadError] = useState(''),
-    [needsSignIn, setNeedsSignIn] = useState(false),
+  const [error, setError] = useState(''),
     [query, setQuery] = useState(''),
     [offset, setOffset] = useState(0),
     [epoch, setEpoch] = useState(0),
@@ -309,34 +160,8 @@ export function RecordView({
     [profile, setProfile] = useState(0),
     [message, setMessage] = useState(''),
     [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const { data, loadError, needsSignIn } = useRecordData(siteId, resourceId, query, offset, epoch);
   const path = `admin/sites/${siteId}/resources/${resourceId}`;
-  useEffect(() => {
-    if (!resourceId) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void request(
-        `sites/${siteId}/resources/${resourceId}?q=${encodeURIComponent(query)}&offset=${offset}&limit=50`,
-        { signal: controller.signal },
-      )
-        .then((v) => {
-          if (!controller.signal.aborted) {
-            setData(resultSchema.parse(v));
-            setLoadError('');
-            setNeedsSignIn(false);
-          }
-        })
-        .catch((e) => {
-          if (!controller.signal.aborted) {
-            setLoadError(e.message);
-            setNeedsSignIn(e instanceof ApiError && e.status === 401);
-          }
-        });
-    }, 150);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [siteId, resourceId, query, offset, epoch]);
   useEffect(() => {
     if (view !== 'chat' || form) return;
     const timer = setInterval(() => {
@@ -348,13 +173,7 @@ export function RecordView({
     setBusy(true);
     setError('');
     try {
-      await request(path + '/records' + (form?.record ? '/' + form.record.id : ''), {
-        method: form?.record ? 'PUT' : 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(
-          form?.record ? { revision: form.record.revision, record: input } : input,
-        ),
-      });
+      await saveRecord(path, input, form?.record);
       setForm(null);
       setOffset(0);
       setEpoch((v) => v + 1);
@@ -370,19 +189,16 @@ export function RecordView({
     setBusy(true);
     setError('');
     try {
-      await request(path + '/records/' + record.id, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          revision: record.revision,
-          record: {
-            title: record.title,
-            body: record.body,
-            sourceUrl: record.sourceUrl,
-            values: { ...record.values, [field]: stage },
-          },
-        }),
-      });
+      await saveRecord(
+        path,
+        {
+          title: record.title,
+          body: record.body,
+          sourceUrl: record.sourceUrl,
+          values: { ...record.values, [field]: stage },
+        },
+        record,
+      );
       setEpoch((v) => v + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Move failed');
@@ -413,120 +229,36 @@ export function RecordView({
     );
   const resource = data.resource,
     records = data.records,
-    stageField = resource.fields.find((f) => f.type === 'select'),
-    dateField = resource.fields.find((f) => f.type === 'date');
-  const body = (r: AppRecord) => {
-    const cover = resource.fields.find((f) => f.type === 'image' && r.values[f.id]);
-    const audio = resource.fields.find((f) => f.type === 'audio' && r.values[f.id]);
-    const video = resource.fields.find((f) => f.type === 'video' && r.values[f.id]);
-    const rating = r.values.rating;
-    return (
-      <>
-        {cover && !video && <img src={String(r.values[cover.id])} alt={r.title} loading="lazy" />}
-        {video && (
-          <video
-            controls
-            preload="metadata"
-            playsInline
-            src={String(r.values[video.id])}
-            poster={cover ? String(r.values[cover.id]) : undefined}
-          />
-        )}
-        <div className="record-card-content">
-          <small>{r.author}</small>
-          {view === 'chat' && (
-            <time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleString()}</time>
-          )}
-          {view !== 'chat' && <h3>{r.title}</h3>}
-          {typeof rating === 'number' && (
-            <p aria-label={`Rating ${rating} out of five`}>
-              {'★'.repeat(Math.round(Math.max(0, Math.min(5, rating))))} {rating}/5
-            </p>
-          )}
-          <p className="record-writing">{r.body}</p>
-          {audio && <audio controls preload="none" src={String(r.values[audio.id])} />}
-          <dl>
-            {resource.fields
-              .filter(
-                (f) =>
-                  !['image', 'audio', 'video'].includes(f.type) &&
-                  f.id !== 'rating' &&
-                  r.values[f.id] !== undefined &&
-                  r.values[f.id] !== '',
-              )
-              .map((f) => (
-                <div key={f.id}>
-                  <dt>{f.label}</dt>
-                  <dd>
-                    {f.type === 'url' ? (
-                      <a
-                        href={siteHref(base ?? siteBase(siteId), String(r.values[f.id]))}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open link ↗
-                      </a>
-                    ) : (
-                      String(r.values[f.id])
-                    )}
-                  </dd>
-                </div>
-              ))}
-          </dl>
-          {r.sourceUrl && (
-            <a href={r.sourceUrl} target="_blank" rel="noreferrer">
-              Original source ↗
-            </a>
-          )}
-          {r.canEdit && (
-            <div className="actions">
-              <button
-                disabled={busy}
-                type="button"
-                aria-label={'Edit ' + r.title}
-                onClick={() => {
-                  setError('');
-                  setForm({
-                    record: r,
-                    initial: {
-                      title: r.title,
-                      body: r.body,
-                      values: r.values,
-                      sourceUrl: r.sourceUrl,
-                    },
-                  });
-                }}
-              >
-                Edit
-              </button>
-              <button
-                disabled={busy}
-                type="button"
-                aria-label={'Delete ' + r.title}
-                onClick={() => {
-                  if (!window.confirm(`Delete “${r.title}”?`)) return;
-                  setBusy(true);
-                  void request(path + `/records/${r.id}?revision=${r.revision}`, {
-                    method: 'DELETE',
-                  })
-                    .then(() => setEpoch((v) => v + 1))
-                    .catch((e) => setError(e.message))
-                    .finally(() => setBusy(false));
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          )}
-        </div>
-      </>
-    );
-  };
+    stageField = resolveRecordField(resource, design, 'group'),
+    dateField = resolveRecordField(resource, design, 'date');
+  function edit(r: AppRecord) {
+    setError('');
+    setForm({
+      record: r,
+      initial: { title: r.title, body: r.body, values: r.values, sourceUrl: r.sourceUrl },
+    });
+  }
   function card(r: AppRecord) {
     return (
-      <article className="panel record-card" key={r.id}>
-        {body(r)}
-      </article>
+      <RecordCard
+        key={r.id}
+        record={r}
+        resource={resource}
+        view={view}
+        design={design}
+        base={base ?? siteBase(siteId)}
+        busy={busy}
+        onEdit={() => edit(r)}
+        onDelete={() => {
+          if (!window.confirm(`Delete “${r.title}”?`)) return;
+          setBusy(true);
+          setError('');
+          void deleteRecord(path, r)
+            .then(() => setEpoch((v) => v + 1))
+            .catch((e) => setError(e.message))
+            .finally(() => setBusy(false));
+        }}
+      />
     );
   }
   return (
@@ -635,157 +367,21 @@ export function RecordView({
           </button>
         </form>
       )}
-      {view === 'table' ? (
-        <div className="sheet-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Title</th>
-                {resource.fields.map((f) => (
-                  <th key={f.id}>{f.label}</th>
-                ))}
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {records.map((r) => (
-                <tr key={r.id}>
-                  <th>{r.title}</th>
-                  {resource.fields.map((f) => (
-                    <td key={f.id}>
-                      {f.type === 'image' && r.values[f.id] ? (
-                        <img
-                          className="record-table-image"
-                          alt={r.title}
-                          src={String(r.values[f.id])}
-                        />
-                      ) : (
-                        String(r.values[f.id] ?? '')
-                      )}
-                    </td>
-                  ))}
-                  <td>
-                    {r.canEdit && (
-                      <button
-                        onClick={() => {
-                          setError('');
-                          setForm({
-                            record: r,
-                            initial: {
-                              title: r.title,
-                              body: r.body,
-                              values: r.values,
-                              sourceUrl: r.sourceUrl,
-                            },
-                          });
-                        }}
-                      >
-                        Edit {r.title}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : view === 'board' && stageField ? (
-        <div className="record-board">
-          {[...(stageField.options || []), ''].map((stage) => (
-            <section
-              className="record-lane"
-              key={stage}
-              aria-label={stage || 'Unassigned'}
-              onDragOver={(e) => {
-                if (!busy) e.preventDefault();
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                const id = e.dataTransfer.getData('application/x-in-between-record');
-                const r = records.find((r) => r.id === id);
-                if (r?.canEdit && !busy) void move(r, stageField.id, stage);
-              }}
-            >
-              <h3>{stage || 'Unassigned'}</h3>
-              <div className="record-lane-items">
-                {records
-                  .filter((r) => String(r.values[stageField.id] || '') === stage)
-                  .map((r) => (
-                    <div
-                      className="board-entry"
-                      draggable={r.canEdit && !busy}
-                      onDragStart={(e) =>
-                        e.dataTransfer.setData('application/x-in-between-record', r.id)
-                      }
-                      key={r.id}
-                    >
-                      {card(r)}
-                      {r.canEdit && (
-                        <label>
-                          Move {r.title}
-                          <select
-                            disabled={busy}
-                            value={String(r.values[stageField.id] || '')}
-                            onChange={(e) => void move(r, stageField.id, e.target.value)}
-                          >
-                            <option value="">Unassigned</option>
-                            {stageField.options?.map((v) => (
-                              <option key={v}>{v}</option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                    </div>
-                  ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : view === 'calendar' && dateField ? (
-        <>
-          <label>
-            Month
-            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
-          </label>
-          <div className="record-calendar">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-              <strong key={day}>{day}</strong>
-            ))}
-            {Array.from({ length: new Date(month + '-01T00:00:00Z').getUTCDay() || 0 }, (_, i) => (
-              <div key={'empty-' + i} />
-            ))}
-            {Array.from({ length: 31 }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
-              .filter((date) => z.iso.date().safeParse(date).success)
-              .map((date) => (
-                <section key={date}>
-                  <time>{date.slice(-2)}</time>
-                  {records.filter((r) => r.values[dateField.id] === date).map(card)}
-                </section>
-              ))}
-          </div>
-        </>
-      ) : view === 'profiles' ? (
-        <>
-          <div className="profile-deck">
-            {records.length > 0 && card(records[Math.min(profile, records.length - 1)])}
-          </div>
-          <div className="actions">
-            <button disabled={profile === 0} onClick={() => setProfile((i) => Math.max(0, i - 1))}>
-              Previous profile
-            </button>
-            <button
-              disabled={profile >= records.length - 1}
-              onClick={() => setProfile((i) => i + 1)}
-            >
-              Next profile
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="record-results">
-          {(view === 'chat' ? [...records].reverse() : records).map(card)}
-        </div>
-      )}
+      <RecordCollection
+        resource={resource}
+        records={records}
+        view={view}
+        busy={busy}
+        stageField={stageField}
+        dateField={dateField}
+        card={card}
+        onEdit={edit}
+        move={move}
+        month={month}
+        setMonth={setMonth}
+        profile={profile}
+        setProfile={setProfile}
+      />
       {!records.length && <p>No entries yet.</p>}
       {view === 'board' && !stageField && <p>Add a choice field to use board lanes.</p>}
       {view === 'calendar' && !dateField && <p>Add a date field to use a calendar.</p>}

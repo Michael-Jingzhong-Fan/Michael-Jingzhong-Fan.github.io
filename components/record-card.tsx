@@ -1,0 +1,122 @@
+'use client';
+import { Fragment, type ReactNode } from 'react';
+import type { Resource, AppRecord, recordViews } from '@/lib/records';
+import { entryTemplate, resolveRecordField, type RecordDesign } from '@/lib/record-design';
+import { siteHref } from '@/lib/site-links';
+export function RecordCard({
+  record: r,
+  resource,
+  view,
+  design,
+  base,
+  busy,
+  onEdit,
+  onDelete,
+}: {
+  record: AppRecord;
+  resource: Resource;
+  view: (typeof recordViews)[number];
+  design?: RecordDesign;
+  base: string;
+  busy: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const { order, hidden } = entryTemplate(design);
+  const field = (role: Parameters<typeof resolveRecordField>[2]) =>
+    resolveRecordField(resource, design, role, r.values);
+  const cover = field('image'),
+    video = field('video'),
+    audio = field('audio'),
+    ratingField = field('rating');
+  const value = (f: ReturnType<typeof field>) => (f ? r.values[f.id] : undefined);
+  const rating = value(ratingField);
+  const parts: Record<string, ReactNode> = {
+    media: value(video) ? (
+      <video
+        controls
+        preload="metadata"
+        playsInline
+        src={String(value(video))}
+        poster={value(cover) ? String(value(cover)) : undefined}
+      />
+    ) : value(cover) ? (
+      <img src={String(value(cover))} alt={r.title} loading="lazy" />
+    ) : null,
+    heading: (
+      <>
+        {!hidden.has('author') && <small>{r.author}</small>}
+        {view === 'chat' && (
+          <time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleString()}</time>
+        )}
+        {view !== 'chat' && <h3>{r.title}</h3>}
+      </>
+    ),
+    rating:
+      typeof rating === 'number' ? (
+        <p aria-label={`Rating ${rating} out of five`}>
+          {'★'.repeat(Math.round(Math.max(0, Math.min(5, rating))))} {rating}/5
+        </p>
+      ) : null,
+    writing: <p className="record-writing">{r.body}</p>,
+    audio: value(audio) ? <audio controls preload="none" src={String(value(audio))} /> : null,
+    details: (
+      <dl>
+        {resource.fields
+          .filter(
+            (f) =>
+              !['image', 'audio', 'video'].includes(f.type) &&
+              f.id !== ratingField?.id &&
+              r.values[f.id] !== undefined &&
+              r.values[f.id] !== '',
+          )
+          .map((f) => (
+            <div key={f.id}>
+              <dt>{f.label}</dt>
+              <dd>
+                {f.type === 'url' ? (
+                  <a href={siteHref(base, String(r.values[f.id]))} target="_blank" rel="noreferrer">
+                    Open link ↗
+                  </a>
+                ) : (
+                  String(r.values[f.id])
+                )}
+              </dd>
+            </div>
+          ))}
+      </dl>
+    ),
+    source: r.sourceUrl ? (
+      <a href={r.sourceUrl} target="_blank" rel="noreferrer">
+        Original source ↗
+      </a>
+    ) : null,
+  };
+  return (
+    <article aria-label={r.title} className={`panel record-card${design ? ' custom-entry' : ''}`}>
+      {order[0] === 'media' && !hidden.has('media') && parts.media}
+      <div className="record-card-content">
+        {order
+          .filter((p) => !hidden.has(p) && !(p === 'media' && order[0] === 'media'))
+          .map((p) => (
+            <Fragment key={p}>{parts[p]}</Fragment>
+          ))}
+        {r.canEdit && (
+          <div className="actions">
+            <button disabled={busy} type="button" aria-label={'Edit ' + r.title} onClick={onEdit}>
+              Edit
+            </button>
+            <button
+              disabled={busy}
+              type="button"
+              aria-label={'Delete ' + r.title}
+              onClick={onDelete}
+            >
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}

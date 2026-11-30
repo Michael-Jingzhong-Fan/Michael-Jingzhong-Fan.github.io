@@ -3054,10 +3054,17 @@ summary {
 .view-board.layout-list .record-card > img {
   height: 140px;
 }
-.view-board.layout-list .record-card .record-writing,
-.view-board.layout-list .record-card dl {
+.view-board.layout-list .record-card:not(.custom-entry) .record-writing,
+.view-board.layout-list .record-card:not(.custom-entry) dl {
   display: none;
 }
 .view-cards.layout-list .record-results {
   grid-template-columns: 1fr;
+}
+
+.record-card-content > img,
+.record-card-content > video {
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
 }

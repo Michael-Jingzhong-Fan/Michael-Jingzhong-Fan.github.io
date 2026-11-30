@@ -146,9 +146,23 @@ struct Item {
     status: String,
     values: std::collections::BTreeMap<String, Value>,
 }
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
+struct RecordDesign {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preset: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bindings: Option<std::collections::BTreeMap<String, String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hidden: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    order: Option<Vec<String>>,
+}
 #[derive(Default, Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    record_design: Option<RecordDesign>,
     #[serde(skip_serializing_if = "Option::is_none")]
     resource_id: Option<Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -458,6 +472,35 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 }
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
+    if let Some(d) = &s.record_design {
+        let parts = [
+            "media", "heading", "rating", "writing", "audio", "details", "source",
+        ];
+        require(
+            d.preset
+                .as_deref()
+                .is_none_or(|p| ["standard", "compact", "media", "message"].contains(&p))
+                && d.bindings.as_ref().is_none_or(|v| {
+                    v.iter().all(|(k, v)| {
+                        ["image", "audio", "video", "rating", "group", "date"].contains(&k.as_str())
+                            && content::address(v)
+                    })
+                })
+                && d.order.as_ref().is_none_or(|v| {
+                    v.len() <= 7
+                        && v.iter().collect::<HashSet<_>>().len() == v.len()
+                        && v.iter().all(|p| parts.contains(&p.as_str()))
+                })
+                && d.hidden.as_ref().is_none_or(|v| {
+                    v.len() <= 8
+                        && v.iter().collect::<HashSet<_>>().len() == v.len()
+                        && v.iter()
+                            .all(|p| p == "author" || parts.contains(&p.as_str()))
+                }),
+            "Invalid record appearance",
+        )?;
+    }
+
     require(
         b.kind != "embed" || b.href.is_empty() || crate::sources::embed_url(&b.href),
         "Use a supported SoundCloud, Spotify, YouTube or Vimeo link",

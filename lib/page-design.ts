@@ -278,7 +278,19 @@ export const layoutPresets: LayoutPreset[] = [
         {
           ...newBlock('records'),
           layout: id === 'ranking-board' ? 'list' : 'grid',
-          settings: { recordView: view as NonNullable<SiteBlock['settings']['recordView']> },
+          settings: {
+            recordView: view as NonNullable<SiteBlock['settings']['recordView']>,
+            recordDesign: {
+              preset:
+                id === 'conversation'
+                  ? 'message'
+                  : id === 'ranking-board'
+                    ? 'compact'
+                    : ['image-board', 'listening-room'].includes(id)
+                      ? 'media'
+                      : 'standard',
+            },
+          },
         },
       ],
     }),
