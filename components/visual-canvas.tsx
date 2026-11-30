@@ -232,6 +232,7 @@ function ModuleContent({
     );
   return (
     <SitePrimitive
+      siteId={site.id}
       block={block}
       name={site.name}
       base={siteBase(site.id, true)}
@@ -388,13 +389,26 @@ export default function VisualCanvas({
           layout: {
             type: 'select',
             label: 'Presentation',
-            visible: ['hero', 'collection', 'navigation'].includes(kind),
+            visible: ['hero', 'collection', 'navigation', 'records'].includes(kind),
             options: [
               {
-                label: kind === 'navigation' ? 'Horizontal links' : 'Split / cards',
+                label:
+                  kind === 'navigation'
+                    ? 'Horizontal links'
+                    : kind === 'records'
+                      ? 'Columns / cards'
+                      : 'Split / cards',
                 value: 'grid',
               },
-              { label: kind === 'navigation' ? 'Vertical links' : 'Text / list', value: 'list' },
+              {
+                label:
+                  kind === 'navigation'
+                    ? 'Vertical links'
+                    : kind === 'records'
+                      ? 'Tier rows / list'
+                      : 'Text / list',
+                value: 'list',
+              },
             ],
           },
           settings: {

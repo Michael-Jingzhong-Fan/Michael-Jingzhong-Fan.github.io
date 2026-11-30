@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-30",
+  "method": "Official documentation fetched over HTTPS; static documentation review, not authenticated provider integration or runtime testing.",
+  "sources": [
+    {
+      "url": "https://letterboxd.com/about/importing-data/",
+      "status": 200,
+      "sha256": "2d06da26982c83e0111ccb3dbe259ee34769fc94960a367ad8254ac0a8b91650"
+    },
+    {
+      "url": "https://letterboxd.com/api-beta/",
+      "status": 200,
+      "sha256": "10e011a0b9cdaf41d3f23d767d694f9ae4f9000448813c6af0282e645d40304a"
+    },
+    {
+      "url": "https://developers.pinterest.com/docs/api/v5/",
+      "status": 200,
+      "sha256": "84f32fc9a14cf5eeb003047ae058cd270cefeac6e7ad205d6174975dec403819"
+    },
+    {
+      "url": "https://developers.google.com/gmail/api/guides",
+      "status": 200,
+      "sha256": "b69c0f4bc5f23ea44c15b3264a4aab01a6953abfc0479783619b8e38b68820f8"
+    },
+    {
+      "url": "https://developers.google.com/workspace/meet/api/guides/overview",
+      "status": 200,
+      "sha256": "967167715d0bee5fb9c0d006313ba29f35eb8cf514de9aa9992762822a3a6794"
+    },
+    {
+      "url": "https://developers.soundcloud.com/docs/api/guide",
+      "status": 200,
+      "sha256": "969f93dde445822374f0db9e7e911b076eac71212afbd6ccef5b6530f11dadc5"
+    },
+    {
+      "url": "https://developer.themoviedb.org/docs/getting-started",
+      "status": 200,
+      "sha256": "608daaeb5edd8271d84e1723f7aff17de4b283aefdd83355c6cbc3ff7ec78cb1"
+    },
+    {
+      "url": "https://www.rfc-editor.org/rfc/rfc9309",
+      "status": 200,
+      "sha256": "640673f7e3d7d0d533b900f5ddb35a3a3c4bb4a24f5380e95a0498061c3f1702"
+    }
+  ]
+}

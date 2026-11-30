@@ -96,4 +96,6 @@ The [layout-first designer](docs/DESIGN-WORKFLOW.md) starts with ready-made page
 
 The [competitor and source review](docs/COMPETITOR-REVIEW.md) evaluates the visual-builder product claims and records practices worth adopting from nine public repositories, with a proposed implementation order. Research recommendations are separate from the implemented feature inventory.
 
-The [general builder guide](docs/BUILDER-CAPABILITIES.md) covers structured content, Notion-inspired page layouts, linked component versions, dependency-aware library sharing, presentation presets, local actions, and direct canvas saving/recovery. Shared operational-record editing remains deferred.
+The [general builder guide](docs/BUILDER-CAPABILITIES.md) covers structured content, Notion-inspired page layouts, linked component versions, dependency-aware library sharing, presentation presets, local actions, and direct canvas saving/recovery. Live operational data is covered by the application builder below.
+
+The [application builder](docs/APPLICATION-BUILDER.md) assesses TierListMaker, Gmail, Meet, SoundCloud, Instagram, Twitter/X, WhatsApp, Pinterest, Hinge, Tinder, BeReal and Letterboxd, and adds live typed records, forms, application views, media players and reviewed source ingestion.

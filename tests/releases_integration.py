@@ -105,6 +105,9 @@ def main():
   video,original_video=upload_video(developer)
   source['draft']['pages'][0]['blocks'].append({'id':'video-test','kind':'video','title':'A live video','text':'','href':'','imageUrl':None,'collectionId':'','feature':'journal','layout':'grid','children':[],'settings':{'videoUrl':video}})
   assert developer.request('/api/admin/sites/main','PUT',{'revision':source['revision'],'definition':source['draft']})[0]==200
+  status,data=developer.request('/api/admin/sites/main/resources','POST',{'name':'Release test records','description':'','read':'workspace','write':'editors','scope':'all','fields':[]});assert status==200
+  resource=json.loads(data)['id'];records_path=f'/api/sites/main/resources/{resource}';write_records=f'/api/admin/sites/main/resources/{resource}/records'
+  assert developer.request(write_records,'POST',{'title':'Initial live record','body':'Before the snapshot','values':{}})[0]==200
 
   # A new commit can be tested without replacing the live code/data.
   (r.APP/'candidate-marker').write_text(test_id);command(['git','add','candidate-marker'],cwd=r.APP);command(['git','commit','-m','Candidate fixture'],cwd=r.APP);new=command(['git','rev-parse','HEAD'],cwd=r.APP)
@@ -112,6 +115,8 @@ def main():
   assert r.state()['published']==old
   assert developer.request('/_releases/select','POST',{'release':new},True)[0]==200
   developer.owner(key)
+  assert json.loads(developer.request(records_path)[1])['total']==1,'application records must be cloned into the preview'
+  assert developer.request(write_records,'POST',{'title':'Preview-only record','body':'Must remain isolated','values':{}})[0]==200
   assert developer.request(photo)[1]==original_photo,'preview photos must be exact copies of the live snapshot'
   assert developer.request(video)[1]==original_video,'preview videos must be exact copies of the live snapshot'
   preview_photo=upload(developer);test_entry=entry('preview-only','Isolated preview item');test_entry['imageUrl']=preview_photo
@@ -125,6 +130,8 @@ def main():
   public_data=json.loads(viewer.request('/api/entries')[1]);assert 'preview-only' not in [e['slug'] for e in public_data['entries']]
   candidate_data=json.loads(developer.request('/api/entries')[1]);assert 'preview-only' in [e['slug'] for e in candidate_data['entries']]
   live_owner=Client(direct,origin);live_owner.owner(key)
+  assert json.loads(live_owner.request(records_path)[1])['total']==1,'preview record writes must not reach live data'
+  assert live_owner.request(write_records,'POST',{'title':'Live record after snapshot','body':'Must survive publication','values':{}})[0]==200
   assert live_owner.request('/api/admin/sites/main/publish','POST',{'revision':2})[0]==200
   assert live_owner.request('/api/admin/entries','POST',entry('created-after-snapshot','Created on live after preview snapshot'))[0]==200
   # Real publication backs up the live data and uses it with the selected release images.
@@ -132,6 +139,9 @@ def main():
   public_data=json.loads(viewer.request('/api/entries')[1]);slugs=[e['slug'] for e in public_data['entries']]
   assert 'created-after-snapshot' in slugs and 'preview-only' not in slugs
   assert r.state()['published']==new
+  live_records=json.loads(live_owner.request(records_path)[1])['records'];titles=[item['title'] for item in live_records]
+  assert 'Live record after snapshot' in titles and 'Preview-only record' not in titles
+  assert 'Preview-only record' in [item['title'] for item in json.loads(developer.request(records_path)[1])['records']]
   assert json.loads(viewer.request('/api/sites/main')[1])['site']['name']!='Preview-only identity'
   assert viewer.request(photo)[1]==original_photo
   assert viewer.request(video)[1]==original_video
@@ -149,12 +159,15 @@ def main():
   with backup.open('rb') as f:runner.run(r.compose(new)+['exec','-T','db','pg_restore','-U','inbetween','-d','backupverify','--no-owner','--no-privileges','--exit-on-error'],stdin=f)
   count=runner.capture(r.compose(new)+['exec','-T','db','psql','-U','inbetween','-d','backupverify','-Atc',"SELECT count(*) FROM documents WHERE id='created-after-snapshot'"])
   assert count=='1','backup must include the correct production database and its most recent content'
+  count=runner.capture(r.compose(new)+['exec','-T','db','psql','-U','inbetween','-d','backupverify','-Atc',"SELECT count(*) FROM app_records WHERE document->>'title'='Live record after snapshot'"])
+  assert count=='1','matching backups must contain post-snapshot application record writes'
   # Image rollback preserves new live content too.
   with r.locked():r.publish(runner,old)
   assert r.state()['published']==old
+  assert 'Live record after snapshot' in [item['title'] for item in json.loads(live_owner.request(records_path)[1])['records']]
   assert 'created-after-snapshot' in [e['slug'] for e in json.loads(viewer.request('/api/entries')[1])['entries']]
   anonymous=Client(origin,origin);assert anonymous.request('/api/entries')[0]==401
-  print('PASS: Caddy and full private gateway, real PostgreSQL snapshot isolation, browser preview selection, publication with live data, matching backups, large gated video uploads, CMS snapshot isolation and image rollback.')
+  print('PASS: Caddy and full private gateway, real PostgreSQL snapshot isolation, browser preview selection, publication with live data and application records, matching backups, large gated video uploads, CMS snapshot isolation and image rollback.')
  finally:
   import sys
   if sys.exc_info()[0]:

@@ -19,7 +19,7 @@ async fn upload(
     mut multipart: Multipart,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let site = accounts::upload_scope(&s, &h, scope.site).await?;
+    let (site, principal) = records::upload_scope(&s, &h, scope.site, scope.resource).await?;
     let field = multipart
         .next_field()
         .await
@@ -96,11 +96,15 @@ async fn upload(
             "Image storage unavailable".into(),
         ));
     }
-    if let Err(e) = sqlx::query("INSERT INTO media(id,site_id) VALUES($1,$2)")
-        .bind(id)
-        .bind(site)
-        .execute(&s.pool)
-        .await
+    if let Err(e) = sqlx::query(
+        "INSERT INTO media(id,site_id,app_resource_id,app_principal) VALUES($1,$2,$3,$4)",
+    )
+    .bind(id)
+    .bind(site)
+    .bind(scope.resource)
+    .bind(principal)
+    .execute(&s.pool)
+    .await
     {
         let _ = tokio::fs::remove_file(path).await;
         let _ = tokio::fs::remove_file(preview).await;
@@ -125,6 +129,7 @@ async fn read(
     let public =
         public || site_builder::public_reference(&s.pool, &format!("/api/media/{id}")).await?;
     if !public {
+        records::private_asset(&s, &h, "media", id).await?;
         let scope: Option<String> = sqlx::query_scalar("SELECT site_id FROM media WHERE id=$1")
             .bind(id)
             .fetch_optional(&s.pool)

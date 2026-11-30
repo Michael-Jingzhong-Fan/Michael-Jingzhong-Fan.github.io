@@ -22,8 +22,11 @@ pub mod assets;
 pub mod content;
 pub mod integrations;
 pub mod media;
+pub(crate) mod network;
 pub mod notifications;
+pub mod records;
 pub mod site_builder;
+pub mod sources;
 
 #[derive(Clone)]
 pub struct Config {
@@ -272,6 +275,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/session", get(session))
         .merge(content::routes())
         .merge(site_builder::routes())
+        .merge(records::routes())
+        .merge(sources::routes())
         .merge(media::routes())
         .merge(assets::routes())
         .merge(accounts::routes())

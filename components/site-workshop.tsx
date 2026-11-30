@@ -6,6 +6,7 @@ import { navigationStyles } from '@/lib/site-modules';
 import { LayoutPicker } from './layout-picker';
 import { layoutPresets, capturePagePreset } from '@/lib/page-design';
 import { SectionLibrary } from './section-library';
+import { DataWorkshop } from './data-workshop';
 import { exportPageTemplate } from '@/lib/library-packs';
 import { nextSnippetVersion } from '@/lib/site-library';
 import type { CanvasResult } from './visual-canvas';
@@ -657,6 +658,7 @@ export function SiteWorkshop() {
               'pages',
               'templates',
               'library',
+              'data',
               'collections',
               'appearance',
               'navigation',
@@ -691,11 +693,13 @@ export function SiteWorkshop() {
                     );
                 }}
               >
-                {t === 'design'
-                  ? 'Design canvas'
-                  : t === 'source'
-                    ? 'Advanced source'
-                    : t[0].toUpperCase() + t.slice(1)}
+                {t === 'data'
+                  ? 'Data & apps'
+                  : t === 'design'
+                    ? 'Design canvas'
+                    : t === 'source'
+                      ? 'Advanced source'
+                      : t[0].toUpperCase() + t.slice(1)}
               </button>
             ))}
           </div>
@@ -774,6 +778,7 @@ export function SiteWorkshop() {
                 }}
               />
             )}
+            {tab === 'data' && <DataWorkshop key={site.id} siteId={site.id} />}
             {tab === 'pages' && (
               <>
                 <div className="actions">

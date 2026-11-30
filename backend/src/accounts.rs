@@ -431,6 +431,7 @@ async fn update_account(
 #[serde(deny_unknown_fields)]
 pub struct UploadScope {
     pub site: Option<String>,
+    pub resource: Option<Uuid>,
 }
 pub async fn private_media(s: &AppState, h: &HeaderMap, scope: Option<&str>) -> ApiResult<()> {
     let a = match actor(s, h).await {

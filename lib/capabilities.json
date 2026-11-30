@@ -323,5 +323,54 @@
       "title": ""
     },
     "events": {}
+  },
+  "records": {
+    "name": "Live application",
+    "category": "tools",
+    "description": "Shared records with forms, feeds, boards, profiles and more.",
+    "symbol": "\u25a6",
+    "fields": ["title", "layout", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "",
+      "settings": {
+        "recordView": "cards"
+      }
+    },
+    "events": {
+      "recordCreated": {
+        "id": "string"
+      },
+      "recordUpdated": {
+        "id": "string"
+      }
+    }
+  },
+  "audio": {
+    "name": "Audio player",
+    "category": "media",
+    "description": "Uploaded tracks and recordings with browser playback.",
+    "symbol": "\u266b",
+    "fields": ["title", "text", "imageUrl", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Audio"
+    },
+    "events": {}
+  },
+  "embed": {
+    "name": "External media player",
+    "category": "media",
+    "description": "Load SoundCloud, Spotify, YouTube or Vimeo after an explicit click.",
+    "symbol": "\u25b6",
+    "fields": ["title", "href"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Media player"
+    },
+    "events": {}
   }
 }

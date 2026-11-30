@@ -52,7 +52,9 @@ export function reviewLibrary(site: SiteDefinition, pack: LibraryPack) {
   const nodes = packBlocks(pack);
   const media = [
     ...new Set(
-      nodes.flatMap((b) => [b.imageUrl, b.settings.videoUrl].filter((v): v is string => !!v)),
+      nodes.flatMap((b) =>
+        [b.imageUrl, b.settings.videoUrl, b.settings.audioUrl].filter((v): v is string => !!v),
+      ),
     ),
   ];
   const missingCollections = [
@@ -73,7 +75,12 @@ export function reviewLibrary(site: SiteDefinition, pack: LibraryPack) {
         .map((b) => b.settings.snippetId || 'missing'),
     ),
   ];
-  return { media, missingCollections, missingComponents };
+  return {
+    media,
+    missingCollections,
+    missingComponents,
+    recordViews: nodes.filter((b) => b.kind === 'records').length,
+  };
 }
 export function installLibrary(site: SiteDefinition, pack: LibraryPack) {
   const review = reviewLibrary(site, pack);
@@ -94,6 +101,13 @@ export function installLibrary(site: SiteDefinition, pack: LibraryPack) {
       if (b.kind === 'instance') b.settings.snippetId = ids.get(b.settings.snippetId!)!;
     templates.push(template);
   }
+  // Live data never travels with reusable designs. Reconnect explicitly after installation.
+  for (const b of packBlocks({
+    ...pack,
+    snippets: copy,
+    template: pack.template ? templates.at(-1) : undefined,
+  }))
+    delete b.settings.resourceId;
   return siteSchema.parse({
     ...site,
     schemaVersion: 2,

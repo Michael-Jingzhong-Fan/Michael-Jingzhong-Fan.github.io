@@ -1,0 +1,514 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { z } from 'zod';
+import { request } from '@/lib/api';
+import {
+  resourceDefinition,
+  resourceSchema,
+  resourcePresets,
+  recordViews,
+  type ResourceDefinition,
+  type Resource,
+  type RecordInput,
+} from '@/lib/records';
+import { csvRecords, candidateRecords, sourceCandidate } from '@/lib/source-import';
+import { RecordView } from './app-records';
+export function DataWorkshop({ siteId }: { siteId: string }) {
+  const [resources, setResources] = useState<Resource[]>([]),
+    [selected, setSelected] = useState(''),
+    [revision, setRevision] = useState(0),
+    [draft, setDraft] = useState<ResourceDefinition>(() =>
+      structuredClone(resourcePresets.find((p) => p.id === 'notes')!.definition),
+    ),
+    [editing, setEditing] = useState(false),
+    [view, setView] = useState<(typeof recordViews)[number]>('cards'),
+    [arrangement, setArrangement] = useState<'grid' | 'list'>('grid'),
+    [error, setError] = useState(''),
+    [notice, setNotice] = useState(''),
+    [busy, setBusy] = useState(false),
+    [epoch, setEpoch] = useState(0),
+    [url, setUrl] = useState(''),
+    [imports, setImports] = useState<RecordInput[]>([]),
+    [owner, setOwner] = useState(false);
+  useEffect(() => {
+    const c = new AbortController();
+    void request(`admin/sites/${siteId}/resources`, { signal: c.signal })
+      .then((v) => {
+        const items = z.object({ resources: z.array(resourceSchema) }).parse(v).resources;
+        setResources(items);
+        setSelected((old) => (items.some((i) => i.id === old) ? old : items[0]?.id || ''));
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) setError(e.message);
+      });
+    return () => c.abort();
+  }, [siteId, epoch]);
+  useEffect(() => {
+    void request('accounts/me')
+      .then((v) => setOwner(z.object({ role: z.string() }).parse(v).role === 'owner'))
+      .catch(() => {});
+  }, []);
+  const resource = resources.find((r) => r.id === selected);
+  function change(fn: (d: ResourceDefinition) => void) {
+    setDraft((d) => {
+      const copy = structuredClone(d);
+      fn(copy);
+      return copy;
+    });
+  }
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      const definition = resourceDefinition.parse(draft);
+      if (
+        definition.read === 'public' &&
+        !window.confirm(
+          'When connected to a published page, all records in this source become public immediately, including future entries. Enable public reads?',
+        )
+      )
+        return;
+      const result = resourceSchema.parse(
+        await request(`admin/sites/${siteId}/resources` + (revision ? '/' + selected : ''), {
+          method: revision ? 'PUT' : 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(revision ? { revision, definition } : definition),
+        }),
+      );
+      setSelected(result.id);
+      setEpoch((v) => v + 1);
+      setEditing(false);
+      setNotice('Data source saved. Page publishing and live record editing are separate.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="form-grid data-workshop">
+      <h2>Data and applications</h2>
+      <p>
+        Create data once, then connect any number of page modules to it. Records stay separate from
+        page drafts and design history. Your code preview has its own isolated database.
+      </p>
+      <div className="actions">
+        <label>
+          Data source
+          <select
+            value={selected}
+            disabled={busy}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              setImports([]);
+            }}
+          >
+            <option value="">Choose a source</option>
+            {resources.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          onClick={() => {
+            setRevision(0);
+            setDraft(structuredClone(resourcePresets.find((p) => p.id === 'notes')!.definition));
+            setEditing(true);
+          }}
+        >
+          Create data source
+        </button>
+        {resource && owner && (
+          <button
+            onClick={() => {
+              const { id: _id, siteId: _siteId, revision, ...definition } = resource;
+              void _id;
+              void _siteId;
+              setRevision(revision);
+              setDraft(definition);
+              setEditing(true);
+            }}
+          >
+            Configure data source
+          </button>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {notice && (
+        <p role="status" aria-label="Data operation">
+          {notice}
+        </p>
+      )}
+      {editing && (
+        <form
+          className="panel form-grid"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <h3>{revision ? 'Configure source' : 'New source'}</h3>
+          <fieldset disabled={busy}>
+            {!revision && (
+              <label>
+                Starting point
+                <select
+                  defaultValue="notes"
+                  onChange={(e) => {
+                    const p = resourcePresets.find((p) => p.id === e.target.value)!;
+                    setDraft(structuredClone(p.definition));
+                    setView(p.view);
+                    setArrangement(p.id === 'tiers' ? 'list' : 'grid');
+                  }}
+                >
+                  {resourcePresets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              Name
+              <input
+                required
+                value={draft.name}
+                maxLength={100}
+                onChange={(e) =>
+                  change((d) => {
+                    d.name = e.target.value;
+                  })
+                }
+              />
+            </label>
+            <label>
+              Description
+              <textarea
+                value={draft.description}
+                maxLength={500}
+                onChange={(e) =>
+                  change((d) => {
+                    d.description = e.target.value;
+                  })
+                }
+              />
+            </label>
+            <details>
+              <summary>Fields and access</summary>
+              <p>
+                Existing field types and choices stay compatible with saved records. New optional
+                fields can be added.
+              </p>
+              {draft.fields.map((f, i) => (
+                <div className="resource-field" key={i}>
+                  <label>
+                    Field name
+                    <input
+                      value={f.label}
+                      onChange={(e) =>
+                        change((d) => {
+                          d.fields[i].label = e.target.value;
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Field key
+                    <input
+                      value={f.id}
+                      onChange={(e) =>
+                        change((d) => {
+                          d.fields[i].id = e.target.value;
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Field type
+                    <select
+                      value={f.type}
+                      onChange={(e) =>
+                        change((d) => {
+                          d.fields[i].type = e.target.value as typeof f.type;
+                        })
+                      }
+                    >
+                      {[
+                        'text',
+                        'longtext',
+                        'number',
+                        'date',
+                        'url',
+                        'image',
+                        'audio',
+                        'video',
+                        'boolean',
+                        'select',
+                      ].map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {f.type === 'select' && (
+                    <label>
+                      Choices, one per line
+                      <textarea
+                        value={f.options?.join('\n') || ''}
+                        onChange={(e) =>
+                          change((d) => {
+                            d.fields[i].options = e.target.value.split('\n');
+                          })
+                        }
+                      />
+                    </label>
+                  )}
+                  <label className="inline">
+                    <input
+                      type="checkbox"
+                      checked={f.required}
+                      onChange={(e) =>
+                        change((d) => {
+                          d.fields[i].required = e.target.checked;
+                        })
+                      }
+                    />
+                    Required
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      change((d) => {
+                        d.fields.splice(i, 1);
+                      })
+                    }
+                  >
+                    Remove field
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                disabled={draft.fields.length >= 20}
+                onClick={() =>
+                  change((d) => {
+                    d.fields.push({
+                      id: 'field-' + crypto.randomUUID().slice(0, 8),
+                      label: 'New field',
+                      type: 'text',
+                      required: false,
+                    });
+                  })
+                }
+              >
+                Add field
+              </button>
+              <label>
+                Who can read?
+                <select
+                  disabled={!owner}
+                  value={draft.read}
+                  onChange={(e) =>
+                    change((d) => {
+                      d.read = e.target.value as typeof d.read;
+                    })
+                  }
+                >
+                  <option value="workspace">Signed-in workspace members</option>
+                  <option value="public">Visitors, when placed on a published page</option>
+                </select>
+              </label>
+              <label>
+                Who can add entries?
+                <select
+                  value={draft.write}
+                  onChange={(e) =>
+                    change((d) => {
+                      d.write = e.target.value as typeof d.write;
+                    })
+                  }
+                >
+                  <option value="editors">Owners and editors</option>
+                  <option value="members">All invited members</option>
+                </select>
+              </label>
+              <label>
+                Record visibility
+                <select
+                  value={draft.scope}
+                  onChange={(e) =>
+                    change((d) => {
+                      d.scope = e.target.value as typeof d.scope;
+                    })
+                  }
+                >
+                  <option value="all">Share all records in this source</option>
+                  <option value="own">Each member sees their own; owners administer all</option>
+                </select>
+              </label>
+            </details>
+            <div className="actions">
+              <button className="button gold" type="submit">
+                Save data source
+              </button>
+              <button type="button" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      {resource && (
+        <>
+          <details className="panel">
+            <summary>Import records with review</summary>
+            <p>
+              Import a CSV, including an extracted Letterboxd diary, ratings or review CSV. The
+              first row supplies field names. Import up to 100 entries at once. Duplicate source
+              URLs are skipped; existing records are preserved.
+            </p>
+            <label>
+              Choose CSV
+              <input
+                type="file"
+                disabled={busy}
+                accept=".csv,text/csv"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f) return;
+                  setError('');
+                  setImports([]);
+                  if (f.size > 900000) {
+                    setError('CSV imports must be under 900 KB');
+                    return;
+                  }
+                  setBusy(true);
+                  void f
+                    .text()
+                    .then((csv) => setImports(csvRecords(csv, resource)))
+                    .catch((e) => setError(e.message))
+                    .finally(() => setBusy(false));
+                }}
+              />
+            </label>
+            <p>
+              Owners can inspect public HTML or RSS/Atom feeds on enabled source hosts. Robots
+              policies, network limits and source refusals are respected. Images remain source links
+              until you upload an image you can use.
+            </p>
+            <label>
+              Public source URL
+              <input
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://letterboxd.com/your-name/rss/"
+              />
+            </label>
+            <button
+              disabled={busy || !owner}
+              onClick={() => {
+                setBusy(true);
+                setError('');
+                setImports([]);
+                void request('admin/sources/inspect', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ url }),
+                })
+                  .then((v) =>
+                    setImports(
+                      candidateRecords(
+                        z.object({ candidates: z.array(sourceCandidate) }).parse(v).candidates,
+                        resource,
+                      ),
+                    ),
+                  )
+                  .catch((e) => setError(e.message))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              Inspect source
+            </button>
+            {imports.length > 0 && (
+              <div className="import-record-review">
+                <h3>Review {imports.length} entries</h3>
+                <p>
+                  These will be written to {resource.name}.{' '}
+                  {resource.read === 'public' ? 'This source may be visible to visitors.' : ''}
+                </p>
+                {imports.map((r, i) => (
+                  <article key={i}>
+                    <strong>{r.title}</strong>
+                    <p>{r.body.slice(0, 220)}</p>
+                    {r.sourceUrl && <small>{r.sourceUrl}</small>}
+                    <button onClick={() => setImports((rows) => rows.filter((_, j) => j !== i))}>
+                      Exclude {r.title}
+                    </button>
+                  </article>
+                ))}
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setBusy(true);
+                    setError('');
+                    void request(`admin/sites/${siteId}/resources/${resource.id}/import`, {
+                      method: 'POST',
+                      headers: { 'content-type': 'application/json' },
+                      body: JSON.stringify({ records: imports }),
+                    })
+                      .then((v) => {
+                        const created = z.object({ created: z.number() }).parse(v).created;
+                        setNotice(
+                          `${created} entries imported; duplicate imported entries were skipped.`,
+                        );
+                        setImports([]);
+                        setEpoch((v) => v + 1);
+                      })
+                      .catch((e) => setError(e.message))
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  Import reviewed entries
+                </button>
+                <button disabled={busy} onClick={() => setImports([])}>
+                  Cancel import
+                </button>
+              </div>
+            )}
+          </details>
+          <label>
+            View data as
+            <select value={view} onChange={(e) => setView(e.target.value as typeof view)}>
+              {recordViews.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          {view === 'board' && (
+            <label>
+              Board layout
+              <select
+                value={arrangement}
+                onChange={(e) => setArrangement(e.target.value as 'grid' | 'list')}
+              >
+                <option value="grid">Columns</option>
+                <option value="list">Tier rows</option>
+              </select>
+            </label>
+          )}
+          <RecordView
+            key={resource.id + '-' + epoch}
+            siteId={siteId}
+            resourceId={resource.id}
+            view={view}
+            layout={arrangement}
+          />
+        </>
+      )}
+    </div>
+  );
+}

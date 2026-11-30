@@ -1431,3 +1431,322 @@ async fn named_owner_password_and_role_changes_revoke_other_sessions_and_private
     assert!(consent.is_none());
     f.close().await;
 }
+
+#[tokio::test]
+async fn application_records_enforce_policy_conflicts_import_atomicity_and_publication_boundaries()
+{
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (alice, _) = collaborator(&f, &owner, "app-alice", "viewer").await;
+    let (bob, _) = collaborator(&f, &owner, "app-bob", "viewer").await;
+    let own=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"Personal inbox","description":"","read":"workspace","write":"members","scope":"own","fields":[]})),200).await;
+    let own_id = own["id"].as_str().unwrap();
+    let own_read = format!("/api/sites/main/resources/{own_id}");
+    let own_write = format!("/api/admin/sites/main/resources/{own_id}/records");
+    api(&f, "GET", &own_read, None, None, 401).await;
+    let row=api(&f,"POST",&own_write,Some(&alice),Some(json!({"title":"Alice private message","body":"Kept separately from design","values":{}})),200).await;
+    assert_eq!(
+        api(&f, "GET", &own_read, Some(&bob), None, 200).await["total"],
+        0
+    );
+    assert_eq!(
+        api(&f, "GET", &own_read, Some(&owner), None, 200).await["total"],
+        1
+    );
+    api(
+        &f,
+        "PUT",
+        &format!("{own_write}/{}", row["id"].as_str().unwrap()),
+        Some(&bob),
+        Some(json!({"revision":1,"record":{"title":"Intrusion","body":"","values":{}}})),
+        403,
+    )
+    .await;
+    let films=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"Films","description":"","read":"public","write":"editors","scope":"all","fields":[{"id":"watched","label":"Watched","type":"date","required":false},{"id":"rating","label":"Rating","type":"number","required":false}]})),200).await;
+    let id = films["id"].as_str().unwrap();
+    let read = format!("/api/sites/main/resources/{id}");
+    let write = format!("/api/admin/sites/main/resources/{id}/records");
+    let first = json!({"title":"A film","body":"First watch","sourceUrl":"https://letterboxd.com/film/example/","values":{"watched":"2026-11-29","rating":4.5}});
+    let second = json!({"title":"A film","body":"A rewatch","sourceUrl":"https://letterboxd.com/film/example/","values":{"watched":"2026-11-30","rating":4}});
+    api(&f, "POST", &write, Some(&alice), Some(first.clone()), 403).await;
+    let import = format!("/api/admin/sites/main/resources/{id}/import");
+    api(
+        &f,
+        "POST",
+        &import,
+        Some(&owner),
+        Some(
+            json!({"records":[first.clone(),{"title":"Bad","body":"","values":{"rating":"oops"}}]}),
+        ),
+        400,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &read, Some(&owner), None, 200).await["total"],
+        0
+    );
+    let batch = json!({"records":[first,second]});
+    assert_eq!(
+        api(&f, "POST", &import, Some(&owner), Some(batch.clone()), 200).await["created"],
+        2
+    );
+    assert_eq!(
+        api(&f, "POST", &import, Some(&owner), Some(batch), 200).await["created"],
+        0
+    );
+    api(&f, "GET", &read, None, None, 401).await;
+    let entries = api(&f, "GET", &read, Some(&owner), None, 200).await;
+    assert_eq!(
+        api(&f, "GET", &format!("{read}?q=4.5"), Some(&owner), None, 200).await["total"],
+        1,
+        "record search includes typed field values"
+    );
+    let entry = entries["records"][0].clone();
+    let endpoint = format!("{write}/{}", entry["id"].as_str().unwrap());
+    let changed =
+        json!({"title":"Edited review","body":"Current live content","values":{"rating":5}});
+    api(
+        &f,
+        "PUT",
+        &endpoint,
+        Some(&owner),
+        Some(json!({"revision":1,"record":changed})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &endpoint,
+        Some(&owner),
+        Some(json!({"revision":1,"record":{"title":"Stale","body":"","values":{}}})),
+        409,
+    )
+    .await;
+    let saved = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    let mut site = saved["draft"].clone();
+    let mut block = site["pages"][0]["blocks"][0].clone();
+    block["id"] = json!("live-film-view");
+    block["kind"] = json!("records");
+    block["title"] = json!("Film diary");
+    block["settings"] = json!({"resourceId":id,"recordView":"reviews"});
+    site["pages"][0]["blocks"]
+        .as_array_mut()
+        .unwrap()
+        .push(block);
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":saved["revision"],"definition":site})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&owner),
+        Some(json!({"revision":saved["revision"].as_i64().unwrap()+1})),
+        200,
+    )
+    .await;
+    assert_eq!(api(&f, "GET", &read, None, None, 200).await["total"], 2);
+    api(
+        &f,
+        "POST",
+        &write,
+        None,
+        Some(json!({"title":"Anonymous","body":"","values":{}})),
+        401,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/restore",
+        Some(&owner),
+        Some(json!({"revision":saved["revision"].as_i64().unwrap()+1,"fromRevision":1})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &read, Some(&owner), None, 200).await["total"],
+        2,
+        "restoring page history must not restore live records"
+    );
+    api(
+        &f,
+        "POST",
+        "/api/admin/sources/inspect",
+        None,
+        Some(json!({"url":"https://127.0.0.1/"})),
+        401,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sources/inspect",
+        Some(&alice),
+        Some(json!({"url":"https://127.0.0.1/"})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sources/inspect",
+        Some(&owner),
+        Some(json!({"url":"https://127.0.0.1/"})),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        "/api/admin/sources/history",
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn record_audio_uploads_keep_personal_media_private_and_publish_only_reachable_shared_data() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (alice, _) = collaborator(&f, &owner, "audio-alice", "viewer").await;
+    let (bob, _) = collaborator(&f, &owner, "audio-bob", "editor").await;
+    let definition = json!({"name":"Recordings","description":"","read":"workspace","write":"members","scope":"own","fields":[{"id":"audio","label":"Audio","type":"audio","required":false}]});
+    let own = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/resources",
+        Some(&owner),
+        Some(definition.clone()),
+        200,
+    )
+    .await;
+    let own_id = own["id"].as_str().unwrap();
+    let bytes=b"RIFF\x24\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x44\xac\0\0\x88\x58\x01\0\x02\0\x10\0data\0\0\0\0";
+    let mut payload=b"--audio-test\r\nContent-Disposition: form-data; name=\"file\"; filename=\"recording.wav\"\r\nContent-Type: audio/wav\r\n\r\n".to_vec();
+    payload.extend_from_slice(bytes);
+    payload.extend_from_slice(b"\r\n--audio-test--\r\n");
+    let response = f
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/admin/assets?site=main&resource={own_id}"))
+                .header("cookie", &alice)
+                .header("origin", ORIGIN)
+                .header("content-type", "multipart/form-data; boundary=audio-test")
+                .body(Body::from(payload))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    let uploaded: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 2000).await.unwrap()).unwrap();
+    assert_eq!(uploaded["mime"], "audio/wav");
+    let url = uploaded["audioUrl"].as_str().unwrap();
+    assert_eq!(
+        raw(&f.app, "GET", url, Some(&alice), None, None, None)
+            .await
+            .0,
+        200
+    );
+    api(&f, "GET", url, Some(&bob), None, 404).await;
+    api(&f, "GET", url, None, None, 404).await;
+    let mut shared = definition;
+    shared["scope"] = json!("all");
+    shared["read"] = json!("public");
+    let shared = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/resources",
+        Some(&owner),
+        Some(shared.clone()),
+        200,
+    )
+    .await;
+    let shared_id = shared["id"].as_str().unwrap();
+    let record = json!({"title":"A recording","body":"","values":{"audio":url}});
+    let endpoint = format!("/api/admin/sites/main/resources/{shared_id}/records");
+    api(&f, "POST", &endpoint, Some(&bob), Some(record.clone()), 403).await;
+    api(&f, "POST", &endpoint, Some(&alice), Some(record), 200).await;
+    let saved = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    let mut site = saved["draft"].clone();
+    let mut block = site["pages"][0]["blocks"][0].clone();
+    block["id"] = json!("recording-catalogue");
+    block["kind"] = json!("records");
+    block["settings"] = json!({"resourceId":shared_id,"recordView":"cards"});
+    site["pages"][0]["blocks"]
+        .as_array_mut()
+        .unwrap()
+        .push(block);
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":1,"definition":site})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&owner),
+        Some(json!({"revision":2})),
+        200,
+    )
+    .await;
+    let response = f
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(url)
+                .header("range", "bytes=0-11")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 206);
+    assert_eq!(response.headers()["content-type"], "audio/wav");
+    assert_eq!(
+        to_bytes(response.into_body(), 100).await.unwrap().as_ref(),
+        &bytes[..12]
+    );
+    let mut private = shared.clone();
+    private.as_object_mut().unwrap().remove("id");
+    private.as_object_mut().unwrap().remove("siteId");
+    private.as_object_mut().unwrap().remove("revision");
+    private["read"] = json!("workspace");
+    api(
+        &f,
+        "PUT",
+        &format!("/api/admin/sites/main/resources/{shared_id}"),
+        Some(&owner),
+        Some(json!({"revision":1,"definition":private})),
+        200,
+    )
+    .await;
+    api(&f, "GET", url, None, None, 404).await;
+    assert_eq!(
+        raw(&f.app, "GET", url, Some(&alice), None, None, None)
+            .await
+            .0,
+        200
+    );
+    f.close().await;
+}

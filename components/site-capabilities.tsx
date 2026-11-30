@@ -13,6 +13,19 @@ export function SiteCapability({
     [query, setQuery] = useState('');
   const s = b.settings;
   const cells = useMemo(() => calculateSheet(s.cells || []), [s.cells]);
+  if (b.kind === 'audio')
+    return (
+      <section className="container capability panel">
+        <h2>{b.title || 'Audio'}</h2>
+        {b.imageUrl && <img className="upload-preview" src={b.imageUrl} alt={b.title} />}
+        <p>{b.text}</p>
+        {s.audioUrl ? (
+          <audio controls preload="none" src={s.audioUrl} />
+        ) : (
+          <p>Upload an audio file in Configure.</p>
+        )}
+      </section>
+    );
   if (b.kind === 'video')
     return (
       <section className="container capability panel">

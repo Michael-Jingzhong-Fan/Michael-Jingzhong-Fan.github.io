@@ -27,6 +27,7 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       INTEGRATION_KEY: ${INTEGRATION_KEY:-}
+      SOURCE_IMPORT_HOSTS: ${SOURCE_IMPORT_HOSTS:-letterboxd.com,www.letterboxd.com,en.wikipedia.org,www.themoviedb.org,soundcloud.com,open.spotify.com,www.pinterest.com}
     volumes: [uploads:/data/uploads]
     depends_on:
       db:

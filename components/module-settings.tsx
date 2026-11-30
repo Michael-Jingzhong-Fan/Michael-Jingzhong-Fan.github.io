@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import type { SiteDefinition, SiteBlock } from '@/lib/site-builder';
 import { moduleSettings, type ModuleSettings } from '@/lib/site-modules';
-import { uploadImage, uploadVideo } from '@/lib/media-upload';
+import { uploadImage, uploadVideo, uploadAudio } from '@/lib/media-upload';
+import { ResourceSetup } from './app-records';
 import { columnLabel, parseCsv } from '@/lib/spreadsheet';
 export function ModuleSettingsEditor({
   kind,
@@ -26,6 +27,30 @@ export function ModuleSettingsEditor({
   }
   return (
     <div className="module-settings form-grid">
+      {kind === 'records' && siteId && (
+        <ResourceSetup siteId={siteId} value={value} onChange={onChange} />
+      )}
+      {kind === 'audio' && (
+        <label>
+          Upload audio
+          <input
+            type="file"
+            accept="audio/mpeg,audio/ogg,audio/wav,audio/mp4,.mp3,.ogg,.wav,.m4a"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setBusy(true);
+              setError('');
+              void uploadAudio(file, siteId)
+                .then((audioUrl) => change({ audioUrl }))
+                .catch((e) => setError(e.message))
+                .finally(() => setBusy(false));
+            }}
+          />
+          {value.audioUrl && <audio controls preload="none" src={value.audioUrl} />}
+        </label>
+      )}
       {kind === 'toggle' && (
         <label className="inline">
           <input

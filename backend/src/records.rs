@@ -1,0 +1,671 @@
+//! Live application data is independent of page revisions. All writes are authenticated.
+use crate::*;
+use axum::extract::Path;
+use sqlx::Row;
+use std::collections::{BTreeMap, HashSet};
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Field {
+    pub id: String,
+    pub label: String,
+    pub r#type: String,
+    pub required: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<String>>,
+}
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Definition {
+    pub name: String,
+    pub description: String,
+    pub read: String,
+    pub write: String,
+    pub scope: String,
+    pub fields: Vec<Field>,
+}
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Input {
+    pub title: String,
+    pub body: String,
+    pub values: BTreeMap<String, Value>,
+    #[serde(default)]
+    pub source_url: Option<String>,
+}
+fn text(v: &str, min: usize, max: usize) -> bool {
+    !v.contains('\0') && v.trim().chars().count() >= min && v.chars().count() <= max
+}
+fn require(ok: bool, s: &str) -> ApiResult<()> {
+    if ok { Ok(()) } else { Err(bad(s)) }
+}
+pub fn web_link(v: &str) -> bool {
+    v.len() <= 2000
+        && !v.chars().any(|c| c.is_control() || c.is_whitespace())
+        && url::Url::parse(v).is_ok_and(|u| {
+            u.scheme() == "https"
+                && u.host_str().is_some()
+                && u.username().is_empty()
+                && u.password().is_none()
+        })
+}
+fn definition(d: &Definition) -> ApiResult<()> {
+    require(
+        text(&d.name, 1, 100)
+            && text(&d.description, 0, 500)
+            && ["workspace", "public"].contains(&d.read.as_str())
+            && ["editors", "members"].contains(&d.write.as_str())
+            && ["all", "own"].contains(&d.scope.as_str())
+            && !(d.read == "public" && d.scope == "own")
+            && d.fields.len() <= 20,
+        "Invalid data source",
+    )?;
+    let mut ids = HashSet::new();
+    for f in &d.fields {
+        require(
+            content::address(&f.id)
+                && ids.insert(&f.id)
+                && text(&f.label, 1, 80)
+                && [
+                    "text", "longtext", "number", "date", "url", "image", "audio", "video",
+                    "boolean", "select",
+                ]
+                .contains(&f.r#type.as_str()),
+            "Invalid data field",
+        )?;
+        if let Some(v) = &f.options {
+            require(
+                v.len() <= 20
+                    && v.iter().all(|s| text(s, 1, 80))
+                    && v.iter().collect::<HashSet<_>>().len() == v.len(),
+                "Invalid choices",
+            )?;
+        }
+        require(
+            f.r#type != "select" || f.options.as_ref().is_some_and(|v| !v.is_empty()),
+            "Choice fields need options",
+        )?;
+    }
+    Ok(())
+}
+pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
+    require(
+        text(&i.title, 1, 180)
+            && text(&i.body, 0, 20000)
+            && i.source_url.as_deref().is_none_or(web_link),
+        "Invalid record text or source",
+    )?;
+    require(
+        i.values
+            .keys()
+            .all(|id| d.fields.iter().any(|f| f.id == *id)),
+        "Unknown record field",
+    )?;
+    for f in &d.fields {
+        let value = i.values.get(&f.id);
+        if value.is_none() || value == Some(&json!("")) {
+            require(!f.required, "Required field is missing")?;
+            continue;
+        }
+        let v = value.unwrap();
+        let valid = match f.r#type.as_str() {
+            "number" => v.as_f64().is_some_and(|v| v.is_finite() && v.abs() <= 1e9),
+            "boolean" => v.is_boolean(),
+            "date" => v.as_str().is_some_and(|s| {
+                s.len() == 10 && chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
+            }),
+            "url" => v
+                .as_str()
+                .is_some_and(|s| web_link(s) || site_builder::valid_page_path(s)),
+            "image" => v
+                .as_str()
+                .is_some_and(|s| s.strip_prefix("/api/media/").is_some_and(canonical_uuid)),
+            "audio" | "video" => v
+                .as_str()
+                .is_some_and(|s| s.strip_prefix("/api/assets/").is_some_and(canonical_uuid)),
+            "select" => v
+                .as_str()
+                .is_some_and(|s| f.options.as_ref().is_some_and(|o| o.iter().any(|v| v == s))),
+            _ => v.as_str().is_some_and(|s| text(s, 0, 5000)),
+        };
+        require(valid, "Record value does not match its field")?;
+    }
+    Ok(())
+}
+fn canonical_uuid(s: &str) -> bool {
+    Uuid::parse_str(s).is_ok_and(|id| id.to_string() == s)
+}
+fn principal(a: &accounts::Actor) -> String {
+    a.account_id
+        .map(|v| v.to_string())
+        .unwrap_or_else(|| "legacy-owner".into())
+}
+fn authorize(ok: bool) -> ApiResult<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "This action is not permitted for your account".into(),
+        ))
+    }
+}
+fn writable(d: &Definition, a: &accounts::Actor) -> bool {
+    a.role == "owner" || a.role == "editor" || d.write == "members"
+}
+fn editable(d: &Definition, a: &accounts::Actor, owner: &str) -> bool {
+    writable(d, a)
+        && (a.role == "owner" || principal(a) == owner || (d.scope == "all" && a.role == "editor"))
+}
+fn resource_json(id: Uuid, site: &str, revision: i64, d: &Definition) -> Value {
+    let mut v = serde_json::to_value(d).unwrap();
+    v["id"] = json!(id);
+    v["siteId"] = json!(site);
+    v["revision"] = json!(revision);
+    v
+}
+fn record_json(row: &sqlx::postgres::PgRow, d: &Definition, a: Option<&accounts::Actor>) -> Value {
+    let mut v: Value = row.get("document");
+    v["id"] = json!(row.get::<Uuid, _>("id"));
+    v["revision"] = json!(row.get::<i64, _>("revision"));
+    v["author"] = json!(row.get::<String, _>("author"));
+    v["createdAt"] = json!(row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"));
+    v["updatedAt"] = json!(row.get::<chrono::DateTime<chrono::Utc>, _>("updated_at"));
+    v["canEdit"] = json!(a.is_some_and(|a| editable(d, a, &row.get::<String, _>("principal"))));
+    v
+}
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/admin/sites/{site}/resources", get(list).post(create))
+        .route(
+            "/api/admin/sites/{site}/resources/{id}",
+            axum::routing::put(update_resource),
+        )
+        .route("/api/sites/{site}/resources/{id}", get(read))
+        .route(
+            "/api/admin/sites/{site}/resources/{id}/records",
+            post(insert),
+        )
+        .route(
+            "/api/admin/sites/{site}/resources/{id}/import",
+            post(import),
+        )
+        .route(
+            "/api/admin/sites/{site}/resources/{id}/records/{record}",
+            axum::routing::put(update).delete(remove),
+        )
+}
+async fn list(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(site): Path<String>,
+) -> ApiResult<Json<Value>> {
+    accounts::actor(&s, &h).await?;
+    let rows = sqlx::query(
+        "SELECT id,definition,revision FROM app_resources WHERE site_id=$1 ORDER BY created_at,id",
+    )
+    .bind(&site)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(
+        json!({"resources":rows.iter().map(|r|{let d:Definition=serde_json::from_value(r.get("definition")).unwrap();resource_json(r.get("id"),&site,r.get("revision"),&d)}).collect::<Vec<_>>()}),
+    ))
+}
+async fn create(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(site): Path<String>,
+    ApiJson(d): ApiJson<Definition>,
+) -> ApiResult<Json<Value>> {
+    origin(&s, &h)?;
+    let a = accounts::editor(&s, &h).await?;
+    definition(&d)?;
+    authorize(d.read != "public" || a.role == "owner")?;
+    let mut tx = s.pool.begin().await?;
+    let exists: Option<String> =
+        sqlx::query_scalar("SELECT id FROM site_projects WHERE id=$1 FOR UPDATE")
+            .bind(&site)
+            .fetch_optional(&mut *tx)
+            .await?;
+    exists.ok_or_else(missing)?;
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM app_resources WHERE site_id=$1")
+        .bind(&site)
+        .fetch_one(&mut *tx)
+        .await?;
+    require(count < 30, "At most 30 data sources per website")?;
+    let id = Uuid::new_v4();
+    sqlx::query("INSERT INTO app_resources(id,site_id,definition) VALUES($1,$2,$3)")
+        .bind(id)
+        .bind(&site)
+        .bind(serde_json::to_value(&d).unwrap())
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(resource_json(id, &site, 1, &d)))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ResourceUpdate {
+    revision: i64,
+    definition: Definition,
+}
+async fn update_resource(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((site, id)): Path<(String, Uuid)>,
+    ApiJson(input): ApiJson<ResourceUpdate>,
+) -> ApiResult<Json<Value>> {
+    origin(&s, &h)?;
+    accounts::owner(&s, &h).await?;
+    definition(&input.definition)?;
+    let mut tx = s.pool.begin().await?;
+    let (old, revision) = load(&mut tx, &site, id).await?;
+    conflict(revision, input.revision)?;
+    let used: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_records WHERE resource_id=$1)")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+    if used {
+        require(
+            old.fields.iter().all(|f| {
+                input.definition.fields.iter().any(|n| {
+                    f.id == n.id
+                        && f.r#type == n.r#type
+                        && f.required == n.required
+                        && f.options == n.options
+                })
+            }) && input
+                .definition
+                .fields
+                .iter()
+                .filter(|f| !old.fields.iter().any(|old| old.id == f.id))
+                .all(|f| !f.required),
+            "Existing data needs its field types and choices; add optional fields or create a new source",
+        )?;
+    }
+    sqlx::query("UPDATE app_resources SET definition=$2,revision=revision+1 WHERE id=$1")
+        .bind(id)
+        .bind(serde_json::to_value(&input.definition).unwrap())
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(resource_json(
+        id,
+        &site,
+        revision + 1,
+        &input.definition,
+    )))
+}
+async fn load(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    site: &str,
+    id: Uuid,
+) -> ApiResult<(Definition, i64)> {
+    let row = sqlx::query(
+        "SELECT definition,revision FROM app_resources WHERE id=$1 AND site_id=$2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(site)
+    .fetch_optional(&mut **tx)
+    .await?
+    .ok_or_else(missing)?;
+    Ok((
+        serde_json::from_value(row.get("definition"))
+            .map_err(|_| bad("Invalid stored data source"))?,
+        row.get("revision"),
+    ))
+}
+fn conflict(actual: i64, expected: i64) -> ApiResult<()> {
+    if actual != expected {
+        Err(ApiError(
+            StatusCode::CONFLICT,
+            "This record changed; reload before saving. Your edits remain in the form.".into(),
+        ))
+    } else {
+        Ok(())
+    }
+}
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Query {
+    q: String,
+    offset: i64,
+    limit: Option<i64>,
+}
+async fn read(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((site, id)): Path<(String, Uuid)>,
+    ApiQuery(q): ApiQuery<Query>,
+) -> ApiResult<Json<Value>> {
+    require(
+        q.q.chars().count() <= 200 && (0..=20000).contains(&q.offset),
+        "Invalid record query",
+    )?;
+    let row =
+        sqlx::query("SELECT definition,revision FROM app_resources WHERE id=$1 AND site_id=$2")
+            .bind(id)
+            .bind(&site)
+            .fetch_optional(&s.pool)
+            .await?
+            .ok_or_else(missing)?;
+    let d: Definition = serde_json::from_value(row.get("definition"))
+        .map_err(|_| bad("Invalid stored data source"))?;
+    let a = accounts::actor(&s, &h).await.ok();
+    if a.is_none()
+        && !(d.read == "public" && site_builder::published_resource(&s.pool, &site, id).await?)
+    {
+        return Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "Sign in to read this data source".into(),
+        ));
+    }
+    let owner = if d.scope == "own" && a.as_ref().is_none_or(|a| a.role != "owner") {
+        Some(principal(a.as_ref().ok_or_else(missing)?))
+    } else {
+        None
+    };
+    let limit = q.limit.unwrap_or(50).clamp(1, 100);
+    let pattern = format!(
+        "%{}%",
+        q.q.replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
+    );
+    let rows=sqlx::query("SELECT * FROM app_records WHERE resource_id=$1 AND ($2::text IS NULL OR principal=$2) AND (document->>'title' ILIKE $3 OR document->>'body' ILIKE $3 OR EXISTS(SELECT 1 FROM jsonb_each_text(document->'values') v WHERE v.value ILIKE $3)) ORDER BY updated_at DESC,id DESC LIMIT $4 OFFSET $5").bind(id).bind(&owner).bind(&pattern).bind(limit).bind(q.offset).fetch_all(&s.pool).await?;
+    let total:i64=sqlx::query_scalar("SELECT count(*) FROM app_records WHERE resource_id=$1 AND ($2::text IS NULL OR principal=$2) AND (document->>'title' ILIKE $3 OR document->>'body' ILIKE $3 OR EXISTS(SELECT 1 FROM jsonb_each_text(document->'values') v WHERE v.value ILIKE $3))").bind(id).bind(&owner).bind(&pattern).fetch_one(&s.pool).await?;
+    Ok(Json(
+        json!({"resource":resource_json(id,&site,row.get("revision"),&d),"records":rows.iter().map(|r|record_json(r,&d,a.as_ref())).collect::<Vec<_>>(),"total":total,"canCreate":a.as_ref().is_some_and(|a|writable(&d,a)),"canManage":a.as_ref().is_some_and(|a|a.role=="owner")}),
+    ))
+}
+async fn media(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    site: &str,
+    d: &Definition,
+    i: &Input,
+    a: &accounts::Actor,
+) -> ApiResult<()> {
+    for field in &d.fields {
+        if !["image", "audio", "video"].contains(&field.r#type.as_str()) {
+            continue;
+        }
+        let Some(url) = i
+            .values
+            .get(&field.id)
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty())
+        else {
+            continue;
+        };
+        let id =
+            Uuid::parse_str(url.rsplit('/').next().unwrap()).map_err(|_| bad("Invalid media"))?;
+        let table = if field.r#type == "image" {
+            "media"
+        } else {
+            "video_assets"
+        };
+        attach_asset(tx, table, id, a).await?;
+        let query = format!(
+            "SELECT site_id{} FROM {table} WHERE id=$1 FOR UPDATE",
+            if field.r#type == "audio" || field.r#type == "video" {
+                ",mime"
+            } else {
+                ""
+            }
+        );
+        let row = sqlx::query(&query)
+            .bind(id)
+            .fetch_optional(&mut **tx)
+            .await?
+            .ok_or_else(|| bad("Upload the media first"))?;
+        let scope: Option<String> = row.get("site_id");
+        if scope.is_none() && a.role == "owner" {
+            sqlx::query(&format!("UPDATE {table} SET site_id=$2 WHERE id=$1"))
+                .bind(id)
+                .bind(site)
+                .execute(&mut **tx)
+                .await?;
+        } else {
+            require(
+                scope.as_deref() == Some(site),
+                "This media belongs to another website",
+            )?;
+        }
+        if field.r#type == "audio" || field.r#type == "video" {
+            require(
+                row.get::<String, _>("mime")
+                    .starts_with(&format!("{}/", field.r#type)),
+                "Choose an upload matching the field media type",
+            )?;
+        }
+    }
+    Ok(())
+}
+async fn insert(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((site, id)): Path<(String, Uuid)>,
+    ApiJson(input): ApiJson<Input>,
+) -> ApiResult<Json<Value>> {
+    origin(&s, &h)?;
+    let a = accounts::actor(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let (d, _) = load(&mut tx, &site, id).await?;
+    authorize(writable(&d, &a))?;
+    validate(&d, &input)?;
+    media(&mut tx, &site, &d, &input, &a).await?;
+    capacity(&mut tx, id, 1).await?;
+    let row=sqlx::query("INSERT INTO app_records(id,resource_id,document,principal,author,source_url) VALUES($1,$2,$3,$4,$5,$6) RETURNING *").bind(Uuid::new_v4()).bind(id).bind(serde_json::to_value(&input).unwrap()).bind(principal(&a)).bind(&a.name).bind(&input.source_url).fetch_one(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Json(record_json(&row, &d, Some(&a))))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Update {
+    revision: i64,
+    record: Input,
+}
+async fn update(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((site, id, record)): Path<(String, Uuid, Uuid)>,
+    ApiJson(input): ApiJson<Update>,
+) -> ApiResult<Json<Value>> {
+    origin(&s, &h)?;
+    let a = accounts::actor(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let (d, _) = load(&mut tx, &site, id).await?;
+    let row = sqlx::query(
+        "SELECT revision,principal FROM app_records WHERE id=$1 AND resource_id=$2 FOR UPDATE",
+    )
+    .bind(record)
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(missing)?;
+    authorize(editable(&d, &a, &row.get::<String, _>("principal")))?;
+    conflict(row.get("revision"), input.revision)?;
+    validate(&d, &input.record)?;
+    media(&mut tx, &site, &d, &input.record, &a).await?;
+    let row=sqlx::query("UPDATE app_records SET document=$3,source_url=$4,revision=revision+1,updated_at=now() WHERE id=$1 AND resource_id=$2 RETURNING *").bind(record).bind(id).bind(serde_json::to_value(&input.record).unwrap()).bind(&input.record.source_url).fetch_one(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Json(record_json(&row, &d, Some(&a))))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Revision {
+    revision: i64,
+}
+async fn remove(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((site, id, record)): Path<(String, Uuid, Uuid)>,
+    ApiQuery(input): ApiQuery<Revision>,
+) -> ApiResult<StatusCode> {
+    origin(&s, &h)?;
+    let a = accounts::actor(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let (d, _) = load(&mut tx, &site, id).await?;
+    let row = sqlx::query(
+        "SELECT revision,principal FROM app_records WHERE id=$1 AND resource_id=$2 FOR UPDATE",
+    )
+    .bind(record)
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(missing)?;
+    authorize(editable(&d, &a, &row.get::<String, _>("principal")))?;
+    conflict(row.get("revision"), input.revision)?;
+    sqlx::query("DELETE FROM app_records WHERE id=$1")
+        .bind(record)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+async fn capacity(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: Uuid,
+    extra: usize,
+) -> ApiResult<()> {
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM app_records WHERE resource_id=$1")
+        .bind(id)
+        .fetch_one(&mut **tx)
+        .await?;
+    require(
+        count + extra as i64 <= 20000,
+        "This source has reached 20,000 records",
+    )
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Batch {
+    records: Vec<Input>,
+}
+async fn import(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((site, id)): Path<(String, Uuid)>,
+    ApiJson(input): ApiJson<Batch>,
+) -> ApiResult<Json<Value>> {
+    origin(&s, &h)?;
+    let a = accounts::editor(&s, &h).await?;
+    require(
+        !input.records.is_empty() && input.records.len() <= 100,
+        "Import 1–100 records at a time",
+    )?;
+    let mut tx = s.pool.begin().await?;
+    let (d, _) = load(&mut tx, &site, id).await?;
+    capacity(&mut tx, id, input.records.len()).await?;
+    let mut created = 0;
+    for record in input.records {
+        validate(&d, &record)?;
+        media(&mut tx, &site, &d, &record, &a).await?;
+        created+=sqlx::query("INSERT INTO app_records(id,resource_id,document,principal,author,source_url,import_key) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(resource_id,import_key) WHERE import_key IS NOT NULL DO NOTHING").bind(Uuid::new_v4()).bind(id).bind(serde_json::to_value(&record).unwrap()).bind(principal(&a)).bind(&a.name).bind(&record.source_url).bind(hash(&serde_json::to_string(&record).unwrap())).execute(&mut *tx).await?.rows_affected();
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"created":created})))
+}
+pub async fn public_media(pool: &PgPool, url: &str) -> ApiResult<bool> {
+    let rows=sqlx::query("SELECT DISTINCT r.id,r.site_id FROM app_resources r JOIN app_records a ON a.resource_id=r.id CROSS JOIN LATERAL jsonb_array_elements(r.definition->'fields') f WHERE r.definition->>'read'='public' AND f->>'type' IN ('image','audio','video') AND a.document->'values'->>(f->>'id')=$1").bind(url).fetch_all(pool).await?;
+    for r in rows {
+        if site_builder::published_resource(pool, &r.get::<String, _>("site_id"), r.get("id"))
+            .await?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+pub async fn upload_scope(
+    s: &AppState,
+    h: &HeaderMap,
+    site: Option<String>,
+    resource: Option<Uuid>,
+) -> ApiResult<(Option<String>, Option<String>)> {
+    let Some(id) = resource else {
+        return Ok((accounts::upload_scope(s, h, site).await?, None));
+    };
+    let a = accounts::actor(s, h).await?;
+    let row = sqlx::query("SELECT site_id,definition FROM app_resources WHERE id=$1")
+        .bind(id)
+        .fetch_optional(&s.pool)
+        .await?
+        .ok_or_else(missing)?;
+    let d: Definition =
+        serde_json::from_value(row.get("definition")).map_err(|_| bad("Invalid source"))?;
+    authorize(writable(&d, &a))?;
+    let actual: String = row.get("site_id");
+    require(
+        site.is_none_or(|v| v == actual),
+        "Resource belongs to another website",
+    )?;
+    Ok((Some(actual), Some(principal(&a))))
+}
+async fn restricted_asset(
+    conn: &mut sqlx::PgConnection,
+    table: &str,
+    id: Uuid,
+) -> ApiResult<Option<String>> {
+    require(
+        ["media", "video_assets"].contains(&table),
+        "Unsupported media table",
+    )?;
+    let row=sqlx::query(&format!("SELECT a.app_principal,r.definition->>'scope' AS scope FROM {table} a LEFT JOIN app_resources r ON r.id=a.app_resource_id WHERE a.id=$1")).bind(id).fetch_optional(conn).await?.ok_or_else(missing)?;
+    if row.get::<Option<String>, _>("scope").as_deref() == Some("all") {
+        Ok(None)
+    } else {
+        Ok(row.get("app_principal"))
+    }
+}
+pub async fn private_asset(s: &AppState, h: &HeaderMap, table: &str, id: Uuid) -> ApiResult<()> {
+    let mut conn = s.pool.acquire().await?;
+    let owner = restricted_asset(&mut conn, table, id).await?;
+    drop(conn);
+    if let Some(owner) = owner {
+        let a = accounts::actor(s, h).await.map_err(|_| missing())?;
+        if a.role != "owner" && principal(&a) != owner {
+            return Err(missing());
+        }
+    }
+    Ok(())
+}
+pub async fn attach_asset(
+    conn: &mut sqlx::PgConnection,
+    table: &str,
+    id: Uuid,
+    a: &accounts::Actor,
+) -> ApiResult<()> {
+    if let Some(owner) = restricted_asset(conn, table, id).await.map_err(|e| {
+        if e.0 == StatusCode::NOT_FOUND {
+            bad("Upload media before attaching it")
+        } else {
+            e
+        }
+    })? {
+        authorize(a.role == "owner" || principal(a) == owner)?;
+    }
+    Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn shared_contracts() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/app-record-cases.json"))
+                .unwrap();
+        for c in cases {
+            let valid = serde_json::from_value::<Definition>(c["definition"].clone())
+                .ok()
+                .and_then(|d| definition(&d).ok().map(|_| d))
+                .and_then(|d| {
+                    serde_json::from_value::<Input>(c["record"].clone())
+                        .ok()
+                        .and_then(|i| validate(&d, &i).ok())
+                })
+                .is_some();
+            assert_eq!(valid, c["valid"].as_bool().unwrap(), "{}", c["name"]);
+        }
+    }
+}

@@ -5,6 +5,7 @@ import { address, text, mediaUrl } from './contracts';
 
 import { sitePath, siteLink } from './site-paths';
 import { validateSnippets, expandSnippets } from './site-library';
+import { providerFrame } from './provider-embed';
 export { sitePath, siteLink } from './site-paths';
 export const pageFrameSchema = z
   .strictObject({
@@ -199,6 +200,8 @@ export const siteSchema = z
         'block ID',
       );
       for (const b of flat) {
+        if (b.kind === 'embed' && b.href && !providerFrame(b.href))
+          error('Use a supported SoundCloud, Spotify, YouTube or Vimeo link');
         if (!canContain(b.kind) && b.children.length) error('This module cannot contain children');
         if (b.kind === 'collection' && !collections.has(b.collectionId))
           error(`Missing collection ${b.collectionId}`);

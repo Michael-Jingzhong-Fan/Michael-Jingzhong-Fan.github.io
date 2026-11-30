@@ -1,6 +1,6 @@
 # Visual website and application builders: evidence and recommendations
 
-Researched **30 November 2026**. Our comparison baseline is `0856aef617c2c1a1cdccb8786c7afd13b8b057a3` on `recovery/in-between`. This records the research snapshot and proposed roadmap. Subsequent implementation and its actual limits are documented in [the general builder guide](BUILDER-CAPABILITIES.md); shared operational-record editing remains deferred.
+Researched **30 November 2026**. Our comparison baseline is `0856aef617c2c1a1cdccb8786c7afd13b8b057a3` on `recovery/in-between`. This records the research snapshot and proposed roadmap. Subsequent implementation and its actual limits are documented in [the general builder guide](BUILDER-CAPABILITIES.md); the subsequent [application builder extension](APPLICATION-BUILDER.md) introduces separately stored live data after that pause was lifted.
 
 The uploaded discussion is broadly right that these products exist. It understates how far **WeWeb, Softr, Wix Studio, Webflow, and Plasmic** already go toward functional, reusable visual components. There is room to build a simpler, personally useful, self-hosted alternative, but combining a canvas, templates, data, and hosting is not itself an unfilled market category.
 

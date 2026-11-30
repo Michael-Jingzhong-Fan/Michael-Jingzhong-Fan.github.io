@@ -1,4 +1,4 @@
-//! Bounded video uploads and authenticated, seekable byte-range playback.
+//! Bounded audio/video uploads and authenticated, seekable byte-range playback.
 use crate::*;
 use axum::{
     body::Body,
@@ -18,7 +18,13 @@ pub fn routes() -> Router<AppState> {
         .route("/api/assets/{id}", get(read))
 }
 fn extension(mime: &str) -> &str {
-    if mime == "video/mp4" { "mp4" } else { "webm" }
+    match mime {
+        "video/mp4" | "audio/mp4" => "mp4",
+        "audio/mpeg" => "mp3",
+        "audio/ogg" => "ogg",
+        "audio/wav" => "wav",
+        _ => "webm",
+    }
 }
 async fn upload(
     State(s): State<AppState>,
@@ -27,7 +33,7 @@ async fn upload(
     mut form: Multipart,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let site = accounts::upload_scope(&s, &h, scope.site).await?;
+    let (site, principal) = records::upload_scope(&s, &h, scope.site, scope.resource).await?;
     let _slot = s
         .image_slots
         .acquire()
@@ -51,7 +57,24 @@ async fn upload(
     {
         return Err(bad("Upload exactly one video"));
     }
-    let mime = if bytes.len() >= 12
+    let mime = if bytes.starts_with(b"ID3")
+        || (bytes.len() > 2 && bytes[0] == 0xff && bytes[1] & 0xe0 == 0xe0)
+    {
+        "audio/mpeg"
+    } else if bytes.starts_with(b"OggS")
+        && (bytes[..bytes.len().min(4096)]
+            .windows(8)
+            .any(|v| v == b"OpusHead")
+            || bytes[..bytes.len().min(4096)]
+                .windows(7)
+                .any(|v| v == b"\x01vorbis"))
+    {
+        "audio/ogg"
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
+        "audio/wav"
+    } else if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" && &bytes[8..12] == b"M4A " {
+        "audio/mp4"
+    } else if bytes.len() >= 12
         && &bytes[4..8] == b"ftyp"
         && [b"isom", b"iso2", b"mp41", b"mp42", b"avc1", b"M4V "]
             .iter()
@@ -65,7 +88,7 @@ async fn upload(
     {
         "video/webm"
     } else {
-        return Err(bad("Choose an MP4 or WebM video"));
+        return Err(bad("Choose MP4/WebM video or MP3/Ogg/WAV/M4A audio"));
     };
     let id = Uuid::new_v4();
     let path = s
@@ -80,11 +103,12 @@ async fn upload(
         .await
         .map_err(|_| bad("Video storage unavailable"))?;
     if let Err(e) =
-        sqlx::query("INSERT INTO video_assets(id,mime,bytes,site_id) VALUES($1,$2,$3,$4)")
+        sqlx::query("INSERT INTO video_assets(id,mime,bytes,site_id,app_resource_id,app_principal) VALUES($1,$2,$3,$4,$5,$6)")
             .bind(id)
             .bind(mime)
             .bind(bytes.len() as i64)
             .bind(site)
+            .bind(scope.resource).bind(principal)
             .execute(&s.pool)
             .await
     {
@@ -92,7 +116,7 @@ async fn upload(
         return Err(e.into());
     }
     Ok(Json(
-        json!({"videoUrl":format!("/api/assets/{id}"),"bytes":bytes.len(),"mime":mime}),
+        json!({"videoUrl":format!("/api/assets/{id}"),"audioUrl":format!("/api/assets/{id}"),"bytes":bytes.len(),"mime":mime}),
     ))
 }
 fn require_size(bytes: &[u8]) -> ApiResult<()> {
@@ -136,6 +160,7 @@ async fn read(
         .await?
         .ok_or_else(missing)?;
     if !site_builder::public_reference(&s.pool, &url).await? {
+        records::private_asset(&s, &h, "video_assets", id).await?;
         let scope: Option<String> = row.get("site_id");
         accounts::private_media(&s, &h, scope.as_deref()).await?;
     }

@@ -2769,3 +2769,295 @@ summary {
 .module-columns-1 > .site-composition {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Application views share the same live data and restrained theme vocabulary. */
+.live-records {
+  padding-block: 2rem;
+  min-width: 0;
+}
+.records-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+.live-records > label {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin-bottom: 1rem;
+}
+.record-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.record-card {
+  overflow: hidden;
+  min-width: 0;
+  padding: 0;
+}
+.record-card > img {
+  display: block;
+  width: 100%;
+  height: 240px;
+  object-fit: cover;
+}
+.record-card-content {
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.record-card h3 {
+  font: 1.8rem var(--serif);
+  margin: 0.35rem 0;
+}
+.record-card dl {
+  margin: 1rem 0;
+  font-size: 0.85rem;
+}
+.record-card dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.4rem;
+}
+.record-card dt {
+  color: var(--muted);
+}
+.record-card dd {
+  margin: 0;
+}
+.record-writing {
+  white-space: pre-wrap;
+}
+.record-card audio,
+.capability audio {
+  width: 100%;
+  margin-block: 1rem;
+}
+.record-table-image {
+  width: 70px;
+  height: 70px;
+  object-fit: cover;
+}
+.view-feed .record-results,
+.view-inbox .record-results,
+.view-chat .record-results,
+.view-reviews .record-results {
+  display: flex;
+  flex-direction: column;
+  max-width: 900px;
+  margin-inline: auto;
+}
+.view-feed .record-card,
+.view-inbox .record-card,
+.view-chat .record-card,
+.view-reviews .record-card {
+  width: 100%;
+}
+.view-reviews .record-card {
+  display: grid;
+  grid-template-columns: minmax(100px, 160px) 1fr;
+}
+.view-reviews .record-card > img {
+  height: auto;
+  max-height: 300px;
+}
+.view-chat .record-card {
+  border-radius: 20px 20px 20px 4px;
+}
+.view-masonry .record-results {
+  display: block;
+  columns: 3 240px;
+  column-gap: 1rem;
+}
+.view-masonry .record-card {
+  break-inside: avoid;
+  margin-bottom: 1rem;
+}
+.view-masonry .record-card > img {
+  height: auto;
+}
+.profile-deck {
+  max-width: 480px;
+  margin: 1rem auto;
+}
+.profile-deck img {
+  height: 360px;
+}
+.record-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(250px, 1fr);
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+  overscroll-behavior-x: contain;
+}
+.record-lane {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--section-radius);
+  background: var(--panel);
+  min-height: 240px;
+}
+.record-lane > div {
+  margin-bottom: 1rem;
+}
+.record-lane > h3 {
+  color: var(--gold);
+}
+.record-lane label {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.record-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(100px, 1fr));
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+.record-calendar > section {
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  min-height: 100px;
+}
+.record-calendar .record-card-content {
+  padding: 0.5rem;
+}
+.record-calendar .record-card h3 {
+  font-size: 1.1rem;
+}
+.records-pagination {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block: 1rem;
+}
+.resource-field {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 1rem;
+}
+.data-workshop details > * + * {
+  margin-top: 1rem;
+}
+.record-editor {
+  margin-block: 1.5rem;
+}
+.record-editor fieldset,
+.data-workshop fieldset {
+  border: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.record-editor fieldset > label,
+.data-workshop fieldset label {
+  display: grid;
+  gap: 0.5rem;
+}
+.import-record-review {
+  max-height: 600px;
+  overflow: auto;
+}
+.import-record-review article {
+  padding: 1rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.provider-embed iframe {
+  width: 100%;
+  min-height: 360px;
+  border: 0;
+}
+@media (max-width: 600px) {
+  .view-reviews .record-card {
+    grid-template-columns: 1fr;
+  }
+  .record-board {
+    grid-auto-columns: 85%;
+  }
+  .records-heading .actions {
+    width: 100%;
+  }
+  .live-records input,
+  .live-records select,
+  .data-workshop input,
+  .data-workshop select {
+    max-width: 100%;
+  }
+}
+.record-card > video {
+  display: block;
+  width: 100%;
+  max-height: 480px;
+}
+.record-card time {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.chat-composer {
+  max-width: 900px;
+  margin: 1rem auto;
+}
+.view-reviews .record-card:not(:has(> img, > video)) {
+  grid-template-columns: 1fr;
+}
+.record-lane-items > .board-entry {
+  margin-bottom: 1rem;
+}
+.board-entry[draggable='true'] {
+  cursor: grab;
+}
+.view-board.layout-list .record-board {
+  display: flex;
+  flex-direction: column;
+  overflow-x: visible;
+}
+.view-board.layout-list .record-lane {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 110px;
+  align-items: start;
+}
+.view-board.layout-list .record-lane > h3 {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.view-board.layout-list .record-lane-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+.view-board.layout-list .board-entry {
+  flex: 0 1 200px;
+  min-width: 0;
+}
+.view-board.layout-list .record-card-content {
+  padding: 0.7rem;
+}
+.view-board.layout-list .record-card h3 {
+  font-size: 1.3rem;
+}
+.view-board.layout-list .record-card > img {
+  height: 140px;
+}
+.view-board.layout-list .record-card .record-writing,
+.view-board.layout-list .record-card dl {
+  display: none;
+}
+.view-cards.layout-list .record-results {
+  grid-template-columns: 1fr;
+}

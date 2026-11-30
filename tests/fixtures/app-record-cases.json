@@ -1,0 +1,491 @@
+[
+  {
+    "name": "typed falsy values",
+    "valid": true,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "New"
+      }
+    }
+  },
+  {
+    "name": "personal records cannot be public",
+    "valid": false,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "public",
+      "write": "members",
+      "scope": "own",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "New"
+      }
+    }
+  },
+  {
+    "name": "duplicate fields",
+    "valid": false,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        },
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "New"
+      }
+    }
+  },
+  {
+    "name": "choice options required",
+    "valid": false,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": []
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "New"
+      }
+    }
+  },
+  {
+    "name": "unknown value",
+    "valid": false,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "New",
+        "unknown": "x"
+      }
+    }
+  },
+  {
+    "name": "number is typed",
+    "valid": false,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": "4.5",
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "New"
+      }
+    }
+  },
+  {
+    "name": "calendar date",
+    "valid": false,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-02-30",
+        "stage": "New"
+      }
+    }
+  },
+  {
+    "name": "unknown choice",
+    "valid": false,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "Surprise"
+      }
+    }
+  },
+  {
+    "name": "source must be HTTPS",
+    "valid": false,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "New"
+      },
+      "sourceUrl": "javascript:alert(1)"
+    }
+  },
+  {
+    "name": "provenance URL",
+    "valid": true,
+    "definition": {
+      "name": "Notes",
+      "description": "",
+      "read": "workspace",
+      "write": "members",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "rating",
+          "label": "Rating",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "type": "date",
+          "required": false
+        },
+        {
+          "id": "read",
+          "label": "Read",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "label": "Stage",
+          "type": "select",
+          "required": false,
+          "options": ["New", "Done"]
+        }
+      ]
+    },
+    "record": {
+      "title": "A note",
+      "body": "",
+      "values": {
+        "rating": 0,
+        "read": false,
+        "date": "2026-11-30",
+        "stage": "New"
+      },
+      "sourceUrl": "https://letterboxd.com/film/test/"
+    }
+  }
+]

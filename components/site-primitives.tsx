@@ -6,6 +6,8 @@ import type { SiteBlock } from '@/lib/site-builder';
 import { siteHref } from '@/lib/site-links';
 import { SectionAction } from './section-interactions';
 import { SiteNavigation } from './site-navigation';
+import { RecordView } from './app-records';
+import { ProviderEmbed } from './provider-embed';
 export function SitePrimitive({
   block: b,
   base = '',
@@ -14,15 +16,37 @@ export function SitePrimitive({
   navigation = [],
   outline = [],
   pages = [],
+  siteId = 'main',
 }: {
   block: SiteBlock;
   outline?: { id: string; title: string }[];
   pages?: { path: string; title: string }[];
+  siteId?: string;
   base?: string;
   name?: string;
   editing?: boolean;
   navigation?: { label: string; path: string }[];
 }) {
+  if (b.kind === 'embed') return <ProviderEmbed url={b.href} title={b.title} editing={editing} />;
+  if (b.kind === 'records')
+    return editing ? (
+      <section className="container panel">
+        <h2>{b.title || 'Live application'}</h2>
+        <p>
+          {b.settings.recordView || 'cards'} view · connect data in Configure. Runs in the saved
+          preview.
+        </p>
+      </section>
+    ) : (
+      <RecordView
+        layout={b.layout}
+        base={base}
+        siteId={siteId}
+        resourceId={b.settings.resourceId}
+        view={b.settings.recordView}
+        title={b.title}
+      />
+    );
   if (b.kind === 'divider') return <hr className="container section-divider" />;
   if (b.kind === 'heading')
     return (
@@ -99,7 +123,7 @@ export function SitePrimitive({
     );
   if (b.kind === 'navigation')
     return <SiteNavigation block={b} base={base} navigation={navigation} editing={editing} />;
-  if (['video', 'spreadsheet', 'call', 'product'].includes(b.kind))
+  if (['video', 'audio', 'spreadsheet', 'call', 'product'].includes(b.kind))
     return <SiteCapability block={b} editing={editing} />;
   if (b.kind === 'hero')
     return (

@@ -150,6 +150,12 @@ struct Item {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    resource_id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    record_view: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    audio_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     initially_open: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parent_path: Option<String>,
@@ -453,6 +459,20 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
     require(
+        b.kind != "embed" || b.href.is_empty() || crate::sources::embed_url(&b.href),
+        "Use a supported SoundCloud, Spotify, YouTube or Vimeo link",
+    )?;
+    require(
+        s.record_view.as_deref().is_none_or(|v| {
+            [
+                "table", "cards", "feed", "masonry", "reviews", "profiles", "board", "calendar",
+                "chat", "inbox",
+            ]
+            .contains(&v)
+        }) && s.audio_url.as_deref().is_none_or(video),
+        "Invalid application module",
+    )?;
+    require(
         b.version.is_none_or(|v| v == 1)
             && s.parent_path.as_deref().is_none_or(path)
             && s.action
@@ -588,6 +608,9 @@ fn path(p: &str) -> bool {
         && (p == "/"
             || p.strip_prefix('/')
                 .is_some_and(|s| s.split('/').all(content::address)))
+}
+pub fn valid_page_path(p: &str) -> bool {
+    path(p)
 }
 fn link(s: &str) -> bool {
     path(s)
@@ -984,6 +1007,7 @@ fn contains_media_reference(d: &Definition, url: &str) -> bool {
         blocks.iter().any(|b| {
             b.image_url.as_deref() == Some(url)
                 || b.settings.video_url.as_deref() == Some(url)
+                || b.settings.audio_url.as_deref() == Some(url)
                 || in_blocks(&b.children, url)
         })
     }
@@ -1007,7 +1031,29 @@ async fn public_reference_connection(conn: &mut sqlx::PgConnection, url: &str) -
 }
 pub async fn public_reference(pool: &PgPool, url: &str) -> ApiResult<bool> {
     let mut conn = pool.acquire().await?;
-    public_reference_connection(&mut conn, url).await
+    if public_reference_connection(&mut conn, url).await? {
+        return Ok(true);
+    }
+    drop(conn);
+    records::public_media(pool, url).await
+}
+pub async fn published_resource(pool: &PgPool, site: &str, id: Uuid) -> ApiResult<bool> {
+    let value: Option<Value> = sqlx::query_scalar(
+        "SELECT published FROM site_projects WHERE id=$1 AND published IS NOT NULL",
+    )
+    .bind(site)
+    .fetch_optional(pool)
+    .await?;
+    let Some(value) = value else {
+        return Ok(false);
+    };
+    let d: Definition = serde_json::from_value(value).map_err(|_| bad("Invalid published site"))?;
+    fn contains(blocks: &[Block], id: Uuid) -> bool {
+        blocks.iter().any(|b| {
+            (b.kind == "records" && b.settings.resource_id == Some(id)) || contains(&b.children, id)
+        })
+    }
+    Ok(groups(&d).any(|blocks| contains(blocks, id)))
 }
 async fn check_media(
     tx: &mut sqlx::PgConnection,
@@ -1019,9 +1065,28 @@ async fn check_media(
         flatten(blocks, 0, &mut flat)?;
     }
     let mut images: HashSet<&str> = flat.iter().filter_map(|b| b.image_url.as_deref()).collect();
+    for b in &flat {
+        if let Some(id) = b.settings.resource_id {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM app_resources WHERE id=$1 AND site_id=$2)",
+            )
+            .bind(id)
+            .bind(&d.id)
+            .fetch_one(&mut *tx)
+            .await?;
+            require(exists, "Connect a data source belonging to this website")?;
+        }
+    }
     let mut videos: HashSet<&str> = flat
         .iter()
-        .filter_map(|b| b.settings.video_url.as_deref())
+        .flat_map(|b| {
+            [
+                b.settings.video_url.as_deref(),
+                b.settings.audio_url.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+        })
         .collect();
     for c in &d.collections {
         for f in &c.fields {
@@ -1046,6 +1111,25 @@ async fn check_media(
         for url in urls {
             let id = Uuid::parse_str(url.rsplit('/').next().unwrap())
                 .map_err(|_| bad("Invalid media reference"))?;
+            records::attach_asset(tx, table, id, actor).await?;
+            if table == "video_assets" {
+                let mime: String = sqlx::query_scalar("SELECT mime FROM video_assets WHERE id=$1")
+                    .bind(id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+                require(
+                    flat.iter().all(|b| {
+                        b.settings.audio_url.as_deref() != Some(url) || mime.starts_with("audio/")
+                    }),
+                    "Audio players need an audio upload",
+                )?;
+                require(
+                    flat.iter().all(|b| {
+                        b.settings.video_url.as_deref() != Some(url) || mime.starts_with("video/")
+                    }),
+                    "Video players need a video upload",
+                )?;
+            }
             let scope: Option<String> =
                 sqlx::query_scalar(&format!("SELECT site_id FROM {table} WHERE id=$1"))
                     .bind(id)

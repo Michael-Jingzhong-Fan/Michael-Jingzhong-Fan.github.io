@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { text, address } from './contracts';
 import { capabilities, capabilityKinds, actionKinds } from './capabilities';
 import { siteLink, sitePath } from './site-paths';
+import { recordViews } from './records';
 export const dockEdges = ['top', 'left', 'right', 'bottom'] as const;
 export type DockEdge = (typeof dockEdges)[number];
 export const videoUrl = z
@@ -41,6 +42,9 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    resourceId: z.uuid().optional(),
+    recordView: z.enum(recordViews).optional(),
+    audioUrl: videoUrl.optional(),
     initiallyOpen: z.boolean().optional(),
     parentPath: sitePath.optional(),
     action: z.enum(actionKinds).optional(),

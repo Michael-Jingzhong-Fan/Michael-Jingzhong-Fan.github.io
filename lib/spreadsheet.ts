@@ -108,8 +108,14 @@ export function calculateSheet(rows: string[][]): string[][] {
   }
   return rows.map((row, r) => row.map((_, c) => cell(r, c)));
 }
-export function parseCsv(source: string): string[][] {
-  if (source.length > 300000) throw Error('CSV must be under 300 KB');
+export function parseCsv(
+  source: string,
+  limits: { maxBytes?: number; maxRows?: number; maxColumns?: number; maxCellLength?: number } = {},
+): string[][] {
+  const { maxBytes = 300000, maxRows = 201, maxColumns = 12, maxCellLength = 1000 } = limits;
+  if (new TextEncoder().encode(source).length > maxBytes)
+    throw Error(`CSV must be under ${Math.floor(maxBytes / 1000)} KB`);
+  source = source.replace(/^\uFEFF/, '');
   const rows: string[][] = [];
   let row: string[] = [],
     value = '',
@@ -129,16 +135,21 @@ export function parseCsv(source: string): string[][] {
     } else if ((c === '\n' || c === '\r') && !quoted) {
       if (c === '\r' && source[i + 1] === '\n') i++;
       row.push(value);
+      if (row.length > maxColumns) throw Error('CSV has too many columns');
       rows.push(row);
       row = [];
       value = '';
     } else value += c;
-    if (value.length > 1000 || row.length > 12 || rows.length > 201)
-      throw Error('CSV limits: 12 columns, 200 data rows, 1000 characters per cell');
+    if (value.length > maxCellLength || row.length >= maxColumns || rows.length > maxRows)
+      throw Error(
+        `CSV limits: ${maxColumns} columns, ${maxRows - 1} data rows, ${maxCellLength} characters per cell`,
+      );
   }
   if (quoted) throw Error('Unclosed CSV quote');
   if (value || row.length) {
     row.push(value);
+    if (row.length > maxColumns || rows.length >= maxRows)
+      throw Error('CSV has too many columns or rows');
     rows.push(row);
   }
   return rows;

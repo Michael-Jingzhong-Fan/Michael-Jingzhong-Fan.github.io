@@ -18,7 +18,7 @@ import {
   type LibraryPack,
 } from '@/lib/library-packs';
 import { download } from '@/lib/api';
-import { uploadImage, uploadVideo } from '@/lib/media-upload';
+import { uploadImage, uploadVideo, uploadAudio } from '@/lib/media-upload';
 export function SectionLibrary({
   site,
   edit,
@@ -142,6 +142,12 @@ export function SectionLibrary({
             {review.media.length} uploaded assets referenced · {missingMedia.length} need
             replacement on this server. No records, accounts, or credentials are imported.
           </p>
+          {review.recordViews > 0 && (
+            <p>
+              {review.recordViews} live views will be disconnected from their original data. Choose
+              or create a source in Configure after installing.
+            </p>
+          )}
           {review.missingComponents.map((id) => (
             <p key={id}>Missing component dependency: {id}</p>
           ))}
@@ -170,14 +176,21 @@ export function SectionLibrary({
           ))}
           {missingMedia.map((url) => (
             <label key={url}>
-              Replace missing {url.startsWith('/api/assets/') ? 'video' : 'image'}
+              Replace missing{' '}
+              {packBlocks(pack).some((b) => b.settings.audioUrl === url)
+                ? 'audio'
+                : url.startsWith('/api/assets/')
+                  ? 'video'
+                  : 'image'}
               <small>{url}</small>
               <input
                 type="file"
                 accept={
-                  url.startsWith('/api/assets/')
-                    ? 'video/mp4,video/webm'
-                    : 'image/jpeg,image/png,image/webp'
+                  packBlocks(pack).some((b) => b.settings.audioUrl === url)
+                    ? 'audio/mpeg,audio/ogg,audio/wav,audio/mp4'
+                    : url.startsWith('/api/assets/')
+                      ? 'video/mp4,video/webm'
+                      : 'image/jpeg,image/png,image/webp'
                 }
                 disabled={busy}
                 onChange={(e) => {
@@ -186,13 +199,16 @@ export function SectionLibrary({
                   setBusy(true);
                   void (async () => {
                     try {
-                      const next = url.startsWith('/api/assets/')
-                        ? await uploadVideo(f, site.id)
-                        : await uploadImage(f, site.id);
+                      const next = packBlocks(pack).some((b) => b.settings.audioUrl === url)
+                        ? await uploadAudio(f, site.id)
+                        : url.startsWith('/api/assets/')
+                          ? await uploadVideo(f, site.id)
+                          : await uploadImage(f, site.id);
                       changePack((p) => {
                         for (const b of packBlocks(p)) {
                           if (b.imageUrl === url) b.imageUrl = next;
                           if (b.settings.videoUrl === url) b.settings.videoUrl = next;
+                          if (b.settings.audioUrl === url) b.settings.audioUrl = next;
                         }
                       });
                       setMissingMedia((ms) => ms.filter((m) => m !== url));

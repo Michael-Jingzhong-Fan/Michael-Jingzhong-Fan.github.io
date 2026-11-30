@@ -1,3 +1,4 @@
+use crate::network::public_ip;
 use crate::*;
 use axum::{extract::Path, routing::get};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
@@ -443,32 +444,6 @@ pub async fn queue_owner(c: &mut sqlx::PgConnection, digest: &str) -> ApiResult<
     .fetch_all(&mut *c)
     .await?;
     enqueue(c,&ids,json!({"title":"Your private inbox","body":"An update is waiting in your Studio.","url":"/studio"}),"owner").await
-}
-fn public_ip(ip: std::net::IpAddr) -> bool {
-    match ip {
-        std::net::IpAddr::V4(v) => {
-            let o = v.octets();
-            !(v.is_private()
-                || v.is_loopback()
-                || v.is_link_local()
-                || v.is_multicast()
-                || v.is_broadcast()
-                || v.is_documentation()
-                || o[0] == 0
-                || o[0] >= 240
-                || (o[0] == 100 && (64..=127).contains(&o[1]))
-                || (o[0] == 198 && (o[1] == 18 || o[1] == 19))
-                || (o[0] == 192 && o[1] == 0))
-        }
-        std::net::IpAddr::V6(v) => {
-            if let Some(v) = v.to_ipv4_mapped() {
-                public_ip(v.into())
-            } else {
-                let s = v.segments();
-                s[0] & 0xe000 == 0x2000 && !(s[0] == 0x2001 && s[1] == 0x0db8)
-            }
-        }
-    }
 }
 async fn deliver(push: &Push, sub: SubscriptionInfo, payload: &Value) -> u16 {
     let Ok(url) = endpoint(&sub.endpoint) else {

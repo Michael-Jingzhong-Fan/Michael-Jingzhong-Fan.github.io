@@ -1,6 +1,6 @@
 # A general builder with a simple starting point
 
-Open **Website builder → Design canvas**. Start with a layout, place components, fill in content, then **Save draft → Preview saved draft → Publish**. Saving a page never publishes it. Shared-record editing and a general workflow programming interface remain paused.
+Open **Website builder → Design canvas**. Start with a layout, place components, fill in content, then **Save draft → Preview saved draft → Publish**. Saving a page never publishes it. Live application records and generated forms are now available through [Data & apps](APPLICATION-BUILDER.md); a general workflow programming interface remains a separate extension.
 
 ## Pages and content
 
@@ -62,4 +62,4 @@ Migration **0006_capability_library.sql** records the runtime compatibility boun
 
 The implementation draws on Notion's documented [block editing](https://www.notion.com/help/writing-and-editing-basics), [synced blocks](https://www.notion.com/help/synced-blocks), [subpages](https://www.notion.com/help/create-a-subpage), [headings/contents](https://www.notion.com/help/columns-headings-and-dividers), [buttons](https://www.notion.com/help/buttons), and [templates](https://www.notion.com/help/guides/start-with-a-template), fetched on 30 November 2026. The useful pattern is composable pages, understandable defaults, reusable content, and optional advanced controls. Our linked components use explicit pinned versions rather than instantly updating every instance like a Notion synced block.
 
-Shared operational records, cross-component data workflows, per-site membership policies, real-time canvas/text collaboration, public marketplace moderation, and arbitrary CSS/JavaScript remain separate extensions. No competitor source code or new dependency was copied into this implementation.
+Cross-component data workflows, per-site membership policies, real-time canvas/text collaboration, public marketplace moderation, and arbitrary CSS/JavaScript remain separate extensions. No competitor source code or new dependency was copied into this implementation.

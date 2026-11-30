@@ -256,6 +256,33 @@ export const layoutPresets: LayoutPreset[] = [
     diagram: 'blank',
     build: () => ({ frame: { ...frame, footerStyle: 'none' }, blocks: [] }),
   },
+  ...[
+    ['film-diary', 'Film diary', 'reviews'],
+    ['image-board', 'Image board', 'masonry'],
+    ['community-feed', 'Community feed', 'feed'],
+    ['profile-directory', 'Profile directory', 'profiles'],
+    ['listening-room', 'Listening room', 'cards'],
+    ['inbox-workspace', 'Inbox workspace', 'inbox'],
+    ['conversation', 'Conversation room', 'chat'],
+    ['ranking-board', 'Ranking board', 'board'],
+  ].map(([id, name, view]): LayoutPreset => ({
+    id,
+    name,
+    description: 'Connect a data source, then add real entries through its generated form.',
+    diagram: view === 'inbox' ? 'sidebar' : 'dashboard',
+    build: () => ({
+      frame,
+      blocks: [
+        nav(view === 'inbox' ? 'left' : 'top', view === 'inbox'),
+        { ...newBlock('hero'), title: name, layout: 'list' },
+        {
+          ...newBlock('records'),
+          layout: id === 'ranking-board' ? 'list' : 'grid',
+          settings: { recordView: view as NonNullable<SiteBlock['settings']['recordView']> },
+        },
+      ],
+    }),
+  })),
 ];
 
 export const dockCategories = [
@@ -266,7 +293,7 @@ export const dockCategories = [
   },
   { id: 'navigation', name: 'Navigation', hint: 'Drop a menu at any highlighted frame edge.' },
   { id: 'writing', name: 'Writing & links', hint: 'Headlines, stories and places to explore.' },
-  { id: 'media', name: 'Photos & video', hint: 'Use your own uploaded media.' },
+  { id: 'media', name: 'Photos & video', hint: 'Images, video, music and recordings.' },
   {
     id: 'tools',
     name: 'Data & applications',

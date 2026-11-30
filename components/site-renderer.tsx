@@ -86,6 +86,7 @@ export async function Blocks({
               })()
             ) : b.kind !== 'collection' ? (
               <SitePrimitive
+                siteId={site.id}
                 block={b}
                 name={site.name}
                 base={base}
