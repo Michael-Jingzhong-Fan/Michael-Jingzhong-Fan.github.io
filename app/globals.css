@@ -2537,3 +2537,33 @@ summary {
     position: static;
   }
 }
+/* Make the entire side rail a drop target; keep unused rails compact on phones. */
+.canvas-page .surface-left,
+.canvas-page .surface-right {
+  min-height: 0;
+}
+.canvas-page .frame-drop-left,
+.canvas-page .frame-drop-right {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.canvas-page .frame-drop-left [data-frame-edge],
+.canvas-page .frame-drop-right [data-frame-edge] {
+  flex: 1;
+  min-height: 0 !important;
+}
+@media (max-width: 760px) {
+  .canvas-page .frame-drop-left,
+  .canvas-page .frame-drop-right {
+    height: auto;
+  }
+  .canvas-page.empty-edge-left [data-frame-edge='left'],
+  .canvas-page.empty-edge-right [data-frame-edge='right'] {
+    flex: none;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px;
+    overflow: hidden;
+  }
+}

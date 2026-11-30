@@ -77,3 +77,22 @@ The canvas regression edits a module nested inside a column section and saves th
 No real human video call, payment charge, public marketplace or production device push-delivery round trip was performed. Meetings and checkout use the documented external providers. Collaboration is property-level with polling and conservative array guards, rather than a character-level text CRDT. All invited members share one trusted workspace; per-site tenancy is not claimed. The live VPS remains on its previous release until the operator refreshes infrastructure and publishes the reviewed candidate.
 
 The final API runtime image was `sha256:8464c0ff5b614d653d1cd2941832d0b405dc4392798b916ddfea1c11e9aab9e5`; the frontend was `sha256:8286e86ebd6133070b03dcbaa6d1b86b877554caca1ce74405f91e6820fecea5`. The disposable Caddy exercise disables certificate automation and uses local HTTP; production TLS/DNS issuance was not retested. Its local fixture commits/prebuilt tags isolate orchestration from GitHub fetching, while the tested runtime images were compiled from this source. Internal Caddy traffic explicitly bypasses injected outbound proxies to stay on the Docker network. No live deployment was performed.
+
+## Layout-first authoring — 30 November 2026
+
+The accepted `a7dc728` release was fast-forwarded to GitHub `main`; the redesigned authoring interface is developed separately on `recovery/in-between`. The main promotion was verified against the remote ref and preserved existing history. It did not change the VPS's published-image pointer.
+
+Observed application checks:
+
+- Rustfmt, Clippy with warnings denied and **15 Rust tests passed** against disposable local PostgreSQL. The updated shared frame/navigation/empty-template fixtures also passed separately.
+- **31 Node contract/worker tests passed**, including all quick-start layouts, edge-slot round trips, fresh identities for reusable sections, effective-page preset capture and content-free theme packs.
+- Full regression: **22 Chromium scenarios passed; 18 Firefox scenarios passed, one notification-permission automation scenario explicitly skipped**. Existing journal, Studio, media privacy, accounts, releases, dashboards and 3D flows remained green.
+- After adding portable themes and frame-only article fallback, all five focused designer/module scenarios passed in each browser. Final rail sizing was then verified with all three designer workflows in each browser.
+- Production Next.js builds, ESLint, TypeScript, Prettier and Git whitespace checks passed. Release-worker tests: **13 passed**.
+- Desktop and mobile screenshots were inspected at 1600×1100 and 390×844. The editor keeps its dock, frame and inspector usable without page overflow; empty side rails remain compact on mobile. Physical-device GPU performance is outside these checks.
+
+The new browser workflow uses actual pointer dragging across an iframe boundary, snaps navigation into an edge slot, moves it via a real right-click menu, inserts writing into a nested section, configures/duplicates/undoes it, saves and publishes through Rust, and checks the resulting public page and collapsible menu. The mobile flow uses the + insertion fallback twice, captures a reusable section and reopens it in the visual template editor. Theme export/import is exercised through the actual download and file-input handlers; an article using a frame-only template retains its readable title and body.
+
+The migration marker protects the additive document-contract boundary from an incompatible image-only downgrade. Existing definitions get inherited frame defaults without being rewritten. External meeting/payment/push provider boundaries remain as documented above.
+
+The final production runtime images built successfully: API `sha256:bc2ef82d0cf7e6c0c611dbc80db1f034729398905a0675d07ace71002401ccbd`, frontend `sha256:0e5efed44a06c26cbd308443bdf7f47b2d2cfb038447af59e59d8f81d0f2a75a`. The actual Caddy/private-gateway/Next/Rust/PostgreSQL exercise **passed** with these images: large uploads, exact media snapshots, private code/CMS preview isolation, publication retaining later live writes, a matching backup restored into a separate database, and same-schema image rollback retaining live data. It uses local fixture commits/prebuilt image tags for orchestration; GitHub Actions execution, production TLS issuance and a live VPS publication were not performed by this check.
