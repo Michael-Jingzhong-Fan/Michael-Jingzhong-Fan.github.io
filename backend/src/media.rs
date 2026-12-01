@@ -40,6 +40,18 @@ async fn upload(
     {
         return Err(bad("Upload exactly one file"));
     }
+    store_image(&s, bytes.to_vec(), site, scope.resource, principal).await
+}
+pub(crate) async fn store_image(
+    s: &AppState,
+    bytes: Vec<u8>,
+    site: Option<String>,
+    resource: Option<Uuid>,
+    principal: Option<String>,
+) -> ApiResult<Json<Value>> {
+    if bytes.is_empty() || bytes.len() > 12 * 1024 * 1024 {
+        return Err(bad("Image must be at most 12 MiB"));
+    }
     let _slot = s
         .image_slots
         .acquire()
@@ -68,8 +80,17 @@ async fn upload(
             let mut image = image::DynamicImage::from_decoder(decoder)
                 .map_err(|_| "Image could not be decoded")?;
             image.apply_orientation(orientation);
-            let image = image.thumbnail(2048, 2048).to_rgb8();
-            let thumb = image::imageops::thumbnail(&image, 512, 512);
+            // Bound large artwork without enlarging small originals or thumbnails.
+            let image = if image.width() > 2048 || image.height() > 2048 {
+                image.thumbnail(2048, 2048).to_rgb8()
+            } else {
+                image.to_rgb8()
+            };
+            let thumb = if image.width() > 512 || image.height() > 512 {
+                image::imageops::thumbnail(&image, 512, 512)
+            } else {
+                image.clone()
+            };
             let mut full = vec![];
             let mut small = vec![];
             image::codecs::jpeg::JpegEncoder::new_with_quality(&mut full, 85)
@@ -101,7 +122,7 @@ async fn upload(
     )
     .bind(id)
     .bind(site)
-    .bind(scope.resource)
+    .bind(resource)
     .bind(principal)
     .execute(&s.pool)
     .await

@@ -28,12 +28,13 @@ import { javascript } from '@codemirror/lang-javascript';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
 import { css } from '@codemirror/lang-css';
+import { cpp } from '@codemirror/lang-cpp';
 import { html } from '@codemirror/lang-html';
 import { rust } from '@codemirror/lang-rust';
 import { python } from '@codemirror/lang-python';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
 import type { editorSyntaxes } from '@/lib/project-files';
-export type EditorSyntax = (typeof editorSyntaxes)[number];
+export type EditorSyntax = (typeof editorSyntaxes)[number] | 'cpp';
 function language(syntax: EditorSyntax) {
   switch (syntax) {
     case 'javascript':
@@ -46,6 +47,8 @@ function language(syntax: EditorSyntax) {
       return markdown();
     case 'html':
       return html();
+    case 'cpp':
+      return cpp();
     case 'css':
       return css();
     case 'rust':
@@ -90,6 +93,7 @@ export function TextEditor({
   onSave,
   syntax = 'text',
   readOnly = false,
+  maxLength = 20000,
   wrap = true,
   label = 'Text editor',
 }: {
@@ -99,6 +103,7 @@ export function TextEditor({
   onSave?: () => void;
   syntax?: EditorSyntax;
   readOnly?: boolean;
+  maxLength?: number;
   wrap?: boolean;
   label?: string;
 }) {
@@ -114,7 +119,15 @@ export function TextEditor({
     });
   const [captureTab, setCaptureTab] = useState(false),
     [cursor, setCursor] = useState({ line: 1, column: 1 });
-  const current = useEffectEvent(() => ({ value, syntax, readOnly, wrap, label, captureTab }));
+  const current = useEffectEvent(() => ({
+    value,
+    syntax,
+    readOnly,
+    wrap,
+    label,
+    captureTab,
+    maxLength,
+  }));
   const emit = useEffectEvent((text: string) => onChange(text));
   const save = useEffectEvent(() => {
     if (!onSave) return false;
@@ -179,9 +192,24 @@ export function TextEditor({
     const cache = states.current;
     const editor = new EditorView({ state, parent: host.current! });
     view.current = editor;
+    const dictate = (event: Event) => {
+      const detail = (event as CustomEvent<{ text: string; accepted: boolean }>).detail;
+      const text = detail?.text;
+      if (typeof text !== 'string' || editor.state.readOnly) return;
+      const { from, to } = editor.state.selection.main;
+      if (editor.state.doc.length - (to - from) + text.length > current().maxLength) return;
+      detail.accepted = true;
+      editor.dispatch({
+        changes: { from, to, insert: text },
+        selection: { anchor: from + text.length },
+        scrollIntoView: true,
+      });
+    };
+    editor.dom.addEventListener('in-between:dictation', dictate);
     return () => {
       cache.set(fileKey, editor.state);
       if (cache.size > 200) cache.delete(cache.keys().next().value!);
+      editor.dom.removeEventListener('in-between:dictation', dictate);
       editor.destroy();
       view.current = null;
     };

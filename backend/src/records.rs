@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, HashSet};
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Field {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editor: Option<String>,
     pub id: String,
     pub label: String,
     pub r#type: String,
@@ -16,6 +18,8 @@ pub struct Field {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversations: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -32,6 +36,8 @@ pub struct Definition {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Input {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog: Option<crate::catalogue::Attachment>,
     pub title: String,
     pub body: String,
     pub values: BTreeMap<String, Value>,
@@ -56,6 +62,17 @@ pub fn web_link(v: &str) -> bool {
 }
 pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
     crate::projects::definition(d)?;
+    require(
+        !d.conversations.unwrap_or(false)
+            || (d.read == "workspace"
+                && d.scope == "all"
+                && d.write == "members"
+                && d.fields.is_empty()
+                && !d.project.unwrap_or(false)
+                && d.game.is_none()
+                && d.features.as_ref().is_none_or(|v| v.is_empty())),
+        "Private conversations use a private shared source with member access and no record fields",
+    )?;
     if let Some(game) = &d.game {
         crate::games::validate(game)?;
         require(
@@ -107,6 +124,26 @@ pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
     let mut ids = HashSet::new();
     for f in &d.fields {
         require(
+            f.editor.as_deref().is_none_or(|e| {
+                f.r#type == "longtext"
+                    && [
+                        "text",
+                        "javascript",
+                        "typescript",
+                        "json",
+                        "markdown",
+                        "html",
+                        "css",
+                        "python",
+                        "rust",
+                        "shell",
+                        "cpp",
+                    ]
+                    .contains(&e)
+            }),
+            "Code editors require a supported syntax and long-text field",
+        )?;
+        require(
             content::address(&f.id)
                 && ids.insert(&f.id)
                 && text(&f.label, 1, 80)
@@ -144,7 +181,14 @@ pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
     Ok(())
 }
 pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
+    require(
+        !d.conversations.unwrap_or(false),
+        "Use participant-private conversation messages instead of source records",
+    )?;
     crate::projects::validate(d, i)?;
+    if let Some(c) = &i.catalog {
+        crate::catalogue::validate(c)?;
+    }
     require(
         text(&i.title, 1, 180)
             && text(&i.body, 0, 20000)
@@ -366,6 +410,15 @@ async fn update_resource(
         !playing || old.game == input.definition.game,
         "Game rules are locked after the first player joins; create a new world to change them",
     )?;
+    let rooms: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM conversation_rooms WHERE resource_id=$1)")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+    require(
+        !rooms || input.definition.conversations == Some(true),
+        "Existing room sources must retain private conversations mode",
+    )?;
     if let Some(game) = &input.definition.game {
         crate::games::attach(&mut tx, game, &site, &actor).await?;
     }
@@ -375,6 +428,10 @@ async fn update_resource(
             .fetch_one(&mut *tx)
             .await?;
     if used {
+        require(
+            old.conversations.unwrap_or(false) == input.definition.conversations.unwrap_or(false),
+            "Existing sources cannot change conversation mode",
+        )?;
         require(
             old.project.unwrap_or(false) == input.definition.project.unwrap_or(false),
             "Existing sources cannot change project mode",
@@ -386,6 +443,7 @@ async fn update_resource(
                         && f.r#type == n.r#type
                         && f.required == n.required
                         && f.options == n.options
+                        && f.editor == n.editor
                 })
             }) && input
                 .definition
@@ -897,7 +955,7 @@ pub async fn upload_scope(
         .ok_or_else(missing)?;
     let d: Definition =
         serde_json::from_value(row.get("definition")).map_err(|_| bad("Invalid source"))?;
-    authorize(writable(&d, &a))?;
+    authorize(writable(&d, &a) && !d.conversations.unwrap_or(false))?;
     let actual: String = row.get("site_id");
     require(
         site.is_none_or(|v| v == actual),

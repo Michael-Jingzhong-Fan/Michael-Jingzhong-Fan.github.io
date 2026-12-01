@@ -56,7 +56,10 @@ pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
             .and_then(Value::as_str)
             .ok_or_else(|| bad("Choose a file path"))?;
         require(
-            path(p) && p.rsplit('/').next() == Some(i.title.as_str()) && i.source_url.is_none(),
+            path(p)
+                && p.rsplit('/').next() == Some(i.title.as_str())
+                && i.source_url.is_none()
+                && i.catalog.is_none(),
             "Invalid project file path or filename",
         )?;
     }

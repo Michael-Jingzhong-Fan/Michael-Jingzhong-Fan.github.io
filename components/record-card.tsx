@@ -1,5 +1,7 @@
 'use client';
 import Markdown from 'react-markdown';
+import { RecordPlayback } from './record-playback';
+import { CatalogueDetails } from './catalogue-details';
 import { StructuredContent } from './structured-content';
 import { RecordActivity } from './record-activity';
 import { Fragment, type ReactNode } from 'react';
@@ -30,7 +32,6 @@ export function RecordCard({
     resolveRecordField(resource, design, role, r.values);
   const cover = field('image'),
     video = field('video'),
-    audio = field('audio'),
     ratingField = field('rating');
   const value = (f: ReturnType<typeof field>) => (f ? r.values[f.id] : undefined);
   const rating = resource.features?.includes('ranking') ? r.rankingRating : value(ratingField);
@@ -73,13 +74,14 @@ export function RecordCard({
         <StructuredContent resource={resource} record={r} />
       </>
     ),
-    audio: value(audio) ? <audio controls preload="none" src={String(value(audio))} /> : null,
+    audio: <RecordPlayback resource={resource} record={r} design={design} />,
     details: (
       <dl>
         {resource.fields
           .filter(
             (f) =>
               !['image', 'audio', 'video', 'ingredients', 'steps', 'gallery'].includes(f.type) &&
+              !f.editor &&
               f.id !== ratingField?.id &&
               !(f.id === 'lyrics' && f.type === 'longtext') &&
               !(
@@ -122,6 +124,7 @@ export function RecordCard({
           .map((p) => (
             <Fragment key={p}>{parts[p]}</Fragment>
           ))}
+        <CatalogueDetails resource={resource} record={r} />
         {r.canEdit && (
           <div className="actions">
             <button disabled={busy} type="button" aria-label={'Edit ' + r.title} onClick={onEdit}>
@@ -137,7 +140,9 @@ export function RecordCard({
             </button>
           </div>
         )}
-        {!!resource.features?.length && <RecordActivity resource={resource} record={r} />}
+        {!!resource.features?.length && (
+          <RecordActivity resource={resource} record={r} design={design} />
+        )}
       </div>
     </article>
   );

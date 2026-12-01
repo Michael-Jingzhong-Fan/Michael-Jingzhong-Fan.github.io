@@ -1,5 +1,7 @@
 # Community recipes and specialised behaviour
 
+For the current per-product capability assessment and newer shared authoring features, see [Application coverage](APPLICATION-COVERAGE.md). The historical remaining-work tables below predate participant-private conversations and catalogue/dictation adapters.
+
 This assessment covers Goodreads, Discord, Beli, AniList, Backloggd, Etsy, Eventbrite, Omegle, 4chan, DeviantArt, Patreon, Kickstarter, Houseparty, Stack Exchange, Genius, Reddit, Archive of Our Own and Vinted. It describes the implemented source, rather than claiming feature parity with those services.
 
 The useful boundary is shared capabilities plus task-specific rules. A library, a forum and a marketplace can share cards, filters and discussion. An accepted answer, a paid order and a reserved seat still need different contracts. Familiar presentation should not erase those differences.

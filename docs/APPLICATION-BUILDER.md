@@ -1,5 +1,7 @@
 # Building applications from reusable parts
 
+For the current per-product capability assessment and newer shared authoring features, see [Application coverage](APPLICATION-COVERAGE.md). The historical remaining-work tables below predate participant-private conversations and catalogue/dictation adapters.
+
 For the newer game templates and cross-page presentation interface, see [Games and embeds](GAMES-AND-EMBEDS.md).
 
 The examples in this request test more than page appearance. They need different combinations of content, records, permissions, media, communication and external services. This extension adds a reusable application-data layer and several working views. It does not turn a layout preset into an entire commercial service.

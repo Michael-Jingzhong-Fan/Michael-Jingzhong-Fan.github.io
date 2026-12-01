@@ -3,6 +3,7 @@ import { SiteFrame } from '@/components/site-frame';
 import { siteChrome } from '@/lib/site-builder';
 import { siteDefinition } from '@/lib/server';
 import './globals.css';
+import { Dictation } from '@/components/dictation';
 import { ReleaseControls } from '@/components/release-controls';
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || 'https://michaelfan.dev'),
@@ -26,6 +27,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           {children}
         </SiteFrame>
         <ReleaseControls />
+        <Dictation />
       </body>
     </html>
   );

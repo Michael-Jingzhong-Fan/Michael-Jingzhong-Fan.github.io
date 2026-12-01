@@ -39,6 +39,16 @@ export const examplePages = [
   ['panels', 'Windows and panels', 'Reusable draggable windows, split panes and persistent tabs.'],
   ['castle', 'Castle strategy', 'Building, production and timed adventures.'],
   ['city', 'City RPG', 'Jobs, training, equipment and missions.'],
+  [
+    'coding',
+    'Coding notebook',
+    'Editable conventions, problem notes and Python/C++ solutions with optional public problem lookup.',
+  ],
+  [
+    'conversations',
+    'Private conversations',
+    'Create participant-only rooms using invited accounts.',
+  ],
 ] as const;
 export type ExampleAssets = { images: string[]; audio?: string };
 export type ExampleSource = { id: string; definition: ResourceDefinition; records: RecordInput[] };
@@ -104,6 +114,28 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
       ...picture('cover', 0),
     }),
   ]);
+  const practice = source('coding-problems', [
+    entry(
+      'Pair practice',
+      'Explain a linear-time way to find a pair with a target sum. This is original sample practice writing, not an imported statement.',
+      {
+        difficulty: 'Easy',
+        topics: 'Hash maps',
+        'python-solution':
+          'def find_pair(values, target):\n    seen = {}\n    for i, value in enumerate(values):\n        if target - value in seen:\n            return [seen[target - value], i]\n        seen[value] = i\n    return []',
+        'cpp-solution': '// Add your C++ solution here',
+        lessons: 'Check duplicate values and avoid reusing the same index.',
+      },
+    ),
+  ]);
+  const conventions = source('coding-conventions', [
+    entry(
+      'State the invariant first',
+      'Before writing the loop, say what the map contains at each step. Test empty input, duplicates and the smallest valid case.',
+      { language: 'General', category: 'Correctness' },
+    ),
+  ]);
+  const conversations = source('private-chat');
   const music = source('music-review', [
     entry(
       'Evening loop',
@@ -333,6 +365,8 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
     ],
     castle: [{ ...newBlock('game'), title: 'Rosekeep', settings: { resourceId: castle.id } }],
     city: [{ ...newBlock('game'), title: 'After Hours', settings: { resourceId: city.id } }],
+    coding: [record(practice, 'Problems', 'cards'), record(conventions, 'Conventions', 'feed')],
+    conversations: [record(conversations, 'Participant-only rooms', 'chat')],
   };
   const first = site.pages[0];
   site.pages = [

@@ -4,10 +4,12 @@ export function ReviewPlayer({
   url,
   seek,
   onTime,
+  preload = 'metadata',
 }: {
   url: string;
   seek: { ms: number; nonce: number } | null;
   onTime: (ms: number) => void;
+  preload?: 'none' | 'metadata';
 }) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
@@ -32,7 +34,7 @@ export function ReviewPlayer({
     <audio
       ref={ref}
       controls
-      preload="metadata"
+      preload={preload}
       src={url}
       onPlay={(e) => {
         document.querySelectorAll<HTMLMediaElement>('audio,video').forEach((other) => {

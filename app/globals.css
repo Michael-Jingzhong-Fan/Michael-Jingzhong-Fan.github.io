@@ -3717,3 +3717,146 @@ summary {
 .record-palace {
   min-width: 0;
 }
+
+/* Shared authoring helpers stay outside the component palette. */
+.catalogue-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 1rem;
+}
+.catalogue-results article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.catalogue-results img {
+  height: 180px;
+  width: 100%;
+  object-fit: contain;
+}
+.catalogue-credit {
+  display: block;
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.image-crop-dialog {
+  max-width: min(680px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+}
+.image-crop-dialog canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 45dvh;
+  margin: 1rem auto;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  cursor: grab;
+}
+.solution-code {
+  overflow: auto;
+  max-width: 100%;
+  padding: 1rem;
+  background: #111113;
+  white-space: pre;
+}
+.catalogue-player iframe {
+  width: 100%;
+  height: 180px;
+  border: 0;
+}
+.dictation-control {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 10000;
+}
+.dictation-control.is-open {
+  width: min(440px, calc(100vw - 2.5rem));
+  max-height: 75dvh;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid #9c7866;
+  border-radius: 12px;
+  background: #1c1b1e;
+  box-shadow: 0 12px 50px #0009;
+}
+.dictation-control p,
+.dictation-control small {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.dictation-control label {
+  display: grid;
+  gap: 0.5rem;
+}
+.dictation-control textarea {
+  width: 100%;
+}
+.conversation-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr);
+  gap: 1.5rem;
+}
+.conversation-layout aside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: stretch;
+}
+.conversation-layout aside button {
+  text-align: left;
+}
+.conversation-messages {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  max-height: 60dvh;
+  overflow: auto;
+}
+.conversation-messages p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conversation-workspace fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.table-scroll {
+  overflow: auto;
+}
+.table-scroll td {
+  min-width: 180px;
+  vertical-align: top;
+}
+@media (max-width: 650px) {
+  .conversation-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conversation-layout aside {
+    max-height: 200px;
+    overflow: auto;
+  }
+  .dictation-control {
+    bottom: 0.75rem;
+    right: 0.75rem;
+  }
+}
+
+.canvas-quick-writing {
+  position: fixed;
+  z-index: 10000;
+  inset: 15% max(1rem, 10%);
+  max-height: 70dvh;
+  overflow: auto;
+  box-shadow: 0 15px 80px #000b;
+}
+.canvas-quick-writing label {
+  display: grid;
+  gap: 0.6rem;
+}
+.canvas-quick-writing textarea {
+  width: 100%;
+}

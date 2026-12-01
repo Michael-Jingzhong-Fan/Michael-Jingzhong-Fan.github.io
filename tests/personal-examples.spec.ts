@@ -1,8 +1,16 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
 import { starterFiles } from '../lib/project-files';
 const origin = 'http://127.0.0.1:3000';
+// CodeMirror owns contenteditable DOM. Use real editing keys instead of replacing
+// its DOM with fill(), which can synthesize a trailing paragraph in split views.
+async function writeCode(editor: Locator, text: string) {
+  await editor.click();
+  await editor.press('ControlOrMeta+a');
+  await editor.pressSequentially(text);
+}
+
 test.use({ actionTimeout: 15000 });
 async function login(page: Page) {
   expect(
@@ -24,6 +32,7 @@ async function cleanup(page: Page, id: string) {
 test('filled examples are reachable from Studio and reuse real music, recipe, palace and window components', async ({
   page,
   browser,
+  browserName,
 }) => {
   test.setTimeout(180000);
   await login(page);
@@ -46,6 +55,7 @@ test('filled examples are reachable from Studio and reuse real music, recipe, pa
       .getAttribute('href');
     id = href!.split('/')[3];
     await page.getByRole('link', { name: 'Try Music reviews ↗', exact: true }).click();
+    await expect(page.locator('audio')).toHaveAttribute('preload', 'none');
     await page.getByRole('button', { name: 'Details & activity', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('A note attached to the first second');
@@ -68,7 +78,23 @@ test('filled examples are reachable from Studio and reuse real music, recipe, pa
     await expect(page.getByRole('link', { name: 'Open memory page ↗' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Step inside ↗', exact: true }).click();
-    await expect(page.locator('canvas')).toHaveCount(1, { timeout: 30000 });
+    if (browserName === 'firefox') {
+      // This Cloud Firefox has no software WebGL context; the same memories
+      // must remain usable through the deliberate non-3D fallback.
+      await expect
+        .poll(
+          async () =>
+            (await page.locator('canvas').count()) > 0 ||
+            (await page
+              .getByText(
+                '3D isn’t available on this device. The memory list below opens the same stories.',
+                { exact: true },
+              )
+              .isVisible()),
+          { timeout: 30000 },
+        )
+        .toBe(true);
+    } else await expect(page.locator('canvas')).toHaveCount(1, { timeout: 30000 });
     await page.getByRole('button', { name: 'Leave 3D view' }).click();
     await page.goto(`/studio/sites/${id}/preview/panels`);
     const scratch = page.getByRole('textbox', { name: 'Text editor', exact: true }).first();
@@ -147,7 +173,7 @@ test('IDE workspace preserves buffers across tabs and reload, shares split edito
     await page.getByRole('button', { name: 'README.md', exact: true }).click();
     const editor = () =>
       page.getByRole('textbox', { name: 'Edit README.md in editor 1', exact: true });
-    await editor().fill('An unsaved thought');
+    await writeCode(editor(), 'An unsaved thought');
     await expect
       .poll(async () =>
         page.evaluate(() =>
@@ -163,7 +189,7 @@ test('IDE workspace preserves buffers across tabs and reload, shares split edito
     await expect(
       page.getByRole('textbox', { name: 'Edit README.md in editor 2', exact: true }),
     ).toContainText('An unsaved thought');
-    await editor().fill('Shared across the two editors');
+    await writeCode(editor(), 'Shared across the two editors');
     await expect(
       page.getByRole('textbox', { name: 'Edit README.md in editor 2', exact: true }),
     ).toContainText('Shared across');
@@ -178,7 +204,7 @@ test('IDE workspace preserves buffers across tabs and reload, shares split edito
       (f: { values: { path: string } }) => f.values.path === 'README.md',
     );
     expect(saved.body).toBe('Shared across the two editors');
-    await editor().fill('Keep this local conflict draft');
+    await writeCode(editor(), 'Keep this local conflict draft');
     const remote = await page.request.put(
       `/api/admin/sites/${id}/resources/${kit.resources[0].id}/records/${saved.id}`,
       {

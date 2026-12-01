@@ -544,25 +544,29 @@ export function SiteWorkshop() {
               Website template
               <select value={blogKit} onChange={(e) => setBlogKit(e.target.value)}>
                 <option value="">Layout only</option>
-                {['Personal space', 'Reviews & interests', 'Workspaces', 'Experiments'].map(
-                  (group) => (
-                    <optgroup key={group} label={group}>
-                      {blogKits
-                        .filter((k) => templateGroup(k.id) === group)
-                        .map((k) => (
-                          <option key={k.id} value={k.id}>
-                            {k.name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ),
-                )}
+                {[
+                  'Personal space',
+                  'Reviews & interests',
+                  'Community',
+                  'Workspaces',
+                  'Experiments',
+                ].map((group) => (
+                  <optgroup key={group} label={group}>
+                    {blogKits
+                      .filter((k) => templateGroup(k.id) === group)
+                      .map((k) => (
+                        <option key={k.id} value={k.id}>
+                          {k.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
               </select>
             </label>
             {blogKit && (
               <p>
-                Creates a private draft with connected pages. Publishing shares the blog sections;
-                the diary stays private.
+                Creates a draft with connected data sources. Personal notes, conversations and
+                community starting points stay private. Review each source’s access before sharing.
               </p>
             )}
             <p>Start with a layout; customize its navigation, regions and contents afterward.</p>

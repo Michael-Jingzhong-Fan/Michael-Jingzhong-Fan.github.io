@@ -70,7 +70,7 @@ def root_config():
 def command_env(extra=None):
     result=os.environ.copy()
     # Compose must use the selected deployment's files, not a caller's unrelated exports.
-    for key in ['SITE_URL','WEB_PORT','ADMIN_KEY','INTEGRATION_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT','SOURCE_IMPORT_HOSTS','POSTGRES_PASSWORD','API_IMAGE','WEB_IMAGE','GATE_IMAGE','GATE_COOKIE_SECRET','SITE_PASSWORD_HASH','RELEASE_SHA','PREVIEW_ALIAS','COMPOSE_FILE','COMPOSE_PROFILES','COMPOSE_ENV_FILES','COMPOSE_DISABLE_ENV_FILE']:
+    for key in ['SITE_URL','WEB_PORT','ADMIN_KEY','INTEGRATION_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT','SOURCE_IMPORT_HOSTS','TMDB_API_TOKEN','OPENAI_API_KEY','POSTGRES_PASSWORD','API_IMAGE','WEB_IMAGE','GATE_IMAGE','GATE_COOKIE_SECRET','SITE_PASSWORD_HASH','RELEASE_SHA','PREVIEW_ALIAS','COMPOSE_FILE','COMPOSE_PROFILES','COMPOSE_ENV_FILES','COMPOSE_DISABLE_ENV_FILE']:
         result.pop(key,None)
     result['COMPOSE_PROJECT_NAME']=PROJECT
     if extra:result.update(extra)
@@ -82,7 +82,7 @@ class Runner:
         self.hidden=set()
         for name in ['.env.deploy','.env.push','.env.gate']:
             for k,v in env_file(APP/name).items():
-                if any(x in k for x in ['PASSWORD','SECRET','KEY']) and len(v)>=8:self.hidden.add(v)
+                if any(x in k for x in ['PASSWORD','SECRET','KEY','TOKEN']) and len(v)>=8:self.hidden.add(v)
     def redact(self,text):
         for value in sorted(self.hidden,key=len,reverse=True):text=text.replace(value,'[redacted]')
         return text
@@ -183,7 +183,16 @@ def stage(runner, requested=None, image_base=None):
     runner.phase('Copying a private test snapshot of the live database and immutable photos…')
     password=secrets.token_hex(32);runner.hidden.add(password)
     preview_env=STATE/f'preview-{commit}.env'
-    preview_env.write_text(f"POSTGRES_PASSWORD={password}\nADMIN_KEY={config['ADMIN_KEY']}\nSITE_URL={config['SITE_URL']}\nAPI_IMAGE={api}\nWEB_IMAGE={web}\nPREVIEW_ALIAS=preview-{commit[:12]}\n")
+    with os.fdopen(os.open(preview_env,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as target:target.write(f"POSTGRES_PASSWORD={password}\nADMIN_KEY={config['ADMIN_KEY']}\nSITE_URL={config['SITE_URL']}\nAPI_IMAGE={api}\nWEB_IMAGE={web}\nPREVIEW_ALIAS=preview-{commit[:12]}\n")
+    # Optional provider keys are copied into the private preview environment only.
+    # Normal preview dictation still requires a deliberate record/transcribe action.
+    with preview_env.open('a') as target:
+        for key in ['TMDB_API_TOKEN','OPENAI_API_KEY']:
+            value=config.get(key,'')
+            if value:
+                if not re.fullmatch(r'[A-Za-z0-9_.-]{1,1000}',value):raise ValueError('Invalid optional provider credential format')
+                runner.hidden.add(value)
+                target.write(f'{key}={value}\n')
     os.chmod(preview_env,0o600)
     # A retry recreates only this disposable preview; production volumes are never removed.
     runner.run(compose(commit)+['down','--volumes','--remove-orphans'])

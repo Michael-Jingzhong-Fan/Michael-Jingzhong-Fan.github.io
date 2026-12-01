@@ -107,3 +107,5 @@ The [application builder](docs/APPLICATION-BUILDER.md) assesses TierListMaker, G
 The [community recipes guide](docs/COMMUNITY-RECIPES.md) assesses eighteen further services and documents personal tracking, discussions/annotations, voting, accepted answers, event responses and server-side filtering/sorting. It distinguishes these native capabilities from the remaining commerce, membership and conferencing systems.
 
 The [blog templates guide](docs/BLOG-TEMPLATES.md) covers atomic mixed/specialised site creation, relative film/tier ratings, recipe cooking tools, timestamped music/lyric comments, private diaries and ordered art stages.
+
+The [application capability review](docs/APPLICATION-COVERAGE.md) covers every requested product reference, connected starter templates, private conversations, on-demand media/problem lookup, cropping and optional OpenAI dictation. The same guide is available from **Studio → Template capabilities**.

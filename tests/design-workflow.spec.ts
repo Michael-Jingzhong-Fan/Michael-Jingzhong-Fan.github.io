@@ -105,6 +105,21 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await expect(
       frame.getByRole('heading', { name: 'Dragged into a real section', exact: true }),
     ).toHaveCount(1);
+    await frame
+      .getByRole('heading', { name: 'Dragged into a real section', exact: true })
+      .dblclick();
+    const quick = frame.getByRole('dialog', { name: 'Edit component text' });
+    await expect(quick).toBeVisible();
+    await quick.getByRole('textbox').fill('Edited directly in the frame');
+    await expect(frame.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
+    await quick.getByRole('button', { name: 'Apply text', exact: true }).click();
+    await expect(
+      frame.getByRole('heading', { name: 'Edited directly in the frame', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(
+      frame.getByRole('heading', { name: 'Dragged into a real section', exact: true }),
+    ).toHaveCount(1);
     await page.getByRole('button', { name: 'Apply canvas to site draft', exact: true }).click();
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');

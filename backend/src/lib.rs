@@ -19,7 +19,9 @@ use subtle::ConstantTimeEq;
 use uuid::Uuid;
 pub mod accounts;
 pub mod assets;
+pub mod catalogue;
 pub mod content;
+pub mod conversations;
 pub mod games;
 pub mod integrations;
 pub mod media;
@@ -32,6 +34,7 @@ pub mod records;
 pub mod site_builder;
 pub mod sources;
 pub mod structured;
+pub mod transcription;
 
 #[derive(Clone)]
 pub struct Config {
@@ -279,6 +282,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/logout", post(logout))
         .route("/api/auth/session", get(session))
         .merge(content::routes())
+        .merge(catalogue::routes())
+        .merge(conversations::routes())
+        .merge(transcription::routes())
         .merge(site_builder::routes())
         .merge(records::routes())
         .merge(projects::routes())

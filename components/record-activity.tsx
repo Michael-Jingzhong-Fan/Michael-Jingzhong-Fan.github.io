@@ -1,12 +1,23 @@
 'use client';
-import { ReviewPlayer, timestampLabel } from './review-player';
+import { timestampLabel } from './review-player';
+import { RecordPlayback } from './record-playback';
+import { selectRecordPlayback } from '@/lib/record-playback';
+import type { RecordDesign } from '@/lib/record-design';
 import { geniusLink } from '@/lib/structured-records';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { request } from '@/lib/api';
 import type { Resource, AppRecord } from '@/lib/records';
 import { activitySchema, personalState, type Activity } from '@/lib/record-activity';
-export function RecordActivity({ resource, record }: { resource: Resource; record: AppRecord }) {
+export function RecordActivity({
+  resource,
+  record,
+  design,
+}: {
+  resource: Resource;
+  record: AppRecord;
+  design?: RecordDesign;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -18,6 +29,7 @@ export function RecordActivity({ resource, record }: { resource: Resource; recor
           key={record.id}
           resource={resource}
           record={record}
+          design={design}
           close={() => setOpen(false)}
         />
       )}
@@ -27,10 +39,12 @@ export function RecordActivity({ resource, record }: { resource: Resource; recor
 function ActivityDialog({
   resource,
   record,
+  design,
   close,
 }: {
   resource: Resource;
   record: AppRecord;
+  design?: RecordDesign;
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -47,11 +61,7 @@ function ActivityDialog({
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
   const playback = useRef(0);
-  const audioField = resource.fields.find((f) => f.type === 'audio');
-  const audio =
-    audioField && typeof record.values[audioField.id] === 'string'
-      ? String(record.values[audioField.id])
-      : null;
+  const audio = selectRecordPlayback(resource, record, design)?.url;
   const lyrics = typeof record.values.lyrics === 'string' ? record.values.lyrics : '';
   const genius = geniusLink(record.values.genius);
   const personalDirty = useRef(false);
@@ -137,8 +147,11 @@ function ActivityDialog({
       <h2>{record.title}</h2>
       <p className="activity-writing">{record.body}</p>
       {audio && (
-        <ReviewPlayer
-          url={audio}
+        <RecordPlayback
+          resource={resource}
+          record={record}
+          design={design}
+          preload="metadata"
           seek={seek}
           onTime={(ms) => {
             playback.current = ms;
@@ -148,7 +161,22 @@ function ActivityDialog({
       {lyrics && (
         <details>
           <summary>Song lyrics</summary>
-          <p className="activity-writing">{lyrics}</p>
+          <p
+            className="activity-writing"
+            onMouseUp={() => {
+              const selection = window.getSelection();
+              const chosen = selection?.toString() || '';
+              if (chosen && chosen.length <= 2000 && lyrics.includes(chosen)) setQuote(chosen);
+            }}
+          >
+            {lyrics}
+          </p>
+          <small>Select a lyric passage to attach it to your comment.</small>
+          {record.catalog?.lyricsSource && (
+            <a href={record.catalog.lyricsSource} target="_blank" rel="noreferrer">
+              Lyrics source ↗
+            </a>
+          )}
         </details>
       )}
       {genius && (
@@ -518,7 +546,7 @@ function ActivityDialog({
                           min={0}
                           max={86400}
                           aria-label="Comment time in seconds"
-                          step={0.1}
+                          step={0.001}
                           value={stamp === null ? '' : stamp / 1000}
                           onChange={(e) =>
                             setStamp(

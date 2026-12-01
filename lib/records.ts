@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { catalogueAttachment } from './catalogue';
 import { editorSyntaxes, filePath } from './project-files';
 import { gameDefinition, gamePresets } from './game';
 import { address, text, mediaUrl } from './contracts';
@@ -18,6 +19,7 @@ export const recordViews = [
   'palace',
 ] as const;
 export const resourceField = z.strictObject({
+  editor: z.enum([...editorSyntaxes, 'cpp']).optional(),
   id: address,
   label: text(1, 80),
   type: z.enum([
@@ -67,6 +69,7 @@ export function toggleActivityFeature(
 }
 export const resourceDefinition = z
   .strictObject({
+    conversations: z.boolean().optional(),
     project: z.boolean().optional(),
     game: gameDefinition.optional(),
     name: text(1, 100),
@@ -78,6 +81,21 @@ export const resourceDefinition = z
     features: z.array(z.enum(activityFeatures)).max(8).optional(),
   })
   .superRefine((d, c) => {
+    if (
+      d.conversations &&
+      (d.read !== 'workspace' ||
+        d.scope !== 'all' ||
+        d.write !== 'members' ||
+        d.fields.length ||
+        d.project ||
+        d.game ||
+        d.features?.length)
+    )
+      c.addIssue({
+        code: 'custom',
+        message:
+          'Private conversations use a private shared source with member access and no record fields',
+      });
     if (
       d.project &&
       (d.game ||
@@ -115,6 +133,9 @@ export const resourceDefinition = z
     if (new Set(d.fields.map((f) => f.id)).size !== d.fields.length)
       c.addIssue({ code: 'custom', message: 'Field IDs must be distinct' });
     for (const f of d.fields)
+      if (f.editor && f.type !== 'longtext')
+        c.addIssue({ code: 'custom', message: 'Code editors require a long-text field' });
+    for (const f of d.fields)
       if (
         f.type === 'select' &&
         (!f.options?.length || new Set(f.options).size !== f.options.length)
@@ -136,6 +157,7 @@ export const resourceSchema = resourceDefinition.safeExtend({
 export type Resource = z.infer<typeof resourceSchema>;
 export type ResourceDefinition = z.infer<typeof resourceDefinition>;
 export const recordInput = z.strictObject({
+  catalog: catalogueAttachment.optional(),
   title: text(1, 180),
   body: text(0, 20000),
   values: z.record(
@@ -156,10 +178,16 @@ export const appRecord = recordInput.extend({
 export type AppRecord = z.infer<typeof appRecord>;
 export type RecordInput = z.infer<typeof recordInput>;
 export function validateRecord(resource: ResourceDefinition, raw: unknown): RecordInput {
+  if (resource.conversations)
+    throw Error('Use participant-private conversation messages instead of source records');
   const input = recordInput.parse(raw);
   if (resource.project) {
     filePath.parse(input.values.path);
-    if (input.title !== String(input.values.path).split('/').at(-1) || input.sourceUrl)
+    if (
+      input.title !== String(input.values.path).split('/').at(-1) ||
+      input.sourceUrl ||
+      input.catalog
+    )
       throw Error('Use the filename as the title and omit source URLs');
   }
 
@@ -593,6 +621,7 @@ for (const [id, name, fields, features, scope] of [
       field('audio', 'Audio', 'audio'),
       field('lyrics', 'Lyrics (optional)', 'longtext'),
       field('genius', 'Genius page (optional)', 'url'),
+      field('lyrics-source', 'Lyrics source (optional)', 'url'),
       field('cover', 'Artwork', 'image'),
     ],
     ['discussion', 'annotations', 'timestamps'],
@@ -750,3 +779,108 @@ for (const [id, name, view, fields] of [
       fields: structuredClone(fields) as ResourceDefinition['fields'],
     },
   });
+
+resourcePresets.push(
+  {
+    id: 'coding-problems',
+    name: 'Coding practice notebook',
+    view: 'cards',
+    definition: {
+      name: 'Coding practice',
+      description: 'Look up a public problem, record a solution and reflect on what you learned.',
+      read: 'workspace',
+      write: 'members',
+      scope: 'own',
+      features: ['tracking'],
+      fields: [
+        field('difficulty', 'Difficulty', 'select', ['Easy', 'Medium', 'Hard']),
+        field('topics', 'Topics'),
+        field('completed', 'Completed on', 'date'),
+        { ...field('python-solution', 'Python solution', 'longtext'), editor: 'python' },
+        { ...field('cpp-solution', 'C++ solution', 'longtext'), editor: 'cpp' },
+        field('lessons', 'Lessons and mistakes', 'longtext'),
+      ],
+    },
+  },
+  {
+    id: 'coding-conventions',
+    name: 'Coding conventions',
+    view: 'feed',
+    definition: {
+      name: 'Conventions',
+      description: 'A living list of patterns, conventions and reminders to revisit.',
+      read: 'workspace',
+      write: 'members',
+      scope: 'own',
+      features: [],
+      fields: [
+        field('language', 'Language', 'select', ['General', 'Python', 'C++']),
+        field('category', 'Category', 'select', [
+          'Patterns',
+          'Correctness',
+          'Complexity',
+          'Style',
+          'Testing',
+        ]),
+      ],
+    },
+  },
+);
+
+resourcePresets.push({
+  id: 'private-chat',
+  name: 'Private direct and group conversations',
+  view: 'chat',
+  definition: {
+    name: 'Private conversations',
+    description:
+      'Participant-only rooms for invited accounts. Separate from workspace-wide conversation records.',
+    read: 'workspace',
+    write: 'members',
+    scope: 'all',
+    fields: [],
+    conversations: true,
+  },
+});
+
+export function resourcePresetGroup(id: string) {
+  if (['castle-strategy', 'city-rpg'].includes(id)) return 'Games';
+  if (
+    ['editor-workspace', 'projects', 'inbox', 'coding-problems', 'coding-conventions'].includes(id)
+  )
+    return 'Workspaces';
+  if (
+    [
+      'posts',
+      'profiles',
+      'chat',
+      'private-chat',
+      'forum',
+      'questions',
+      'events',
+      'listings',
+      'campaigns',
+    ].includes(id)
+  )
+    return 'Community';
+  if (
+    [
+      'films',
+      'film-ranked',
+      'pins',
+      'music',
+      'music-review',
+      'books',
+      'anime',
+      'games',
+      'places',
+      'tiers',
+      'ranked-tiers',
+      'artworks',
+      'art-process',
+      'recipe-blog',
+    ].includes(id)
+  )
+    return 'Media & interests';
+  return 'Writing & memories';
+}

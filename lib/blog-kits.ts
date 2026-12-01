@@ -1,6 +1,8 @@
 import { blankSite, newBlock, siteSchema } from './site-builder';
+import { applicationRecipes } from './application-recipes';
 import { resourcePresets } from './records';
 export const blogKits = [
+  ...applicationRecipes.map((r) => ({ id: r.id, name: r.name })),
   { id: 'personal-space', name: 'Personal home · journal, keepsakes and palace' },
   { id: 'journal-blog', name: 'Journal · thoughts and long-form writing' },
   { id: 'keepsake-cabinet', name: 'Keepsake cabinet' },
@@ -17,40 +19,55 @@ export const blogKits = [
   { id: 'music-review', name: 'Music reviews · timestamps and lyrics' },
   { id: 'diary-blog', name: 'Private diary' },
   { id: 'art-process', name: 'Art blog · drawing stages' },
+  { id: 'image-board', name: 'Image boards · visual references' },
+  { id: 'coding-notebook', name: 'Coding notebook · problems and conventions' },
   { id: 'ranked-tiers', name: 'Tier board · relative ratings' },
 ] as const;
 export function buildBlogKit(id: string, name: string, kit: string) {
   if (!blogKits.some((k) => k.id === kit)) throw Error('Choose a known blog template');
   const site = blankSite(id, name);
-  const selections =
-    kit === 'personal-space'
+  const recipe = applicationRecipes.find((r) => r.id === kit);
+  const selections: readonly (readonly string[])[] =
+    recipe?.sources ||
+    (kit === 'coding-notebook'
       ? [
-          ['journal-blog', 'Journal', '/journal'],
-          ['keepsake-cabinet', 'Keepsakes', '/keepsakes'],
+          ['coding-problems', 'Problems', '/'],
+          ['coding-conventions', 'Conventions', '/conventions'],
         ]
-      : kit === 'personal-dashboard'
+      : kit === 'personal-space'
         ? [
-            ['projects', 'Projects', '/'],
-            ['inbox', 'Inbox', '/inbox'],
-            ['events', 'Calendar', '/calendar'],
+            ['journal-blog', 'Journal', '/journal'],
+            ['keepsake-cabinet', 'Keepsakes', '/keepsakes'],
           ]
-        : kit === 'personal-blog'
+        : kit === 'personal-dashboard'
           ? [
-              ['film-ranked', 'Films', '/films'],
-              ['recipe-blog', 'Recipes', '/recipes'],
-              ['ranked-tiers', 'Tier lists', '/tiers'],
-              ['pins', 'Image boards', '/boards'],
-              ['music-review', 'Music', '/music'],
-              ['diary-blog', 'Diary', '/diary'],
-              ['art-process', 'Art', '/art'],
+              ['projects', 'Projects', '/'],
+              ['inbox', 'Inbox', '/inbox'],
+              ['events', 'Calendar', '/calendar'],
             ]
-          : [
-              [
-                kit === 'reading-journal' ? 'books' : kit === 'travel-journal' ? 'places' : kit,
-                blogKits.find((k) => k.id === kit)!.name,
-                '/',
-              ],
-            ];
+          : kit === 'personal-blog'
+            ? [
+                ['film-ranked', 'Films', '/films'],
+                ['recipe-blog', 'Recipes', '/recipes'],
+                ['ranked-tiers', 'Tier lists', '/tiers'],
+                ['pins', 'Image boards', '/boards'],
+                ['music-review', 'Music', '/music'],
+                ['diary-blog', 'Diary', '/diary'],
+                ['art-process', 'Art', '/art'],
+              ]
+            : [
+                [
+                  kit === 'reading-journal'
+                    ? 'books'
+                    : kit === 'travel-journal'
+                      ? 'places'
+                      : kit === 'image-board'
+                        ? 'pins'
+                        : kit,
+                  blogKits.find((k) => k.id === kit)!.name,
+                  '/',
+                ],
+              ]);
   const resources = selections.map(([preset]) => ({
     id: crypto.randomUUID(),
     definition: structuredClone(resourcePresets.find((p) => p.id === preset)!.definition),
@@ -59,6 +76,8 @@ export function buildBlogKit(id: string, name: string, kit: string) {
     if (
       source.definition.scope !== 'own' &&
       !source.definition.project &&
+      !source.definition.conversations &&
+      !recipe &&
       kit !== 'personal-dashboard'
     ) {
       source.definition.read = 'public';
@@ -127,6 +146,21 @@ export function buildBlogKit(id: string, name: string, kit: string) {
         },
       ],
     });
+  if (recipe && 'meeting' in recipe && recipe.meeting)
+    site.pages.push({
+      ...structuredClone(example),
+      id: 'calls',
+      path: '/calls',
+      title: 'Calls',
+      templateId: '',
+      blocks: [
+        {
+          ...newBlock('call'),
+          title: 'Meet your group',
+          text: 'Choose a meeting provider and room in Configure. Joining contacts that provider.',
+        },
+      ],
+    });
   site.navigation = site.pages.map((p) => ({
     label: p.path === '/' ? 'Home' : p.title,
     path: p.path,
@@ -135,11 +169,14 @@ export function buildBlogKit(id: string, name: string, kit: string) {
 }
 
 export function templateGroup(id: string) {
-  return ['editor-workspace', 'personal-dashboard'].includes(id)
+  const recipe = applicationRecipes.find((r) => r.id === id);
+  if (recipe) return recipe.group;
+  return ['coding-notebook', 'editor-workspace', 'personal-dashboard'].includes(id)
     ? 'Workspaces'
     : ['castle-strategy', 'city-rpg'].includes(id)
       ? 'Experiments'
       : [
+            'image-board',
             'film-ranked',
             'recipe-blog',
             'music-review',

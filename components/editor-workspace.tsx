@@ -17,7 +17,8 @@ import {
   type ProjectDraft,
   type FileNode,
 } from '@/lib/project-files';
-import { TextEditor, type EditorSyntax } from './text-editor';
+import { TextEditor } from './text-editor';
+type EditorSyntax = (typeof editorSyntaxes)[number];
 import { SplitPane, WindowFrame } from './workspace-panels';
 const pageSchema = z.object({
   resource: resourceSchema,

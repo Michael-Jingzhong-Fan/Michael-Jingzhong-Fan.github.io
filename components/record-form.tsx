@@ -1,4 +1,10 @@
 'use client';
+import { MusicSourceEditor } from './music-source-editor';
+import { CatalogueLookup, lookupKind } from './catalogue-lookup';
+import { ImageCropper } from './image-cropper';
+import { TextEditor } from './text-editor';
+import { SectionTabs } from './section-interactions';
+import type { CatalogueResult } from '@/lib/catalogue';
 import { useState } from 'react';
 import { validateRecord, type Resource, type RecordInput } from '@/lib/records';
 import { StructuredFieldEditor } from './structured-field-editor';
@@ -22,10 +28,50 @@ export function RecordForm({
 }) {
   const [draft, setDraft] = useState(initial),
     [localError, setLocalError] = useState(''),
-    [uploading, setUploading] = useState(false);
+    [uploading, setUploading] = useState(false),
+    [crop, setCrop] = useState<{
+      url: string;
+      field: string;
+      format: 'poster' | 'square' | 'original';
+    } | null>(null);
   function value(id: string, v: RecordInput['values'][string]) {
     setDraft((d) => ({ ...d, values: { ...d.values, [id]: v } }));
   }
+  function apply(result: CatalogueResult) {
+    setDraft((d) => {
+      const values = { ...d.values };
+      const set = (id: string, v: RecordInput['values'][string] | undefined) => {
+        if (v !== undefined && resource.fields.some((f) => f.id === id)) values[id] = v;
+      };
+      set('year', result.year);
+      set('artist', result.author);
+      set('author', result.author);
+      set('difficulty', result.catalog.difficulty);
+      set('topics', result.catalog.topics?.join(', '));
+      if (result.catalog.snippets) {
+        if (!values['python-solution'])
+          set('python-solution', result.catalog.snippets.python?.slice(0, 5000));
+        if (!values['cpp-solution'])
+          set('cpp-solution', result.catalog.snippets.cpp?.slice(0, 5000));
+      }
+      return {
+        ...d,
+        title: result.title,
+        sourceUrl: result.catalog.url,
+        catalog: result.catalog,
+        values,
+      };
+    });
+  }
+  const picture =
+      resource.fields.find((f) => f.type === 'image') ||
+      resource.fields.find((f) => f.type === 'gallery'),
+    format =
+      lookupKind(resource) === 'film'
+        ? 'poster'
+        : lookupKind(resource) === 'music'
+          ? 'square'
+          : 'original';
   return (
     <form
       className="panel form-grid record-editor"
@@ -48,6 +94,39 @@ export function RecordForm({
             immediately. Use a private source or development preview for drafts.
           </p>
         )}
+        {!resource.project && (
+          <CatalogueLookup
+            resource={resource}
+            onSelect={apply}
+            onCrop={(url) => picture && setCrop({ url, field: picture.id, format })}
+            onBusy={setUploading}
+            onError={setLocalError}
+          />
+        )}
+        {resource.fields.some((f) => f.id === 'lyrics') && (
+          <MusicSourceEditor draft={draft} change={setDraft} error={setLocalError} />
+        )}
+        {draft.catalog && (
+          <details>
+            <summary>Linked source and playback</summary>
+            <p>{draft.catalog.credit}</p>
+            <a href={draft.catalog.url} target="_blank" rel="noreferrer">
+              Open source ↗
+            </a>
+            <button
+              type="button"
+              onClick={() =>
+                setDraft((d) => ({
+                  ...d,
+                  catalog: undefined,
+                  sourceUrl: d.sourceUrl === d.catalog?.url ? null : d.sourceUrl,
+                }))
+              }
+            >
+              Unlink source
+            </button>
+          </details>
+        )}
         <label>
           Title
           <input
@@ -66,105 +145,149 @@ export function RecordForm({
             onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
           />
         </label>
-        {resource.fields.map((f) => {
-          const FieldContainer = ['ingredients', 'steps', 'gallery'].includes(f.type)
-            ? 'div'
-            : 'label';
-          return (
-            <FieldContainer key={f.id}>
-              {f.label}
-              {f.required ? ' *' : ''}
-              {['ingredients', 'steps', 'gallery'].includes(f.type) ? (
-                <StructuredFieldEditor
-                  field={f}
-                  resource={resource}
-                  value={draft.values[f.id]}
-                  onChange={(v) => value(f.id, v)}
-                  onError={setLocalError}
-                  onUploading={setUploading}
-                />
-              ) : f.type === 'boolean' ? (
-                <input
-                  type="checkbox"
-                  checked={draft.values[f.id] === true}
-                  onChange={(e) => value(f.id, e.target.checked)}
-                />
-              ) : f.type === 'select' ? (
-                <select
-                  value={String(draft.values[f.id] ?? '')}
-                  required={f.required}
-                  onChange={(e) => value(f.id, e.target.value)}
-                >
-                  <option value="">Choose</option>
-                  {f.options?.map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
-              ) : ['image', 'audio', 'video'].includes(f.type) ? (
-                <>
-                  <input
-                    type="file"
-                    aria-label={f.label}
-                    accept={
-                      f.type === 'image'
-                        ? 'image/jpeg,image/png,image/webp'
-                        : f.type === 'video'
-                          ? 'video/mp4,video/webm'
-                          : 'audio/mpeg,audio/ogg,audio/wav,audio/mp4,.mp3,.ogg,.wav,.m4a'
-                    }
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setUploading(true);
-                      setLocalError('');
-                      void (
-                        f.type === 'image'
-                          ? uploadImage(file, resource.siteId, resource.id)
-                          : f.type === 'video'
-                            ? uploadVideo(file, resource.siteId, resource.id)
-                            : uploadAudio(file, resource.siteId, resource.id)
-                      )
-                        .then((url) => value(f.id, url))
-                        .catch((e) => setLocalError(e.message))
-                        .finally(() => setUploading(false));
-                    }}
+        {resource.fields
+          .filter((f) => !f.editor)
+          .map((f) => {
+            const FieldContainer = ['ingredients', 'steps', 'gallery'].includes(f.type)
+              ? 'div'
+              : 'label';
+            return (
+              <FieldContainer key={f.id}>
+                {f.label}
+                {f.required ? ' *' : ''}
+                {['ingredients', 'steps', 'gallery'].includes(f.type) ? (
+                  <StructuredFieldEditor
+                    field={f}
+                    resource={resource}
+                    value={draft.values[f.id]}
+                    onChange={(v) => value(f.id, v)}
+                    onError={setLocalError}
+                    onUploading={setUploading}
                   />
-                  {draft.values[f.id] && (
-                    <>
-                      <small>Uploaded asset attached</small>
-                      <button type="button" onClick={() => value(f.id, '')}>
-                        Remove attachment
-                      </button>
-                    </>
-                  )}
-                </>
-              ) : f.type === 'longtext' ? (
-                <textarea
-                  maxLength={5000}
-                  value={String(draft.values[f.id] ?? '')}
-                  required={f.required}
-                  onChange={(e) => value(f.id, e.target.value)}
-                />
-              ) : (
-                <input
-                  type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
-                  step={f.type === 'number' ? 'any' : undefined}
-                  maxLength={5000}
-                  value={String(draft.values[f.id] ?? '')}
-                  required={f.required}
-                  onChange={(e) =>
-                    value(
-                      f.id,
-                      f.type === 'number' && e.target.value !== ''
-                        ? Number(e.target.value)
-                        : e.target.value,
-                    )
-                  }
-                />
-              )}
-            </FieldContainer>
-          );
-        })}
+                ) : f.type === 'boolean' ? (
+                  <input
+                    type="checkbox"
+                    checked={draft.values[f.id] === true}
+                    onChange={(e) => value(f.id, e.target.checked)}
+                  />
+                ) : f.type === 'select' ? (
+                  <select
+                    value={String(draft.values[f.id] ?? '')}
+                    required={f.required}
+                    onChange={(e) => value(f.id, e.target.value)}
+                  >
+                    <option value="">Choose</option>
+                    {f.options?.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                ) : ['image', 'audio', 'video'].includes(f.type) ? (
+                  <>
+                    <input
+                      type="file"
+                      aria-label={f.label}
+                      accept={
+                        f.type === 'image'
+                          ? 'image/jpeg,image/png,image/webp'
+                          : f.type === 'video'
+                            ? 'video/mp4,video/webm'
+                            : 'audio/mpeg,audio/ogg,audio/wav,audio/mp4,.mp3,.ogg,.wav,.m4a'
+                      }
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploading(true);
+                        setLocalError('');
+                        void (
+                          f.type === 'image'
+                            ? uploadImage(file, resource.siteId, resource.id)
+                            : f.type === 'video'
+                              ? uploadVideo(file, resource.siteId, resource.id)
+                              : uploadAudio(file, resource.siteId, resource.id)
+                        )
+                          .then((url) => value(f.id, url))
+                          .catch((e) => setLocalError(e.message))
+                          .finally(() => setUploading(false));
+                      }}
+                    />
+                    {draft.values[f.id] && (
+                      <>
+                        <small>Uploaded asset attached</small>
+                        {f.type === 'image' && (
+                          <>
+                            <img
+                              className="upload-preview"
+                              src={String(draft.values[f.id])}
+                              alt={f.label}
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCrop({ url: String(draft.values[f.id]), field: f.id, format })
+                              }
+                            >
+                              Crop {f.label}
+                            </button>
+                          </>
+                        )}
+                        <button type="button" onClick={() => value(f.id, '')}>
+                          Remove attachment
+                        </button>
+                      </>
+                    )}
+                  </>
+                ) : f.type === 'longtext' ? (
+                  <textarea
+                    maxLength={5000}
+                    value={String(draft.values[f.id] ?? '')}
+                    required={f.required}
+                    onChange={(e) => value(f.id, e.target.value)}
+                  />
+                ) : (
+                  <input
+                    type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
+                    step={f.type === 'number' ? 'any' : undefined}
+                    maxLength={5000}
+                    value={String(draft.values[f.id] ?? '')}
+                    required={f.required}
+                    onChange={(e) =>
+                      value(
+                        f.id,
+                        f.type === 'number' && e.target.value !== ''
+                          ? Number(e.target.value)
+                          : e.target.value,
+                      )
+                    }
+                  />
+                )}
+              </FieldContainer>
+            );
+          })}
+        {resource.fields.some((f) => f.editor) && (
+          <details>
+            <summary>Solution code</summary>
+            <SectionTabs
+              title="Solution languages"
+              labels={resource.fields.filter((f) => f.editor).map((f) => f.label)}
+              keepMounted
+            >
+              {resource.fields
+                .filter((f) => f.editor)
+                .map((f) => (
+                  <TextEditor
+                    key={f.id}
+                    fileKey={f.id}
+                    value={String(draft.values[f.id] || '')}
+                    syntax={f.editor}
+                    maxLength={5000}
+                    label={f.label}
+                    onChange={(v) => value(f.id, v)}
+                    readOnly={busy}
+                  />
+                ))}
+            </SectionTabs>
+          </details>
+        )}
         <div className="actions">
           <button className="button gold" type="submit">
             {busy ? 'Saving…' : 'Save entry'}
@@ -174,6 +297,42 @@ export function RecordForm({
           </button>
         </div>
       </fieldset>
+      {crop && (
+        <ImageCropper
+          url={crop.url}
+          format={crop.format}
+          onCancel={() => setCrop(null)}
+          onApply={async (file) => {
+            const url = await uploadImage(file, resource.siteId, resource.id);
+            if (resource.fields.find((f) => f.id === crop.field)?.type === 'gallery') {
+              const stages = draft.values[crop.field];
+              if (Array.isArray(stages) && stages.length >= 50)
+                throw Error(
+                  'This gallery already has 50 images. Remove one before adding another.',
+                );
+              setDraft((d) => ({
+                ...d,
+                values: {
+                  ...d.values,
+                  [crop.field]: [
+                    ...(Array.isArray(d.values[crop.field])
+                      ? (d.values[crop.field] as { imageUrl: string; caption: string }[])
+                      : []),
+                    {
+                      imageUrl: url,
+                      caption: [d.catalog?.url, d.catalog?.credit]
+                        .filter(Boolean)
+                        .join(' · ')
+                        .slice(0, 500),
+                    },
+                  ],
+                },
+              }));
+            } else value(crop.field, url);
+            setCrop(null);
+          }}
+        />
+      )}
       {(error || localError) && <p role="alert">{error || localError}</p>}
     </form>
   );

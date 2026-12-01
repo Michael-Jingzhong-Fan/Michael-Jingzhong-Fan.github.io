@@ -186,6 +186,9 @@ export function Studio() {
         <Link className="button outline" href="/studio/examples">
           Filled template examples ↗
         </Link>
+        <Link className="button outline" href="/studio/capabilities">
+          Template capabilities ↗
+        </Link>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="button outline" href="/studio/sites">
           Website builder ↗

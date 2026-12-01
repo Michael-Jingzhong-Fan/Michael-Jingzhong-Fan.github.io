@@ -85,7 +85,16 @@ function CanvasFrameEvents({
   inherited?: SiteBlock[];
 }) {
   const menu = useContext(MenuContext);
-  const data = usePuck<DesignConfig>().appState.data;
+  const api = usePuck<DesignConfig>();
+  const data = api.appState.data;
+  const getPuck = useGetPuck();
+  const [writing, setWriting] = useState<{
+    id: string;
+    key: 'title' | 'text';
+    value: string;
+    before: string;
+  } | null>(null);
+  const [writeError, setWriteError] = useState('');
   const root = data.root.props;
   const outline = useMemo(() => {
     try {
@@ -109,6 +118,40 @@ function CanvasFrameEvents({
         onClickCapture={(e) => {
           if ((e.target as HTMLElement).closest('a')) e.preventDefault();
         }}
+        onDoubleClickCapture={(e) => {
+          const target = e.target as HTMLElement;
+          if (target.closest('input,textarea,button,select,[contenteditable=true]')) return;
+          const component = target.closest('[data-canvas-component], [data-puck-component]');
+          const id =
+            component?.getAttribute('data-canvas-component') ||
+            component?.getAttribute('data-puck-component');
+          if (!id) return;
+          const node = getPuck().getItemById(id);
+          if (
+            !node ||
+            !['hero', 'heading', 'markdown', 'quote', 'callout'].includes(libraryKind(node.type))
+          )
+            return;
+          // Puck's selection overlay receives pointer events above the rendered text.
+          // Hit-test the actual heading as well as the event target.
+          const rendered =
+            e.currentTarget.querySelector(`[data-canvas-component="${CSS.escape(id)}"]`) ||
+            component;
+          const heading = rendered?.querySelector('h1,h2,h3,h4');
+          const box = heading?.getBoundingClientRect();
+          const headingHit =
+            !!box &&
+            e.clientX >= box.left &&
+            e.clientX <= box.right &&
+            e.clientY >= box.top &&
+            e.clientY <= box.bottom;
+          const key = target.closest('h1,h2,h3,h4') || headingHit ? 'title' : 'text';
+          const value = String(node.props[key] || '');
+          e.preventDefault();
+          e.stopPropagation();
+          setWriteError('');
+          setWriting({ id, key, value, before: value });
+        }}
         onContextMenuCapture={(e) => {
           const component = (e.target as HTMLElement).closest(
             '[data-canvas-component], [data-puck-component]',
@@ -131,6 +174,60 @@ function CanvasFrameEvents({
         }}
       >
         {children}
+        {writing && (
+          <div
+            className="canvas-quick-writing panel"
+            role="dialog"
+            aria-label="Edit component text"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <label>
+              {writing.key === 'title' ? 'Heading' : 'Text / Markdown'}
+              <textarea
+                autoFocus
+                rows={writing.key === 'title' ? 2 : 6}
+                maxLength={writing.key === 'title' ? 180 : 20000}
+                value={writing.value}
+                onChange={(e) => setWriting({ ...writing, value: e.target.value })}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === 'Escape') setWriting(null);
+                }}
+              />
+            </label>
+            {writeError && <p role="alert">{writeError}</p>}
+            <button
+              type="button"
+              onClick={() => {
+                const current = getPuck(),
+                  node = current.getItemById(writing.id),
+                  selector = current.getSelectorForId(writing.id);
+                if (!node || !selector) {
+                  setWriteError('This component was removed. Copy your writing before closing.');
+                  return;
+                }
+                if (String(node.props[writing.key] || '') !== writing.before) {
+                  setWriteError(
+                    'This text changed elsewhere. Copy your writing and reopen the component.',
+                  );
+                  return;
+                }
+                current.dispatch({
+                  type: 'replace',
+                  destinationZone: selector.zone || 'root:default-zone',
+                  destinationIndex: selector.index,
+                  data: { ...node, props: { ...node.props, [writing.key]: writing.value } },
+                });
+                setWriting(null);
+              }}
+            >
+              Apply text
+            </button>
+            <button type="button" onClick={() => setWriting(null)}>
+              Cancel text edit
+            </button>
+          </div>
+        )}
       </div>
     </ContentsContext.Provider>
   );

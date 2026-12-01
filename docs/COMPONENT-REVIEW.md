@@ -1,5 +1,7 @@
 # Component boundaries and the personal-site examples
 
+For the current per-product capability assessment and newer shared authoring features, see [Application coverage](APPLICATION-COVERAGE.md). The historical remaining-work tables below predate participant-private conversations and catalogue/dictation adapters.
+
 This review keeps functional widgets intact in the palette. Internal React components, schemas, controllers and backend entities are implementation details; authors choose a useful widget or a filled starting template. It does not introduce a node-programming language, expose individual player controls as palette items, or require authors to assemble a navbar from buttons.
 
 ## Shared boundaries

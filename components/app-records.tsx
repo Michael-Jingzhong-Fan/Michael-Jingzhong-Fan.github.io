@@ -11,9 +11,11 @@ import {
   type RecordInput,
   type AppRecord,
 } from '@/lib/records';
+import { SourcePresetOptions } from './source-preset-options';
 import { RelativeRanking } from './relative-ranking';
 import { useRecordData } from './use-record-data';
 import { RecordDesignEditor } from './record-design-editor';
+import { ConversationRooms } from './conversation-rooms';
 import { RecordForm } from './record-form';
 export { RecordForm } from './record-form';
 import { RecordCard } from './record-card';
@@ -78,51 +80,49 @@ export function ResourceSetup({
             ))}
         </select>
       </label>
-      {!gamesOnly && !projectsOnly && (
-        <>
-          <label>
-            Show as
-            <select
-              value={value.recordView || 'cards'}
-              onChange={(e) =>
-                onChange({ ...value, recordView: e.target.value as (typeof recordViews)[number] })
-              }
-            >
-              {recordViews.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <RecordDesignEditor
-            value={value.recordDesign}
-            resource={resources.find((r) => r.id === value.resourceId)}
-            onChange={(design) => {
-              const next = { ...value };
-              if (design) next.recordDesign = design;
-              else delete next.recordDesign;
-              onChange(next);
-            }}
-          />
-        </>
-      )}
+      {!gamesOnly &&
+        !projectsOnly &&
+        !resources.find((r) => r.id === value.resourceId)?.conversations && (
+          <>
+            <label>
+              Show as
+              <select
+                value={value.recordView || 'cards'}
+                onChange={(e) =>
+                  onChange({ ...value, recordView: e.target.value as (typeof recordViews)[number] })
+                }
+              >
+                {recordViews.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <RecordDesignEditor
+              value={value.recordDesign}
+              resource={resources.find((r) => r.id === value.resourceId)}
+              onChange={(design) => {
+                const next = { ...value };
+                if (design) next.recordDesign = design;
+                else delete next.recordDesign;
+                onChange(next);
+              }}
+            />
+          </>
+        )}
       <details>
         <summary>Create a data source</summary>
         <label>
           Starting point
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>
-            {resourcePresets
-              .filter((p) =>
+            <SourcePresetOptions
+              presets={resourcePresets.filter((p) =>
                 projectsOnly
                   ? !!p.definition.project
                   : gamesOnly
                     ? !!p.definition.game
                     : !p.definition.game && !p.definition.project,
-              )
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
+              )}
+            />
           </select>
         </label>
         <button
@@ -200,12 +200,12 @@ export function RecordView({
   );
   const path = `admin/sites/${siteId}/resources/${resourceId}`;
   useEffect(() => {
-    if (view !== 'chat' || form) return;
+    if (view !== 'chat' || form || data?.resource.conversations) return;
     const timer = setInterval(() => {
       if (!document.hidden) setEpoch((v) => v + 1);
     }, 5000);
     return () => clearInterval(timer);
-  }, [view, form]);
+  }, [view, form, data?.resource.conversations]);
   async function save(input: RecordInput) {
     setBusy(true);
     setError('');
@@ -232,6 +232,7 @@ export function RecordView({
           title: record.title,
           body: record.body,
           sourceUrl: record.sourceUrl,
+          catalog: record.catalog,
           values: { ...record.values, [field]: stage },
         },
         record,
@@ -273,7 +274,13 @@ export function RecordView({
     setError('');
     setForm({
       record: r,
-      initial: { title: r.title, body: r.body, values: r.values, sourceUrl: r.sourceUrl },
+      initial: {
+        title: r.title,
+        body: r.body,
+        values: r.values,
+        sourceUrl: r.sourceUrl,
+        catalog: r.catalog,
+      },
     });
   }
   function card(r: AppRecord) {
@@ -299,6 +306,8 @@ export function RecordView({
       />
     );
   }
+  if (resource.conversations)
+    return <ConversationRooms key={resource.id} resource={resource} heading={title} />;
   return (
     <section
       className={`container live-records view-${view} layout-${layout}`}
