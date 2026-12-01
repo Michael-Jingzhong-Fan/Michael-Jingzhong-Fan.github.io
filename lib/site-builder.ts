@@ -206,6 +206,8 @@ export const siteSchema = z
         'block ID',
       );
       for (const b of flat) {
+        if (b.kind === 'split-pane' && b.children.length !== 2)
+          error('Split panes need exactly two child components');
         if (b.kind === 'page-embed' && b.href && !sitePath.safeParse(b.href).success)
           error('Choose a local page path for a native embed');
         if (b.kind === 'webpage' && b.href && !externalPageUrl(b.href))
@@ -316,14 +318,26 @@ export function newBlock(kind: SiteBlock['kind'] = 'markdown'): SiteBlock {
     ...defaults,
     ...(kind === 'call' ? { settings: { callRoom: 'room-' + crypto.randomUUID() } } : {}),
     children:
-      kind === 'tabs'
+      kind === 'split-pane'
         ? [
-            { ...newBlock('markdown'), title: 'First view' },
-            { ...newBlock('markdown'), title: 'Second view' },
+            { ...newBlock('markdown'), title: 'First pane' },
+            { ...newBlock('markdown'), title: 'Second pane' },
           ]
-        : kind === 'toggle'
-          ? [{ ...newBlock('markdown'), text: 'Add the details here.' }]
-          : [],
+        : kind === 'window'
+          ? [newBlock('markdown')]
+          : kind === 'desktop'
+            ? [
+                { ...newBlock('window'), title: 'First window' },
+                { ...newBlock('window'), title: 'Second window' },
+              ]
+            : kind === 'tabs'
+              ? [
+                  { ...newBlock('markdown'), title: 'First view' },
+                  { ...newBlock('markdown'), title: 'Second view' },
+                ]
+              : kind === 'toggle'
+                ? [{ ...newBlock('markdown'), text: 'Add the details here.' }]
+                : [],
   });
 }
 export function blankSite(id: string, name: string): SiteDefinition {

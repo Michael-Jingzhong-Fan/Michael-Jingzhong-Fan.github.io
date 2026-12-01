@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { editorSyntaxes, filePath } from './project-files';
 import { gameDefinition, gamePresets } from './game';
 import { address, text, mediaUrl } from './contracts';
 import { structuredSchemas } from './structured-records';
@@ -14,6 +15,7 @@ export const recordViews = [
   'calendar',
   'chat',
   'inbox',
+  'palace',
 ] as const;
 export const resourceField = z.strictObject({
   id: address,
@@ -65,6 +67,7 @@ export function toggleActivityFeature(
 }
 export const resourceDefinition = z
   .strictObject({
+    project: z.boolean().optional(),
     game: gameDefinition.optional(),
     name: text(1, 100),
     description: text(0, 500),
@@ -75,6 +78,27 @@ export const resourceDefinition = z
     features: z.array(z.enum(activityFeatures)).max(8).optional(),
   })
   .superRefine((d, c) => {
+    if (
+      d.project &&
+      (d.game ||
+        d.read !== 'workspace' ||
+        d.write !== 'editors' ||
+        d.scope !== 'all' ||
+        d.fields.length !== 2 ||
+        !d.fields.some((f) => f.id === 'path' && f.type === 'text' && f.required) ||
+        !d.fields.some(
+          (f) =>
+            f.id === 'syntax' &&
+            f.type === 'select' &&
+            f.required &&
+            JSON.stringify(f.options) === JSON.stringify(editorSyntaxes),
+        ))
+    )
+      c.addIssue({
+        code: 'custom',
+        message: 'Project sources use private shared editor access and standard path/syntax fields',
+      });
+
     if (d.game && (d.scope !== 'all' || d.write !== 'members'))
       c.addIssue({ code: 'custom', message: 'Games need shared scope and member participation' });
     if (
@@ -133,6 +157,12 @@ export type AppRecord = z.infer<typeof appRecord>;
 export type RecordInput = z.infer<typeof recordInput>;
 export function validateRecord(resource: ResourceDefinition, raw: unknown): RecordInput {
   const input = recordInput.parse(raw);
+  if (resource.project) {
+    filePath.parse(input.values.path);
+    if (input.title !== String(input.values.path).split('/').at(-1) || input.sourceUrl)
+      throw Error('Use the filename as the title and omit source URLs');
+  }
+
   for (const key of Object.keys(input.values))
     if (!resource.fields.some((f) => f.id === key)) throw Error('Unknown field: ' + key);
   for (const field of resource.fields) {
@@ -640,5 +670,83 @@ for (const [id, game] of Object.entries(gamePresets))
       scope: 'all',
       fields: [],
       game: structuredClone(game),
+    },
+  });
+
+resourcePresets.push({
+  id: 'editor-workspace',
+  name: 'IDE-style text workspace',
+  view: 'table',
+  definition: {
+    name: 'Project files',
+    description: 'Private text files for a tabbed editing workspace.',
+    read: 'workspace',
+    write: 'editors',
+    scope: 'all',
+    project: true,
+    fields: [
+      { id: 'path', label: 'File path', type: 'text', required: true },
+      {
+        id: 'syntax',
+        label: 'Syntax',
+        type: 'select',
+        required: true,
+        options: [...editorSyntaxes],
+      },
+    ],
+  },
+});
+
+const keepsakeFields: ResourceDefinition['fields'] = [
+  { id: 'image', label: 'Photograph', type: 'image', required: false },
+  {
+    id: 'category',
+    label: 'Kind of keepsake',
+    type: 'select',
+    required: false,
+    options: ['Objects', 'Words', 'Places'],
+  },
+  { id: 'date', label: 'Remembered on', type: 'date', required: false },
+  { id: 'place', label: 'Place', type: 'text', required: false },
+  {
+    id: 'room',
+    label: 'Palace room',
+    type: 'select',
+    required: false,
+    options: ['Atrium', 'Memory room', 'Idea garden'],
+  },
+];
+for (const [id, name, view, fields] of [
+  [
+    'journal-blog',
+    'Personal journal',
+    'feed',
+    [
+      { id: 'date', label: 'Date', type: 'date', required: false },
+      {
+        id: 'category',
+        label: 'Section',
+        type: 'select',
+        required: false,
+        options: ['Thoughts', 'Life & memory', 'Making things'],
+      },
+      { id: 'image', label: 'Cover photograph', type: 'image', required: false },
+      { id: 'tags', label: 'Tags', type: 'text', required: false },
+    ],
+  ],
+  ['keepsake-cabinet', 'Keepsake cabinet', 'masonry', keepsakeFields],
+  ['dream-palace', 'Dream palace', 'palace', keepsakeFields],
+] as const)
+  resourcePresets.push({
+    id,
+    name,
+    view,
+    definition: {
+      name,
+      description: 'Writing and memories, collected at your own pace.',
+      read: 'workspace',
+      write: 'editors',
+      scope: 'all',
+      fields: structuredClone(fields) as ResourceDefinition['fields'],
     },
   });

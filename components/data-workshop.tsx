@@ -17,6 +17,7 @@ import { csvRecords, candidateRecords, sourceCandidate } from '@/lib/source-impo
 import { featureLabels } from '@/lib/record-activity';
 import { GameRulesEditor } from './game-rules-editor';
 import { GamePanel } from './game-panel';
+import { EditorWorkspace } from './editor-workspace';
 import { RecordView } from './app-records';
 export function DataWorkshop({ siteId }: { siteId: string }) {
   const [resources, setResources] = useState<Resource[]>([]),
@@ -407,7 +408,7 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
       )}
       {resource && (
         <>
-          {!resource.game && (
+          {!resource.game && !resource.project && (
             <>
               <details className="panel">
                 <summary>Import records with review</summary>
@@ -561,7 +562,9 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
               )}
             </>
           )}
-          {resource.game ? (
+          {resource.project ? (
+            <EditorWorkspace instanceId="data-workshop" siteId={siteId} resourceId={resource.id} />
+          ) : resource.game ? (
             <GamePanel key={resource.id + epoch} siteId={siteId} resourceId={resource.id} />
           ) : (
             <RecordView

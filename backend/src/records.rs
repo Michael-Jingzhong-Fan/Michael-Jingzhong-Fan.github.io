@@ -17,6 +17,8 @@ pub struct Field {
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game: Option<crate::games::Definition>,
     pub name: String,
     pub description: String,
@@ -53,6 +55,7 @@ pub fn web_link(v: &str) -> bool {
         })
 }
 pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
+    crate::projects::definition(d)?;
     if let Some(game) = &d.game {
         crate::games::validate(game)?;
         require(
@@ -141,6 +144,7 @@ pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
     Ok(())
 }
 pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
+    crate::projects::validate(d, i)?;
     require(
         text(&i.title, 1, 180)
             && text(&i.body, 0, 20000)
@@ -232,14 +236,18 @@ pub(crate) fn editable(d: &Definition, a: &accounts::Actor, owner: &str) -> bool
     writable(d, a)
         && (a.role == "owner" || principal(a) == owner || (d.scope == "all" && a.role == "editor"))
 }
-fn resource_json(id: Uuid, site: &str, revision: i64, d: &Definition) -> Value {
+pub(crate) fn resource_json(id: Uuid, site: &str, revision: i64, d: &Definition) -> Value {
     let mut v = serde_json::to_value(d).unwrap();
     v["id"] = json!(id);
     v["siteId"] = json!(site);
     v["revision"] = json!(revision);
     v
 }
-fn record_json(row: &sqlx::postgres::PgRow, d: &Definition, a: Option<&accounts::Actor>) -> Value {
+pub(crate) fn record_json(
+    row: &sqlx::postgres::PgRow,
+    d: &Definition,
+    a: Option<&accounts::Actor>,
+) -> Value {
     let mut v: Value = row.get("document");
     v["id"] = json!(row.get::<Uuid, _>("id"));
     v["revision"] = json!(row.get::<i64, _>("revision"));
@@ -367,6 +375,10 @@ async fn update_resource(
             .fetch_one(&mut *tx)
             .await?;
     if used {
+        require(
+            old.project.unwrap_or(false) == input.definition.project.unwrap_or(false),
+            "Existing sources cannot change project mode",
+        )?;
         require(
             old.fields.iter().all(|f| {
                 input.definition.fields.iter().any(|n| {
@@ -699,6 +711,7 @@ async fn insert(
     let (d, _) = load(&mut tx, &site, id).await?;
     authorize(writable(&d, &a))?;
     validate(&d, &input)?;
+    crate::projects::unique_path(&mut tx, id, &d, &input, None).await?;
     media(&mut tx, &site, &d, &input, &a).await?;
     capacity(&mut tx, id, 1).await?;
     let row=sqlx::query("INSERT INTO app_records(id,resource_id,document,principal,author,source_url) VALUES($1,$2,$3,$4,$5,$6) RETURNING *").bind(Uuid::new_v4()).bind(id).bind(serde_json::to_value(&input).unwrap()).bind(principal(&a)).bind(&a.name).bind(&input.source_url).fetch_one(&mut *tx).await?;
@@ -736,6 +749,7 @@ async fn update(
     authorize(editable(&d, &a, &row.get::<String, _>("principal")))?;
     conflict(row.get("revision"), input.revision)?;
     validate(&d, &input.record)?;
+    crate::projects::unique_path(&mut tx, id, &d, &input.record, Some(record)).await?;
     media(&mut tx, &site, &d, &input.record, &a).await?;
     let row=sqlx::query("UPDATE app_records SET document=$3,source_url=$4,revision=revision+1,updated_at=now() WHERE id=$1 AND resource_id=$2 RETURNING *").bind(record).bind(id).bind(serde_json::to_value(&input.record).unwrap()).bind(&input.record.source_url).fetch_one(&mut *tx).await?;
     sqlx::query("UPDATE app_resources SET rank_revision=rank_revision+1 WHERE id=$1")
@@ -790,9 +804,15 @@ async fn capacity(
         .bind(id)
         .fetch_one(&mut **tx)
         .await?;
+    let project: bool = sqlx::query_scalar(
+        "SELECT COALESCE((definition->>'project')::boolean,false) FROM app_resources WHERE id=$1",
+    )
+    .bind(id)
+    .fetch_one(&mut **tx)
+    .await?;
     require(
-        count + extra as i64 <= 20000,
-        "This source has reached 20,000 records",
+        count + extra as i64 <= if project { 200 } else { 20000 },
+        "This source has reached its record limit (projects: 200; other sources: 20,000)",
     )
 }
 #[derive(Deserialize)]
@@ -814,13 +834,26 @@ async fn import(
     )?;
     let mut tx = s.pool.begin().await?;
     let (d, _) = load(&mut tx, &site, id).await?;
-    capacity(&mut tx, id, input.records.len()).await?;
     let mut created = 0;
     for record in input.records {
         validate(&d, &record)?;
+        if d.project.unwrap_or(false) {
+            let existing: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM app_records WHERE resource_id=$1 AND import_key=$2)",
+            )
+            .bind(id)
+            .bind(hash(&serde_json::to_string(&record).unwrap()))
+            .fetch_one(&mut *tx)
+            .await?;
+            if existing {
+                continue;
+            }
+            crate::projects::unique_path(&mut tx, id, &d, &record, None).await?;
+        }
         media(&mut tx, &site, &d, &record, &a).await?;
         created+=sqlx::query("INSERT INTO app_records(id,resource_id,document,principal,author,source_url,import_key) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(resource_id,import_key) WHERE import_key IS NOT NULL DO NOTHING").bind(Uuid::new_v4()).bind(id).bind(serde_json::to_value(&record).unwrap()).bind(principal(&a)).bind(&a.name).bind(&record.source_url).bind(hash(&serde_json::to_string(&record).unwrap())).execute(&mut *tx).await?.rows_affected();
     }
+    capacity(&mut tx, id, 0).await?;
     sqlx::query("UPDATE app_resources SET rank_revision=rank_revision+1 WHERE id=$1")
         .bind(id)
         .execute(&mut *tx)
@@ -968,6 +1001,40 @@ pub(crate) async fn locked_source(
         }
     }
     Ok((tx, definition, actor, row.get("rank_revision")))
+}
+
+/// Atomic initial content for a newly created source; uses ordinary record/media contracts.
+pub(crate) async fn seed_records(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    site: &str,
+    id: Uuid,
+    d: &Definition,
+    records: Vec<Input>,
+    actor: &accounts::Actor,
+) -> ApiResult<()> {
+    require(records.len() <= 100, "Seed at most 100 entries per source")?;
+    let count = records.len();
+    for (index, input) in records.into_iter().enumerate() {
+        validate(d, &input)?;
+        crate::projects::unique_path(tx, id, d, &input, None).await?;
+        media(tx, site, d, &input, actor).await?;
+        let record = Uuid::new_v4();
+        sqlx::query("INSERT INTO app_records(id,resource_id,document,principal,author,source_url) VALUES($1,$2,$3,$4,$5,$6)").bind(record).bind(id).bind(serde_json::to_value(&input).unwrap()).bind(principal(actor)).bind(&actor.name).bind(&input.source_url).execute(&mut **tx).await?;
+        if d.features
+            .as_ref()
+            .is_some_and(|v| v.iter().any(|f| f == "ranking"))
+        {
+            sqlx::query(
+                "INSERT INTO app_rankings(record_id,resource_id,position) VALUES($1,$2,$3)",
+            )
+            .bind(record)
+            .bind(id)
+            .bind((count - index) as i64)
+            .execute(&mut **tx)
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

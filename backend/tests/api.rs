@@ -2589,3 +2589,188 @@ async fn game_economy_is_authoritative_revisioned_isolated_and_server_timed() {
     assert_eq!(public["leaderboard"].as_array().unwrap().len(), 2);
     f.close().await;
 }
+
+#[tokio::test]
+async fn private_example_kit_and_project_files_preserve_contracts_and_atomicity() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let mut kit: Value =
+        serde_json::from_str(include_str!("../../tests/fixtures/private-examples.json")).unwrap();
+    let saved = api(
+        &f,
+        "POST",
+        "/api/admin/site-kits",
+        Some(&owner),
+        Some(kit.clone()),
+        200,
+    )
+    .await;
+    assert_eq!(saved["draft"]["pages"].as_array().unwrap().len(), 18);
+    let site = "test-example-kit";
+    let source = kit["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["definition"]["project"] == true)
+        .unwrap();
+    let id = source["id"].as_str().unwrap();
+    let files = format!("/api/sites/{site}/resources/{id}/files");
+    let admin = format!("/api/admin/sites/{site}/resources/{id}");
+    let page = api(&f, "GET", &files, Some(&owner), None, 200).await;
+    assert_eq!(page["total"], 3);
+    let file = page["records"][0].clone();
+    api(&f, "GET", &files, None, None, 401).await;
+    let (viewer, _) = collaborator(&f, &owner, "project-viewer", "viewer").await;
+    let read = api(&f, "GET", &files, Some(&viewer), None, 200).await;
+    assert_eq!(read["canCreate"], false);
+    assert_eq!(read["records"][0]["canEdit"], false);
+    let mut input = json!({"title":file["title"],"body":"new writing","values":file["values"]});
+    api(
+        &f,
+        "POST",
+        &format!("{admin}/records"),
+        Some(&viewer),
+        Some(input.clone()),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &format!("{admin}/records"),
+        Some(&owner),
+        Some(input.clone()),
+        409,
+    )
+    .await;
+    input["title"] = json!("escape.txt");
+    input["values"]["path"] = json!("../escape.txt");
+    api(
+        &f,
+        "POST",
+        &format!("{admin}/records"),
+        Some(&owner),
+        Some(input.clone()),
+        400,
+    )
+    .await;
+    input["values"]["path"] = json!("src");
+    input["title"] = json!("src");
+    api(
+        &f,
+        "POST",
+        &format!("{admin}/records"),
+        Some(&owner),
+        Some(input.clone()),
+        409,
+    )
+    .await;
+    input = json!({"title":file["title"],"body":"new writing","values":file["values"]});
+    let update = json!({"revision":file["revision"],"record":input});
+    let route = format!("{admin}/records/{}", file["id"].as_str().unwrap());
+    api(&f, "PUT", &route, Some(&owner), Some(update.clone()), 200).await;
+    api(&f, "PUT", &route, Some(&owner), Some(update), 409).await;
+    let mut last = Vec::new();
+    for range in [0..100, 100..197] {
+        let records = range
+            .map(|n| {
+                let path = format!("capacity-{n}.txt");
+                json!({"title":path,"body":"sample","values":{"path":path,"syntax":"text"}})
+            })
+            .collect::<Vec<_>>();
+        api(
+            &f,
+            "POST",
+            &format!("{admin}/import"),
+            Some(&owner),
+            Some(json!({"records":records})),
+            200,
+        )
+        .await;
+        last = records;
+    }
+    let unchanged = api(
+        &f,
+        "POST",
+        &format!("{admin}/import"),
+        Some(&owner),
+        Some(json!({"records":last})),
+        200,
+    )
+    .await;
+    assert_eq!(unchanged["created"], 0);
+    api(&f,"POST",&format!("{admin}/records"),Some(&owner),Some(json!({"title":"overflow.txt","body":"","values":{"path":"overflow.txt","syntax":"text"}})),400).await;
+    let mut public = source["definition"].clone();
+    public["read"] = json!("public");
+    api(
+        &f,
+        "PUT",
+        &admin,
+        Some(&owner),
+        Some(json!({"revision":1,"definition":public})),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &format!("/api/admin/sites/{site}/publish"),
+        Some(&owner),
+        Some(json!({"revision":1})),
+        200,
+    )
+    .await;
+    for r in kit["resources"].as_array().unwrap() {
+        api(
+            &f,
+            "GET",
+            &format!("/api/sites/{site}/resources/{}", r["id"].as_str().unwrap()),
+            None,
+            None,
+            401,
+        )
+        .await;
+    }
+    kit["site"]["id"] = json!("broken-example-kit");
+    for r in kit["resources"].as_array_mut().unwrap() {
+        if r["definition"]["name"] == "Recipe blog" {
+            r["records"][0]["values"]["ingredients"] = json!([]);
+        }
+    }
+    // Fresh identities are needed to test record validation rather than primary-key conflicts.
+    let old = kit["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_str().unwrap().to_string())
+        .collect::<Vec<_>>();
+    let mut text = serde_json::to_string(&kit).unwrap();
+    for id in old {
+        text = text.replace(&id, &Uuid::new_v4().to_string());
+    }
+    api(
+        &f,
+        "POST",
+        "/api/admin/site-kits",
+        Some(&owner),
+        Some(serde_json::from_str(&text).unwrap()),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/broken-example-kit",
+        Some(&owner),
+        None,
+        404,
+    )
+    .await;
+    let rows: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM app_resources WHERE site_id='broken-example-kit'")
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(rows, 0);
+    f.close().await;
+}

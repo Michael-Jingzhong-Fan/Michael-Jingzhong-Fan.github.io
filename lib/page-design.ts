@@ -402,8 +402,8 @@ export const componentLibrary: LibraryItem[] = [
   item('spreadsheet', 'Spreadsheet', 'Editable data, formulas, filtering and CSV.', 'tools', '▦'),
   item(
     'feature',
-    'Application',
-    'Reuse the journal, keepsakes, productivity dashboard or 3D palace.',
+    'Original site feature',
+    'The original site’s journal, keepsakes, dashboard or palace, using its existing data.',
     'tools',
     '◇',
   ),

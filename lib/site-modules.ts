@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { editorSyntaxes } from './project-files';
 import { gameParts } from './game';
 import { embedModes } from './page-presentation';
 import { text, address } from './contracts';
@@ -45,6 +46,13 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    editorText: text(0, 20000).optional(),
+    editorSyntax: z.enum(editorSyntaxes).optional(),
+    editorReadOnly: z.boolean().optional(),
+    editorWrap: z.boolean().optional(),
+    keepMounted: z.boolean().optional(),
+    paneDirection: z.enum(['horizontal', 'vertical']).optional(),
+    paneRatio: z.number().int().min(15).max(85).optional(),
     gamePart: z.enum(gameParts).optional(),
     embedSite: address.optional(),
     embedMode: z.enum(embedModes).optional(),

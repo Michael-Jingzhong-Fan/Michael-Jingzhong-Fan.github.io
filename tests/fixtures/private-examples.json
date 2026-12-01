@@ -1,0 +1,2283 @@
+{
+  "site": {
+    "schemaVersion": 2,
+    "snippets": [],
+    "id": "test-example-kit",
+    "name": "The personal-space playground",
+    "description": "In-Between filled examples v1",
+    "footer": "Made with the site workshop.",
+    "theme": {
+      "background": "#111113",
+      "foreground": "#eee8e3",
+      "accent": "#d8b09b",
+      "surface": "#1c1b1e",
+      "font": "serif",
+      "motion": "full",
+      "navigationStyle": "top"
+    },
+    "navigation": [
+      {
+        "label": "Examples",
+        "path": "/"
+      },
+      {
+        "label": "Journal",
+        "path": "/journal"
+      },
+      {
+        "label": "Keepsakes",
+        "path": "/keepsakes"
+      },
+      {
+        "label": "Palace",
+        "path": "/palace"
+      },
+      {
+        "label": "Music",
+        "path": "/music"
+      },
+      {
+        "label": "Dashboard",
+        "path": "/dashboard"
+      }
+    ],
+    "pages": [
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "home",
+        "path": "/",
+        "title": "The personal-space playground",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-25eab48a",
+            "version": 1,
+            "kind": "hero",
+            "title": "Try the pieces. Make them yours.",
+            "text": "An isolated, editable set of filled examples. Every image, entry and audio clip is labelled sample content.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-65db2b25",
+            "version": 1,
+            "kind": "pages",
+            "title": "Explore the examples",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "embedMode": "summary",
+              "directoryMode": "previews"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "journal",
+        "path": "/journal",
+        "title": "Journal",
+        "description": "Long-form writing, headings, lists and photographs.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-138b6b61",
+            "version": 1,
+            "kind": "hero",
+            "title": "Journal",
+            "text": "Long-form writing, headings, lists and photographs.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-5a3b0c05",
+            "version": 1,
+            "kind": "records",
+            "title": "Journal",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "cd4a8eef-3ebb-448c-ae8f-ec7d0f63a6aa",
+              "recordView": "feed"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "keepsakes",
+        "path": "/keepsakes",
+        "title": "Keepsakes",
+        "description": "Objects, places and memories with photos and room assignments.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-59ffdf16",
+            "version": 1,
+            "kind": "hero",
+            "title": "Keepsakes",
+            "text": "Objects, places and memories with photos and room assignments.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-640e491e",
+            "version": 1,
+            "kind": "records",
+            "title": "Keepsake cabinet",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "4f4f11f0-1d48-49bf-b0d5-295a559fc38c",
+              "recordView": "masonry"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "palace",
+        "path": "/palace",
+        "title": "Dream palace",
+        "description": "The same keepsakes in the existing lazy 3D gallery.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-3f37f39d",
+            "version": 1,
+            "kind": "hero",
+            "title": "Dream palace",
+            "text": "The same keepsakes in the existing lazy 3D gallery.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-785c58f0",
+            "version": 1,
+            "kind": "records",
+            "title": "Dream palace",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "4f4f11f0-1d48-49bf-b0d5-295a559fc38c",
+              "recordView": "palace"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "films",
+        "path": "/films",
+        "title": "Film reviews",
+        "description": "Relative ordering, closeness and automatic ratings.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-3df08167",
+            "version": 1,
+            "kind": "hero",
+            "title": "Film reviews",
+            "text": "Relative ordering, closeness and automatic ratings.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-cefce495",
+            "version": 1,
+            "kind": "records",
+            "title": "Film index",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "2b08f27c-ab8a-4960-99fb-b526fc11d407",
+              "recordView": "reviews"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "music",
+        "path": "/music",
+        "title": "Music reviews",
+        "description": "Original sample audio, timestamp comments and quoted lyric annotations.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-ab5a345e",
+            "version": 1,
+            "kind": "hero",
+            "title": "Music reviews",
+            "text": "Original sample audio, timestamp comments and quoted lyric annotations.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-03228630",
+            "version": 1,
+            "kind": "records",
+            "title": "Music notebook",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "21b15306-0126-4b68-95f1-c02d732cee2b",
+              "recordView": "cards"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "recipes",
+        "path": "/recipes",
+        "title": "Recipe book",
+        "description": "Portion scaling, ingredient checklist, illustrated steps and timers.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-aef82344",
+            "version": 1,
+            "kind": "hero",
+            "title": "Recipe book",
+            "text": "Portion scaling, ingredient checklist, illustrated steps and timers.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-1c83f795",
+            "version": 1,
+            "kind": "records",
+            "title": "Recipe book",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "79137337-2940-409a-8b7b-5534b5bfd94d",
+              "recordView": "cards"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "diary",
+        "path": "/diary",
+        "title": "Diary",
+        "description": "Private dated entries with mood and photos.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-1909887f",
+            "version": 1,
+            "kind": "hero",
+            "title": "Diary",
+            "text": "Private dated entries with mood and photos.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-49e1b338",
+            "version": 1,
+            "kind": "records",
+            "title": "Private diary",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "046d189c-604d-423b-8d3c-153d1a0f5609",
+              "recordView": "feed"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "art",
+        "path": "/art",
+        "title": "Art process",
+        "description": "An original drawing with browsable stages.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-a78573cd",
+            "version": 1,
+            "kind": "hero",
+            "title": "Art process",
+            "text": "An original drawing with browsable stages.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-108eb592",
+            "version": 1,
+            "kind": "records",
+            "title": "Drawing stages",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "be07ca61-e8cc-4102-844f-b696af22981f",
+              "recordView": "cards"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "boards",
+        "path": "/boards",
+        "title": "Inspiration board",
+        "description": "A masonry board of original sample images.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-32c09933",
+            "version": 1,
+            "kind": "hero",
+            "title": "Inspiration board",
+            "text": "A masonry board of original sample images.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-ecffe720",
+            "version": 1,
+            "kind": "records",
+            "title": "Inspiration board",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "caad9d88-c23f-46ce-a16b-017b58600e82",
+              "recordView": "masonry"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "tiers",
+        "path": "/tiers",
+        "title": "Tier list",
+        "description": "Automatic tiers from the same relative ranking system.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-ec726949",
+            "version": 1,
+            "kind": "hero",
+            "title": "Tier list",
+            "text": "Automatic tiers from the same relative ranking system.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-53d74abe",
+            "version": 1,
+            "kind": "records",
+            "title": "Relative tier board",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {
+              "recordDesign": {
+                "automaticTiers": true
+              },
+              "resourceId": "2d3a16df-5590-4bc9-a638-83a0bb82a08c",
+              "recordView": "board"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "reading",
+        "path": "/reading",
+        "title": "Reading journal",
+        "description": "A library with personal progress and notes.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-5c4f9086",
+            "version": 1,
+            "kind": "hero",
+            "title": "Reading journal",
+            "text": "A library with personal progress and notes.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-49067009",
+            "version": 1,
+            "kind": "records",
+            "title": "Reading journal",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "bbf91c69-2e02-4e5c-85fb-3ef0fe557cdb",
+              "recordView": "reviews"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "places",
+        "path": "/places",
+        "title": "Places journal",
+        "description": "Photos and reviews of places worth remembering.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-51026b3d",
+            "version": 1,
+            "kind": "hero",
+            "title": "Places journal",
+            "text": "Photos and reviews of places worth remembering.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-fa90359c",
+            "version": 1,
+            "kind": "records",
+            "title": "Places journal",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "c3bae9ff-e8d9-410d-8624-c89008fdbc18",
+              "recordView": "reviews"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "dashboard",
+        "path": "/dashboard",
+        "title": "Personal dashboard",
+        "description": "Projects, sample notifications, a calendar and a weekly spreadsheet.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-777700fc",
+            "version": 1,
+            "kind": "hero",
+            "title": "Personal dashboard",
+            "text": "Projects, sample notifications, a calendar and a weekly spreadsheet.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-b02ac0a2",
+            "version": 1,
+            "kind": "tabs",
+            "title": "Find your bearings",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "keepMounted": true
+            },
+            "children": [
+              {
+                "id": "block-f4d23936",
+                "version": 1,
+                "kind": "records",
+                "title": "Projects",
+                "text": "",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {
+                  "resourceId": "61b6c666-e06b-4c1c-8862-b048345695d7",
+                  "recordView": "board"
+                },
+                "children": []
+              },
+              {
+                "id": "block-de2d2c68",
+                "version": 1,
+                "kind": "records",
+                "title": "Sample notifications",
+                "text": "",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {
+                  "resourceId": "3d670a83-07be-467e-ab76-575f082ccc52",
+                  "recordView": "inbox"
+                },
+                "children": []
+              },
+              {
+                "id": "block-b657df83",
+                "version": 1,
+                "kind": "records",
+                "title": "Calendar",
+                "text": "",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {
+                  "resourceId": "abd77c86-266f-49ed-a213-ffbd4e60e17d",
+                  "recordView": "calendar"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "block-16856614",
+            "version": 1,
+            "kind": "spreadsheet",
+            "title": "A sample week",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "columnHeaders": ["Day", "Minutes"],
+              "cells": [
+                ["Monday", "25"],
+                ["Tuesday", "40"],
+                ["Total", "=SUM(B1:B2)"]
+              ]
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "editor",
+        "path": "/editor",
+        "title": "Text workspace",
+        "description": "File explorer, editor tabs, split groups and saved project files.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-bb94d0fb",
+            "version": 1,
+            "kind": "hero",
+            "title": "Text workspace",
+            "text": "File explorer, editor tabs, split groups and saved project files.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-c9988227",
+            "version": 1,
+            "kind": "editor-workspace",
+            "title": "Project notebook",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "318a8bb2-4a18-4d06-805b-645871473352"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "panels",
+        "path": "/panels",
+        "title": "Windows and panels",
+        "description": "Reusable draggable windows, split panes and persistent tabs.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-498b7fb8",
+            "version": 1,
+            "kind": "hero",
+            "title": "Windows and panels",
+            "text": "Reusable draggable windows, split panes and persistent tabs.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-7023c2c2",
+            "version": 1,
+            "kind": "desktop",
+            "title": "A desktop made from reusable windows",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {},
+            "children": [
+              {
+                "id": "block-cdc9fcef",
+                "version": 1,
+                "kind": "window",
+                "title": "Scratchpad",
+                "text": "",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": [
+                  {
+                    "id": "block-7a56a3fc",
+                    "version": 1,
+                    "kind": "text-editor",
+                    "title": "Text editor",
+                    "text": "",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {
+                      "editorText": "Write a thought here. Minimise and restore this window; your text remains.",
+                      "editorSyntax": "text"
+                    },
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "id": "block-881c6f2b",
+                "version": 1,
+                "kind": "window",
+                "title": "Reference notes",
+                "text": "",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {},
+                "children": [
+                  {
+                    "id": "block-4eebfe49",
+                    "version": 1,
+                    "kind": "markdown",
+                    "title": "",
+                    "text": "Move this window by its title bar. Arrow buttons also move it. The window is one complete component.",
+                    "href": "",
+                    "imageUrl": null,
+                    "collectionId": "",
+                    "feature": "journal",
+                    "layout": "grid",
+                    "settings": {},
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "block-9fd4d0dd",
+            "version": 1,
+            "kind": "split-pane",
+            "title": "Compare two thoughts",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "paneDirection": "horizontal",
+              "paneRatio": 50
+            },
+            "children": [
+              {
+                "id": "block-ccbdfabd",
+                "version": 1,
+                "kind": "text-editor",
+                "title": "Left draft",
+                "text": "",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {
+                  "editorText": "",
+                  "editorSyntax": "text"
+                },
+                "children": []
+              },
+              {
+                "id": "block-8eeef1e8",
+                "version": 1,
+                "kind": "text-editor",
+                "title": "Right draft",
+                "text": "",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "journal",
+                "layout": "grid",
+                "settings": {
+                  "editorText": "",
+                  "editorSyntax": "text"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "castle",
+        "path": "/castle",
+        "title": "Castle strategy",
+        "description": "Building, production and timed adventures.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-740da6d9",
+            "version": 1,
+            "kind": "hero",
+            "title": "Castle strategy",
+            "text": "Building, production and timed adventures.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-dbc3e4bb",
+            "version": 1,
+            "kind": "game",
+            "title": "Rosekeep",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "67ab035a-77b0-4037-a08a-1e9c0cc26492"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "city",
+        "path": "/city",
+        "title": "City RPG",
+        "description": "Jobs, training, equipment and missions.",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-0ed15b2b",
+            "version": 1,
+            "kind": "hero",
+            "title": "City RPG",
+            "text": "Jobs, training, equipment and missions.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-0168cfa6",
+            "version": 1,
+            "kind": "game",
+            "title": "After Hours",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "f987ec40-89e5-440b-acf7-ce3619d09f43"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "templates": [
+      {
+        "navigationStyle": "inherit",
+        "composition": "stack",
+        "navigation": [],
+        "id": "article",
+        "name": "Article",
+        "blocks": [
+          {
+            "id": "block-0536a86b",
+            "version": 1,
+            "kind": "hero",
+            "title": "{{title}}",
+            "text": "{{summary}}",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-a869cb9a",
+            "version": 1,
+            "kind": "markdown",
+            "title": "",
+            "text": "{{body}}",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {},
+            "children": []
+          }
+        ]
+      }
+    ],
+    "collections": []
+  },
+  "resources": [
+    {
+      "id": "cd4a8eef-3ebb-448c-ae8f-ec7d0f63a6aa",
+      "definition": {
+        "name": "Personal journal",
+        "description": "Writing and memories, collected at your own pace.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "date",
+            "label": "Date",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "category",
+            "label": "Section",
+            "type": "select",
+            "required": false,
+            "options": ["Thoughts", "Life & memory", "Making things"]
+          },
+          {
+            "id": "image",
+            "label": "Cover photograph",
+            "type": "image",
+            "required": false
+          },
+          {
+            "id": "tags",
+            "label": "Tags",
+            "type": "text",
+            "required": false
+          }
+        ]
+      },
+      "records": [
+        {
+          "title": "[Sample] A place for the loose ends",
+          "body": "# A small beginning\n\nNot everything needs to become a project. Some things deserve a place simply because they mattered.\n\n## Things to keep\n\n- A sentence heard on a train\n- The light just before rain\n- An idea that is still becoming itself\n\n> Pay attention. There is more here than you think.",
+          "values": {
+            "date": "2026-12-01",
+            "category": "Thoughts"
+          }
+        }
+      ]
+    },
+    {
+      "id": "4f4f11f0-1d48-49bf-b0d5-295a559fc38c",
+      "definition": {
+        "name": "Keepsake cabinet",
+        "description": "Writing and memories, collected at your own pace.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "image",
+            "label": "Photograph",
+            "type": "image",
+            "required": false
+          },
+          {
+            "id": "category",
+            "label": "Kind of keepsake",
+            "type": "select",
+            "required": false,
+            "options": ["Objects", "Words", "Places"]
+          },
+          {
+            "id": "date",
+            "label": "Remembered on",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "place",
+            "label": "Place",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "room",
+            "label": "Palace room",
+            "type": "select",
+            "required": false,
+            "options": ["Atrium", "Memory room", "Idea garden"]
+          }
+        ]
+      },
+      "records": [
+        {
+          "title": "[Sample] A small stone",
+          "body": "An ordinary object from an imagined walk. This is sample writing, ready to replace.",
+          "values": {
+            "category": "Objects",
+            "room": "Atrium",
+            "date": "2026-12-01"
+          }
+        },
+        {
+          "title": "[Sample] The rain-lit window",
+          "body": "A remembered place, rendered as an original abstract sample image.",
+          "values": {
+            "category": "Places",
+            "room": "Memory room"
+          }
+        },
+        {
+          "title": "[Sample] A sentence worth keeping",
+          "body": "Leave room for what you have not imagined yet.",
+          "values": {
+            "category": "Words",
+            "room": "Idea garden"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2b08f27c-ab8a-4960-99fb-b526fc11d407",
+      "definition": {
+        "name": "Relative film blog",
+        "description": "Start writing, then customise only what you need.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "watched",
+            "label": "Watched on",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "year",
+            "label": "Release year",
+            "type": "number",
+            "required": false
+          },
+          {
+            "id": "cover",
+            "label": "Poster",
+            "type": "image",
+            "required": false
+          },
+          {
+            "id": "director",
+            "label": "Director",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "image-source",
+            "label": "Poster source",
+            "type": "url",
+            "required": false
+          }
+        ],
+        "features": ["discussion", "ranking"]
+      },
+      "records": [
+        {
+          "title": "[Sample] The long way home",
+          "body": "An invented film review: quiet pacing and patient attention to place.",
+          "values": {
+            "year": 2026,
+            "director": "Sample filmmaker"
+          }
+        },
+        {
+          "title": "[Sample] A room of rain",
+          "body": "An invented second film. Try moving it between the others.",
+          "values": {
+            "year": 2025
+          }
+        },
+        {
+          "title": "[Sample] The last lantern",
+          "body": "A third fictional film to make the closeness control meaningful.",
+          "values": {
+            "year": 2024
+          }
+        }
+      ]
+    },
+    {
+      "id": "21b15306-0126-4b68-95f1-c02d732cee2b",
+      "definition": {
+        "name": "Music review with timeline",
+        "description": "Start writing, then customise only what you need.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "artist",
+            "label": "Artist",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "audio",
+            "label": "Audio",
+            "type": "audio",
+            "required": false
+          },
+          {
+            "id": "lyrics",
+            "label": "Lyrics (optional)",
+            "type": "longtext",
+            "required": false
+          },
+          {
+            "id": "genius",
+            "label": "Genius page (optional)",
+            "type": "url",
+            "required": false
+          },
+          {
+            "id": "cover",
+            "label": "Artwork",
+            "type": "image",
+            "required": false
+          }
+        ],
+        "features": ["discussion", "annotations", "timestamps"]
+      },
+      "records": [
+        {
+          "title": "[Sample] Evening loop",
+          "body": "A short original synthesised tone for testing playback and timestamp comments. Open Details & activity to annotate the sample lyric or jump to a timestamp.",
+          "values": {
+            "artist": "Original test audio",
+            "lyrics": "Keep a little light for the way back home.\nLet the evening find its own shape."
+          }
+        }
+      ]
+    },
+    {
+      "id": "79137337-2940-409a-8b7b-5534b5bfd94d",
+      "definition": {
+        "name": "Recipe blog",
+        "description": "Start writing, then customise only what you need.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "ingredients",
+            "label": "Ingredients",
+            "type": "ingredients",
+            "required": true
+          },
+          {
+            "id": "steps",
+            "label": "Method",
+            "type": "steps",
+            "required": true
+          },
+          {
+            "id": "servings",
+            "label": "Base servings",
+            "type": "number",
+            "required": false
+          },
+          {
+            "id": "prep",
+            "label": "Prep minutes",
+            "type": "number",
+            "required": false
+          },
+          {
+            "id": "cook",
+            "label": "Cook minutes",
+            "type": "number",
+            "required": false
+          },
+          {
+            "id": "category",
+            "label": "Course",
+            "type": "select",
+            "required": false,
+            "options": ["Breakfast", "Main", "Side", "Dessert", "Drink"]
+          },
+          {
+            "id": "cover",
+            "label": "Photo",
+            "type": "image",
+            "required": false
+          }
+        ],
+        "features": ["discussion"]
+      },
+      "records": [
+        {
+          "title": "[Sample] Rosemary flatbread",
+          "body": "A sample recipe for testing the recipe tools. Adjust it to your own recipe before cooking.",
+          "values": {
+            "servings": 2,
+            "prep": 10,
+            "cook": 8,
+            "category": "Side",
+            "ingredients": [
+              {
+                "quantity": 200,
+                "unit": "g",
+                "item": "flour"
+              },
+              {
+                "quantity": 120,
+                "unit": "ml",
+                "item": "water"
+              },
+              {
+                "quantity": 1,
+                "unit": "tsp",
+                "item": "olive oil"
+              }
+            ],
+            "steps": [
+              {
+                "text": "Combine the ingredients into a soft dough.",
+                "seconds": 15
+              },
+              {
+                "text": "Rest, then roll into small flatbreads.",
+                "seconds": 20
+              },
+              {
+                "text": "Cook in a hot pan until golden on both sides.",
+                "seconds": 30
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "046d189c-604d-423b-8d3c-153d1a0f5609",
+      "definition": {
+        "name": "Private diary",
+        "description": "Start writing, then customise only what you need.",
+        "read": "workspace",
+        "write": "members",
+        "scope": "own",
+        "fields": [
+          {
+            "id": "date",
+            "label": "Entry date",
+            "type": "date",
+            "required": true
+          },
+          {
+            "id": "mood",
+            "label": "Mood",
+            "type": "select",
+            "required": false,
+            "options": ["Bright", "Calm", "Mixed", "Difficult"]
+          },
+          {
+            "id": "photos",
+            "label": "Photos",
+            "type": "gallery",
+            "required": false
+          }
+        ],
+        "features": []
+      },
+      "records": [
+        {
+          "title": "[Sample] An ordinary good day",
+          "body": "A fictional private diary entry. This source remains personal even if the surrounding example is published.",
+          "values": {
+            "date": "2026-12-01",
+            "mood": "Calm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "be07ca61-e8cc-4102-844f-b696af22981f",
+      "definition": {
+        "name": "Art blog with drawing stages",
+        "description": "Start writing, then customise only what you need.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "stages",
+            "label": "Drawing stages",
+            "type": "gallery",
+            "required": true
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "date",
+            "label": "Created on",
+            "type": "date",
+            "required": false
+          }
+        ],
+        "features": ["discussion"]
+      },
+      "records": []
+    },
+    {
+      "id": "caad9d88-c23f-46ce-a16b-017b58600e82",
+      "definition": {
+        "name": "Image board",
+        "description": "Pictures and references worth keeping.",
+        "read": "workspace",
+        "write": "members",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "cover",
+            "label": "Image",
+            "type": "image",
+            "required": false
+          },
+          {
+            "id": "category",
+            "label": "Board",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "image-source",
+            "label": "Original image source",
+            "type": "url",
+            "required": false
+          }
+        ]
+      },
+      "records": [
+        {
+          "title": "[Sample] Colour study 1",
+          "body": "An original sample image; replace it with your own keepsake.",
+          "values": {
+            "category": "Light and colour"
+          }
+        },
+        {
+          "title": "[Sample] Colour study 2",
+          "body": "An original sample image; replace it with your own keepsake.",
+          "values": {
+            "category": "Light and colour"
+          }
+        },
+        {
+          "title": "[Sample] Colour study 3",
+          "body": "An original sample image; replace it with your own keepsake.",
+          "values": {
+            "category": "Light and colour"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2d3a16df-5590-4bc9-a638-83a0bb82a08c",
+      "definition": {
+        "name": "Tier board with relative ratings",
+        "description": "Start writing, then customise only what you need.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "stage",
+            "label": "Tier",
+            "type": "select",
+            "required": false,
+            "options": ["S", "A", "B", "C", "D"]
+          },
+          {
+            "id": "cover",
+            "label": "Image",
+            "type": "image",
+            "required": false
+          }
+        ],
+        "features": ["ranking", "discussion"]
+      },
+      "records": [
+        {
+          "title": "[Sample] Slow mornings",
+          "body": "Try adjusting this entry’s relative position.",
+          "values": {}
+        },
+        {
+          "title": "[Sample] Rainy walks",
+          "body": "The board follows computed rating bands.",
+          "values": {}
+        },
+        {
+          "title": "[Sample] Old notebooks",
+          "body": "An unhurried collection.",
+          "values": {}
+        }
+      ]
+    },
+    {
+      "id": "bbf91c69-2e02-4e5c-85fb-3ef0fe557cdb",
+      "definition": {
+        "name": "Reading library",
+        "description": "A starting point for your community. Configure only what you need.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "author",
+            "label": "Author",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "cover",
+            "label": "Cover",
+            "type": "image",
+            "required": false
+          },
+          {
+            "id": "format",
+            "label": "Format",
+            "type": "select",
+            "required": false,
+            "options": ["Book", "Audiobook", "Essay"]
+          }
+        ],
+        "features": ["tracking", "discussion"]
+      },
+      "records": [
+        {
+          "title": "[Sample] An imaginary field guide",
+          "body": "A fictional reading entry for testing saved status, progress and private notes.",
+          "values": {
+            "author": "Sample author",
+            "format": "Book"
+          }
+        }
+      ]
+    },
+    {
+      "id": "c3bae9ff-e8d9-410d-8624-c89008fdbc18",
+      "definition": {
+        "name": "Places and dining diary",
+        "description": "A starting point for your community. Configure only what you need.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "cover",
+            "label": "Photo",
+            "type": "image",
+            "required": false
+          },
+          {
+            "id": "location",
+            "label": "Location",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "cuisine",
+            "label": "Cuisine",
+            "type": "select",
+            "required": false,
+            "options": ["Local", "Asian", "European", "Middle Eastern", "Other"]
+          }
+        ],
+        "features": ["tracking", "discussion"]
+      },
+      "records": [
+        {
+          "title": "[Sample] A quiet corner café",
+          "body": "An imagined place rather than a real recommendation.",
+          "values": {
+            "location": "An imagined town",
+            "cuisine": "Local"
+          }
+        }
+      ]
+    },
+    {
+      "id": "61b6c666-e06b-4c1c-8862-b048345695d7",
+      "definition": {
+        "name": "Project board",
+        "description": "Track progress together.",
+        "read": "workspace",
+        "write": "members",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "stage",
+            "label": "Stage",
+            "type": "select",
+            "required": false,
+            "options": ["To do", "In progress", "Done"]
+          },
+          {
+            "id": "date",
+            "label": "Due on",
+            "type": "date",
+            "required": false
+          }
+        ]
+      },
+      "records": [
+        {
+          "title": "[Sample] Make space for memories",
+          "body": "A sample project card.",
+          "values": {
+            "stage": "In progress",
+            "date": "2026-12-05"
+          }
+        },
+        {
+          "title": "[Sample] Write a monthly reflection",
+          "body": "A second sample card.",
+          "values": {
+            "stage": "To do",
+            "date": "2026-12-10"
+          }
+        }
+      ]
+    },
+    {
+      "id": "3d670a83-07be-467e-ab76-575f082ccc52",
+      "definition": {
+        "name": "Personal inbox",
+        "description": "Private records visible only to their author and workspace owners.",
+        "read": "workspace",
+        "write": "members",
+        "scope": "own",
+        "fields": [
+          {
+            "id": "stage",
+            "label": "Label",
+            "type": "select",
+            "required": false,
+            "options": ["Inbox", "Saved", "Archived"]
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "type": "date",
+            "required": false
+          }
+        ]
+      },
+      "records": [
+        {
+          "title": "[Sample] Sample notification",
+          "body": "A fictional notification for trying labels and saved state; no real external service is connected.",
+          "values": {
+            "stage": "Inbox",
+            "date": "2026-12-01"
+          }
+        }
+      ]
+    },
+    {
+      "id": "abd77c86-266f-49ed-a213-ffbd4e60e17d",
+      "definition": {
+        "name": "Events and meetups",
+        "description": "A starting point for your community. Configure only what you need.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "date",
+            "label": "Event date",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "venue",
+            "label": "Venue",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "category",
+            "label": "Category",
+            "type": "select",
+            "required": false,
+            "options": ["Meetup", "Workshop", "Performance"]
+          },
+          {
+            "id": "tickets",
+            "label": "External tickets",
+            "type": "url",
+            "required": false
+          }
+        ],
+        "features": ["rsvp", "discussion", "tracking"]
+      },
+      "records": [
+        {
+          "title": "[Sample] An afternoon for making things",
+          "body": "An invented event.",
+          "values": {
+            "date": "2026-12-06",
+            "venue": "At home",
+            "category": "Workshop"
+          }
+        }
+      ]
+    },
+    {
+      "id": "318a8bb2-4a18-4d06-805b-645871473352",
+      "definition": {
+        "project": true,
+        "name": "Project files",
+        "description": "Private text files for a tabbed editing workspace.",
+        "read": "workspace",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "path",
+            "label": "File path",
+            "type": "text",
+            "required": true
+          },
+          {
+            "id": "syntax",
+            "label": "Syntax",
+            "type": "select",
+            "required": true,
+            "options": [
+              "text",
+              "javascript",
+              "typescript",
+              "json",
+              "markdown",
+              "html",
+              "css",
+              "python",
+              "rust",
+              "shell"
+            ]
+          }
+        ]
+      },
+      "records": [
+        {
+          "title": "README.md",
+          "body": "# My workspace\n\nA place to write, organise and compare files.\n\n- Open files from the explorer.\n- Save deliberately; local drafts preserve unsaved writing.\n- Split editors and move tabs between groups.\n\nThis workspace edits text. It does not execute programs.\n",
+          "values": {
+            "path": "README.md",
+            "syntax": "markdown"
+          }
+        },
+        {
+          "title": "example.ts",
+          "body": "export function greet(name: string) {\n  return `Hello, ${name}`;\n}\n",
+          "values": {
+            "path": "src/example.ts",
+            "syntax": "typescript"
+          }
+        },
+        {
+          "title": "ideas.md",
+          "body": "# Ideas\n\nWrite something worth keeping.\n",
+          "values": {
+            "path": "notes/ideas.md",
+            "syntax": "markdown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "67ab035a-77b0-4037-a08a-1e9c0cc26492",
+      "definition": {
+        "game": {
+          "name": "Rosekeep",
+          "description": "Build a keep, gather supplies, recruit a company and explore the borderlands.",
+          "resources": [
+            {
+              "id": "gold",
+              "name": "Gold",
+              "kind": "currency",
+              "initial": 120,
+              "cap": 10000,
+              "perHour": 30
+            },
+            {
+              "id": "wood",
+              "name": "Wood",
+              "kind": "currency",
+              "initial": 80,
+              "cap": 10000,
+              "perHour": 60
+            },
+            {
+              "id": "stone",
+              "name": "Stone",
+              "kind": "currency",
+              "initial": 60,
+              "cap": 10000,
+              "perHour": 30
+            },
+            {
+              "id": "food",
+              "name": "Food",
+              "kind": "currency",
+              "initial": 60,
+              "cap": 10000,
+              "perHour": 60
+            },
+            {
+              "id": "troops",
+              "name": "Company",
+              "kind": "item",
+              "initial": 0,
+              "cap": 200,
+              "perHour": 0
+            },
+            {
+              "id": "renown",
+              "name": "Renown",
+              "kind": "stat",
+              "initial": 0,
+              "cap": 1000000,
+              "perHour": 0
+            }
+          ],
+          "actions": [
+            {
+              "id": "lumberyard",
+              "name": "Build lumberyard",
+              "description": "",
+              "category": "build",
+              "seconds": 30,
+              "costs": {
+                "gold": 20,
+                "wood": 20
+              },
+              "rewards": {
+                "renown": 5
+              },
+              "requires": {},
+              "maxCompletions": 3,
+              "production": {
+                "wood": 120
+              },
+              "position": {
+                "x": 1,
+                "y": 2
+              }
+            },
+            {
+              "id": "quarry",
+              "name": "Build quarry",
+              "description": "",
+              "category": "build",
+              "seconds": 40,
+              "costs": {
+                "gold": 20,
+                "wood": 30
+              },
+              "rewards": {
+                "renown": 5
+              },
+              "requires": {},
+              "maxCompletions": 3,
+              "production": {
+                "stone": 90
+              },
+              "position": {
+                "x": 3,
+                "y": 1
+              }
+            },
+            {
+              "id": "farm",
+              "name": "Plant farm",
+              "description": "",
+              "category": "build",
+              "seconds": 20,
+              "costs": {
+                "gold": 15,
+                "wood": 20
+              },
+              "rewards": {
+                "renown": 3
+              },
+              "requires": {},
+              "maxCompletions": 3,
+              "production": {
+                "food": 120
+              },
+              "position": {
+                "x": 2,
+                "y": 4
+              }
+            },
+            {
+              "id": "keep",
+              "name": "Upgrade keep",
+              "description": "",
+              "category": "build",
+              "seconds": 60,
+              "costs": {
+                "gold": 50,
+                "wood": 50,
+                "stone": 40
+              },
+              "rewards": {
+                "renown": 20
+              },
+              "requires": {},
+              "maxCompletions": 5,
+              "position": {
+                "x": 4,
+                "y": 3
+              }
+            },
+            {
+              "id": "recruit",
+              "name": "Recruit company",
+              "description": "",
+              "category": "train",
+              "seconds": 15,
+              "costs": {
+                "gold": 10,
+                "food": 10
+              },
+              "rewards": {
+                "troops": 5
+              },
+              "requires": {},
+              "position": {
+                "x": 6,
+                "y": 3
+              }
+            },
+            {
+              "id": "scout",
+              "name": "Scout the forest",
+              "description": "",
+              "category": "mission",
+              "seconds": 10,
+              "costs": {
+                "food": 5
+              },
+              "rewards": {
+                "wood": 10,
+                "gold": 5,
+                "renown": 1
+              },
+              "requires": {},
+              "position": {
+                "x": 7,
+                "y": 1
+              }
+            },
+            {
+              "id": "outpost",
+              "name": "Secure abandoned outpost",
+              "description": "",
+              "category": "mission",
+              "seconds": 45,
+              "costs": {
+                "food": 20,
+                "troops": 5
+              },
+              "rewards": {
+                "gold": 60,
+                "stone": 30,
+                "renown": 15
+              },
+              "requires": {
+                "troops": 10
+              },
+              "position": {
+                "x": 7,
+                "y": 5
+              }
+            },
+            {
+              "id": "trade",
+              "name": "Trade timber",
+              "description": "",
+              "category": "shop",
+              "seconds": 0,
+              "costs": {
+                "wood": 20
+              },
+              "rewards": {
+                "gold": 10
+              },
+              "requires": {}
+            }
+          ],
+          "scoreResource": "renown"
+        },
+        "name": "Rosekeep",
+        "description": "Build a keep, gather supplies, recruit a company and explore the borderlands.",
+        "read": "workspace",
+        "write": "members",
+        "scope": "all",
+        "fields": []
+      },
+      "records": []
+    },
+    {
+      "id": "f987ec40-89e5-440b-acf7-ce3619d09f43",
+      "definition": {
+        "game": {
+          "name": "After Hours",
+          "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+          "resources": [
+            {
+              "id": "cash",
+              "name": "Cash",
+              "kind": "currency",
+              "initial": 80,
+              "cap": 1000000,
+              "perHour": 0
+            },
+            {
+              "id": "energy",
+              "name": "Energy",
+              "kind": "stat",
+              "initial": 100,
+              "cap": 100,
+              "perHour": 30
+            },
+            {
+              "id": "strength",
+              "name": "Strength",
+              "kind": "stat",
+              "initial": 0,
+              "cap": 10000,
+              "perHour": 0
+            },
+            {
+              "id": "health",
+              "name": "Health",
+              "kind": "stat",
+              "initial": 100,
+              "cap": 100,
+              "perHour": 10
+            },
+            {
+              "id": "reputation",
+              "name": "Reputation",
+              "kind": "stat",
+              "initial": 0,
+              "cap": 1000000,
+              "perHour": 0
+            },
+            {
+              "id": "equipment",
+              "name": "Equipment",
+              "kind": "item",
+              "initial": 0,
+              "cap": 100,
+              "perHour": 0
+            },
+            {
+              "id": "supplies",
+              "name": "Supplies",
+              "kind": "item",
+              "initial": 0,
+              "cap": 100,
+              "perHour": 0
+            }
+          ],
+          "actions": [
+            {
+              "id": "shift",
+              "name": "Work a shift",
+              "description": "",
+              "category": "work",
+              "seconds": 20,
+              "costs": {
+                "energy": 10
+              },
+              "rewards": {
+                "cash": 30,
+                "reputation": 1
+              },
+              "requires": {},
+              "position": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            {
+              "id": "gym",
+              "name": "Train at gym",
+              "description": "",
+              "category": "train",
+              "seconds": 10,
+              "costs": {
+                "energy": 15
+              },
+              "rewards": {
+                "strength": 2
+              },
+              "requires": {},
+              "position": {
+                "x": 4,
+                "y": 2
+              }
+            },
+            {
+              "id": "courier",
+              "name": "Courier run",
+              "description": "",
+              "category": "mission",
+              "seconds": 15,
+              "costs": {
+                "energy": 10
+              },
+              "rewards": {
+                "cash": 20,
+                "reputation": 3
+              },
+              "requires": {},
+              "position": {
+                "x": 7,
+                "y": 1
+              }
+            },
+            {
+              "id": "equipment",
+              "name": "Buy equipment",
+              "description": "",
+              "category": "shop",
+              "seconds": 0,
+              "costs": {
+                "cash": 50
+              },
+              "rewards": {
+                "equipment": 1
+              },
+              "requires": {},
+              "position": {
+                "x": 2,
+                "y": 6
+              }
+            },
+            {
+              "id": "supplies",
+              "name": "Buy supplies",
+              "description": "",
+              "category": "shop",
+              "seconds": 0,
+              "costs": {
+                "cash": 10
+              },
+              "rewards": {
+                "supplies": 1
+              },
+              "requires": {}
+            },
+            {
+              "id": "recover",
+              "name": "Use supplies",
+              "description": "",
+              "category": "craft",
+              "seconds": 5,
+              "costs": {
+                "supplies": 1
+              },
+              "rewards": {
+                "health": 30,
+                "energy": 20
+              },
+              "requires": {}
+            },
+            {
+              "id": "arena",
+              "name": "Enter practice arena",
+              "description": "",
+              "category": "mission",
+              "seconds": 30,
+              "costs": {
+                "energy": 20,
+                "health": 10
+              },
+              "rewards": {
+                "cash": 60,
+                "reputation": 10
+              },
+              "requires": {
+                "strength": 4,
+                "equipment": 1
+              },
+              "position": {
+                "x": 7,
+                "y": 6
+              }
+            }
+          ],
+          "scoreResource": "reputation"
+        },
+        "name": "After Hours",
+        "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+        "read": "workspace",
+        "write": "members",
+        "scope": "all",
+        "fields": []
+      },
+      "records": []
+    }
+  ]
+}

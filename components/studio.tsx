@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import Markdown from 'react-markdown';
+import Link from 'next/link';
 import { ApiError, request, mutate, download } from '@/lib/api';
 import {
   entryInput,
@@ -182,6 +183,9 @@ export function Studio() {
         <p>Write, keep, and connect. Published items are public; drafts stay private.</p>
       </div>
       <div className="studio-toolbar">
+        <Link className="button outline" href="/studio/examples">
+          Filled template examples ↗
+        </Link>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="button outline" href="/studio/sites">
           Website builder ↗

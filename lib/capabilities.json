@@ -249,9 +249,9 @@
     "events": {}
   },
   "feature": {
-    "name": "Application feature",
+    "name": "Original site feature",
     "category": "tools",
-    "description": "Journal, keepsakes, productivity or the 3D palace.",
+    "description": "Reuse the original site’s journal, keepsakes, dashboard or palace and its data. Use live data for independent collections.",
     "symbol": "◇",
     "fields": ["feature"],
     "container": false,
@@ -410,6 +410,79 @@
     "version": 1,
     "defaults": {
       "title": ""
+    },
+    "events": {}
+  },
+  "text-editor": {
+    "name": "Text editor",
+    "category": "tools",
+    "description": "A syntax-aware scratchpad with search, history and downloadable text.",
+    "symbol": "⌨",
+    "fields": ["title", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Text editor",
+      "settings": {
+        "editorSyntax": "text",
+        "editorText": ""
+      }
+    },
+    "events": {}
+  },
+  "editor-workspace": {
+    "name": "Text workspace",
+    "category": "tools",
+    "description": "Project files, editor tabs and split groups with revision-aware saving.",
+    "symbol": "⌘",
+    "fields": ["title", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Text workspace"
+    },
+    "events": {}
+  },
+  "split-pane": {
+    "name": "Resizable split",
+    "category": "structure",
+    "description": "Two panels with pointer and keyboard resizing.",
+    "symbol": "↔",
+    "fields": ["title", "settings"],
+    "container": true,
+    "version": 1,
+    "defaults": {
+      "title": "",
+      "settings": {
+        "paneDirection": "horizontal",
+        "paneRatio": 50
+      }
+    },
+    "events": {}
+  },
+  "window": {
+    "name": "Window",
+    "category": "structure",
+    "description": "A named panel with minimise, maximise and reopen controls.",
+    "symbol": "▣",
+    "fields": ["title"],
+    "container": true,
+    "version": 1,
+    "defaults": {
+      "title": "Window"
+    },
+    "events": {}
+  },
+  "desktop": {
+    "name": "Window desktop",
+    "category": "structure",
+    "description": "A bounded canvas for movable, resizable windows.",
+    "symbol": "▧",
+    "fields": ["title"],
+    "container": true,
+    "version": 1,
+    "defaults": {
+      "title": "Workspace windows"
     },
     "events": {}
   }

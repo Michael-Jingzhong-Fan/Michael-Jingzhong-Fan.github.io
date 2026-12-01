@@ -173,6 +173,20 @@ struct RecordDesign {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    editor_text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    editor_syntax: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    editor_read_only: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    editor_wrap: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    keep_mounted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pane_direction: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pane_ratio: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     game_part: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     embed_site: Option<String>,
@@ -523,6 +537,21 @@ fn settings(b: &Block) -> ApiResult<()> {
     }
 
     require(
+        s.editor_text.as_deref().is_none_or(|s| text(s, 0, 20000))
+            && s.editor_syntax
+                .as_deref()
+                .is_none_or(|v| crate::projects::SYNTAXES.contains(&v))
+            && s.pane_direction
+                .as_deref()
+                .is_none_or(|v| ["horizontal", "vertical"].contains(&v))
+            && s.pane_ratio.is_none_or(|v| (15..=85).contains(&v)),
+        "Invalid editor or pane settings",
+    )?;
+    require(
+        b.kind != "split-pane" || b.children.len() == 2,
+        "Split panes need exactly two child components",
+    )?;
+    require(
         s.game_part.as_deref().is_none_or(|v| {
             [
                 "all",
@@ -563,7 +592,7 @@ fn settings(b: &Block) -> ApiResult<()> {
         s.record_view.as_deref().is_none_or(|v| {
             [
                 "table", "cards", "feed", "masonry", "reviews", "profiles", "board", "calendar",
-                "chat", "inbox",
+                "chat", "inbox", "palace",
             ]
             .contains(&v)
         }) && s.audio_url.as_deref().is_none_or(video),
@@ -1171,7 +1200,8 @@ pub(crate) fn resource_reachable(value: Value, id: Uuid) -> ApiResult<bool> {
     let d: Definition = serde_json::from_value(value).map_err(|_| bad("Invalid published site"))?;
     fn contains(blocks: &[Block], id: Uuid) -> bool {
         blocks.iter().any(|b| {
-            (["records", "game"].contains(&b.kind.as_str()) && b.settings.resource_id == Some(id))
+            (["records", "game", "editor-workspace"].contains(&b.kind.as_str())
+                && b.settings.resource_id == Some(id))
                 || contains(&b.children, id)
         })
     }
@@ -1310,6 +1340,8 @@ async fn create(
 struct KitSource {
     id: Uuid,
     definition: records::Definition,
+    #[serde(default)]
+    records: Vec<records::Input>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1366,6 +1398,15 @@ async fn create_site(
             .bind(serde_json::to_value(&source.definition).unwrap())
             .execute(&mut *tx)
             .await?;
+        records::seed_records(
+            &mut tx,
+            &d.id,
+            source.id,
+            &source.definition,
+            source.records,
+            &actor,
+        )
+        .await?;
     }
     check_media(&mut tx, &d, &actor).await?;
     snapshot(&mut tx, &d.id, 1, &value, actor.account_id).await?;

@@ -1,4 +1,6 @@
 'use client';
+import { Palace } from './palace';
+import type { Memory } from '@/lib/contracts';
 import { tierForRating } from '@/lib/record-design';
 import { RecordActivity } from './record-activity';
 import { z } from 'zod';
@@ -12,6 +14,7 @@ export function RecordCollection({
   busy,
   stageField,
   dateField,
+  imageField,
   card,
   onEdit,
   move,
@@ -27,6 +30,7 @@ export function RecordCollection({
   busy: boolean;
   stageField?: Resource['fields'][number];
   dateField?: Resource['fields'][number];
+  imageField?: Resource['fields'][number];
   card: (r: AppRecord) => ReactNode;
   onEdit: (r: AppRecord) => void;
   move: (r: AppRecord, field: string, value: string) => Promise<void>;
@@ -40,6 +44,41 @@ export function RecordCollection({
     auto
       ? tierForRating(r.rankingRating, stageField?.options || [])
       : String(r.values[stageField!.id] || '');
+  if (view === 'palace')
+    return (
+      <div className="record-palace">
+        <Palace
+          nativeLinks={false}
+          memories={records.map((r, i) => ({
+            id: r.id,
+            title: r.title,
+            subtitle: String(r.values.place || ''),
+            note: r.body,
+            mark: String(i + 1).padStart(2, '0'),
+            room: Math.max(
+              0,
+              ['Atrium', 'Memory room', 'Idea garden'].indexOf(String(r.values.room)),
+            ),
+            category: ['Objects', 'Words', 'Places'].includes(String(r.values.category))
+              ? (r.values.category as Memory['category'])
+              : 'Objects',
+            art: 'architecture',
+            sample: false,
+            status: 'published',
+            imageUrl:
+              imageField && typeof r.values[imageField.id] === 'string'
+                ? String(r.values[imageField.id])
+                : null,
+            revision: r.revision,
+            updatedAt: r.updatedAt,
+          }))}
+        />
+        <details>
+          <summary>Edit memories and their rooms</summary>
+          <div className="record-grid">{records.map(card)}</div>
+        </details>
+      </div>
+    );
   return view === 'table' ? (
     <div className="sheet-scroll">
       <table>

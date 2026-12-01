@@ -27,14 +27,18 @@ export function ResourceSetup({
   value,
   onChange,
   gamesOnly = false,
+  projectsOnly = false,
 }: {
   gamesOnly?: boolean;
+  projectsOnly?: boolean;
   siteId: string;
   value: ModuleSettings;
   onChange: (v: ModuleSettings) => void;
 }) {
   const [resources, setResources] = useState<Resource[]>([]),
-    [preset, setPreset] = useState(gamesOnly ? 'castle-strategy' : 'notes'),
+    [preset, setPreset] = useState(
+      projectsOnly ? 'editor-workspace' : gamesOnly ? 'castle-strategy' : 'notes',
+    ),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [reload, setReload] = useState(0);
@@ -64,7 +68,9 @@ export function ResourceSetup({
         >
           <option value="">Choose or create data</option>
           {resources
-            .filter((r) => (gamesOnly ? !!r.game : !r.game))
+            .filter((r) =>
+              projectsOnly ? !!r.project : gamesOnly ? !!r.game : !r.game && !r.project,
+            )
             .map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -72,7 +78,7 @@ export function ResourceSetup({
             ))}
         </select>
       </label>
-      {!gamesOnly && (
+      {!gamesOnly && !projectsOnly && (
         <>
           <label>
             Show as
@@ -105,7 +111,13 @@ export function ResourceSetup({
           Starting point
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>
             {resourcePresets
-              .filter((p) => (gamesOnly ? !!p.definition.game : !p.definition.game))
+              .filter((p) =>
+                projectsOnly
+                  ? !!p.definition.project
+                  : gamesOnly
+                    ? !!p.definition.game
+                    : !p.definition.game && !p.definition.project,
+              )
               .map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -506,6 +518,7 @@ export function RecordView({
         busy={busy}
         stageField={stageField}
         dateField={dateField}
+        imageField={resolveRecordField(resource, design, 'image')}
         card={card}
         onEdit={edit}
         move={move}

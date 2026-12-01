@@ -3326,3 +3326,394 @@ summary {
     padding: 14px;
   }
 }
+
+/* IDE primitives share the same split/window components as the visual builder. */
+.ide-workspace {
+  min-width: 0;
+  padding: 20px;
+}
+.ide-workspace > header h2 {
+  margin: 8px 0;
+}
+.workspace-toolbar,
+.workspace-layout-controls .actions,
+.editor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.workspace-toolbar button,
+.editor-tools button,
+.workspace-layout-controls button,
+.file-tabs button,
+.window-controls button {
+  font-size: 0.78rem;
+  padding: 7px 10px;
+}
+.workspace-toolbar {
+  margin: 20px 0 12px;
+}
+.workspace-layout-controls {
+  margin: 12px 0;
+}
+.workspace-layout-controls .actions {
+  padding: 16px 0;
+}
+.workspace-layout-controls label {
+  width: auto;
+}
+.ide-workspace .container,
+.workspace-window .container,
+.split-child > .site-composition {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.split-panes {
+  display: grid;
+  grid-template-columns: minmax(0, var(--pane-ratio, 50%)) 8px minmax(0, 1fr);
+  min-width: 0;
+}
+.split-panes.split-vertical {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, var(--pane-ratio, 50%)) 8px minmax(0, 1fr);
+  height: 650px;
+}
+.split-child {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.pane-separator {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  cursor: col-resize;
+  touch-action: none;
+}
+.split-vertical > .pane-separator {
+  cursor: row-resize;
+}
+.pane-separator:focus-visible,
+.pane-separator:hover {
+  background: var(--gold);
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.workspace-window {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+  overflow: auto;
+}
+.window-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  padding: 4px 8px;
+}
+.window-drag-handle {
+  font-size: 0.85rem;
+  padding: 4px;
+  border: none;
+  color: var(--gold);
+  text-align: left;
+  touch-action: none;
+  user-select: none;
+}
+.floating-window .window-drag-handle {
+  cursor: move;
+}
+.window-controls {
+  display: flex;
+  gap: 3px;
+}
+.window-content {
+  padding: 12px;
+  min-width: 0;
+}
+.window-content[hidden] {
+  display: none;
+}
+.window-maximised {
+  position: fixed;
+  inset: 12px;
+  width: auto !important;
+  height: auto !important;
+  z-index: 80;
+  resize: none !important;
+}
+.window-minimised,
+.window-closed {
+  height: auto !important;
+  resize: none !important;
+}
+.desktop-boundary {
+  position: relative;
+  min-height: 650px;
+  background: var(--bg);
+  border: 1px dashed var(--line);
+  overflow: hidden;
+}
+.floating-window {
+  position: absolute;
+  width: min(520px, 85%);
+  max-width: 100%;
+  max-height: 100%;
+  resize: both;
+}
+.desktop-boundary .floating-window.window-maximised {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100%;
+}
+.window-move-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  align-items: center;
+}
+.window-move-tools button {
+  padding: 3px 8px;
+}
+.project-tree,
+.project-tree ul {
+  list-style: none;
+  padding-left: 12px;
+}
+.project-tree {
+  padding-left: 0;
+  margin-top: 12px;
+}
+.project-tree li {
+  padding: 2px 0;
+}
+.project-tree button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border: none;
+  padding: 6px;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.project-tree button[aria-current='page'] {
+  color: var(--gold);
+  background: var(--bg);
+}
+.project-tree summary {
+  font-size: 0.82rem;
+  padding: 6px 0;
+}
+.editor-group {
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.file-tabs {
+  display: flex;
+  overflow-x: auto;
+  min-height: 38px;
+  border-bottom: 1px solid var(--line);
+}
+.file-tab {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  border-right: 1px solid var(--line);
+}
+.file-tab button {
+  white-space: nowrap;
+  border: none;
+}
+.file-tab [aria-selected='true'] {
+  color: var(--gold);
+  background: var(--panel);
+  border-bottom: 2px solid var(--gold);
+}
+.file-path {
+  font-family: ui-monospace, monospace;
+  padding: 8px 12px;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.editor-group label,
+.editor-tools,
+.editor-position,
+.text-editor > small {
+  margin: 8px 12px;
+}
+.editor-group select {
+  width: auto;
+  font-size: 0.8rem;
+  padding: 4px;
+}
+.editor-tools label {
+  width: auto;
+  font-size: 0.72rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.editor-tools input[type='checkbox'] {
+  width: auto;
+}
+.text-editor {
+  min-width: 0;
+}
+.code-editor-host .cm-editor {
+  max-width: 100%;
+}
+.code-editor-host .cm-scroller {
+  max-height: 520px;
+}
+.editor-position {
+  font-family: ui-monospace, monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.text-editor > small {
+  display: block;
+  font-size: 0.68rem;
+}
+.empty-editor {
+  padding: 24px;
+}
+.file-create-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin: 16px 0;
+}
+.file-create-form label {
+  flex: 1;
+  min-width: min(220px, 100%);
+}
+.workspace-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 0.8rem;
+}
+.quick-open {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--gold);
+  max-width: min(600px, 95vw);
+  max-height: 85vh;
+  padding: 24px;
+}
+.quick-open::backdrop {
+  background: #000a;
+}
+.quick-open ul {
+  list-style: none;
+  padding: 0;
+}
+.quick-open li button {
+  text-align: left;
+  width: 100%;
+  padding: 8px;
+}
+.project-context-menu {
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+  padding: 8px;
+  border: 1px solid var(--gold);
+}
+.project-context-menu button {
+  text-align: left;
+  padding: 8px;
+  font-size: 0.8rem;
+}
+.writing-preview {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.editor-design-preview {
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow: hidden;
+}
+.file-import-control {
+  max-width: 240px;
+  font-size: 0.75rem;
+}
+.file-import-control input {
+  font-size: 0.7rem;
+}
+@media (max-width: 700px) {
+  .ide-workspace {
+    padding: 12px;
+  }
+  .split-panes,
+  .split-panes.split-vertical {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    gap: 12px;
+  }
+  .pane-separator {
+    display: none;
+  }
+  .split-child {
+    width: 100%;
+    overflow: visible;
+  }
+  .desktop-boundary {
+    display: grid;
+    gap: 12px;
+    padding: 10px;
+    min-height: 0;
+    overflow: visible;
+  }
+  .floating-window {
+    position: relative;
+    width: 100%;
+    left: auto !important;
+    top: auto !important;
+  }
+  .window-titlebar {
+    flex-wrap: wrap;
+  }
+  .workspace-toolbar button {
+    font-size: 0.74rem;
+  }
+  .editor-tools,
+  .editor-position,
+  .text-editor > small {
+    margin: 8px;
+  }
+}
+
+.example-catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 18px;
+  margin: 28px 0;
+}
+.example-catalog h2 {
+  font-size: 1.6rem;
+}
+.example-catalog .panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.example-catalog .panel .button {
+  margin-top: auto;
+}
+.record-palace {
+  min-width: 0;
+}

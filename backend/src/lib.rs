@@ -25,6 +25,7 @@ pub mod integrations;
 pub mod media;
 pub(crate) mod network;
 pub mod notifications;
+pub mod projects;
 pub mod ranking;
 pub mod record_activity;
 pub mod records;
@@ -280,6 +281,7 @@ pub fn router(state: AppState) -> Router {
         .merge(content::routes())
         .merge(site_builder::routes())
         .merge(records::routes())
+        .merge(projects::routes())
         .merge(ranking::routes())
         .merge(games::routes())
         .merge(record_activity::routes())

@@ -3,10 +3,12 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import type { SiteBlock } from '@/lib/site-builder';
 export function SectionTabs({
   title,
+  keepMounted = false,
   labels,
   children,
 }: {
   title: string;
+  keepMounted?: boolean;
   labels: string[];
   children: ReactNode[];
 }) {
@@ -61,7 +63,7 @@ export function SectionTabs({
           hidden={active !== index}
           tabIndex={0}
         >
-          {active === index ? child : null}
+          {keepMounted || active === index ? child : null}
         </div>
       ))}
     </section>

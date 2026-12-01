@@ -1,4 +1,5 @@
 'use client';
+import Markdown from 'react-markdown';
 import { StructuredContent } from './structured-content';
 import { RecordActivity } from './record-activity';
 import { Fragment, type ReactNode } from 'react';
@@ -62,7 +63,13 @@ export function RecordCard({
       ) : null,
     writing: (
       <>
-        <p className="record-writing">{r.body}</p>
+        {view === 'chat' || view === 'inbox' ? (
+          <p className="record-writing">{r.body}</p>
+        ) : (
+          <div className="record-writing article-content">
+            <Markdown>{r.body}</Markdown>
+          </div>
+        )}
         <StructuredContent resource={resource} record={r} />
       </>
     ),

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SplitPane, WindowFrame, DesktopSurface } from './workspace-panels';
 import { presentationBlocks, namespaceBlocks, type embedModes } from '@/lib/page-presentation';
 import { walkBlocks } from '@/lib/site-library';
 import { siteBase } from '@/lib/site-links';
@@ -54,112 +55,136 @@ export async function Blocks({
     <div className={`site-composition composition-${composition}`}>
       {await Promise.all(
         blocks.map(async (b, index) => {
-          const content =
-            b.kind === 'page-embed' ? (
-              <PageEmbed
-                site={site}
-                path={b.href || '/'}
-                targetSite={b.settings.embedSite}
-                mode={b.settings.embedMode}
-                title={b.title}
-                preview={preview}
-                base={base}
-                embeds={embeds}
-                prefix={b.id}
-              />
-            ) : b.kind === 'pages' && b.settings.directoryMode === 'previews' ? (
-              <section className="container page-directory">
-                <h2>{b.title || 'Explore this space'}</h2>
-                <div className="page-presentations">
-                  {site.pages
-                    .filter(
-                      (p) =>
-                        p.path !== '/' &&
-                        (!b.settings.parentPath ||
-                          b.settings.parentPath === '/' ||
-                          p.path.startsWith(b.settings.parentPath + '/')),
-                    )
-                    .map((p) => (
-                      <PageEmbed
-                        key={p.path}
-                        site={site}
-                        path={p.path}
-                        mode={b.settings.embedMode || 'summary'}
-                        preview={preview}
-                        base={base}
-                        embeds={embeds}
-                        prefix={b.id + '-' + p.id}
-                      />
-                    ))}
-                </div>
-              </section>
-            ) : b.kind === 'toggle' ? (
-              <details className="container structured-toggle" open={b.settings.initiallyOpen}>
-                <summary>{b.title || 'More details'}</summary>
-                <Blocks
-                  site={site}
-                  blocks={b.children}
-                  base={base}
-                  preview={preview}
-                  navigation={navigation}
-                  outline={outline}
-                  embeds={embeds}
-                />
-              </details>
-            ) : b.kind === 'tabs' ? (
-              <SectionTabs title={b.title} labels={b.children.map((c) => c.title)}>
-                {await Promise.all(
-                  b.children.map((c) =>
-                    Blocks({ site, blocks: [c], base, preview, navigation, outline, embeds }),
-                  ),
-                )}
-              </SectionTabs>
-            ) : b.kind === 'layout' ? (
-              <section
-                className={`container module-layout module-columns-${b.settings.columns || 2} gap-${b.settings.gap || 'medium'} ratio-${b.settings.ratio || 'even'} module-width-${b.settings.width || 'wide'}`}
-              >
-                <Blocks
-                  site={site}
-                  blocks={b.children}
-                  base={base}
-                  preview={preview}
-                  composition="nested"
-                  navigation={navigation}
-                  outline={outline}
-                  embeds={embeds}
-                />
-              </section>
-            ) : b.kind === 'feature' ? (
-              (() => {
-                const Feature = features[b.feature];
-                return <Feature />;
-              })()
-            ) : b.kind !== 'collection' ? (
-              <SitePrimitive
-                siteId={site.id}
-                block={b}
-                name={site.name}
-                base={base}
-                navigation={navigation}
-                outline={outline}
-                pages={site.pages}
-              />
-            ) : (
-              <section className="container inner-page">
-                {b.title && <h2>{b.title}</h2>}
-                {site.collections
-                  .filter((c) => c.id === b.collectionId)
-                  .map((c) => (
-                    <SiteCollectionBrowser
-                      key={c.id}
-                      collection={c}
-                      base={base}
+          const content = ['split-pane', 'window', 'desktop'].includes(b.kind) ? (
+            await (async () => {
+              const children = await Promise.all(
+                b.children.map((c) =>
+                  Blocks({ site, blocks: [c], base, preview, navigation, outline, embeds }),
+                ),
+              );
+              return b.kind === 'split-pane' ? (
+                <SplitPane
+                  title={b.title}
+                  initial={b.settings.paneRatio}
+                  direction={b.settings.paneDirection}
+                >
+                  {children}
+                </SplitPane>
+              ) : b.kind === 'desktop' ? (
+                <DesktopSurface title={b.title}>{children}</DesktopSurface>
+              ) : (
+                <WindowFrame title={b.title}>{children}</WindowFrame>
+              );
+            })()
+          ) : b.kind === 'page-embed' ? (
+            <PageEmbed
+              site={site}
+              path={b.href || '/'}
+              targetSite={b.settings.embedSite}
+              mode={b.settings.embedMode}
+              title={b.title}
+              preview={preview}
+              base={base}
+              embeds={embeds}
+              prefix={b.id}
+            />
+          ) : b.kind === 'pages' && b.settings.directoryMode === 'previews' ? (
+            <section className="container page-directory">
+              <h2>{b.title || 'Explore this space'}</h2>
+              <div className="page-presentations">
+                {site.pages
+                  .filter(
+                    (p) =>
+                      p.path !== '/' &&
+                      (!b.settings.parentPath ||
+                        b.settings.parentPath === '/' ||
+                        p.path.startsWith(b.settings.parentPath + '/')),
+                  )
+                  .map((p) => (
+                    <PageEmbed
+                      key={p.path}
+                      site={site}
+                      path={p.path}
+                      mode={b.settings.embedMode || 'summary'}
                       preview={preview}
-                      layout={b.layout}
+                      base={base}
+                      embeds={embeds}
+                      prefix={b.id + '-' + p.id}
                     />
                   ))}
-              </section>
-            );
+              </div>
+            </section>
+          ) : b.kind === 'toggle' ? (
+            <details className="container structured-toggle" open={b.settings.initiallyOpen}>
+              <summary>{b.title || 'More details'}</summary>
+              <Blocks
+                site={site}
+                blocks={b.children}
+                base={base}
+                preview={preview}
+                navigation={navigation}
+                outline={outline}
+                embeds={embeds}
+              />
+            </details>
+          ) : b.kind === 'tabs' ? (
+            <SectionTabs
+              title={b.title}
+              keepMounted={b.settings.keepMounted}
+              labels={b.children.map((c) => c.title)}
+            >
+              {await Promise.all(
+                b.children.map((c) =>
+                  Blocks({ site, blocks: [c], base, preview, navigation, outline, embeds }),
+                ),
+              )}
+            </SectionTabs>
+          ) : b.kind === 'layout' ? (
+            <section
+              className={`container module-layout module-columns-${b.settings.columns || 2} gap-${b.settings.gap || 'medium'} ratio-${b.settings.ratio || 'even'} module-width-${b.settings.width || 'wide'}`}
+            >
+              <Blocks
+                site={site}
+                blocks={b.children}
+                base={base}
+                preview={preview}
+                composition="nested"
+                navigation={navigation}
+                outline={outline}
+                embeds={embeds}
+              />
+            </section>
+          ) : b.kind === 'feature' ? (
+            (() => {
+              const Feature = features[b.feature];
+              return <Feature />;
+            })()
+          ) : b.kind !== 'collection' ? (
+            <SitePrimitive
+              siteId={site.id}
+              block={b}
+              name={site.name}
+              base={base}
+              navigation={navigation}
+              outline={outline}
+              pages={site.pages}
+            />
+          ) : (
+            <section className="container inner-page">
+              {b.title && <h2>{b.title}</h2>}
+              {site.collections
+                .filter((c) => c.id === b.collectionId)
+                .map((c) => (
+                  <SiteCollectionBrowser
+                    key={c.id}
+                    collection={c}
+                    base={base}
+                    preview={preview}
+                    layout={b.layout}
+                  />
+                ))}
+            </section>
+          );
           return (
             <div
               key={`${index}-${b.id}`}

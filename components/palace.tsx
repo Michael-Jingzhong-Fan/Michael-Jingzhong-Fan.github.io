@@ -8,7 +8,13 @@ const Scene = dynamic(() => import('./palace-scene'), {
   loading: () => <p className="palace-gate">Opening the palace…</p>,
 });
 const rooms = ['The quiet atrium', 'The memory room', 'The idea garden'];
-export function Palace({ memories }: { memories: Memory[] }) {
+export function Palace({
+  memories,
+  nativeLinks = true,
+}: {
+  memories: Memory[];
+  nativeLinks?: boolean;
+}) {
   const [inside, setInside] = useState(false);
   const [reset, setReset] = useState(0);
   const [room, setRoom] = useState(0);
@@ -97,7 +103,7 @@ export function Palace({ memories }: { memories: Memory[] }) {
           </button>
         ))}
       </div>
-      <MemoryDialog memory={selected} close={() => setSelected(null)} />
+      <MemoryDialog memory={selected} close={() => setSelected(null)} link={nativeLinks} />
       <section className="two-columns">
         <div className="panel">
           <h2>
@@ -106,8 +112,11 @@ export function Palace({ memories }: { memories: Memory[] }) {
             <em>Not just a page.</em>
           </h2>
           <p>
-            A first sketch of a navigable memory palace. Memories remain ordinary accessible pages,
-            too. This gallery has three rooms, bounded object pages and photo previews; it is a
+            A first sketch of a navigable memory palace.{' '}
+            {nativeLinks
+              ? 'Memories remain ordinary accessible pages, too.'
+              : 'The same memories remain available as ordinary collection entries, too.'}{' '}
+            This gallery has three rooms, bounded object pages and photo previews; it is a
             foundation for a bigger world.
           </p>
         </div>

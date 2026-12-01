@@ -84,7 +84,15 @@ export function JournalBrowser({ entries }: { entries: Entry[] }) {
     </>
   );
 }
-export function MemoryDialog({ memory, close }: { memory: Memory | null; close: () => void }) {
+export function MemoryDialog({
+  memory,
+  close,
+  link = true,
+}: {
+  memory: Memory | null;
+  close: () => void;
+  link?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (memory && !ref.current?.open) ref.current?.showModal();
@@ -125,15 +133,17 @@ export function MemoryDialog({ memory, close }: { memory: Memory | null; close: 
             </div>
             <h2>{memory.title}</h2>
             <p>{memory.note}</p>
-            <Link
-              href={`/memories/${memory.id}`}
-              onClick={() => {
-                ref.current?.close();
-                close();
-              }}
-            >
-              Open memory page ↗
-            </Link>
+            {link && (
+              <Link
+                href={`/memories/${memory.id}`}
+                onClick={() => {
+                  ref.current?.close();
+                  close();
+                }}
+              >
+                Open memory page ↗
+              </Link>
+            )}
           </div>
         </>
       )}

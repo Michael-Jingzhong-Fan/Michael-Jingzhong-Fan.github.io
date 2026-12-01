@@ -38,7 +38,18 @@ export function presentationBlocks(
   const appropriate =
     selected ||
     flat.find((b) =>
-      ['records', 'game', 'collection', 'image', 'video', 'audio', 'spreadsheet'].includes(b.kind),
+      [
+        'editor-workspace',
+        'text-editor',
+        'desktop',
+        'records',
+        'game',
+        'collection',
+        'image',
+        'video',
+        'audio',
+        'spreadsheet',
+      ].includes(b.kind),
     ) ||
     flat.find((b) => b.kind === 'markdown');
   return appropriate

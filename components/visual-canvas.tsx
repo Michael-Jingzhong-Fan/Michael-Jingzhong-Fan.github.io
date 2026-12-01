@@ -198,6 +198,14 @@ function ModuleContent({
         {children}
       </details>
     );
+  if (['split-pane', 'window', 'desktop'].includes(block.kind))
+    return (
+      <section className="panel canvas-window-group">
+        <h2>{block.title || capabilities[block.kind].name}</h2>
+        <small>Place components inside. Resize and move panels in the saved preview.</small>
+        {children}
+      </section>
+    );
   if (block.kind === 'tabs')
     return (
       <section className="container structured-tabs canvas-tabs">

@@ -1,0 +1,256 @@
+'use client';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Compartment, EditorState, Transaction } from '@codemirror/state';
+import {
+  EditorView,
+  keymap,
+  lineNumbers,
+  highlightActiveLine,
+  drawSelection,
+} from '@codemirror/view';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  undo,
+  redo,
+} from '@codemirror/commands';
+import { searchKeymap, highlightSelectionMatches, openSearchPanel } from '@codemirror/search';
+import {
+  syntaxHighlighting,
+  defaultHighlightStyle,
+  bracketMatching,
+  indentOnInput,
+  StreamLanguage,
+} from '@codemirror/language';
+import { javascript } from '@codemirror/lang-javascript';
+import { json } from '@codemirror/lang-json';
+import { markdown } from '@codemirror/lang-markdown';
+import { css } from '@codemirror/lang-css';
+import { html } from '@codemirror/lang-html';
+import { rust } from '@codemirror/lang-rust';
+import { python } from '@codemirror/lang-python';
+import { shell } from '@codemirror/legacy-modes/mode/shell';
+import type { editorSyntaxes } from '@/lib/project-files';
+export type EditorSyntax = (typeof editorSyntaxes)[number];
+function language(syntax: EditorSyntax) {
+  switch (syntax) {
+    case 'javascript':
+      return javascript({ jsx: true });
+    case 'typescript':
+      return javascript({ typescript: true, jsx: true });
+    case 'json':
+      return json();
+    case 'markdown':
+      return markdown();
+    case 'html':
+      return html();
+    case 'css':
+      return css();
+    case 'rust':
+      return rust();
+    case 'python':
+      return python();
+    case 'shell':
+      return StreamLanguage.define(shell);
+    default:
+      return [];
+  }
+}
+const theme = EditorView.theme(
+  {
+    '&': { backgroundColor: '#111113', color: '#eee8e3', fontSize: '14px' },
+    '.cm-content': {
+      fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+      caretColor: '#d8b09b',
+      minHeight: '280px',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#1c1b1e',
+      color: '#afa09a',
+      borderRight: '1px solid #4d403a',
+    },
+    '.cm-activeLine': { backgroundColor: '#d8b09b0d' },
+    '.cm-activeLineGutter': { backgroundColor: '#342924' },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
+      backgroundColor: '#76544666',
+    },
+    '.cm-panels': { backgroundColor: '#242024', color: '#eee8e3' },
+    '.cm-searchMatch': { backgroundColor: '#8c603c66' },
+    '.cm-scroller': { overflow: 'auto', fontFamily: 'ui-monospace, monospace' },
+    '.cm-cursor': { borderLeftColor: '#d8b09b' },
+  },
+  { dark: true },
+);
+export function TextEditor({
+  fileKey,
+  value,
+  onChange,
+  onSave,
+  syntax = 'text',
+  readOnly = false,
+  wrap = true,
+  label = 'Text editor',
+}: {
+  fileKey: string;
+  value: string;
+  onChange: (text: string) => void;
+  onSave?: () => void;
+  syntax?: EditorSyntax;
+  readOnly?: boolean;
+  wrap?: boolean;
+  label?: string;
+}) {
+  const host = useRef<HTMLDivElement>(null),
+    view = useRef<EditorView | null>(null),
+    states = useRef(new Map<string, EditorState>()),
+    compartments = useRef({
+      attributes: new Compartment(),
+      language: new Compartment(),
+      read: new Compartment(),
+      wrap: new Compartment(),
+      tab: new Compartment(),
+    });
+  const [captureTab, setCaptureTab] = useState(false),
+    [cursor, setCursor] = useState({ line: 1, column: 1 });
+  const current = useEffectEvent(() => ({ value, syntax, readOnly, wrap, label, captureTab }));
+  const emit = useEffectEvent((text: string) => onChange(text));
+  const save = useEffectEvent(() => {
+    if (!onSave) return false;
+    onSave();
+    return true;
+  });
+  useEffect(() => {
+    const initial = current(),
+      c = compartments.current;
+    const state =
+      states.current.get(fileKey) ||
+      EditorState.create({
+        doc: initial.value,
+        extensions: [
+          theme,
+          lineNumbers(),
+          history(),
+          drawSelection(),
+          highlightActiveLine(),
+          highlightSelectionMatches(),
+          syntaxHighlighting(defaultHighlightStyle),
+          bracketMatching(),
+          indentOnInput(),
+          keymap.of([
+            {
+              key: 'Mod-s',
+              run: () => {
+                return save();
+              },
+            },
+            {
+              key: 'Escape',
+              run: () => {
+                setCaptureTab(false);
+                return false;
+              },
+            },
+            ...searchKeymap,
+            ...historyKeymap,
+            ...defaultKeymap,
+          ]),
+          c.language.of(language(initial.syntax)),
+          c.read.of([
+            EditorState.readOnly.of(initial.readOnly),
+            EditorView.editable.of(!initial.readOnly),
+          ]),
+          c.wrap.of(initial.wrap ? EditorView.lineWrapping : []),
+          c.tab.of(initial.captureTab ? keymap.of([indentWithTab]) : []),
+          c.attributes.of(
+            EditorView.contentAttributes.of({ 'aria-label': initial.label, spellcheck: 'false' }),
+          ),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) emit(update.state.doc.toString());
+            if (update.selectionSet || update.docChanged) {
+              const pos = update.state.selection.main.head,
+                line = update.state.doc.lineAt(pos);
+              setCursor({ line: line.number, column: pos - line.from + 1 });
+            }
+          }),
+        ],
+      });
+    const cache = states.current;
+    const editor = new EditorView({ state, parent: host.current! });
+    view.current = editor;
+    return () => {
+      cache.set(fileKey, editor.state);
+      if (cache.size > 200) cache.delete(cache.keys().next().value!);
+      editor.destroy();
+      view.current = null;
+    };
+  }, [fileKey]);
+  useEffect(() => {
+    const editor = view.current;
+    if (editor && editor.state.doc.toString() !== value)
+      editor.dispatch({
+        changes: { from: 0, to: editor.state.doc.length, insert: value },
+        annotations: Transaction.addToHistory.of(false),
+      });
+  }, [value, fileKey]);
+  useEffect(() => {
+    const editor = view.current,
+      c = compartments.current;
+    if (editor)
+      editor.dispatch({
+        effects: [
+          c.attributes.reconfigure(
+            EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false' }),
+          ),
+          c.language.reconfigure(language(syntax)),
+          c.read.reconfigure([
+            EditorState.readOnly.of(readOnly),
+            EditorView.editable.of(!readOnly),
+          ]),
+          c.wrap.reconfigure(wrap ? EditorView.lineWrapping : []),
+          c.tab.reconfigure(captureTab ? keymap.of([indentWithTab]) : []),
+        ],
+      });
+  }, [syntax, readOnly, wrap, captureTab, fileKey, label]);
+  return (
+    <div className="text-editor">
+      <div className="editor-tools">
+        <button type="button" onClick={() => view.current && openSearchPanel(view.current)}>
+          Find / replace
+        </button>
+        <button
+          type="button"
+          disabled={readOnly}
+          onClick={() => view.current && undo(view.current)}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          disabled={readOnly}
+          onClick={() => view.current && redo(view.current)}
+        >
+          Redo
+        </button>
+        <label>
+          <input
+            type="checkbox"
+            checked={captureTab}
+            onChange={(e) => setCaptureTab(e.target.checked)}
+          />
+          Tab indents
+        </label>
+      </div>
+      <div className="code-editor-host" ref={host} />
+      <div className="editor-position">
+        Ln {cursor.line}, Col {cursor.column} · {syntax}
+        {readOnly ? ' · Read only' : ''}
+      </div>
+      <small>
+        Ctrl/Cmd+F finds text. Tab moves focus; enable indentation to use Tab inside the editor.
+        Escape releases it. {onSave && 'Ctrl/Cmd+S saves this file.'}
+      </small>
+    </div>
+  );
+}

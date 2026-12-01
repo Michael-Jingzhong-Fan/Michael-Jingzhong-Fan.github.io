@@ -33,7 +33,7 @@ import {
   type SiteDefinition,
   type SiteBlock,
 } from '@/lib/site-builder';
-import { blogKits, buildBlogKit } from '@/lib/blog-kits';
+import { blogKits, buildBlogKit, templateGroup } from '@/lib/blog-kits';
 type Record = z.infer<typeof siteRecord>;
 const uuid = () => crypto.randomUUID().slice(0, 8);
 export function SiteWorkshop() {
@@ -465,7 +465,12 @@ export function SiteWorkshop() {
           Create pages, content types, templates and complete websites. Save privately, preview,
           then publish a reviewed revision.
         </p>
-        <Link href="/studio">← Content Studio</Link>
+        <div className="actions">
+          <Link href="/studio">← Content Studio</Link>
+          <Link className="button outline" href="/studio/examples">
+            Explore filled examples ↗
+          </Link>
+        </div>
       </div>
       <div className="panel form-grid">
         <label>
@@ -539,11 +544,19 @@ export function SiteWorkshop() {
               Website template
               <select value={blogKit} onChange={(e) => setBlogKit(e.target.value)}>
                 <option value="">Layout only</option>
-                {blogKits.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.name}
-                  </option>
-                ))}
+                {['Personal space', 'Reviews & interests', 'Workspaces', 'Experiments'].map(
+                  (group) => (
+                    <optgroup key={group} label={group}>
+                      {blogKits
+                        .filter((k) => templateGroup(k.id) === group)
+                        .map((k) => (
+                          <option key={k.id} value={k.id}>
+                            {k.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ),
+                )}
               </select>
             </label>
             {blogKit && (

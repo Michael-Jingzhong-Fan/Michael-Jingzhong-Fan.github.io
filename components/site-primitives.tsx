@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { EditorWorkspace } from './editor-workspace';
+import { CodePad } from './code-pad';
 import { GamePanel } from './game-panel';
 import { WebpageEmbed } from './webpage-embed';
 import Markdown from 'react-markdown';
@@ -29,6 +31,41 @@ export function SitePrimitive({
   editing?: boolean;
   navigation?: { label: string; path: string }[];
 }) {
+  if (b.kind === 'text-editor')
+    return editing ? (
+      <section className="container panel">
+        <h2>{b.title || 'Text editor'}</h2>
+        <pre className="editor-design-preview">
+          {b.settings.editorText ||
+            'Type text in Configure; edit interactively in the saved preview.'}
+        </pre>
+      </section>
+    ) : (
+      <CodePad
+        initial={b.settings.editorText}
+        syntax={b.settings.editorSyntax}
+        readOnly={b.settings.editorReadOnly}
+        wrap={b.settings.editorWrap}
+        title={b.title}
+      />
+    );
+  if (b.kind === 'editor-workspace')
+    return editing ? (
+      <section className="container panel">
+        <h2>{b.title || 'Text workspace'}</h2>
+        <p>
+          Explorer · file tabs · split editors · activity panel. Connect project files in Configure.
+        </p>
+      </section>
+    ) : (
+      <EditorWorkspace
+        siteId={siteId}
+        resourceId={b.settings.resourceId}
+        instanceId={b.id}
+        title={b.title}
+        wrap={b.settings.editorWrap}
+      />
+    );
   if (b.kind === 'page-embed')
     return (
       <section className="container panel">

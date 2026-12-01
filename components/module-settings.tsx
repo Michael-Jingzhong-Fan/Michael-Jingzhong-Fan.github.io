@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { editorSyntaxes } from '@/lib/project-files';
 import { GamePartPicker } from './game-panel';
 import type { SiteDefinition, SiteBlock } from '@/lib/site-builder';
 import { moduleSettings, type ModuleSettings } from '@/lib/site-modules';
@@ -28,6 +29,88 @@ export function ModuleSettingsEditor({
   }
   return (
     <div className="module-settings form-grid">
+      {kind === 'editor-workspace' && siteId && (
+        <ResourceSetup projectsOnly siteId={siteId} value={value} onChange={onChange} />
+      )}
+      {kind === 'text-editor' && (
+        <>
+          <label>
+            Starting text
+            <textarea
+              value={value.editorText || ''}
+              maxLength={20000}
+              onChange={(e) => change({ editorText: e.target.value })}
+            />
+          </label>
+          <label>
+            Syntax
+            <select
+              value={value.editorSyntax || 'text'}
+              onChange={(e) =>
+                change({ editorSyntax: e.target.value as (typeof editorSyntaxes)[number] })
+              }
+            >
+              {editorSyntaxes.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={value.editorReadOnly || false}
+              onChange={(e) => change({ editorReadOnly: e.target.checked })}
+            />
+            Read only
+          </label>
+        </>
+      )}
+      {['text-editor', 'editor-workspace'].includes(kind) && (
+        <label>
+          <input
+            type="checkbox"
+            checked={value.editorWrap !== false}
+            onChange={(e) => change({ editorWrap: e.target.checked })}
+          />
+          Wrap long lines
+        </label>
+      )}
+      {kind === 'split-pane' && (
+        <>
+          <label>
+            Pane direction
+            <select
+              value={value.paneDirection || 'horizontal'}
+              onChange={(e) =>
+                change({ paneDirection: e.target.value as 'horizontal' | 'vertical' })
+              }
+            >
+              <option value="horizontal">Side by side</option>
+              <option value="vertical">Stacked</option>
+            </select>
+          </label>
+          <label>
+            First pane size (%)
+            <input
+              type="number"
+              min={15}
+              max={85}
+              value={value.paneRatio || 50}
+              onChange={(e) => change({ paneRatio: Number(e.target.value) })}
+            />
+          </label>
+        </>
+      )}
+      {kind === 'tabs' && (
+        <label>
+          <input
+            type="checkbox"
+            checked={value.keepMounted || false}
+            onChange={(e) => change({ keepMounted: e.target.checked })}
+          />
+          Keep inactive views mounted (preserve interactive state)
+        </label>
+      )}
       {kind === 'records' && siteId && (
         <ResourceSetup siteId={siteId} value={value} onChange={onChange} />
       )}
