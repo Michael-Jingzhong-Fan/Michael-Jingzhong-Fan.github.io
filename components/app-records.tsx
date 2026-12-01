@@ -153,6 +153,13 @@ export function RecordView({
 }) {
   const [error, setError] = useState(''),
     [query, setQuery] = useState(''),
+    [filters, setFilters] = useState({
+      field: '',
+      choice: '',
+      personal: '',
+      sort: 'updated',
+      order: '',
+    }),
     [offset, setOffset] = useState(0),
     [epoch, setEpoch] = useState(0),
     [busy, setBusy] = useState(false),
@@ -160,7 +167,14 @@ export function RecordView({
     [profile, setProfile] = useState(0),
     [message, setMessage] = useState(''),
     [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const { data, loadError, needsSignIn } = useRecordData(siteId, resourceId, query, offset, epoch);
+  const { data, loadError, needsSignIn } = useRecordData(
+    siteId,
+    resourceId,
+    query,
+    offset,
+    epoch,
+    new URLSearchParams(filters).toString(),
+  );
   const path = `admin/sites/${siteId}/resources/${resourceId}`;
   useEffect(() => {
     if (view !== 'chat' || form) return;
@@ -227,8 +241,9 @@ export function RecordView({
         )}
       </section>
     );
+  const total = loadError ? 0 : data.total;
   const resource = data.resource,
-    records = data.records,
+    records = loadError ? [] : data.records,
     stageField = resolveRecordField(resource, design, 'group'),
     dateField = resolveRecordField(resource, design, 'date');
   function edit(r: AppRecord) {
@@ -283,7 +298,14 @@ export function RecordView({
               disabled={busy || !!form}
               onClick={() => {
                 setError('');
-                setForm({ initial: { title: '', body: '', values: {} } });
+                setForm({
+                  initial: {
+                    title: '',
+                    body: '',
+                    values:
+                      filters.field && filters.choice ? { [filters.field]: filters.choice } : {},
+                  },
+                });
               }}
             >
               Add entry
@@ -317,7 +339,94 @@ export function RecordView({
           }}
         />
       </label>
+      {stageField && (
+        <label>
+          {stageField.label}
+          <select
+            aria-label={'Filter ' + stageField.label}
+            value={filters.choice}
+            onChange={(e) => {
+              setFilters({
+                ...filters,
+                field: e.target.value ? stageField.id : '',
+                choice: e.target.value,
+              });
+              setOffset(0);
+              setProfile(0);
+            }}
+          >
+            <option value="">All</option>
+            {stageField.options?.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <details>
+        <summary>Filter and sort entries</summary>
+        <label>
+          Sort entries
+          <select
+            value={
+              filters.sort.startsWith('field-') ? filters.sort + ':' + filters.order : filters.sort
+            }
+            onChange={(e) => {
+              const [sort, order = ''] = e.target.value.split(':');
+              setFilters({ ...filters, sort, order });
+              setOffset(0);
+              setProfile(0);
+            }}
+          >
+            <option value="updated">Recently updated</option>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="title">Title</option>
+            {resource.fields
+              .filter((f) => ['number', 'date'].includes(f.type))
+              .flatMap((f) => [
+                <option key={f.id + 'asc'} value={'field-asc:' + f.id}>
+                  {f.label}: ascending
+                </option>,
+                <option key={f.id + 'desc'} value={'field-desc:' + f.id}>
+                  {f.label}: descending
+                </option>,
+              ])}
+          </select>
+        </label>
+        {resource.features?.includes('tracking') && (
+          <label>
+            Personal list
+            <select
+              value={filters.personal}
+              onChange={(e) => {
+                setFilters({ ...filters, personal: e.target.value });
+                setOffset(0);
+                setProfile(0);
+              }}
+            >
+              {[
+                ['', 'All entries'],
+                ['saved', 'My saved entries'],
+                ['planned', 'My planned entries'],
+                ['in-progress', 'My in-progress entries'],
+                ['completed', 'My completed entries'],
+                ['on-hold', 'My on-hold entries'],
+                ['dropped', 'My dropped entries'],
+              ].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </details>
       {(error || loadError) && <p role="alert">{error || loadError}</p>}
+      {needsSignIn && (
+        <Link className="button gold" href="/studio/account">
+          Sign in
+        </Link>
+      )}
       {form && (
         <RecordForm
           key={form.record?.id || 'new'}
@@ -341,7 +450,7 @@ export function RecordView({
             void save({
               title: Array.from(message.trim()).slice(0, 80).join(''),
               body: message.trim(),
-              values: {},
+              values: filters.field && filters.choice ? { [filters.field]: filters.choice } : {},
             }).then((ok) => {
               if (ok) setMessage('');
             });
@@ -387,8 +496,7 @@ export function RecordView({
       {view === 'calendar' && !dateField && <p>Add a date field to use a calendar.</p>}
       <div className="records-pagination">
         <span>
-          {data.total ? offset + 1 : 0}–{Math.min(offset + records.length, data.total)} of{' '}
-          {data.total} entries
+          {total ? offset + 1 : 0}–{Math.min(offset + records.length, total)} of {total} entries
         </span>
         <button
           disabled={offset === 0}
@@ -400,7 +508,7 @@ export function RecordView({
           Previous entries
         </button>
         <button
-          disabled={offset + records.length >= data.total}
+          disabled={offset + records.length >= total}
           onClick={() => {
             setOffset((v) => v + 50);
             setProfile(0);

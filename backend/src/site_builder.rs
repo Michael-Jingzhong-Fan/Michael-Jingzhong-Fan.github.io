@@ -1090,6 +1090,9 @@ pub async fn published_resource(pool: &PgPool, site: &str, id: Uuid) -> ApiResul
     let Some(value) = value else {
         return Ok(false);
     };
+    resource_reachable(value, id)
+}
+pub(crate) fn resource_reachable(value: Value, id: Uuid) -> ApiResult<bool> {
     let d: Definition = serde_json::from_value(value).map_err(|_| bad("Invalid published site"))?;
     fn contains(blocks: &[Block], id: Uuid) -> bool {
         blocks.iter().any(|b| {

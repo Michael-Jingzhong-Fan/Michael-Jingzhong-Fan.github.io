@@ -95,7 +95,8 @@ test('create an independent website, section and template in the UI; preview, pu
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
     );
-    await page.screenshot({ path: 'test-results/site-workshop-mobile.png', fullPage: true });
+    // Capture the same mobile viewport used by the overflow assertion.
+    await page.screenshot({ path: 'test-results/site-workshop-mobile.png', fullPage: false });
     await preview.close();
     await anon.close();
   } finally {

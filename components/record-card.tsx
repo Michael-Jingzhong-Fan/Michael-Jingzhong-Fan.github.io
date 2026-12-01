@@ -1,4 +1,5 @@
 'use client';
+import { RecordActivity } from './record-activity';
 import { Fragment, type ReactNode } from 'react';
 import type { Resource, AppRecord, recordViews } from '@/lib/records';
 import { entryTemplate, resolveRecordField, type RecordDesign } from '@/lib/record-design';
@@ -116,6 +117,7 @@ export function RecordCard({
             </button>
           </div>
         )}
+        {!!resource.features?.length && <RecordActivity resource={resource} record={r} />}
       </div>
     </article>
   );

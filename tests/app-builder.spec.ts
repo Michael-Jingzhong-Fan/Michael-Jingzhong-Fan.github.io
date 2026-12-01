@@ -369,3 +369,133 @@ test('workspace conversation persists and a failed send retains the composed mes
     await cleanup(page, id);
   }
 });
+
+test('community recipes compose personal progress, annotations, threaded answers and event responses', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const id = 'community-' + Date.now();
+  await setup(page, id);
+  try {
+    await open(page, id);
+    const workshop = page.locator('.data-workshop');
+    await workshop.getByRole('button', { name: 'Create data source', exact: true }).click();
+    await workshop
+      .getByRole('combobox', { name: 'Starting point', exact: true })
+      .selectOption('questions');
+    await workshop.getByText('Community features', { exact: true }).click();
+    for (const name of [
+      'Personal lists, progress and ratings',
+      'Event responses',
+      'Quoted-passage annotations',
+    ])
+      await workshop.getByRole('checkbox', { name, exact: true }).check();
+    await workshop.getByRole('button', { name: 'Save data source', exact: true }).click();
+    await expect(workshop.getByRole('status', { name: 'Data operation' })).toContainText(
+      'Data source saved',
+    );
+    await workshop.getByRole('button', { name: 'Add entry', exact: true }).click();
+    const form = workshop.getByRole('form', { name: 'Record editor' });
+    await form.getByLabel('Title', { exact: true }).fill('A question for our community');
+    await form.getByLabel('Writing', { exact: true }).fill('A passage worth discussing.');
+    await form.getByRole('combobox', { name: 'Topic', exact: true }).selectOption('Technical');
+    await form.getByRole('button', { name: 'Save entry', exact: true }).click();
+    await expect(
+      workshop.getByRole('heading', { name: 'A question for our community', exact: true }),
+    ).toBeVisible();
+    await workshop
+      .getByRole('combobox', { name: 'Filter Topic', exact: true })
+      .selectOption('General');
+    await expect(workshop.getByText('No entries yet.', { exact: true })).toBeVisible();
+    await workshop
+      .getByRole('combobox', { name: 'Filter Topic', exact: true })
+      .selectOption('Technical');
+    await expect(
+      workshop.getByRole('heading', { name: 'A question for our community', exact: true }),
+    ).toBeVisible();
+    await workshop.getByRole('button', { name: 'Details & activity', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Entry: A question for our community' });
+    await expect(dialog.getByRole('heading', { name: 'Your activity', exact: true })).toBeVisible();
+    await dialog.getByRole('checkbox', { name: 'Save to my list', exact: true }).check();
+    await dialog
+      .getByRole('combobox', { name: 'My status', exact: true })
+      .selectOption('in-progress');
+    await dialog.getByLabel('My progress', { exact: true }).fill('12');
+    await dialog.getByLabel('My rating out of ten', { exact: true }).fill('8.5');
+    await dialog
+      .getByLabel('My private notes', { exact: true })
+      .fill('Private context for this entry');
+    await dialog.getByRole('combobox', { name: 'My vote', exact: true }).selectOption('1');
+    await dialog.getByRole('checkbox', { name: 'I am going', exact: true }).check();
+    await dialog.getByRole('button', { name: 'Save my activity', exact: true }).click();
+    await expect(dialog.getByText('Going: 1', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Community rating: 8.5/10 (1)', { exact: true })).toBeVisible();
+    await dialog.getByText('Annotate a passage', { exact: true }).click();
+    await dialog.getByLabel('Quote from this entry', { exact: true }).fill('passage worth');
+    await dialog.getByRole('textbox', { name: 'Comment', exact: true }).fill('A considered answer');
+    await dialog.getByRole('button', { name: 'Post comment', exact: true }).click();
+    const answer = dialog.locator('.activity-comment').filter({ hasText: 'A considered answer' });
+    await expect(answer.getByText('passage worth', { exact: true })).toBeVisible();
+    await answer.getByRole('button', { name: 'Upvote comment', exact: true }).click();
+    await expect(answer.getByText('Score: 1', { exact: true })).toBeVisible();
+    await answer.getByRole('button', { name: 'Accept answer', exact: true }).click();
+    await expect(answer.getByText('· Accepted answer', { exact: true })).toBeVisible();
+    await answer.getByRole('button', { name: 'Reply', exact: true }).click();
+    await dialog
+      .getByRole('textbox', { name: 'Comment', exact: true })
+      .fill('Thank you for explaining');
+    await dialog.getByRole('button', { name: 'Post comment', exact: true }).click();
+    await expect(dialog.getByText('Thank you for explaining', { exact: true })).toBeVisible();
+    await dialog.getByLabel('My progress', { exact: true }).fill('99');
+    await dialog.getByRole('button', { name: 'Refresh discussion', exact: true }).click();
+    await expect(dialog.getByLabel('My progress', { exact: true })).toHaveValue('99');
+    await page.route(
+      '**/records/*/state',
+      (route) =>
+        route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'This activity changed; reload before saving' }),
+        }),
+      { times: 1 },
+    );
+    await dialog.getByRole('button', { name: 'Save my activity', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('activity changed');
+    await expect(dialog.getByLabel('My progress', { exact: true })).toHaveValue('99');
+    page.once('dialog', (d) => d.accept());
+    await dialog.getByRole('button', { name: 'Reload my activity', exact: true }).click();
+    await expect(dialog.getByLabel('My progress', { exact: true })).toHaveValue('12');
+    await dialog.getByRole('button', { name: 'Close discussion', exact: true }).click();
+    await expect(dialog.getByRole('form', { name: 'Add comment' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Reopen discussion', exact: true }).click();
+    await expect(dialog.getByRole('form', { name: 'Add comment' })).toBeVisible();
+    await dialog.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await dialog.screenshot({ path: test.info().outputPath('activity-desktop.png') });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await dialog.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await dialog.screenshot({ path: test.info().outputPath('activity-mobile.png') });
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await dialog.getByRole('button', { name: 'Close entry', exact: true }).click();
+    await workshop.getByText('Filter and sort entries', { exact: true }).click();
+    await workshop
+      .getByRole('combobox', { name: 'Personal list', exact: true })
+      .selectOption('saved');
+    await expect(
+      workshop.getByRole('heading', { name: 'A question for our community', exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await open(page, id);
+    await workshop.getByRole('button', { name: 'Details & activity', exact: true }).click();
+    await expect(
+      dialog.getByRole('textbox', { name: 'My private notes', exact: true }),
+    ).toHaveValue('Private context for this entry', { timeout: 15000 });
+    await expect(dialog.getByLabel('My progress', { exact: true })).toHaveValue('12');
+    await dialog.getByRole('button', { name: 'Close entry', exact: true }).click();
+  } finally {
+    await cleanup(page, id);
+  }
+});

@@ -17,6 +17,7 @@ export function useRecordData(
   query: string,
   offset: number,
   epoch: number,
+  filters = '',
 ) {
   const [data, setData] = useState<Result | null>(null),
     [loadError, setLoadError] = useState(''),
@@ -26,7 +27,7 @@ export function useRecordData(
     const controller = new AbortController();
     const timer = setTimeout(() => {
       void request(
-        `sites/${siteId}/resources/${resourceId}?q=${encodeURIComponent(query)}&offset=${offset}&limit=50`,
+        `sites/${siteId}/resources/${resourceId}?q=${encodeURIComponent(query)}&offset=${offset}&limit=50&${filters}`,
         { signal: controller.signal },
       )
         .then((v) => {
@@ -47,6 +48,6 @@ export function useRecordData(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [siteId, resourceId, query, offset, epoch]);
+  }, [siteId, resourceId, query, offset, epoch, filters]);
   return { data, loadError, needsSignIn };
 }

@@ -1,4 +1,5 @@
 'use client';
+import { RecordActivity } from './record-activity';
 import { z } from 'zod';
 import type { ReactNode } from 'react';
 import type { Resource, AppRecord, recordViews } from '@/lib/records';
@@ -71,6 +72,7 @@ export function RecordCollection({
                     Edit {r.title}
                   </button>
                 )}
+                {!!resource.features?.length && <RecordActivity resource={resource} record={r} />}
               </td>
             </tr>
           ))}

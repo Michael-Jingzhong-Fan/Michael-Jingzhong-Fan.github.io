@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { request } from '@/lib/api';
 import {
   resourceDefinition,
+  activityFeatures,
   resourceSchema,
   resourcePresets,
   recordViews,
@@ -12,6 +13,7 @@ import {
   type RecordInput,
 } from '@/lib/records';
 import { csvRecords, candidateRecords, sourceCandidate } from '@/lib/source-import';
+import { featureLabels } from '@/lib/record-activity';
 import { RecordView } from './app-records';
 export function DataWorkshop({ siteId }: { siteId: string }) {
   const [resources, setResources] = useState<Resource[]>([]),
@@ -64,7 +66,7 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
       if (
         definition.read === 'public' &&
         !window.confirm(
-          'When connected to a published page, all records in this source become public immediately, including future entries. Enable public reads?',
+          'When connected to a published page, entries, discussions and shared activity totals in this source become public immediately, including future contributions. Personal notes and progress stay private. Enable public reads?',
         )
       )
         return;
@@ -196,6 +198,38 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
                 }
               />
             </label>
+            <details>
+              <summary>Community features</summary>
+              <p>
+                Enable only the behaviours this source needs. Participation uses invited accounts.
+              </p>
+              {activityFeatures.map((feature) => (
+                <label key={feature}>
+                  <input
+                    type="checkbox"
+                    checked={draft.features?.includes(feature) || false}
+                    onChange={(e) =>
+                      change((d) => {
+                        const features = new Set(d.features || []);
+                        if (e.target.checked) {
+                          features.add(feature);
+                          if (feature === 'answers' || feature === 'annotations')
+                            features.add('discussion');
+                        } else {
+                          features.delete(feature);
+                          if (feature === 'discussion') {
+                            features.delete('answers');
+                            features.delete('annotations');
+                          }
+                        }
+                        d.features = [...features];
+                      })
+                    }
+                  />
+                  {featureLabels[feature]}
+                </label>
+              ))}
+            </details>
             <details>
               <summary>Fields and access</summary>
               <p>

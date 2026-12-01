@@ -1750,3 +1750,348 @@ async fn record_audio_uploads_keep_personal_media_private_and_publish_only_reach
     );
     f.close().await;
 }
+
+#[tokio::test]
+async fn community_activity_is_scoped_revision_checked_and_personal() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (alice, _) = collaborator(&f, &owner, "activity-alice", "viewer").await;
+    let (bob, _) = collaborator(&f, &owner, "activity-bob", "viewer").await;
+    let definition = json!({"name":"Community","description":"","read":"public","write":"members","scope":"all","fields":[{"id":"channel","label":"Channel","type":"select","required":false,"options":["General","Help"]},{"id":"position","label":"Position","type":"number","required":false}],"features":["discussion","answers","voting","tracking","rsvp","annotations"]});
+    let source = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/resources",
+        Some(&owner),
+        Some(definition.clone()),
+        200,
+    )
+    .await;
+    let id = source["id"].as_str().unwrap();
+    let records = format!("/api/admin/sites/main/resources/{id}/records");
+    let row=api(&f,"POST",&records,Some(&alice),Some(json!({"title":"Question","body":"A passage worth discussing.","values":{"channel":"Help","position":2}})),200).await;
+    let other=api(&f,"POST",&records,Some(&bob),Some(json!({"title":"Another entry","body":"Other words","values":{"channel":"General","position":1}})),200).await;
+    let rid = row["id"].as_str().unwrap();
+    let root = format!("{records}/{rid}");
+    let read = format!("/api/sites/main/resources/{id}/records/{rid}/activity");
+    api(&f, "GET", &read, None, None, 401).await;
+    api(&f,"PUT",&(root.clone()+"/state"),None,Some(json!({"revision":0,"saved":true,"status":"planned","progress":2,"rating":8.5,"vote":1,"rsvp":true,"notes":"Private personal context"})),401).await;
+    let state = json!({"revision":0,"saved":true,"status":"planned","progress":2,"rating":8.5,"vote":1,"rsvp":true,"notes":"Private personal context"});
+    api(
+        &f,
+        "PUT",
+        &(root.clone() + "/state"),
+        Some(&alice),
+        Some(state.clone()),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &(root.clone() + "/state"),
+        Some(&alice),
+        Some(state.clone()),
+        409,
+    )
+    .await;
+    let bob_data = api(&f, "GET", &read, Some(&bob), None, 200).await;
+    assert_eq!(bob_data["personal"]["saved"], false);
+    assert_eq!(bob_data["personal"]["notes"], "");
+    assert_eq!(bob_data["personal"]["rating"], Value::Null);
+    assert_eq!(bob_data["averageRating"], 8.5);
+    assert_eq!(bob_data["attendees"], 1);
+    assert_eq!(bob_data["votes"], 1);
+    let filtered = format!("/api/sites/main/resources/{id}?personal=saved");
+    assert_eq!(
+        api(&f, "GET", &filtered, Some(&alice), None, 200).await["total"],
+        1
+    );
+    assert_eq!(
+        api(&f, "GET", &filtered, Some(&bob), None, 200).await["total"],
+        0
+    );
+    let list = format!("/api/sites/main/resources/{id}");
+    assert_eq!(
+        api(
+            &f,
+            "GET",
+            &(list.clone() + "?field=channel&choice=Help"),
+            Some(&bob),
+            None,
+            200
+        )
+        .await["total"],
+        1
+    );
+    api(
+        &f,
+        "GET",
+        &(list.clone() + "?field=channel&choice=Invalid"),
+        Some(&bob),
+        None,
+        400,
+    )
+    .await;
+    let sorted = api(
+        &f,
+        "GET",
+        &(list.clone() + "?sort=field-asc&order=position"),
+        Some(&bob),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(sorted["records"][0]["id"], other["id"]);
+    api(
+        &f,
+        "GET",
+        &(list.clone() + "?sort=field-asc&order=channel"),
+        Some(&bob),
+        None,
+        400,
+    )
+    .await;
+    let comment = api(
+        &f,
+        "POST",
+        &(root.clone() + "/comments"),
+        Some(&bob),
+        Some(json!({"body":"An answer","quote":"passage worth","parentId":null})),
+        200,
+    )
+    .await;
+    let cid = comment["id"].as_str().unwrap();
+    api(
+        &f,
+        "POST",
+        &format!("{records}/{}/comments", other["id"].as_str().unwrap()),
+        Some(&alice),
+        Some(json!({"body":"Cross-record reply","parentId":cid})),
+        404,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &(root.clone() + "/comments"),
+        Some(&alice),
+        Some(json!({"body":"Invalid annotation","quote":"not in this body"})),
+        400,
+    )
+    .await;
+    let reply = api(
+        &f,
+        "POST",
+        &(root.clone() + "/comments"),
+        Some(&alice),
+        Some(json!({"body":"A reply","parentId":cid})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &format!("{root}/comments/{cid}/vote"),
+        Some(&alice),
+        Some(json!({"vote":1})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &format!("{root}/comments/{cid}/vote"),
+        Some(&alice),
+        Some(json!({"vote":1})),
+        200,
+    )
+    .await;
+    let data = api(&f, "GET", &read, Some(&alice), None, 200).await;
+    assert_eq!(data["comments"][0]["votes"], 1);
+    assert_eq!(data["comments"][1]["parentId"], comment["id"]);
+    api(
+        &f,
+        "PUT",
+        &(root.clone() + "/discussion"),
+        Some(&bob),
+        Some(json!({"revision":1,"closed":false,"acceptedCommentId":cid})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &(root.clone() + "/discussion"),
+        Some(&alice),
+        Some(json!({"revision":1,"closed":true,"acceptedCommentId":cid})),
+        200,
+    )
+    .await;
+
+    let mut without_answers = definition.clone();
+    without_answers["features"] =
+        json!(["discussion", "voting", "tracking", "rsvp", "annotations"]);
+    api(
+        &f,
+        "PUT",
+        &format!("/api/admin/sites/main/resources/{id}"),
+        Some(&owner),
+        Some(json!({"revision":1,"definition":without_answers})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &(root.clone() + "/discussion"),
+        Some(&alice),
+        Some(json!({"revision":2,"closed":true,"acceptedCommentId":null})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &format!("/api/admin/sites/main/resources/{id}"),
+        Some(&owner),
+        Some(json!({"revision":2,"definition":definition})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &read, Some(&alice), None, 200).await["acceptedCommentId"],
+        comment["id"]
+    );
+    api(
+        &f,
+        "PUT",
+        &(root.clone() + "/discussion"),
+        Some(&alice),
+        Some(json!({"revision":1,"closed":false,"acceptedCommentId":null})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &(root.clone() + "/comments"),
+        Some(&bob),
+        Some(json!({"body":"Closed thread"})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "DELETE",
+        &format!(
+            "{root}/comments/{}?revision=1",
+            reply["id"].as_str().unwrap()
+        ),
+        Some(&bob),
+        None,
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "DELETE",
+        &format!("{root}/comments/{cid}?revision=1"),
+        Some(&bob),
+        None,
+        200,
+    )
+    .await;
+    let deleted = api(&f, "GET", &read, Some(&alice), None, 200).await;
+    assert_eq!(deleted["acceptedCommentId"], Value::Null);
+    assert_eq!(deleted["comments"][0]["body"], "");
+    assert_eq!(deleted["comments"][0]["quote"], Value::Null);
+    assert_eq!(deleted["comments"][1]["body"], "A reply");
+    let saved = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    let mut site = saved["draft"].clone();
+    let mut block = site["pages"][0]["blocks"][0].clone();
+    block["id"] = json!("community-view");
+    block["kind"] = json!("records");
+    block["settings"] = json!({"resourceId":id,"recordView":"feed"});
+    site["pages"][0]["blocks"]
+        .as_array_mut()
+        .unwrap()
+        .push(block);
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":saved["revision"],"definition":site})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&owner),
+        Some(json!({"revision":saved["revision"].as_i64().unwrap()+1})),
+        200,
+    )
+    .await;
+    let public = api(&f, "GET", &read, None, None, 200).await;
+    assert_eq!(public["personal"]["status"], "");
+    assert_eq!(public["personal"]["notes"], "");
+    assert_eq!(public["personal"]["saved"], false);
+    assert_eq!(public["attendees"], 1);
+    api(&f, "GET", &filtered, None, None, 401).await;
+    let mut disabled = definition.clone();
+    disabled["features"] = json!([]);
+    api(
+        &f,
+        "PUT",
+        &format!("/api/admin/sites/main/resources/{id}"),
+        Some(&owner),
+        Some(json!({"revision":3,"definition":disabled})),
+        200,
+    )
+    .await;
+    let off = api(&f, "GET", &read, None, None, 200).await;
+    assert_eq!(off["total"], 0);
+    assert_eq!(off["votes"], 0);
+    assert_eq!(off["ratingCount"], 0);
+    api(&f,"PUT",&(root.clone()+"/state"),Some(&alice),Some(json!({"revision":1,"saved":false,"status":"","progress":0,"rating":null,"vote":0,"rsvp":false})),400).await;
+    let mut private = definition.clone();
+    private["scope"] = json!("own");
+    private["read"] = json!("workspace");
+    api(
+        &f,
+        "PUT",
+        &format!("/api/admin/sites/main/resources/{id}"),
+        Some(&owner),
+        Some(json!({"revision":4,"definition":private})),
+        200,
+    )
+    .await;
+    api(&f, "GET", &read, Some(&bob), None, 404).await;
+    api(&f, "GET", &read, None, None, 401).await;
+    api(&f, "GET", &read, Some(&alice), None, 200).await;
+    api(
+        &f,
+        "PUT",
+        &root,
+        Some(&bob),
+        Some(json!({"revision":1,"record":{"title":"Intrusion","body":"","values":{}}})),
+        403,
+    )
+    .await;
+    let (csrf_status, _, raw) = raw(
+        &f.app,
+        "POST",
+        &(root + "/comments"),
+        Some(&alice),
+        Some("https://other.test"),
+        Some(json!({"body":"CSRF"})),
+        None,
+    )
+    .await;
+    assert!(!raw.is_empty());
+    assert_eq!(csrf_status, StatusCode::FORBIDDEN);
+    f.close().await;
+}

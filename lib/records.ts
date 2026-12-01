@@ -31,6 +31,14 @@ export const resourceField = z.strictObject({
   required: z.boolean(),
   options: z.array(text(1, 80)).max(20).optional(),
 });
+export const activityFeatures = [
+  'discussion',
+  'voting',
+  'tracking',
+  'rsvp',
+  'annotations',
+  'answers',
+] as const;
 export const resourceDefinition = z
   .strictObject({
     name: text(1, 100),
@@ -39,8 +47,20 @@ export const resourceDefinition = z
     write: z.enum(['editors', 'members']),
     scope: z.enum(['all', 'own']),
     fields: z.array(resourceField).max(20),
+    features: z.array(z.enum(activityFeatures)).max(6).optional(),
   })
   .superRefine((d, c) => {
+    if (
+      d.features &&
+      (new Set(d.features).size !== d.features.length ||
+        (d.features.some((f) => f === 'answers' || f === 'annotations') &&
+          !d.features.includes('discussion')))
+    )
+      c.addIssue({
+        code: 'custom',
+        message: 'Answers and annotations require discussion; features must be distinct',
+      });
+
     if (new Set(d.fields.map((f) => f.id)).size !== d.fields.length)
       c.addIssue({ code: 'custom', message: 'Field IDs must be distinct' });
     for (const f of d.fields)
@@ -288,3 +308,171 @@ export const resourcePresets: {
     },
   },
 ];
+
+// Recipes assemble the same contracts; they do not introduce new application engines.
+resourcePresets.push(
+  ...(
+    [
+      [
+        'books',
+        'Reading library',
+        'reviews',
+        ['tracking', 'discussion'],
+        [
+          field('author', 'Author'),
+          field('cover', 'Cover', 'image'),
+          field('format', 'Format', 'select', ['Book', 'Audiobook', 'Essay']),
+        ],
+      ],
+      [
+        'anime',
+        'Anime and manga library',
+        'cards',
+        ['tracking', 'discussion'],
+        [
+          field('cover', 'Cover', 'image'),
+          field('format', 'Format', 'select', ['Anime', 'Manga']),
+          field('episodes', 'Episodes or chapters', 'number'),
+        ],
+      ],
+      [
+        'games',
+        'Games backlog',
+        'cards',
+        ['tracking', 'discussion'],
+        [
+          field('cover', 'Cover', 'image'),
+          field('platform', 'Platform'),
+          field('genre', 'Genre', 'select', [
+            'Adventure',
+            'Action',
+            'Strategy',
+            'Role-playing',
+            'Puzzle',
+            'Other',
+          ]),
+        ],
+      ],
+      [
+        'places',
+        'Places and dining diary',
+        'reviews',
+        ['tracking', 'discussion'],
+        [
+          field('cover', 'Photo', 'image'),
+          field('location', 'Location'),
+          field('cuisine', 'Cuisine', 'select', [
+            'Local',
+            'Asian',
+            'European',
+            'Middle Eastern',
+            'Other',
+          ]),
+        ],
+      ],
+      [
+        'forum',
+        'Community forum',
+        'feed',
+        ['discussion', 'voting'],
+        [
+          field('channel', 'Channel', 'select', ['General', 'Help', 'Showcase']),
+          field('cover', 'Image', 'image'),
+        ],
+      ],
+      [
+        'questions',
+        'Questions and answers',
+        'feed',
+        ['discussion', 'voting', 'answers'],
+        [field('topic', 'Topic', 'select', ['General', 'Technical', 'Creative'])],
+      ],
+      [
+        'events',
+        'Events and meetups',
+        'calendar',
+        ['rsvp', 'discussion', 'tracking'],
+        [
+          field('date', 'Event date', 'date'),
+          field('venue', 'Venue'),
+          field('category', 'Category', 'select', ['Meetup', 'Workshop', 'Performance']),
+          field('tickets', 'External tickets', 'url'),
+        ],
+      ],
+      [
+        'listings',
+        'Listings with external checkout',
+        'cards',
+        ['discussion', 'tracking'],
+        [
+          field('cover', 'Photo', 'image'),
+          field('price', 'Price', 'number'),
+          field('currency', 'Currency'),
+          field('condition', 'Condition', 'select', ['New', 'Like new', 'Used']),
+          field('purchase', 'External purchase link', 'url'),
+        ],
+      ],
+      [
+        'works',
+        'Stories and chapters',
+        'cards',
+        ['discussion', 'annotations', 'tracking'],
+        [
+          field('series', 'Series or fandom'),
+          field('chapter', 'Chapter number', 'number'),
+          field('genre', 'Genre', 'select', ['Fiction', 'Poetry', 'Essay']),
+          field('warnings', 'Content notes'),
+          field('cover', 'Cover', 'image'),
+        ],
+      ],
+      [
+        'artworks',
+        'Art community',
+        'masonry',
+        ['discussion', 'voting', 'tracking'],
+        [
+          field('cover', 'Artwork', 'image'),
+          field('medium', 'Medium', 'select', [
+            'Drawing',
+            'Painting',
+            'Photography',
+            'Digital',
+            'Other',
+          ]),
+        ],
+      ],
+      [
+        'campaigns',
+        'Campaign showcase',
+        'cards',
+        ['discussion', 'tracking'],
+        [
+          field('cover', 'Image', 'image'),
+          field('goal', 'Goal (manually maintained)', 'number'),
+          field('raised', 'Raised (manually maintained)', 'number'),
+          field('deadline', 'Deadline', 'date'),
+          field('pledge', 'External campaign link', 'url'),
+        ],
+      ],
+    ] as [
+      string,
+      string,
+      (typeof recordViews)[number],
+      (typeof activityFeatures)[number][],
+      ResourceDefinition['fields'],
+    ][]
+  ).map<(typeof resourcePresets)[number]>(([id, name, view, features, fields]) => ({
+    id,
+    name,
+    view,
+    definition: {
+      name,
+      description: 'A starting point for your community. Configure only what you need.',
+      read: 'workspace',
+      write: id === 'forum' || id === 'questions' ? 'members' : 'editors',
+      scope: 'all',
+      features,
+      fields,
+    },
+  })),
+);

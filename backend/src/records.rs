@@ -22,6 +22,8 @@ pub struct Definition {
     pub write: String,
     pub scope: String,
     pub fields: Vec<Field>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub features: Option<Vec<String>>,
 }
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -35,7 +37,7 @@ pub struct Input {
 fn text(v: &str, min: usize, max: usize) -> bool {
     !v.contains('\0') && v.trim().chars().count() >= min && v.chars().count() <= max
 }
-fn require(ok: bool, s: &str) -> ApiResult<()> {
+pub(crate) fn require(ok: bool, s: &str) -> ApiResult<()> {
     if ok { Ok(()) } else { Err(bad(s)) }
 }
 pub fn web_link(v: &str) -> bool {
@@ -59,6 +61,28 @@ fn definition(d: &Definition) -> ApiResult<()> {
             && d.fields.len() <= 20,
         "Invalid data source",
     )?;
+    if let Some(features) = &d.features {
+        require(
+            features.len() <= 6
+                && features.iter().collect::<HashSet<_>>().len() == features.len()
+                && features.iter().all(|f| {
+                    [
+                        "discussion",
+                        "voting",
+                        "tracking",
+                        "rsvp",
+                        "annotations",
+                        "answers",
+                    ]
+                    .contains(&f.as_str())
+                })
+                && (!(features
+                    .iter()
+                    .any(|f| f == "annotations" || f == "answers"))
+                    || features.iter().any(|f| f == "discussion")),
+            "Invalid source features",
+        )?;
+    }
     let mut ids = HashSet::new();
     for f in &d.fields {
         require(
@@ -134,12 +158,12 @@ pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
 fn canonical_uuid(s: &str) -> bool {
     Uuid::parse_str(s).is_ok_and(|id| id.to_string() == s)
 }
-fn principal(a: &accounts::Actor) -> String {
+pub(crate) fn principal(a: &accounts::Actor) -> String {
     a.account_id
         .map(|v| v.to_string())
         .unwrap_or_else(|| "legacy-owner".into())
 }
-fn authorize(ok: bool) -> ApiResult<()> {
+pub(crate) fn authorize(ok: bool) -> ApiResult<()> {
     if ok {
         Ok(())
     } else {
@@ -149,10 +173,10 @@ fn authorize(ok: bool) -> ApiResult<()> {
         ))
     }
 }
-fn writable(d: &Definition, a: &accounts::Actor) -> bool {
+pub(crate) fn writable(d: &Definition, a: &accounts::Actor) -> bool {
     a.role == "owner" || a.role == "editor" || d.write == "members"
 }
-fn editable(d: &Definition, a: &accounts::Actor, owner: &str) -> bool {
+pub(crate) fn editable(d: &Definition, a: &accounts::Actor, owner: &str) -> bool {
     writable(d, a)
         && (a.role == "owner" || principal(a) == owner || (d.scope == "all" && a.role == "editor"))
 }
@@ -315,7 +339,7 @@ async fn load(
         row.get("revision"),
     ))
 }
-fn conflict(actual: i64, expected: i64) -> ApiResult<()> {
+pub(crate) fn conflict(actual: i64, expected: i64) -> ApiResult<()> {
     if actual != expected {
         Err(ApiError(
             StatusCode::CONFLICT,
@@ -331,6 +355,11 @@ struct Query {
     q: String,
     offset: i64,
     limit: Option<i64>,
+    field: String,
+    choice: String,
+    personal: String,
+    sort: String,
+    order: String,
 }
 async fn read(
     State(s): State<AppState>,
@@ -372,8 +401,139 @@ async fn read(
             .replace('%', "\\%")
             .replace('_', "\\_")
     );
-    let rows=sqlx::query("SELECT * FROM app_records WHERE resource_id=$1 AND ($2::text IS NULL OR principal=$2) AND (document->>'title' ILIKE $3 OR document->>'body' ILIKE $3 OR EXISTS(SELECT 1 FROM jsonb_each_text(document->'values') v WHERE v.value ILIKE $3)) ORDER BY updated_at DESC,id DESC LIMIT $4 OFFSET $5").bind(id).bind(&owner).bind(&pattern).bind(limit).bind(q.offset).fetch_all(&s.pool).await?;
-    let total:i64=sqlx::query_scalar("SELECT count(*) FROM app_records WHERE resource_id=$1 AND ($2::text IS NULL OR principal=$2) AND (document->>'title' ILIKE $3 OR document->>'body' ILIKE $3 OR EXISTS(SELECT 1 FROM jsonb_each_text(document->'values') v WHERE v.value ILIKE $3))").bind(id).bind(&owner).bind(&pattern).fetch_one(&s.pool).await?;
+    require(
+        [
+            "",
+            "updated",
+            "newest",
+            "oldest",
+            "title",
+            "field-asc",
+            "field-desc",
+        ]
+        .contains(&q.sort.as_str()),
+        "Invalid sort order",
+    )?;
+    if !q.field.is_empty() || !q.choice.is_empty() {
+        require(
+            d.fields.iter().any(|f| {
+                f.id == q.field
+                    && f.r#type == "select"
+                    && f.options.as_ref().is_some_and(|v| v.contains(&q.choice))
+            }),
+            "Choose an available category",
+        )?;
+    }
+    if q.sort.starts_with("field-") {
+        require(
+            d.fields
+                .iter()
+                .any(|f| f.id == q.order && ["number", "date"].contains(&f.r#type.as_str())),
+            "Choose a numeric or date field for sorting",
+        )?;
+    }
+    let personal = if q.personal.is_empty() {
+        None
+    } else {
+        require(
+            d.features
+                .as_ref()
+                .is_some_and(|v| v.iter().any(|f| f == "tracking"))
+                && [
+                    "saved",
+                    "planned",
+                    "in-progress",
+                    "completed",
+                    "on-hold",
+                    "dropped",
+                ]
+                .contains(&q.personal.as_str()),
+            "Invalid personal list",
+        )?;
+        Some(principal(a.as_ref().ok_or_else(|| {
+            ApiError(
+                StatusCode::UNAUTHORIZED,
+                "Sign in to use personal lists".into(),
+            )
+        })?))
+    };
+    fn selection(
+        id: Uuid,
+        owner: &Option<String>,
+        pattern: &str,
+        q: &Query,
+        personal: &Option<String>,
+        count: bool,
+    ) -> sqlx::QueryBuilder<'static, sqlx::Postgres> {
+        let mut b = sqlx::QueryBuilder::new(if count {
+            "SELECT count(*) FROM app_records WHERE resource_id="
+        } else {
+            "SELECT * FROM app_records WHERE resource_id="
+        });
+        b.push_bind(id);
+        if let Some(owner) = owner {
+            b.push(" AND principal=").push_bind(owner.clone());
+        }
+        b.push(" AND (document->>'title' ILIKE ").push_bind(pattern.to_owned()).push(" OR document->>'body' ILIKE ").push_bind(pattern.to_owned()).push(" OR EXISTS(SELECT 1 FROM jsonb_each_text(document->'values') v WHERE v.value ILIKE ").push_bind(pattern.to_owned()).push("))");
+        if !q.field.is_empty() {
+            b.push(" AND document->'values'->>")
+                .push_bind(q.field.clone())
+                .push("=")
+                .push_bind(q.choice.clone());
+        }
+        if let Some(p) = personal {
+            b.push(" AND EXISTS(SELECT 1 FROM app_record_states st WHERE st.record_id=app_records.id AND st.principal=").push_bind(p.clone());
+            if q.personal == "saved" {
+                b.push(" AND st.saved");
+            } else {
+                b.push(" AND st.status=").push_bind(q.personal.clone());
+            }
+            b.push(")");
+        }
+        b
+    }
+    let mut query = selection(id, &owner, &pattern, &q, &personal, false);
+    query.push(" ORDER BY ");
+    match q.sort.as_str() {
+        "title" => {
+            query.push("lower(document->>'title') ASC,id ASC");
+        }
+        "newest" => {
+            query.push("created_at DESC,id DESC");
+        }
+        "oldest" => {
+            query.push("created_at ASC,id ASC");
+        }
+        "field-asc" | "field-desc" => {
+            let numeric = d
+                .fields
+                .iter()
+                .any(|f| f.id == q.order && f.r#type == "number");
+            query
+                .push("NULLIF(document->'values'->>")
+                .push_bind(q.order.clone())
+                .push(",'')::")
+                .push(if numeric { "numeric" } else { "date" })
+                .push(if q.sort == "field-asc" {
+                    " ASC NULLS LAST,id ASC"
+                } else {
+                    " DESC NULLS LAST,id DESC"
+                });
+        }
+        _ => {
+            query.push("updated_at DESC,id DESC");
+        }
+    }
+    query
+        .push(" LIMIT ")
+        .push_bind(limit)
+        .push(" OFFSET ")
+        .push_bind(q.offset);
+    let rows = query.build().fetch_all(&s.pool).await?;
+    let total: i64 = selection(id, &owner, &pattern, &q, &personal, true)
+        .build_query_scalar()
+        .fetch_one(&s.pool)
+        .await?;
     Ok(Json(
         json!({"resource":resource_json(id,&site,row.get("revision"),&d),"records":rows.iter().map(|r|record_json(r,&d,a.as_ref())).collect::<Vec<_>>(),"total":total,"canCreate":a.as_ref().is_some_and(|a|writable(&d,a)),"canManage":a.as_ref().is_some_and(|a|a.role=="owner")}),
     ))

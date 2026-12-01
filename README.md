@@ -99,3 +99,5 @@ The [competitor and source review](docs/COMPETITOR-REVIEW.md) evaluates the visu
 The [general builder guide](docs/BUILDER-CAPABILITIES.md) covers structured content, Notion-inspired page layouts, linked component versions, dependency-aware library sharing, presentation presets, local actions, and direct canvas saving/recovery. Live operational data is covered by the application builder below.
 
 The [application builder](docs/APPLICATION-BUILDER.md) assesses TierListMaker, Gmail, Meet, SoundCloud, Instagram, Twitter/X, WhatsApp, Pinterest, Hinge, Tinder, BeReal and Letterboxd, and adds live typed records, forms, application views, media players and reviewed source ingestion.
+
+The [community recipes guide](docs/COMMUNITY-RECIPES.md) assesses eighteen further services and documents personal tracking, discussions/annotations, voting, accepted answers, event responses and server-side filtering/sorting. It distinguishes these native capabilities from the remaining commerce, membership and conferencing systems.
