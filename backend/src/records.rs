@@ -16,6 +16,8 @@ pub struct Field {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game: Option<crate::games::Definition>,
     pub name: String,
     pub description: String,
     pub read: String,
@@ -51,6 +53,13 @@ pub fn web_link(v: &str) -> bool {
         })
 }
 pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
+    if let Some(game) = &d.game {
+        crate::games::validate(game)?;
+        require(
+            d.scope == "all" && d.write == "members",
+            "Games need shared scope and member participation",
+        )?;
+    }
     require(
         text(&d.name, 1, 100)
             && text(&d.description, 0, 500)
@@ -316,6 +325,9 @@ async fn create(
         .bind(serde_json::to_value(&d).unwrap())
         .execute(&mut *tx)
         .await?;
+    if let Some(game) = &d.game {
+        crate::games::attach(&mut tx, game, &site, &a).await?;
+    }
     tx.commit().await?;
     Ok(Json(resource_json(id, &site, 1, &d)))
 }
@@ -332,11 +344,23 @@ async fn update_resource(
     ApiJson(input): ApiJson<ResourceUpdate>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    accounts::owner(&s, &h).await?;
+    let actor = accounts::owner(&s, &h).await?;
     definition(&input.definition)?;
     let mut tx = s.pool.begin().await?;
     let (old, revision) = load(&mut tx, &site, id).await?;
     conflict(revision, input.revision)?;
+    let playing: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_game_players WHERE resource_id=$1)")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+    require(
+        !playing || old.game == input.definition.game,
+        "Game rules are locked after the first player joins; create a new world to change them",
+    )?;
+    if let Some(game) = &input.definition.game {
+        crate::games::attach(&mut tx, game, &site, &actor).await?;
+    }
     let used: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_records WHERE resource_id=$1)")
             .bind(id)
@@ -805,6 +829,14 @@ async fn import(
     Ok(Json(json!({"created":created})))
 }
 pub async fn public_media(pool: &PgPool, url: &str) -> ApiResult<bool> {
+    let game_rows=sqlx::query("SELECT id,site_id FROM app_resources WHERE definition->>'read'='public' AND EXISTS(SELECT 1 FROM jsonb_array_elements(COALESCE(definition->'game'->'actions','[]'::jsonb)) a WHERE a->>'imageUrl'=$1)").bind(url).fetch_all(pool).await?;
+    for r in game_rows {
+        if site_builder::published_resource(pool, &r.get::<String, _>("site_id"), r.get("id"))
+            .await?
+        {
+            return Ok(true);
+        }
+    }
     let rows=sqlx::query("SELECT DISTINCT r.id,r.site_id FROM app_resources r JOIN app_records a ON a.resource_id=r.id CROSS JOIN LATERAL jsonb_array_elements(r.definition->'fields') f WHERE r.definition->>'read'='public' AND ((f->>'type' IN ('image','audio','video') AND a.document->'values'->>(f->>'id')=$1) OR (f->>'type' IN ('steps','gallery') AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(a.document->'values'->(f->>'id'))='array' THEN a.document->'values'->(f->>'id') ELSE '[]'::jsonb END) item WHERE item->>'imageUrl'=$1)))").bind(url).fetch_all(pool).await?;
     for r in rows {
         if site_builder::published_resource(pool, &r.get::<String, _>("site_id"), r.get("id"))

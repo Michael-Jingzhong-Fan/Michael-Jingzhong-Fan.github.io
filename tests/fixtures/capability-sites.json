@@ -3348,5 +3348,683 @@
       ],
       "collections": []
     }
+  },
+  {
+    "name": "native exported component",
+    "valid": true,
+    "site": {
+      "schemaVersion": 2,
+      "snippets": [],
+      "id": "page-exports",
+      "name": "Page exports",
+      "description": "",
+      "footer": "Made with the site workshop.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [
+        {
+          "label": "Home",
+          "path": "/"
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "frame": {
+            "navigationStyle": "inherit",
+            "composition": "inherit"
+          },
+          "path": "/",
+          "title": "Page exports",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "writing",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "Shared writing",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-e4d474f6",
+              "version": 1,
+              "kind": "page-embed",
+              "title": "",
+              "text": "",
+              "href": "/",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "embedMode": "component"
+              },
+              "children": []
+            }
+          ],
+          "presentation": {
+            "mode": "component",
+            "blockId": "writing"
+          }
+        }
+      ],
+      "templates": [
+        {
+          "id": "article",
+          "name": "Article",
+          "navigationStyle": "inherit",
+          "composition": "stack",
+          "navigation": [],
+          "blocks": [
+            {
+              "id": "block-58fb4a87",
+              "version": 1,
+              "kind": "hero",
+              "title": "{{title}}",
+              "text": "{{summary}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-58a5d371",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "{{body}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ]
+        }
+      ],
+      "collections": []
+    }
+  },
+  {
+    "name": "external HTTPS webpage",
+    "valid": true,
+    "site": {
+      "schemaVersion": 2,
+      "snippets": [],
+      "id": "page-exports",
+      "name": "Page exports",
+      "description": "",
+      "footer": "Made with the site workshop.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [
+        {
+          "label": "Home",
+          "path": "/"
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "frame": {
+            "navigationStyle": "inherit",
+            "composition": "inherit"
+          },
+          "path": "/",
+          "title": "Page exports",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "writing",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "Shared writing",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-239b47a9",
+              "version": 1,
+              "kind": "webpage",
+              "title": "",
+              "text": "",
+              "href": "https://example.org/",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "frameHeight": 400
+              },
+              "children": []
+            }
+          ],
+          "presentation": {
+            "mode": "component",
+            "blockId": "writing"
+          }
+        }
+      ],
+      "templates": [
+        {
+          "id": "article",
+          "name": "Article",
+          "navigationStyle": "inherit",
+          "composition": "stack",
+          "navigation": [],
+          "blocks": [
+            {
+              "id": "block-58fb4a87",
+              "version": 1,
+              "kind": "hero",
+              "title": "{{title}}",
+              "text": "{{summary}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-58a5d371",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "{{body}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ]
+        }
+      ],
+      "collections": []
+    }
+  },
+  {
+    "name": "missing exported component",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "snippets": [],
+      "id": "page-exports",
+      "name": "Page exports",
+      "description": "",
+      "footer": "Made with the site workshop.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [
+        {
+          "label": "Home",
+          "path": "/"
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "frame": {
+            "navigationStyle": "inherit",
+            "composition": "inherit"
+          },
+          "path": "/",
+          "title": "Page exports",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "writing",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "Shared writing",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ],
+          "presentation": {
+            "mode": "component",
+            "blockId": "missing"
+          }
+        }
+      ],
+      "templates": [
+        {
+          "id": "article",
+          "name": "Article",
+          "navigationStyle": "inherit",
+          "composition": "stack",
+          "navigation": [],
+          "blocks": [
+            {
+              "id": "block-58fb4a87",
+              "version": 1,
+              "kind": "hero",
+              "title": "{{title}}",
+              "text": "{{summary}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-58a5d371",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "{{body}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ]
+        }
+      ],
+      "collections": []
+    }
+  },
+  {
+    "name": "invalid external frame height",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "snippets": [],
+      "id": "page-exports",
+      "name": "Page exports",
+      "description": "",
+      "footer": "Made with the site workshop.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [
+        {
+          "label": "Home",
+          "path": "/"
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "frame": {
+            "navigationStyle": "inherit",
+            "composition": "inherit"
+          },
+          "path": "/",
+          "title": "Page exports",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "writing",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "Shared writing",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-ab20c9d2",
+              "version": 1,
+              "kind": "webpage",
+              "title": "",
+              "text": "",
+              "href": "https://example.org/",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "frameHeight": 1800
+              },
+              "children": []
+            }
+          ],
+          "presentation": {
+            "mode": "component",
+            "blockId": "writing"
+          }
+        }
+      ],
+      "templates": [
+        {
+          "id": "article",
+          "name": "Article",
+          "navigationStyle": "inherit",
+          "composition": "stack",
+          "navigation": [],
+          "blocks": [
+            {
+              "id": "block-58fb4a87",
+              "version": 1,
+              "kind": "hero",
+              "title": "{{title}}",
+              "text": "{{summary}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-58a5d371",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "{{body}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ]
+        }
+      ],
+      "collections": []
+    }
+  },
+  {
+    "name": "native embed refuses external paths",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "snippets": [],
+      "id": "page-exports",
+      "name": "Page exports",
+      "description": "",
+      "footer": "Made with the site workshop.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [
+        {
+          "label": "Home",
+          "path": "/"
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "frame": {
+            "navigationStyle": "inherit",
+            "composition": "inherit"
+          },
+          "path": "/",
+          "title": "Page exports",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "writing",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "Shared writing",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-a4cd4f22",
+              "version": 1,
+              "kind": "page-embed",
+              "title": "",
+              "text": "",
+              "href": "https://example.org/",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ],
+          "presentation": {
+            "mode": "component",
+            "blockId": "writing"
+          }
+        }
+      ],
+      "templates": [
+        {
+          "id": "article",
+          "name": "Article",
+          "navigationStyle": "inherit",
+          "composition": "stack",
+          "navigation": [],
+          "blocks": [
+            {
+              "id": "block-58fb4a87",
+              "version": 1,
+              "kind": "hero",
+              "title": "{{title}}",
+              "text": "{{summary}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-58a5d371",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "{{body}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ]
+        }
+      ],
+      "collections": []
+    }
+  },
+  {
+    "name": "invalid game section",
+    "valid": false,
+    "site": {
+      "schemaVersion": 2,
+      "snippets": [],
+      "id": "page-exports",
+      "name": "Page exports",
+      "description": "",
+      "footer": "Made with the site workshop.",
+      "theme": {
+        "background": "#111113",
+        "foreground": "#eee8e3",
+        "accent": "#d8b09b",
+        "surface": "#1c1b1e",
+        "font": "serif",
+        "motion": "full",
+        "navigationStyle": "top"
+      },
+      "navigation": [
+        {
+          "label": "Home",
+          "path": "/"
+        }
+      ],
+      "pages": [
+        {
+          "id": "home",
+          "frame": {
+            "navigationStyle": "inherit",
+            "composition": "inherit"
+          },
+          "path": "/",
+          "title": "Page exports",
+          "description": "",
+          "templateId": "",
+          "blocks": [
+            {
+              "id": "writing",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "Shared writing",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-152ebea0",
+              "version": 1,
+              "kind": "game",
+              "title": "",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {
+                "gamePart": "cheats"
+              },
+              "children": []
+            }
+          ],
+          "presentation": {
+            "mode": "component",
+            "blockId": "writing"
+          }
+        }
+      ],
+      "templates": [
+        {
+          "id": "article",
+          "name": "Article",
+          "navigationStyle": "inherit",
+          "composition": "stack",
+          "navigation": [],
+          "blocks": [
+            {
+              "id": "block-58fb4a87",
+              "version": 1,
+              "kind": "hero",
+              "title": "{{title}}",
+              "text": "{{summary}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "block-58a5d371",
+              "version": 1,
+              "kind": "markdown",
+              "title": "",
+              "text": "{{body}}",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "journal",
+              "layout": "grid",
+              "settings": {},
+              "children": []
+            }
+          ]
+        }
+      ],
+      "collections": []
+    }
   }
 ]

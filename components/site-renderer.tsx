@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { presentationBlocks, namespaceBlocks, type embedModes } from '@/lib/page-presentation';
+import { walkBlocks } from '@/lib/site-library';
+import { siteBase } from '@/lib/site-links';
 import { SitePrimitive } from './site-primitives';
 import Markdown from 'react-markdown';
 import { notFound } from 'next/navigation';
@@ -23,6 +26,11 @@ const features = {
   palace: Palace,
   about: About,
 };
+type EmbedContext = { claim: () => boolean; trail: string[]; depth: number };
+function embedContext(trail: string[] = []): EmbedContext {
+  let remaining = 24;
+  return { claim: () => remaining-- > 0, trail, depth: 0 };
+}
 export async function Blocks({
   site,
   blocks,
@@ -31,6 +39,7 @@ export async function Blocks({
   composition = 'stack',
   navigation = site.navigation,
   outline = contentsOutline(blocks),
+  embeds = embedContext(),
 }: {
   site: SiteDefinition;
   blocks: SiteBlock[];
@@ -39,13 +48,52 @@ export async function Blocks({
   composition?: string;
   navigation?: { label: string; path: string }[];
   outline?: { id: string; title: string }[];
+  embeds?: EmbedContext;
 }) {
   return (
     <div className={`site-composition composition-${composition}`}>
       {await Promise.all(
         blocks.map(async (b, index) => {
           const content =
-            b.kind === 'toggle' ? (
+            b.kind === 'page-embed' ? (
+              <PageEmbed
+                site={site}
+                path={b.href || '/'}
+                targetSite={b.settings.embedSite}
+                mode={b.settings.embedMode}
+                title={b.title}
+                preview={preview}
+                base={base}
+                embeds={embeds}
+                prefix={b.id}
+              />
+            ) : b.kind === 'pages' && b.settings.directoryMode === 'previews' ? (
+              <section className="container page-directory">
+                <h2>{b.title || 'Explore this space'}</h2>
+                <div className="page-presentations">
+                  {site.pages
+                    .filter(
+                      (p) =>
+                        p.path !== '/' &&
+                        (!b.settings.parentPath ||
+                          b.settings.parentPath === '/' ||
+                          p.path.startsWith(b.settings.parentPath + '/')),
+                    )
+                    .map((p) => (
+                      <PageEmbed
+                        key={p.path}
+                        site={site}
+                        path={p.path}
+                        mode={b.settings.embedMode || 'summary'}
+                        preview={preview}
+                        base={base}
+                        embeds={embeds}
+                        prefix={b.id + '-' + p.id}
+                      />
+                    ))}
+                </div>
+              </section>
+            ) : b.kind === 'toggle' ? (
               <details className="container structured-toggle" open={b.settings.initiallyOpen}>
                 <summary>{b.title || 'More details'}</summary>
                 <Blocks
@@ -55,13 +103,14 @@ export async function Blocks({
                   preview={preview}
                   navigation={navigation}
                   outline={outline}
+                  embeds={embeds}
                 />
               </details>
             ) : b.kind === 'tabs' ? (
               <SectionTabs title={b.title} labels={b.children.map((c) => c.title)}>
                 {await Promise.all(
                   b.children.map((c) =>
-                    Blocks({ site, blocks: [c], base, preview, navigation, outline }),
+                    Blocks({ site, blocks: [c], base, preview, navigation, outline, embeds }),
                   ),
                 )}
               </SectionTabs>
@@ -77,6 +126,7 @@ export async function Blocks({
                   composition="nested"
                   navigation={navigation}
                   outline={outline}
+                  embeds={embeds}
                 />
               </section>
             ) : b.kind === 'feature' ? (
@@ -126,6 +176,109 @@ export async function Blocks({
     </div>
   );
 }
+async function PageEmbed({
+  site,
+  path,
+  targetSite,
+  mode = 'auto',
+  title,
+  base,
+  preview,
+  embeds,
+  prefix,
+}: {
+  site: SiteDefinition;
+  path: string;
+  targetSite?: string;
+  mode?: (typeof embedModes)[number];
+  title?: string;
+  base: string;
+  preview: boolean;
+  embeds: EmbedContext;
+  prefix: string;
+}) {
+  const target = targetSite || site.id;
+  const local = target === site.id;
+  const targetBase = local ? base : siteBase(target);
+  const href = siteHref(targetBase, path);
+  const fallback = (message: string) => (
+    <section className="panel page-embed">
+      <h3>
+        <Link href={href}>{title || 'Open page'} ↗</Link>
+      </h3>
+      <p>{message}</p>
+    </section>
+  );
+  const key = target + ':' + path;
+  if (embeds.depth >= 3 || !embeds.claim() || embeds.trail.includes(key))
+    return fallback('Open this page to continue exploring.');
+  // Cross-site embeds always use the published document, even inside a private draft preview.
+  const document = local ? site : (await siteDefinition(target))?.site;
+  if (!document) return fallback('This website has no published page to embed.');
+  const page = document.pages.find((p) => p.path === path);
+  if (!page) return fallback('This page is unavailable.');
+  const blocks = resolveBlocks(document, page);
+  const template = document.templates.find((t) => t.id === page.templateId);
+  const embeddedNavigation = template?.navigation.length
+    ? template.navigation
+    : document.navigation;
+  const presentation = presentationBlocks(page, blocks, mode);
+  const representative = walkBlocks(blocks).find((b) => b.imageUrl);
+  const description =
+    page.description || walkBlocks(blocks).find((b) => b.kind === 'hero')?.text || '';
+  const childContext = {
+    claim: embeds.claim,
+    trail: [...embeds.trail, key],
+    depth: embeds.depth + 1,
+  };
+  return (
+    <section className="panel page-embed" aria-label={title || page.title}>
+      <header>
+        <h3>
+          <Link href={href}>{title || page.title} ↗</Link>
+        </h3>
+        {description && <p>{description}</p>}
+      </header>
+      {presentation.mode === 'summary' && representative?.imageUrl && (
+        <img src={representative.imageUrl} alt="" loading="lazy" />
+      )}
+      {presentation.mode === 'link' && <p>This page is available through its own link.</p>}
+      {presentation.mode === 'page' && (
+        <nav aria-label={page.title + ' navigation'} className="actions">
+          {embeddedNavigation.map((n, i) => (
+            <Link key={i} href={siteHref(targetBase, n.path)}>
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {presentation.mode === 'page' ? (
+        <FramedBlocks
+          site={document}
+          blocks={namespaceBlocks(presentation.blocks, 'embed-' + prefix, true)}
+          base={targetBase}
+          preview={local && preview}
+          embeds={childContext}
+          navigation={embeddedNavigation}
+          composition={
+            page.frame.composition === 'inherit' ? template?.composition : page.frame.composition
+          }
+        />
+      ) : (
+        presentation.blocks.length > 0 && (
+          <Blocks
+            site={document}
+            blocks={namespaceBlocks(presentation.blocks, 'embed-' + prefix)}
+            base={targetBase}
+            preview={local && preview}
+            embeds={childContext}
+            composition="nested"
+          />
+        )
+      )}
+    </section>
+  );
+}
 export async function RenderSite({
   site,
   path,
@@ -145,6 +298,7 @@ export async function RenderSite({
         <FramedBlocks
           site={site}
           blocks={resolveBlocks(site, page)}
+          embeds={embedContext([site.id + ':' + path])}
           composition={
             page.frame.composition !== 'inherit'
               ? page.frame.composition

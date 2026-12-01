@@ -4,6 +4,8 @@ Open **Site workshop → Create a separate website → Website template**. Choos
 
 The mixed template includes a home directory and connected Films, Recipes, Tier lists, Image boards, Music, Diary and Art pages. Each uses the existing page document, navigation, live application renderer and customisable entry styles. These are normal editable websites, rather than special routes hard-coded for a particular template.
 
+The directory now starts with summary cards. [Page presentations](GAMES-AND-EMBEDS.md) let each page choose a representative component automatically or explicitly; the directory can display these interactive components or full pages without knowing the blog type.
+
 A new site is a private draft. Ordinary blog sources become readable to visitors when referenced on the published site. The diary remains private. **Save entry updates live application data immediately once its source is published**; it is separate from saving a page-design draft. Use a private source or the isolated development release for content experiments. No hosting purchase, provider key or repository edit is required for the new native components.
 
 ## Relative film ratings and tier boards

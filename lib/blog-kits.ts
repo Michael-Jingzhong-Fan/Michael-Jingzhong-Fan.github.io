@@ -1,6 +1,8 @@
 import { blankSite, newBlock, siteSchema } from './site-builder';
 import { resourcePresets } from './records';
 export const blogKits = [
+  { id: 'castle-strategy', name: 'Castle strategy game · build and explore' },
+  { id: 'city-rpg', name: 'City RPG · train and progress' },
   { id: 'personal-blog', name: 'Personal blog · mixed pages' },
   { id: 'film-ranked', name: 'Film blog · relative ratings' },
   { id: 'recipe-blog', name: 'Recipe blog' },
@@ -31,7 +33,7 @@ export function buildBlogKit(id: string, name: string, kit: string) {
   for (const source of resources)
     if (source.definition.scope !== 'own') {
       source.definition.read = 'public';
-      source.definition.write = 'editors';
+      source.definition.write = source.definition.game ? 'members' : 'editors';
     }
   const example = site.pages[0];
   site.pages = selections.map(([preset, title, path], i) => ({
@@ -43,7 +45,7 @@ export function buildBlogKit(id: string, name: string, kit: string) {
     blocks: [
       { ...newBlock('hero'), title, text: resources[i].definition.description, layout: 'list' },
       {
-        ...newBlock('records'),
+        ...newBlock(resources[i].definition.game ? 'game' : 'records'),
         title,
         layout: preset === 'ranked-tiers' ? 'list' : 'grid',
         settings: {
@@ -68,7 +70,11 @@ export function buildBlogKit(id: string, name: string, kit: string) {
           text: 'A place for the different things worth keeping.',
           layout: 'list',
         },
-        { ...newBlock('pages'), title: 'Find your way in', settings: { parentPath: '/' } },
+        {
+          ...newBlock('pages'),
+          title: 'Find your way in',
+          settings: { parentPath: '/', directoryMode: 'previews', embedMode: 'summary' },
+        },
       ],
     });
   site.navigation = site.pages.map((p) => ({

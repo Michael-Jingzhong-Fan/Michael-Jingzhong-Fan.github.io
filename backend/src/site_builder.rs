@@ -52,6 +52,8 @@ struct Nav {
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Page {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    presentation: Option<Presentation>,
     #[serde(default)]
     frame: Frame,
     id: String,
@@ -60,6 +62,13 @@ struct Page {
     description: String,
     template_id: String,
     blocks: Vec<Block>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Presentation {
+    mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    block_id: Option<String>,
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
@@ -163,6 +172,16 @@ struct RecordDesign {
 #[derive(Default, Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    game_part: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    embed_site: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    embed_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    directory_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frame_height: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     record_design: Option<RecordDesign>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -504,6 +523,39 @@ fn settings(b: &Block) -> ApiResult<()> {
     }
 
     require(
+        s.game_part.as_deref().is_none_or(|v| {
+            [
+                "all",
+                "status",
+                "actions",
+                "map",
+                "inventory",
+                "journal",
+                "leaderboard",
+            ]
+            .contains(&v)
+        }) && s.embed_site.as_deref().is_none_or(content::address)
+            && s.embed_mode
+                .as_deref()
+                .is_none_or(|v| ["auto", "summary", "component", "page"].contains(&v))
+            && s.directory_mode
+                .as_deref()
+                .is_none_or(|v| ["links", "previews"].contains(&v))
+            && s.frame_height.is_none_or(|v| (200..=1600).contains(&v)),
+        "Invalid game or embed settings",
+    )?;
+    require(
+        b.kind != "page-embed" || b.href.is_empty() || path(&b.href),
+        "Choose a local page path for a native embed",
+    )?;
+    require(
+        b.kind != "webpage"
+            || b.href.is_empty()
+            || (records::web_link(&b.href)
+                && url::Url::parse(&b.href).is_ok_and(|u| u.port().is_none())),
+        "Use an HTTPS webpage without a custom port",
+    )?;
+    require(
         b.kind != "embed" || b.href.is_empty() || crate::sources::embed_url(&b.href),
         "Use a supported SoundCloud, Spotify, YouTube or Vimeo link",
     )?;
@@ -806,6 +858,26 @@ fn validate(value: Value) -> ApiResult<Definition> {
     )?;
     let template = |id: &str| id.is_empty() || d.templates.iter().any(|t| t.id == id);
     for p in &d.pages {
+        if let Some(presentation) = &p.presentation {
+            require(
+                ["auto", "summary", "component", "page", "link"]
+                    .contains(&presentation.mode.as_str()),
+                "Invalid page presentation",
+            )?;
+            if let Some(id) = &presentation.block_id {
+                let mut blocks = Vec::new();
+                if let Some(t) = d.templates.iter().find(|t| t.id == p.template_id) {
+                    blocks.extend(t.blocks.clone());
+                }
+                blocks.extend(p.blocks.clone());
+                let mut flat = Vec::new();
+                flatten(&blocks, 0, &mut flat)?;
+                require(
+                    content::address(id) && flat.iter().any(|b| b.id == *id),
+                    "Choose an existing component for the page presentation",
+                )?;
+            }
+        }
         require(
             content::address(&p.id)
                 && text(&p.title, 1, 180)
@@ -1099,7 +1171,8 @@ pub(crate) fn resource_reachable(value: Value, id: Uuid) -> ApiResult<bool> {
     let d: Definition = serde_json::from_value(value).map_err(|_| bad("Invalid published site"))?;
     fn contains(blocks: &[Block], id: Uuid) -> bool {
         blocks.iter().any(|b| {
-            (b.kind == "records" && b.settings.resource_id == Some(id)) || contains(&b.children, id)
+            (["records", "game"].contains(&b.kind.as_str()) && b.settings.resource_id == Some(id))
+                || contains(&b.children, id)
         })
     }
     Ok(groups(&d).any(|blocks| contains(blocks, id)))
@@ -1284,6 +1357,9 @@ async fn create_site(
     )?;
     for source in resources {
         records::definition(&source.definition)?;
+        if let Some(game) = &source.definition.game {
+            crate::games::attach(&mut tx, game, &d.id, &actor).await?;
+        }
         sqlx::query("INSERT INTO app_resources(id,site_id,definition) VALUES($1,$2,$3)")
             .bind(source.id)
             .bind(&d.id)

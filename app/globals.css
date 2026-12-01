@@ -3192,3 +3192,137 @@ summary {
 .activity-dialog input[type='range'] {
   width: 100%;
 }
+
+/* Shared worlds and native page presentations remain usable in narrow embedded frames. */
+.game-panel,
+.page-embed,
+.webpage-embed {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.game-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 12px;
+}
+.game-stats > div {
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--section-radius);
+}
+.game-stats dd {
+  margin: 4px 0;
+}
+.game-queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 20px 0;
+}
+.game-queue small {
+  flex-basis: 100%;
+}
+.game-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.game-action {
+  min-width: 0;
+  padding: 16px;
+}
+.game-action h4 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+.game-action img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: var(--section-radius);
+}
+.game-map {
+  display: grid;
+  grid-template: repeat(10, minmax(36px, 1fr)) / repeat(10, minmax(0, 1fr));
+  gap: 2px;
+  min-height: 420px;
+  padding: 8px;
+  background: radial-gradient(ellipse at center, #334037, #111a18);
+  border: 1px solid var(--gold);
+}
+.game-map button {
+  grid-column-end: span 2;
+  grid-row-end: span 2;
+  min-width: 0;
+  padding: 2px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+}
+.game-map button[aria-pressed='true'] {
+  outline: 2px solid var(--gold);
+}
+.game-map button span {
+  font-size: 1.6rem;
+  display: block;
+}
+.game-map button small {
+  display: block;
+  font-size: 0.65rem;
+  line-height: 1.2;
+}
+.game-map button img {
+  width: 100%;
+  height: 40px;
+  object-fit: cover;
+}
+.game-panel section,
+.game-rules fieldset {
+  margin-top: 20px;
+  min-width: 0;
+}
+.game-rules details {
+  padding: 12px 0;
+}
+.page-presentations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+}
+.page-embed {
+  padding: 20px;
+  margin: 16px 0;
+}
+.page-embed > img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: cover;
+}
+.page-embed .container {
+  width: 100%;
+  max-width: 100%;
+  padding-inline: 0;
+}
+.webpage-embed iframe {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--section-radius);
+}
+.webpage-embed > a {
+  display: inline-block;
+  margin: 12px;
+}
+@media (max-width: 600px) {
+  .game-map {
+    min-height: 360px;
+  }
+  .game-panel,
+  .page-embed {
+    padding: 14px;
+  }
+}

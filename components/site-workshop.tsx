@@ -8,7 +8,7 @@ import { layoutPresets, capturePagePreset } from '@/lib/page-design';
 import { SectionLibrary } from './section-library';
 import { DataWorkshop } from './data-workshop';
 import { exportPageTemplate } from '@/lib/library-packs';
-import { nextSnippetVersion } from '@/lib/site-library';
+import { walkBlocks, nextSnippetVersion } from '@/lib/site-library';
 import type { CanvasResult } from './visual-canvas';
 import { ModuleSettingsEditor } from './module-settings';
 const VisualCanvas = dynamic(() => import('./visual-canvas'), {
@@ -914,6 +914,57 @@ export function SiteWorkshop() {
                         }
                       />
                     </label>
+                    <details>
+                      <summary>How this page appears when embedded</summary>
+                      <p>
+                        Automatic selects the main interactive content. A summary shows the title,
+                        introduction and image. Link only prevents inline rendering; it does not
+                        make a published page private.
+                      </p>
+                      <label>
+                        Default presentation
+                        <select
+                          value={page.presentation?.mode || 'auto'}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.pages[pageIndex].presentation = {
+                                ...page.presentation,
+                                mode: e.target.value as
+                                  'auto' | 'summary' | 'component' | 'page' | 'link',
+                              };
+                            })
+                          }
+                        >
+                          {['auto', 'summary', 'component', 'page', 'link'].map((m) => (
+                            <option key={m}>{m}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Representative component
+                        <select
+                          value={page.presentation?.blockId || ''}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.pages[pageIndex].presentation = {
+                                mode: page.presentation?.mode || 'auto',
+                                ...(e.target.value ? { blockId: e.target.value } : {}),
+                              };
+                            })
+                          }
+                        >
+                          <option value="">Choose automatically</option>
+                          {walkBlocks([
+                            ...(site.templates.find((t) => t.id === page.templateId)?.blocks || []),
+                            ...page.blocks,
+                          ]).map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.title || b.kind}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </details>
                     <label>
                       Page template
                       <select

@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { GamePanel } from './game-panel';
+import { WebpageEmbed } from './webpage-embed';
 import Markdown from 'react-markdown';
 import { Art } from './art';
 import { SiteCapability } from './site-capabilities';
@@ -27,6 +29,49 @@ export function SitePrimitive({
   editing?: boolean;
   navigation?: { label: string; path: string }[];
 }) {
+  if (b.kind === 'page-embed')
+    return (
+      <section className="container panel">
+        <h2>{b.title || 'Page presentation'}</h2>
+        <p>
+          {b.settings.embedMode || 'Automatic'} presentation · {b.settings.embedSite || siteId}
+          {b.href || '/'} · available in saved preview.
+        </p>
+      </section>
+    );
+  if (b.kind === 'webpage')
+    return (
+      <WebpageEmbed
+        url={b.href}
+        title={b.title}
+        editing={editing}
+        height={b.settings.frameHeight}
+      />
+    );
+  if (b.kind === 'game')
+    return editing ? (
+      <section className="container panel">
+        <h2>{b.title || 'Game world'}</h2>
+        <p>
+          {b.settings.gamePart || 'all'} · connect a world in Configure. Play in the saved preview.
+        </p>
+      </section>
+    ) : (
+      <>
+        {b.imageUrl && (
+          <figure className="container builder-image">
+            <img src={b.imageUrl} alt={b.title} loading="lazy" />
+          </figure>
+        )}
+        <GamePanel
+          key={siteId + ':' + b.settings.resourceId}
+          siteId={siteId}
+          resourceId={b.settings.resourceId}
+          part={b.settings.gamePart}
+          title={b.title}
+        />
+      </>
+    );
   if (b.kind === 'embed') return <ProviderEmbed url={b.href} title={b.title} editing={editing} />;
   if (b.kind === 'records')
     return editing ? (

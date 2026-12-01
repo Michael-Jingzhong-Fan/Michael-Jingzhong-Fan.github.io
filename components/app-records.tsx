@@ -26,13 +26,15 @@ export function ResourceSetup({
   siteId,
   value,
   onChange,
+  gamesOnly = false,
 }: {
+  gamesOnly?: boolean;
   siteId: string;
   value: ModuleSettings;
   onChange: (v: ModuleSettings) => void;
 }) {
   const [resources, setResources] = useState<Resource[]>([]),
-    [preset, setPreset] = useState('notes'),
+    [preset, setPreset] = useState(gamesOnly ? 'castle-strategy' : 'notes'),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [reload, setReload] = useState(0);
@@ -61,46 +63,54 @@ export function ResourceSetup({
           }}
         >
           <option value="">Choose or create data</option>
-          {resources.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
+          {resources
+            .filter((r) => (gamesOnly ? !!r.game : !r.game))
+            .map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
         </select>
       </label>
-      <label>
-        Show as
-        <select
-          value={value.recordView || 'cards'}
-          onChange={(e) =>
-            onChange({ ...value, recordView: e.target.value as (typeof recordViews)[number] })
-          }
-        >
-          {recordViews.map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
-      <RecordDesignEditor
-        value={value.recordDesign}
-        resource={resources.find((r) => r.id === value.resourceId)}
-        onChange={(design) => {
-          const next = { ...value };
-          if (design) next.recordDesign = design;
-          else delete next.recordDesign;
-          onChange(next);
-        }}
-      />
+      {!gamesOnly && (
+        <>
+          <label>
+            Show as
+            <select
+              value={value.recordView || 'cards'}
+              onChange={(e) =>
+                onChange({ ...value, recordView: e.target.value as (typeof recordViews)[number] })
+              }
+            >
+              {recordViews.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          <RecordDesignEditor
+            value={value.recordDesign}
+            resource={resources.find((r) => r.id === value.resourceId)}
+            onChange={(design) => {
+              const next = { ...value };
+              if (design) next.recordDesign = design;
+              else delete next.recordDesign;
+              onChange(next);
+            }}
+          />
+        </>
+      )}
       <details>
         <summary>Create a data source</summary>
         <label>
           Starting point
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>
-            {resourcePresets.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            {resourcePresets
+              .filter((p) => (gamesOnly ? !!p.definition.game : !p.definition.game))
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
           </select>
         </label>
         <button

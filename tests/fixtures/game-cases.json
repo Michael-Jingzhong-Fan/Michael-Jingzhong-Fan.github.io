@@ -1,0 +1,2193 @@
+[
+  {
+    "name": "castle-strategy",
+    "valid": true,
+    "definition": {
+      "name": "Rosekeep",
+      "description": "Build a keep, gather supplies, recruit a company and explore the borderlands.",
+      "resources": [
+        {
+          "id": "gold",
+          "name": "Gold",
+          "kind": "currency",
+          "initial": 120,
+          "cap": 10000,
+          "perHour": 30
+        },
+        {
+          "id": "wood",
+          "name": "Wood",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 10000,
+          "perHour": 60
+        },
+        {
+          "id": "stone",
+          "name": "Stone",
+          "kind": "currency",
+          "initial": 60,
+          "cap": 10000,
+          "perHour": 30
+        },
+        {
+          "id": "food",
+          "name": "Food",
+          "kind": "currency",
+          "initial": 60,
+          "cap": 10000,
+          "perHour": 60
+        },
+        {
+          "id": "troops",
+          "name": "Company",
+          "kind": "item",
+          "initial": 0,
+          "cap": 200,
+          "perHour": 0
+        },
+        {
+          "id": "renown",
+          "name": "Renown",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "lumberyard",
+          "name": "Build lumberyard",
+          "description": "",
+          "category": "build",
+          "seconds": 30,
+          "costs": {
+            "gold": 20,
+            "wood": 20
+          },
+          "rewards": {
+            "renown": 5
+          },
+          "requires": {},
+          "maxCompletions": 3,
+          "production": {
+            "wood": 120
+          },
+          "position": {
+            "x": 1,
+            "y": 2
+          }
+        },
+        {
+          "id": "quarry",
+          "name": "Build quarry",
+          "description": "",
+          "category": "build",
+          "seconds": 40,
+          "costs": {
+            "gold": 20,
+            "wood": 30
+          },
+          "rewards": {
+            "renown": 5
+          },
+          "requires": {},
+          "maxCompletions": 3,
+          "production": {
+            "stone": 90
+          },
+          "position": {
+            "x": 3,
+            "y": 1
+          }
+        },
+        {
+          "id": "farm",
+          "name": "Plant farm",
+          "description": "",
+          "category": "build",
+          "seconds": 20,
+          "costs": {
+            "gold": 15,
+            "wood": 20
+          },
+          "rewards": {
+            "renown": 3
+          },
+          "requires": {},
+          "maxCompletions": 3,
+          "production": {
+            "food": 120
+          },
+          "position": {
+            "x": 2,
+            "y": 4
+          }
+        },
+        {
+          "id": "keep",
+          "name": "Upgrade keep",
+          "description": "",
+          "category": "build",
+          "seconds": 60,
+          "costs": {
+            "gold": 50,
+            "wood": 50,
+            "stone": 40
+          },
+          "rewards": {
+            "renown": 20
+          },
+          "requires": {},
+          "maxCompletions": 5,
+          "position": {
+            "x": 4,
+            "y": 3
+          }
+        },
+        {
+          "id": "recruit",
+          "name": "Recruit company",
+          "description": "",
+          "category": "train",
+          "seconds": 15,
+          "costs": {
+            "gold": 10,
+            "food": 10
+          },
+          "rewards": {
+            "troops": 5
+          },
+          "requires": {},
+          "position": {
+            "x": 5,
+            "y": 3
+          }
+        },
+        {
+          "id": "scout",
+          "name": "Scout the forest",
+          "description": "",
+          "category": "mission",
+          "seconds": 10,
+          "costs": {
+            "food": 5
+          },
+          "rewards": {
+            "wood": 10,
+            "gold": 5,
+            "renown": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "outpost",
+          "name": "Secure abandoned outpost",
+          "description": "",
+          "category": "mission",
+          "seconds": 45,
+          "costs": {
+            "food": 20,
+            "troops": 5
+          },
+          "rewards": {
+            "gold": 60,
+            "stone": 30,
+            "renown": 15
+          },
+          "requires": {
+            "troops": 10
+          },
+          "position": {
+            "x": 7,
+            "y": 5
+          }
+        },
+        {
+          "id": "trade",
+          "name": "Trade timber",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "wood": 20
+          },
+          "rewards": {
+            "gold": 10
+          },
+          "requires": {}
+        }
+      ],
+      "scoreResource": "renown"
+    }
+  },
+  {
+    "name": "city-rpg",
+    "valid": true,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation"
+    }
+  },
+  {
+    "name": "duplicate resources",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation"
+    }
+  },
+  {
+    "name": "missing score",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "missing"
+    }
+  },
+  {
+    "name": "negative duration",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": -1,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation"
+    }
+  },
+  {
+    "name": "bad resource reference",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10,
+            "missing": 1
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation"
+    }
+  },
+  {
+    "name": "unbounded upgrade",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          },
+          "production": {
+            "cash": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation"
+    }
+  },
+  {
+    "name": "fractional reward",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 1.5,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation"
+    }
+  },
+  {
+    "name": "unsafe artwork",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          },
+          "imageUrl": "https://example.org/img.png"
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation"
+    }
+  },
+  {
+    "name": "unknown rule",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 80,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation",
+      "script": "evil"
+    }
+  },
+  {
+    "name": "initial overflow",
+    "valid": false,
+    "definition": {
+      "name": "After Hours",
+      "description": "Build a life in a fictional city through work, training, equipment and story missions.",
+      "resources": [
+        {
+          "id": "cash",
+          "name": "Cash",
+          "kind": "currency",
+          "initial": 1000001,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "energy",
+          "name": "Energy",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 30
+        },
+        {
+          "id": "strength",
+          "name": "Strength",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 10000,
+          "perHour": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "kind": "stat",
+          "initial": 100,
+          "cap": 100,
+          "perHour": 10
+        },
+        {
+          "id": "reputation",
+          "name": "Reputation",
+          "kind": "stat",
+          "initial": 0,
+          "cap": 1000000,
+          "perHour": 0
+        },
+        {
+          "id": "equipment",
+          "name": "Equipment",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        },
+        {
+          "id": "supplies",
+          "name": "Supplies",
+          "kind": "item",
+          "initial": 0,
+          "cap": 100,
+          "perHour": 0
+        }
+      ],
+      "actions": [
+        {
+          "id": "shift",
+          "name": "Work a shift",
+          "description": "",
+          "category": "work",
+          "seconds": 20,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 30,
+            "reputation": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        {
+          "id": "gym",
+          "name": "Train at gym",
+          "description": "",
+          "category": "train",
+          "seconds": 10,
+          "costs": {
+            "energy": 15
+          },
+          "rewards": {
+            "strength": 2
+          },
+          "requires": {},
+          "position": {
+            "x": 4,
+            "y": 2
+          }
+        },
+        {
+          "id": "courier",
+          "name": "Courier run",
+          "description": "",
+          "category": "mission",
+          "seconds": 15,
+          "costs": {
+            "energy": 10
+          },
+          "rewards": {
+            "cash": 20,
+            "reputation": 3
+          },
+          "requires": {},
+          "position": {
+            "x": 7,
+            "y": 1
+          }
+        },
+        {
+          "id": "equipment",
+          "name": "Buy equipment",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 50
+          },
+          "rewards": {
+            "equipment": 1
+          },
+          "requires": {},
+          "position": {
+            "x": 2,
+            "y": 6
+          }
+        },
+        {
+          "id": "supplies",
+          "name": "Buy supplies",
+          "description": "",
+          "category": "shop",
+          "seconds": 0,
+          "costs": {
+            "cash": 10
+          },
+          "rewards": {
+            "supplies": 1
+          },
+          "requires": {}
+        },
+        {
+          "id": "recover",
+          "name": "Use supplies",
+          "description": "",
+          "category": "craft",
+          "seconds": 5,
+          "costs": {
+            "supplies": 1
+          },
+          "rewards": {
+            "health": 30,
+            "energy": 20
+          },
+          "requires": {}
+        },
+        {
+          "id": "arena",
+          "name": "Enter practice arena",
+          "description": "",
+          "category": "mission",
+          "seconds": 30,
+          "costs": {
+            "energy": 20,
+            "health": 10
+          },
+          "rewards": {
+            "cash": 60,
+            "reputation": 10
+          },
+          "requires": {
+            "strength": 4,
+            "equipment": 1
+          },
+          "position": {
+            "x": 7,
+            "y": 6
+          }
+        }
+      ],
+      "scoreResource": "reputation"
+    }
+  }
+]

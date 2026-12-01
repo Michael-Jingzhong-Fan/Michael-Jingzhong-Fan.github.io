@@ -20,6 +20,7 @@ use uuid::Uuid;
 pub mod accounts;
 pub mod assets;
 pub mod content;
+pub mod games;
 pub mod integrations;
 pub mod media;
 pub(crate) mod network;
@@ -280,6 +281,7 @@ pub fn router(state: AppState) -> Router {
         .merge(site_builder::routes())
         .merge(records::routes())
         .merge(ranking::routes())
+        .merge(games::routes())
         .merge(record_activity::routes())
         .merge(sources::routes())
         .merge(media::routes())

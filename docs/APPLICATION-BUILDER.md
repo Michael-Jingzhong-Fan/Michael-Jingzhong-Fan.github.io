@@ -1,5 +1,7 @@
 # Building applications from reusable parts
 
+For the newer game templates and cross-page presentation interface, see [Games and embeds](GAMES-AND-EMBEDS.md).
+
 The examples in this request test more than page appearance. They need different combinations of content, records, permissions, media, communication and external services. This extension adds a reusable application-data layer and several working views. It does not turn a layout preset into an entire commercial service.
 
 ## Assessment of the requested examples

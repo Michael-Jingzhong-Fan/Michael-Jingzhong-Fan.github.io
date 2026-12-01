@@ -354,13 +354,18 @@ export default function VisualCanvas({
           },
           href: {
             type: 'text',
-            label: 'Link',
-            visible: ['hero', 'links', 'button'].includes(kind),
+            label:
+              kind === 'page-embed'
+                ? 'Page path to embed'
+                : kind === 'webpage'
+                  ? 'HTTPS webpage address'
+                  : 'Link',
+            visible: ['hero', 'links', 'button', 'embed', 'page-embed', 'webpage'].includes(kind),
           },
           imageUrl: {
             type: 'custom',
             label: 'Photograph / poster',
-            visible: ['hero', 'image', 'product', 'video'].includes(kind),
+            visible: ['hero', 'image', 'product', 'video', 'game'].includes(kind),
             render: ({ value, onChange }) => (
               <ModuleImagePicker
                 siteId={site.id}

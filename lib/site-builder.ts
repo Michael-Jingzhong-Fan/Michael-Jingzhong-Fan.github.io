@@ -1,10 +1,15 @@
 import { z } from 'zod';
+import { externalPageUrl, pagePresentation } from './page-presentation';
 import { capabilityKinds, canContain, capabilities } from './capabilities';
 import { moduleSettings, navigationStyles, videoUrl } from './site-modules';
 import { address, text, mediaUrl } from './contracts';
 
 import { sitePath, siteLink } from './site-paths';
-import { validateSnippets, expandSnippets } from './site-library';
+import {
+  walkBlocks as walkPresentationBlocks,
+  validateSnippets,
+  expandSnippets,
+} from './site-library';
 import { providerFrame } from './provider-embed';
 export { sitePath, siteLink } from './site-paths';
 export const pageFrameSchema = z
@@ -60,6 +65,7 @@ export const snippetSchema = z.strictObject({
 export type Snippet = z.infer<typeof snippetSchema>;
 export type SnippetVersion = z.infer<typeof snippetVersionSchema>;
 export const pageSchema = z.strictObject({
+  presentation: pagePresentation.optional(),
   frame: pageFrameSchema,
   id: address,
   path: sitePath,
@@ -200,6 +206,10 @@ export const siteSchema = z
         'block ID',
       );
       for (const b of flat) {
+        if (b.kind === 'page-embed' && b.href && !sitePath.safeParse(b.href).success)
+          error('Choose a local page path for a native embed');
+        if (b.kind === 'webpage' && b.href && !externalPageUrl(b.href))
+          error('Use an HTTPS webpage without a custom port');
         if (b.kind === 'embed' && b.href && !providerFrame(b.href))
           error('Use a supported SoundCloud, Spotify, YouTube or Vimeo link');
         if (!canContain(b.kind) && b.children.length) error('This module cannot contain children');
@@ -221,6 +231,15 @@ export const siteSchema = z
           error('Spreadsheet rows must match its column headers');
       }
     }
+    for (const page of site.pages)
+      if (
+        page.presentation?.blockId &&
+        !walkPresentationBlocks([
+          ...(site.templates.find((t) => t.id === page.templateId)?.blocks || []),
+          ...page.blocks,
+        ]).some((b) => b.id === page.presentation!.blockId)
+      )
+        error('Choose an existing component for the page presentation');
     for (const c of site.collections) {
       unique(
         c.fields.map((f) => f.id),

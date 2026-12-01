@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gameDefinition, gamePresets } from './game';
 import { address, text, mediaUrl } from './contracts';
 import { structuredSchemas } from './structured-records';
 import { siteLink } from './site-paths';
@@ -64,6 +65,7 @@ export function toggleActivityFeature(
 }
 export const resourceDefinition = z
   .strictObject({
+    game: gameDefinition.optional(),
     name: text(1, 100),
     description: text(0, 500),
     read: z.enum(['workspace', 'public']),
@@ -73,6 +75,8 @@ export const resourceDefinition = z
     features: z.array(z.enum(activityFeatures)).max(8).optional(),
   })
   .superRefine((d, c) => {
+    if (d.game && (d.scope !== 'all' || d.write !== 'members'))
+      c.addIssue({ code: 'custom', message: 'Games need shared scope and member participation' });
     if (
       d.features &&
       (new Set(d.features).size !== d.features.length ||
@@ -622,3 +626,19 @@ for (const [id, name, fields, features, scope] of [
     },
   });
 }
+
+for (const [id, game] of Object.entries(gamePresets))
+  resourcePresets.push({
+    id,
+    name: game.name + ' · ' + (id === 'castle-strategy' ? 'castle strategy' : 'city RPG'),
+    view: 'cards',
+    definition: {
+      name: game.name,
+      description: game.description,
+      read: 'workspace',
+      write: 'members',
+      scope: 'all',
+      fields: [],
+      game: structuredClone(game),
+    },
+  });

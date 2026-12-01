@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { GamePartPicker } from './game-panel';
 import type { SiteDefinition, SiteBlock } from '@/lib/site-builder';
 import { moduleSettings, type ModuleSettings } from '@/lib/site-modules';
 import { uploadImage, uploadVideo, uploadAudio } from '@/lib/media-upload';
@@ -29,6 +30,58 @@ export function ModuleSettingsEditor({
     <div className="module-settings form-grid">
       {kind === 'records' && siteId && (
         <ResourceSetup siteId={siteId} value={value} onChange={onChange} />
+      )}
+      {kind === 'game' && siteId && (
+        <>
+          <ResourceSetup gamesOnly siteId={siteId} value={value} onChange={onChange} />
+          <GamePartPicker value={value} onChange={onChange} />
+        </>
+      )}
+      {kind === 'page-embed' && (
+        <>
+          <p>
+            Use the page’s automatic presentation, or choose a summary, representative component or
+            whole page. Only published content from other websites is embedded.
+          </p>
+          <label>
+            Website ID (blank for this website)
+            <input
+              value={value.embedSite || ''}
+              placeholder={siteId}
+              onChange={(e) => {
+                const next = { ...value };
+                if (e.target.value) next.embedSite = e.target.value;
+                else delete next.embedSite;
+                onChange(next);
+              }}
+            />
+          </label>
+        </>
+      )}
+      {(kind === 'page-embed' || kind === 'pages') && (
+        <label>
+          Embedded presentation
+          <select
+            value={value.embedMode || 'auto'}
+            onChange={(e) => change({ embedMode: e.target.value as ModuleSettings['embedMode'] })}
+          >
+            {['auto', 'summary', 'component', 'page'].map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {kind === 'webpage' && (
+        <label>
+          Frame height
+          <input
+            type="number"
+            min={200}
+            max={1600}
+            value={value.frameHeight || 600}
+            onChange={(e) => change({ frameHeight: Number(e.target.value) })}
+          />
+        </label>
       )}
       {kind === 'audio' && (
         <label>
@@ -62,22 +115,34 @@ export function ModuleSettingsEditor({
         </label>
       )}
       {kind === 'pages' && (
-        <label>
-          Pages under
-          <select
-            value={value.parentPath || '/'}
-            onChange={(e) => change({ parentPath: e.target.value })}
-          >
-            <option value="/">All pages</option>
-            {site?.pages
-              .filter((p) => p.path !== '/')
-              .map((p) => (
-                <option key={p.id} value={p.path}>
-                  {p.title}
-                </option>
-              ))}
-          </select>
-        </label>
+        <>
+          <label>
+            Directory content
+            <select
+              value={value.directoryMode || 'links'}
+              onChange={(e) => change({ directoryMode: e.target.value as 'links' | 'previews' })}
+            >
+              <option value="links">Links</option>
+              <option value="previews">Page presentations</option>
+            </select>
+          </label>
+          <label>
+            Pages under
+            <select
+              value={value.parentPath || '/'}
+              onChange={(e) => change({ parentPath: e.target.value })}
+            >
+              <option value="/">All pages</option>
+              {site?.pages
+                .filter((p) => p.path !== '/')
+                .map((p) => (
+                  <option key={p.id} value={p.path}>
+                    {p.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </>
       )}
       {kind === 'button' && (
         <>

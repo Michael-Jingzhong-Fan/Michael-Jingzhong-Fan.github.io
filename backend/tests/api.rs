@@ -2353,3 +2353,239 @@ async fn blog_kits_and_relative_indexes_are_atomic_and_revision_checked() {
     );
     f.close().await;
 }
+
+#[tokio::test]
+async fn game_economy_is_authoritative_revisioned_isolated_and_server_timed() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (alice, _) = collaborator(&f, &owner, "game-alice", "editor").await;
+    let (bob, _) = collaborator(&f, &owner, "game-bob", "editor").await;
+    let (viewer, _) = collaborator(&f, &owner, "game-viewer", "viewer").await;
+    let cases: Value =
+        serde_json::from_str(include_str!("../../tests/fixtures/game-cases.json")).unwrap();
+    let mut game = cases[0]["definition"].clone();
+    for r in game["resources"].as_array_mut().unwrap() {
+        r["perHour"] = json!(0);
+    }
+    let definition = json!({"name":"Test world","description":"","scope":"all","read":"public","write":"members","fields":[],"game":game});
+    let source = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/resources",
+        Some(&owner),
+        Some(definition.clone()),
+        200,
+    )
+    .await;
+    let id = source["id"].as_str().unwrap();
+    let route = format!("/api/admin/sites/main/resources/{id}/game");
+    let read = format!("/api/sites/main/resources/{id}/game");
+    api(&f, "GET", &read, None, None, 401).await;
+    api(
+        &f,
+        "POST",
+        &route,
+        Some(&viewer),
+        Some(json!({"revision":0,"sourceRevision":1,"operation":"join"})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &route,
+        None,
+        Some(json!({"revision":0,"sourceRevision":1,"operation":"join"})),
+        401,
+    )
+    .await;
+    let mut p = api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":0,"sourceRevision":1,"operation":"join"})),
+        200,
+    )
+    .await;
+    assert_eq!(p["player"]["balances"]["gold"], 120);
+    api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":0,"sourceRevision":1,"operation":"join"})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":1,"sourceRevision":1,"operation":"start","actionId":"outpost"})),
+        400,
+    )
+    .await;
+    api(&f,"POST",&route,Some(&alice),Some(json!({"revision":1,"sourceRevision":1,"operation":"start","actionId":"recruit","balances":{"gold":999}})),422).await;
+    let denied = raw(
+        &f.app,
+        "POST",
+        &route,
+        Some(&alice),
+        Some("https://other.invalid"),
+        Some(json!({"revision":1,"sourceRevision":1,"operation":"start","actionId":"recruit"})),
+        None,
+    )
+    .await;
+    assert_eq!(denied.0, 403);
+    p = api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":1,"sourceRevision":1,"operation":"start","actionId":"recruit"})),
+        200,
+    )
+    .await;
+    assert_eq!(p["player"]["balances"]["gold"], 110);
+    assert_eq!(p["player"]["balances"]["troops"], 0);
+    let ends = p["player"]["pending"]["endsAt"].as_i64().unwrap();
+    assert!((14000..=16000).contains(&(ends - p["serverTime"].as_i64().unwrap())));
+    api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":2,"sourceRevision":1,"operation":"start","actionId":"scout"})),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":2,"sourceRevision":1,"operation":"sync","now":ends+1000})),
+        422,
+    )
+    .await;
+    // Fast-forward only the fixture's persisted deadline. Clients have no clock/finish field.
+    sqlx::query("UPDATE app_game_players SET state=jsonb_set(state,'{pending,endsAt}',to_jsonb((extract(epoch FROM now())*1000)::bigint-1)) WHERE resource_id=$1").bind(Uuid::parse_str(id).unwrap()).execute(&f.state.pool).await.unwrap();
+    p = api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":2,"sourceRevision":1,"operation":"sync"})),
+        200,
+    )
+    .await;
+    assert_eq!(p["player"]["balances"]["troops"], 5);
+    assert!(p["player"]["pending"].is_null());
+    assert_eq!(p["player"]["completed"]["recruit"], 1);
+    p = api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":3,"sourceRevision":1,"operation":"sync"})),
+        200,
+    )
+    .await;
+    assert_eq!(p["player"]["balances"]["troops"], 5);
+    let bobp = api(
+        &f,
+        "POST",
+        &route,
+        Some(&bob),
+        Some(json!({"revision":0,"sourceRevision":1,"operation":"join"})),
+        200,
+    )
+    .await;
+    assert_eq!(bobp["player"]["balances"]["gold"], 120);
+    assert_eq!(bobp["player"]["balances"]["troops"], 0);
+    p = api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":4,"sourceRevision":1,"operation":"start","actionId":"scout"})),
+        200,
+    )
+    .await;
+    let food = p["player"]["balances"]["food"].clone();
+    p = api(
+        &f,
+        "POST",
+        &route,
+        Some(&alice),
+        Some(json!({"revision":5,"sourceRevision":1,"operation":"cancel"})),
+        200,
+    )
+    .await;
+    assert_eq!(p["player"]["balances"]["food"], food);
+    assert!(p["player"]["pending"].is_null());
+    let command = json!({"revision":6,"sourceRevision":1,"operation":"start","actionId":"trade"});
+    let (left, right) = tokio::join!(
+        raw(
+            &f.app,
+            "POST",
+            &route,
+            Some(&alice),
+            Some(ORIGIN),
+            Some(command.clone()),
+            None
+        ),
+        raw(
+            &f.app,
+            "POST",
+            &route,
+            Some(&alice),
+            Some(ORIGIN),
+            Some(command),
+            None
+        )
+    );
+    let mut statuses = [left.0.as_u16(), right.0.as_u16()];
+    statuses.sort();
+    assert_eq!(statuses, [200, 409]);
+    let after = api(&f, "GET", &read, Some(&alice), None, 200).await;
+    assert_eq!(after["player"]["balances"]["gold"], 120);
+    let mut changed = definition.clone();
+    changed["game"]["name"] = json!("Different rules");
+    api(
+        &f,
+        "PUT",
+        &format!("/api/admin/sites/main/resources/{id}"),
+        Some(&owner),
+        Some(json!({"revision":1,"definition":changed})),
+        400,
+    )
+    .await;
+    let mut site = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    site["draft"]["pages"][0]["blocks"].as_array_mut().unwrap().push(json!({"id":"world","kind":"game","title":"World","text":"","href":"","imageUrl":null,"collectionId":"","feature":"journal","layout":"grid","settings":{"resourceId":id,"gamePart":"status"},"children":[]}));
+    let site = api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":site["revision"],"definition":site["draft"]})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&owner),
+        Some(json!({"revision":site["revision"]})),
+        200,
+    )
+    .await;
+    let public = api(&f, "GET", &read, None, None, 200).await;
+    assert!(public["player"].is_null());
+    assert_eq!(public["canPlay"], false);
+    assert_eq!(public["leaderboard"].as_array().unwrap().len(), 2);
+    f.close().await;
+}

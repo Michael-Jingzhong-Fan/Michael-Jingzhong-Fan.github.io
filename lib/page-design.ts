@@ -459,10 +459,9 @@ export function libraryKind(type: string): SiteBlock['kind'] {
   if (type.startsWith('linked-instance-')) return 'instance';
   if (type in capabilities) return type as SiteBlock['kind'];
   if (type.startsWith('preset-')) {
-    const kind = type.split('-')[1];
-    const found = componentLibrary.find((i) => i.kind === kind);
-    if (!found) throw Error('Unknown reusable component');
-    return found.kind;
+    const kind = /^preset-(.+)-[0-9]+$/.exec(type)?.[1];
+    if (!kind || !(kind in capabilities)) throw Error('Unknown reusable component');
+    return kind as SiteBlock['kind'];
   }
   const found = componentLibrary.find((i) => i.type === type);
   if (!found) throw Error('Unknown component in canvas');

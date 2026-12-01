@@ -24,6 +24,8 @@ Do not run native and container frontends on the same port simultaneously. GitHu
 
 ## What is included
 
+The builder also supports [connected blog templates](docs/BLOG-TEMPLATES.md), [playable strategy/RPG templates and reusable page embeddings](docs/GAMES-AND-EMBEDS.md).
+
 - Journal, category/text filters, grid/list views, Markdown article pages, reading bookmarks, eight-visible-second reading tracking, activity charts and exports.
 - Keepsake categories, dialogs and permanent pages; owner photo uploads; daily memory rediscovery.
 - An owner Studio for drafts, publishing, revision-checked edits/deletion, Markdown preview and atomic additive JSON imports/exports. Drafts and unreferenced uploads stay private.

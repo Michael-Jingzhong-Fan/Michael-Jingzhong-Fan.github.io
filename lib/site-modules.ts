@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { gameParts } from './game';
+import { embedModes } from './page-presentation';
 import { text, address } from './contracts';
 import { capabilities, capabilityKinds, actionKinds } from './capabilities';
 import { siteLink, sitePath } from './site-paths';
@@ -43,6 +45,11 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    gamePart: z.enum(gameParts).optional(),
+    embedSite: address.optional(),
+    embedMode: z.enum(embedModes).optional(),
+    directoryMode: z.enum(['links', 'previews']).optional(),
+    frameHeight: z.number().int().min(200).max(1600).optional(),
     recordDesign: recordDesignSchema.optional(),
     resourceId: z.uuid().optional(),
     recordView: z.enum(recordViews).optional(),
