@@ -2095,3 +2095,261 @@ async fn community_activity_is_scoped_revision_checked_and_personal() {
     assert_eq!(csrf_status, StatusCode::FORBIDDEN);
     f.close().await;
 }
+
+#[tokio::test]
+async fn blog_kits_and_relative_indexes_are_atomic_and_revision_checked() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (viewer, _) = collaborator(&f, &owner, "rank-viewer", "viewer").await;
+    let kit: Value =
+        serde_json::from_str(include_str!("../../tests/fixtures/blog-kit.json")).unwrap();
+    api(
+        &f,
+        "POST",
+        "/api/admin/site-kits",
+        Some(&viewer),
+        Some(kit.clone()),
+        403,
+    )
+    .await;
+    let mut invalid = kit.clone();
+    invalid["site"]["id"] = json!("invalid-blog-kit");
+    invalid["resources"][0]["definition"]["scope"] = json!("own");
+    api(
+        &f,
+        "POST",
+        "/api/admin/site-kits",
+        Some(&owner),
+        Some(invalid),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/invalid-blog-kit",
+        Some(&owner),
+        None,
+        404,
+    )
+    .await;
+    let saved = api(
+        &f,
+        "POST",
+        "/api/admin/site-kits",
+        Some(&owner),
+        Some(kit.clone()),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/site-kits",
+        Some(&owner),
+        Some(kit.clone()),
+        409,
+    )
+    .await;
+    assert_eq!(saved["draft"]["pages"].as_array().unwrap().len(), 8);
+    let resources = api(
+        &f,
+        "GET",
+        "/api/admin/sites/blog-kit-fixture/resources",
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(resources["resources"].as_array().unwrap().len(), 7);
+    let source = kit["resources"][0]["id"].as_str().unwrap();
+    let list = format!("/api/sites/blog-kit-fixture/resources/{source}");
+    let index = format!("{list}/ranking");
+    let write = format!("/api/admin/sites/blog-kit-fixture/resources/{source}");
+    let mut ids = vec![];
+    for title in ["First", "Last", "Middle"] {
+        let row = api(
+            &f,
+            "POST",
+            &(write.clone() + "/records"),
+            Some(&owner),
+            Some(json!({"title":title,"body":"Review","values":{}})),
+            200,
+        )
+        .await;
+        ids.push(row["id"].clone());
+    }
+    api(&f, "GET", &index, None, None, 401).await;
+    let initial = api(&f, "GET", &index, Some(&owner), None, 200).await;
+    let rev = initial["revision"].as_i64().unwrap();
+    api(
+        &f,
+        "PUT",
+        &(write.clone() + "/ranking"),
+        Some(&viewer),
+        Some(json!({"revision":rev,"record":ids[0],"above":null,"below":null,"closeness":50})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &(write.clone() + "/ranking"),
+        Some(&owner),
+        Some(json!({"revision":rev,"record":ids[0],"above":null,"below":null,"closeness":50})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &index, Some(&owner), None, 200).await["ranked"][0]["score"],
+        2.5
+    );
+    api(
+        &f,
+        "PUT",
+        &(write.clone() + "/ranking"),
+        Some(&owner),
+        Some(json!({"revision":rev+1,"record":ids[1],"above":ids[0],"below":null,"closeness":50})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &(write.clone() + "/ranking"),
+        Some(&owner),
+        Some(
+            json!({"revision":rev+2,"record":ids[2],"above":ids[0],"below":ids[1],"closeness":25}),
+        ),
+        200,
+    )
+    .await;
+    let ranked = api(&f, "GET", &index, Some(&owner), None, 200).await;
+    assert_eq!(ranked["ranked"][1]["id"], ids[2]);
+    assert_eq!(ranked["ranked"][1]["score"], 3.75);
+    let rows = api(&f, "GET", &list, Some(&owner), None, 200).await;
+    assert_eq!(rows["records"][0]["id"], ids[0]);
+    assert_eq!(rows["records"][1]["rankingRating"], 3.75);
+    api(
+        &f,
+        "PUT",
+        &(write.clone() + "/ranking"),
+        Some(&owner),
+        Some(json!({"revision":rev+2,"record":ids[2],"above":null,"below":ids[0],"closeness":50})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &(write.clone() + "/ranking"),
+        Some(&owner),
+        Some(
+            json!({"revision":rev+3,"record":ids[2],"above":ids[1],"below":ids[0],"closeness":50}),
+        ),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &(write.clone() + "/ranking"),
+        Some(&owner),
+        Some(json!({"revision":rev+3,"record":ids[2],"above":null,"below":ids[0],"closeness":50})),
+        200,
+    )
+    .await;
+    let changed = api(&f, "GET", &index, Some(&owner), None, 200).await;
+    assert_eq!(changed["ranked"][0]["id"], ids[2]);
+    assert_eq!(changed["ranked"][0]["score"], 5.0);
+    assert!(changed["ranked"][1]["score"].as_f64().unwrap() < 5.0);
+
+    let mut lower = ids[0].clone();
+    let mut latest = Value::Null;
+    for title in ["Nearly top", "Even closer"] {
+        let added = api(
+            &f,
+            "POST",
+            &(write.clone() + "/records"),
+            Some(&owner),
+            Some(json!({"title":title,"body":"Review","values":{}})),
+            200,
+        )
+        .await;
+        let snapshot = api(&f, "GET", &index, Some(&owner), None, 200).await;
+        api(&f,"PUT",&(write.clone()+"/ranking"),Some(&owner),Some(json!({"revision":snapshot["revision"],"record":added["id"],"above":ids[2],"below":lower,"closeness":1})),200).await;
+        lower = added["id"].clone();
+        latest = lower.clone();
+    }
+    let precise = api(&f, "GET", &list, Some(&owner), None, 200).await;
+    assert_eq!(precise["records"][0]["id"], ids[2]);
+    assert_eq!(precise["records"][1]["id"], latest);
+    assert_eq!(
+        precise["records"][0]["rankingRating"],
+        precise["records"][1]["rankingRating"]
+    );
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/blog-kit-fixture/publish",
+        Some(&owner),
+        Some(json!({"revision":1})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &index, None, None, 200).await["canRank"],
+        false
+    );
+    let music = kit["resources"][4]["id"].as_str().unwrap();
+    let musicwrite = format!("/api/admin/sites/blog-kit-fixture/resources/{music}/records");
+    let song = api(
+        &f,
+        "POST",
+        &musicwrite,
+        Some(&owner),
+        Some(
+            json!({"title":"A song","body":"Review","values":{"lyrics":"Words worth annotating"}}),
+        ),
+        200,
+    )
+    .await;
+    let songid = song["id"].as_str().unwrap();
+    api(
+        &f,
+        "POST",
+        &format!("{musicwrite}/{songid}/comments"),
+        Some(&viewer),
+        Some(json!({"body":"A musical detail","quote":"worth annotating","timestampMs":12500})),
+        200,
+    )
+    .await;
+    let activity = api(
+        &f,
+        "GET",
+        &format!("/api/sites/blog-kit-fixture/resources/{music}/records/{songid}/activity"),
+        Some(&viewer),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(activity["comments"][0]["timestampMs"], 12500);
+    api(
+        &f,
+        "POST",
+        &format!("{musicwrite}/{songid}/comments"),
+        Some(&viewer),
+        Some(json!({"body":"Invalid","timestampMs":-1})),
+        400,
+    )
+    .await;
+    let diary = kit["resources"][5]["id"].as_str().unwrap();
+    api(&f,"POST",&format!("/api/admin/sites/blog-kit-fixture/resources/{diary}/records"),Some(&owner),Some(json!({"title":"Private day","body":"Not a public entry","values":{"date":"2026-12-01"}})),200).await;
+    let diary_read = format!("/api/sites/blog-kit-fixture/resources/{diary}");
+    api(&f, "GET", &diary_read, None, None, 401).await;
+    assert_eq!(
+        api(&f, "GET", &diary_read, Some(&viewer), None, 200).await["total"],
+        0
+    );
+    f.close().await;
+}

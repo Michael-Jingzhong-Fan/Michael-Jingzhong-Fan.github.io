@@ -1,4 +1,6 @@
 'use client';
+import { ReviewPlayer, timestampLabel } from './review-player';
+import { geniusLink } from '@/lib/structured-records';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { request } from '@/lib/api';
@@ -36,12 +38,22 @@ function ActivityDialog({
     [draft, setDraft] = useState<Activity['personal'] | null>(null),
     [body, setBody] = useState(''),
     [quote, setQuote] = useState(''),
+    [stamp, setStamp] = useState<number | null>(null),
+    [seek, setSeek] = useState<{ ms: number; nonce: number } | null>(null),
     [reply, setReply] = useState<string | null>(null),
     [offset, setOffset] = useState(0),
     [epoch, setEpoch] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
+  const playback = useRef(0);
+  const audioField = resource.fields.find((f) => f.type === 'audio');
+  const audio =
+    audioField && typeof record.values[audioField.id] === 'string'
+      ? String(record.values[audioField.id])
+      : null;
+  const lyrics = typeof record.values.lyrics === 'string' ? record.values.lyrics : '';
+  const genius = geniusLink(record.values.genius);
   const personalDirty = useRef(false);
   const generation = useRef(0);
   function updateDraft(value: Activity['personal']) {
@@ -51,7 +63,7 @@ function ActivityDialog({
   function safeClose() {
     if (busy) return;
     if (
-      (body || quote || personalDirty.current) &&
+      (body || quote || stamp !== null || personalDirty.current) &&
       !window.confirm('Discard unsaved entry activity?')
     )
       return;
@@ -124,6 +136,26 @@ function ActivityDialog({
       </button>
       <h2>{record.title}</h2>
       <p className="activity-writing">{record.body}</p>
+      {audio && (
+        <ReviewPlayer
+          url={audio}
+          seek={seek}
+          onTime={(ms) => {
+            playback.current = ms;
+          }}
+        />
+      )}
+      {lyrics && (
+        <details>
+          <summary>Song lyrics</summary>
+          <p className="activity-writing">{lyrics}</p>
+        </details>
+      )}
+      {genius && (
+        <a href={genius} target="_blank" rel="noreferrer">
+          Open Genius lyrics and annotations ↗
+        </a>
+      )}
       {error && <p role="alert">{error}</p>}
       {notice && (
         <p role="status" aria-label="Activity operation">
@@ -331,6 +363,15 @@ function ActivityDialog({
                       <p>{c.quote}</p>
                     </blockquote>
                   )}
+                  {c.timestampMs !== null && c.timestampMs !== undefined && !c.deleted && (
+                    <button
+                      type="button"
+                      disabled={!audio}
+                      onClick={() => setSeek({ ms: c.timestampMs!, nonce: Date.now() })}
+                    >
+                      At {timestampLabel(c.timestampMs)}
+                    </button>
+                  )}
                   <p className="activity-writing">{c.deleted ? 'Comment removed' : c.body}</p>
                   {!c.deleted && (
                     <div className="actions">
@@ -437,12 +478,13 @@ function ActivityDialog({
                     e.preventDefault();
                     void mutate(
                       '/comments',
-                      { body, parentId: reply, quote: quote || null },
+                      { body, parentId: reply, quote: quote || null, timestampMs: stamp },
                       'POST',
                     ).then((ok) => {
                       if (ok) {
                         setBody('');
                         setQuote('');
+                        setStamp(null);
                         setReply(null);
                         setOffset(0);
                       }
@@ -468,6 +510,31 @@ function ActivityDialog({
                         onChange={(e) => setBody(e.target.value)}
                       />
                     </label>
+                    {has('timestamps') && (
+                      <label>
+                        Comment time in seconds
+                        <input
+                          type="number"
+                          min={0}
+                          max={86400}
+                          aria-label="Comment time in seconds"
+                          step={0.1}
+                          value={stamp === null ? '' : stamp / 1000}
+                          onChange={(e) =>
+                            setStamp(
+                              e.target.value === ''
+                                ? null
+                                : Math.round(Number(e.target.value) * 1000),
+                            )
+                          }
+                        />
+                        {audio && (
+                          <button type="button" onClick={() => setStamp(playback.current)}>
+                            Use current playback time
+                          </button>
+                        )}
+                      </label>
+                    )}
                     {has('annotations') && (
                       <details>
                         <summary>Annotate a passage</summary>

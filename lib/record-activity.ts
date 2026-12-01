@@ -17,6 +17,7 @@ export const commentSchema = z.object({
   author: z.string(),
   body: z.string(),
   quote: z.string().nullable(),
+  timestampMs: z.number().int().min(0).max(86400000).nullable().optional(),
   depth: z.number().int().min(0).max(4),
   deleted: z.boolean(),
   revision: z.number().int().positive(),
@@ -48,4 +49,6 @@ export const featureLabels: Record<(typeof activityFeatures)[number], string> = 
   rsvp: 'Event responses',
   annotations: 'Quoted-passage annotations',
   answers: 'Accepted answers',
+  ranking: 'Relative ranking and computed ratings',
+  timestamps: 'Timestamped media comments',
 };

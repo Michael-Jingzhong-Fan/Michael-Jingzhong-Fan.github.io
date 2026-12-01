@@ -48,8 +48,9 @@ export function csvRecords(csv: string, resource: ResourceDefinition): RecordInp
                 : []),
         );
         if (raw === '') continue;
-        values[f.id] =
-          f.type === 'number'
+        values[f.id] = ['ingredients', 'steps', 'gallery'].includes(f.type)
+          ? JSON.parse(raw)
+          : f.type === 'number'
             ? Number(raw)
             : f.type === 'boolean'
               ? ['true', 'yes', '1'].includes(raw.toLowerCase())

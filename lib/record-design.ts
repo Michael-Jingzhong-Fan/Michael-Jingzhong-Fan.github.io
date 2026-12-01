@@ -12,6 +12,7 @@ export const recordParts = [
   'source',
 ] as const;
 export const recordDesignSchema = z.strictObject({
+  automaticTiers: z.boolean().optional(),
   preset: z.enum(['standard', 'compact', 'media', 'message']).optional(),
   bindings: z
     .strictObject(
@@ -62,7 +63,7 @@ export function resolveRecordField(
   resource: ResourceDefinition,
   design: RecordDesign | undefined,
   role: (typeof recordRoles)[number],
-  values?: Record<string, string | number | boolean>,
+  values?: Record<string, unknown>,
 ) {
   const type = role === 'group' ? 'select' : role === 'rating' ? 'number' : role;
   const selected = design?.bindings?.[role];
@@ -72,4 +73,18 @@ export function resolveRecordField(
       ? resource.fields.find((f) => f.id === 'rating' && f.type === 'number')
       : (resource.fields.find((f) => f.type === type && (!values || !!values[f.id])) ??
         resource.fields.find((f) => f.type === type));
+}
+
+export function tierForRating(score: number | null | undefined, choices: string[]) {
+  if (score === null || score === undefined || !Number.isFinite(score) || !choices.length)
+    return '';
+  return choices[
+    Math.max(
+      0,
+      Math.min(
+        choices.length - 1,
+        choices.length - 1 - Math.floor((Math.max(0, Math.min(5, score)) / 5) * choices.length),
+      ),
+    )
+  ];
 }

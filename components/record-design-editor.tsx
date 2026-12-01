@@ -20,6 +20,16 @@ export function RecordDesignEditor({
     <details>
       <summary>Customize entries</summary>
       <div className="form-grid">
+        {resource?.features?.includes('ranking') && (
+          <label>
+            <input
+              type="checkbox"
+              checked={!!value?.automaticTiers}
+              onChange={(e) => onChange({ ...value, automaticTiers: e.target.checked })}
+            />
+            Board: assign tiers from relative ratings
+          </label>
+        )}
         <label>
           Entry style
           <select

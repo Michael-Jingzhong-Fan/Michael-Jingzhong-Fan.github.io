@@ -50,7 +50,7 @@ pub fn web_link(v: &str) -> bool {
                 && u.password().is_none()
         })
 }
-fn definition(d: &Definition) -> ApiResult<()> {
+pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
     require(
         text(&d.name, 1, 100)
             && text(&d.description, 0, 500)
@@ -63,7 +63,7 @@ fn definition(d: &Definition) -> ApiResult<()> {
     )?;
     if let Some(features) = &d.features {
         require(
-            features.len() <= 6
+            features.len() <= 8
                 && features.iter().collect::<HashSet<_>>().len() == features.len()
                 && features.iter().all(|f| {
                     [
@@ -73,16 +73,25 @@ fn definition(d: &Definition) -> ApiResult<()> {
                         "rsvp",
                         "annotations",
                         "answers",
+                        "ranking",
+                        "timestamps",
                     ]
                     .contains(&f.as_str())
                 })
                 && (!(features
                     .iter()
-                    .any(|f| f == "annotations" || f == "answers"))
+                    .any(|f| f == "annotations" || f == "answers" || f == "timestamps"))
                     || features.iter().any(|f| f == "discussion")),
             "Invalid source features",
         )?;
     }
+    require(
+        !(d.scope == "own"
+            && d.features
+                .as_ref()
+                .is_some_and(|v| v.iter().any(|f| f == "ranking"))),
+        "Relative ranking requires a shared index",
+    )?;
     let mut ids = HashSet::new();
     for f in &d.fields {
         require(
@@ -90,8 +99,19 @@ fn definition(d: &Definition) -> ApiResult<()> {
                 && ids.insert(&f.id)
                 && text(&f.label, 1, 80)
                 && [
-                    "text", "longtext", "number", "date", "url", "image", "audio", "video",
-                    "boolean", "select",
+                    "text",
+                    "longtext",
+                    "number",
+                    "date",
+                    "url",
+                    "image",
+                    "audio",
+                    "video",
+                    "boolean",
+                    "select",
+                    "ingredients",
+                    "steps",
+                    "gallery",
                 ]
                 .contains(&f.r#type.as_str()),
             "Invalid data field",
@@ -131,7 +151,12 @@ pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
             continue;
         }
         let v = value.unwrap();
+        require(
+            !f.required || !v.as_array().is_some_and(|v| v.is_empty()),
+            "Required list needs an item",
+        )?;
         let valid = match f.r#type.as_str() {
+            "ingredients" | "steps" | "gallery" => crate::structured::validate(&f.r#type, v),
             "number" => v.as_f64().is_some_and(|v| v.is_finite() && v.abs() <= 1e9),
             "boolean" => v.is_boolean(),
             "date" => v.as_str().is_some_and(|s| {
@@ -153,6 +178,24 @@ pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
         };
         require(valid, "Record value does not match its field")?;
     }
+    if d.fields.iter().any(|f| f.r#type == "ingredients") {
+        for (key, min, max) in [
+            ("servings", 1.0, 1000.0),
+            ("prep", 0.0, 10080.0),
+            ("cook", 0.0, 10080.0),
+        ] {
+            if let Some(v) = i.values.get(key).filter(|v| **v != json!("")) {
+                require(
+                    v.as_f64().is_some_and(|n| n >= min && n <= max),
+                    "Use valid servings and preparation/cooking times",
+                )?;
+            }
+        }
+    }
+    require(
+        crate::structured::assets(d, i).len() <= 100,
+        "Attach at most 100 assets per entry",
+    )?;
     Ok(())
 }
 fn canonical_uuid(s: &str) -> bool {
@@ -194,6 +237,16 @@ fn record_json(row: &sqlx::postgres::PgRow, d: &Definition, a: Option<&accounts:
     v["author"] = json!(row.get::<String, _>("author"));
     v["createdAt"] = json!(row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"));
     v["updatedAt"] = json!(row.get::<chrono::DateTime<chrono::Utc>, _>("updated_at"));
+    v["rankingRating"] = json!(if d
+        .features
+        .as_ref()
+        .is_some_and(|f| f.iter().any(|f| f == "ranking"))
+    {
+        row.try_get::<Option<f64>, _>("ranking_rating")
+            .unwrap_or(None)
+    } else {
+        None
+    });
     v["canEdit"] = json!(a.is_some_and(|a| editable(d, a, &row.get::<String, _>("principal"))));
     v
 }
@@ -410,6 +463,7 @@ async fn read(
             "title",
             "field-asc",
             "field-desc",
+            "ranking",
         ]
         .contains(&q.sort.as_str()),
         "Invalid sort order",
@@ -432,6 +486,13 @@ async fn read(
             "Choose a numeric or date field for sorting",
         )?;
     }
+    require(
+        q.sort != "ranking"
+            || d.features
+                .as_ref()
+                .is_some_and(|v| v.iter().any(|v| v == "ranking")),
+        "Enable relative ranking before sorting by its ratings",
+    )?;
     let personal = if q.personal.is_empty() {
         None
     } else {
@@ -466,9 +527,9 @@ async fn read(
         count: bool,
     ) -> sqlx::QueryBuilder<'static, sqlx::Postgres> {
         let mut b = sqlx::QueryBuilder::new(if count {
-            "SELECT count(*) FROM app_records WHERE resource_id="
+            "SELECT count(*) FROM app_records WHERE app_records.resource_id="
         } else {
-            "SELECT * FROM app_records WHERE resource_id="
+            "SELECT app_records.*,rs.score AS ranking_rating FROM app_records LEFT JOIN app_rank_scores rs ON rs.record_id=app_records.id AND rs.resource_id=app_records.resource_id WHERE app_records.resource_id="
         });
         b.push_bind(id);
         if let Some(owner) = owner {
@@ -494,7 +555,19 @@ async fn read(
     }
     let mut query = selection(id, &owner, &pattern, &q, &personal, false);
     query.push(" ORDER BY ");
-    match q.sort.as_str() {
+    let sorting = if q.sort.is_empty()
+        && d.features
+            .as_ref()
+            .is_some_and(|f| f.iter().any(|f| f == "ranking"))
+    {
+        "ranking"
+    } else {
+        q.sort.as_str()
+    };
+    match sorting {
+        "ranking" => {
+            query.push("rs.position DESC NULLS LAST,id ASC");
+        }
         "title" => {
             query.push("lower(document->>'title') ASC,id ASC");
         }
@@ -545,21 +618,10 @@ async fn media(
     i: &Input,
     a: &accounts::Actor,
 ) -> ApiResult<()> {
-    for field in &d.fields {
-        if !["image", "audio", "video"].contains(&field.r#type.as_str()) {
-            continue;
-        }
-        let Some(url) = i
-            .values
-            .get(&field.id)
-            .and_then(Value::as_str)
-            .filter(|v| !v.is_empty())
-        else {
-            continue;
-        };
+    for (url, kind) in crate::structured::assets(d, i) {
         let id =
             Uuid::parse_str(url.rsplit('/').next().unwrap()).map_err(|_| bad("Invalid media"))?;
-        let table = if field.r#type == "image" {
+        let table = if kind == "image" {
             "media"
         } else {
             "video_assets"
@@ -567,7 +629,7 @@ async fn media(
         attach_asset(tx, table, id, a).await?;
         let query = format!(
             "SELECT site_id{} FROM {table} WHERE id=$1 FOR UPDATE",
-            if field.r#type == "audio" || field.r#type == "video" {
+            if kind == "audio" || kind == "video" {
                 ",mime"
             } else {
                 ""
@@ -591,10 +653,10 @@ async fn media(
                 "This media belongs to another website",
             )?;
         }
-        if field.r#type == "audio" || field.r#type == "video" {
+        if kind == "audio" || kind == "video" {
             require(
                 row.get::<String, _>("mime")
-                    .starts_with(&format!("{}/", field.r#type)),
+                    .starts_with(&format!("{}/", kind)),
                 "Choose an upload matching the field media type",
             )?;
         }
@@ -616,6 +678,10 @@ async fn insert(
     media(&mut tx, &site, &d, &input, &a).await?;
     capacity(&mut tx, id, 1).await?;
     let row=sqlx::query("INSERT INTO app_records(id,resource_id,document,principal,author,source_url) VALUES($1,$2,$3,$4,$5,$6) RETURNING *").bind(Uuid::new_v4()).bind(id).bind(serde_json::to_value(&input).unwrap()).bind(principal(&a)).bind(&a.name).bind(&input.source_url).fetch_one(&mut *tx).await?;
+    sqlx::query("UPDATE app_resources SET rank_revision=rank_revision+1 WHERE id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(Json(record_json(&row, &d, Some(&a))))
 }
@@ -648,6 +714,10 @@ async fn update(
     validate(&d, &input.record)?;
     media(&mut tx, &site, &d, &input.record, &a).await?;
     let row=sqlx::query("UPDATE app_records SET document=$3,source_url=$4,revision=revision+1,updated_at=now() WHERE id=$1 AND resource_id=$2 RETURNING *").bind(record).bind(id).bind(serde_json::to_value(&input.record).unwrap()).bind(&input.record.source_url).fetch_one(&mut *tx).await?;
+    sqlx::query("UPDATE app_resources SET rank_revision=rank_revision+1 WHERE id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(Json(record_json(&row, &d, Some(&a))))
 }
@@ -678,6 +748,10 @@ async fn remove(
     conflict(row.get("revision"), input.revision)?;
     sqlx::query("DELETE FROM app_records WHERE id=$1")
         .bind(record)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE app_resources SET rank_revision=rank_revision+1 WHERE id=$1")
+        .bind(id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -723,11 +797,15 @@ async fn import(
         media(&mut tx, &site, &d, &record, &a).await?;
         created+=sqlx::query("INSERT INTO app_records(id,resource_id,document,principal,author,source_url,import_key) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(resource_id,import_key) WHERE import_key IS NOT NULL DO NOTHING").bind(Uuid::new_v4()).bind(id).bind(serde_json::to_value(&record).unwrap()).bind(principal(&a)).bind(&a.name).bind(&record.source_url).bind(hash(&serde_json::to_string(&record).unwrap())).execute(&mut *tx).await?.rows_affected();
     }
+    sqlx::query("UPDATE app_resources SET rank_revision=rank_revision+1 WHERE id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(Json(json!({"created":created})))
 }
 pub async fn public_media(pool: &PgPool, url: &str) -> ApiResult<bool> {
-    let rows=sqlx::query("SELECT DISTINCT r.id,r.site_id FROM app_resources r JOIN app_records a ON a.resource_id=r.id CROSS JOIN LATERAL jsonb_array_elements(r.definition->'fields') f WHERE r.definition->>'read'='public' AND f->>'type' IN ('image','audio','video') AND a.document->'values'->>(f->>'id')=$1").bind(url).fetch_all(pool).await?;
+    let rows=sqlx::query("SELECT DISTINCT r.id,r.site_id FROM app_resources r JOIN app_records a ON a.resource_id=r.id CROSS JOIN LATERAL jsonb_array_elements(r.definition->'fields') f WHERE r.definition->>'read'='public' AND ((f->>'type' IN ('image','audio','video') AND a.document->'values'->>(f->>'id')=$1) OR (f->>'type' IN ('steps','gallery') AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(a.document->'values'->(f->>'id'))='array' THEN a.document->'values'->(f->>'id') ELSE '[]'::jsonb END) item WHERE item->>'imageUrl'=$1)))").bind(url).fetch_all(pool).await?;
     for r in rows {
         if site_builder::published_resource(pool, &r.get::<String, _>("site_id"), r.get("id"))
             .await?
@@ -807,6 +885,59 @@ pub async fn attach_asset(
     }
     Ok(())
 }
+pub(crate) async fn locked_source(
+    s: &AppState,
+    h: &HeaderMap,
+    site: &str,
+    resource: Uuid,
+    write: bool,
+) -> ApiResult<(
+    sqlx::Transaction<'static, sqlx::Postgres>,
+    Definition,
+    Option<accounts::Actor>,
+    i64,
+)> {
+    if write {
+        origin(s, h)?;
+    }
+    let actor = accounts::actor(s, h).await.ok();
+    if write && actor.is_none() {
+        return Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "Sign in to participate".into(),
+        ));
+    }
+    let mut tx = s.pool.begin().await?;
+    let row = sqlx::query(
+        "SELECT definition,rank_revision FROM app_resources WHERE id=$1 AND site_id=$2 FOR UPDATE",
+    )
+    .bind(resource)
+    .bind(site)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(missing)?;
+    let definition: Definition =
+        serde_json::from_value(row.get("definition")).map_err(|_| bad("Invalid source"))?;
+    if actor.is_none() {
+        let published: Option<Value> = sqlx::query_scalar(
+            "SELECT published FROM site_projects WHERE id=$1 AND published IS NOT NULL",
+        )
+        .bind(site)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if definition.read != "public"
+            || !published
+                .is_some_and(|v| site_builder::resource_reachable(v, resource).unwrap_or(false))
+        {
+            return Err(ApiError(
+                StatusCode::UNAUTHORIZED,
+                "Sign in to read this entry".into(),
+            ));
+        }
+    }
+    Ok((tx, definition, actor, row.get("rank_revision")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -5,6 +5,7 @@ import { request } from '@/lib/api';
 import {
   resourceDefinition,
   activityFeatures,
+  toggleActivityFeature,
   resourceSchema,
   resourcePresets,
   recordViews,
@@ -25,6 +26,7 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
     [editing, setEditing] = useState(false),
     [view, setView] = useState<(typeof recordViews)[number]>('cards'),
     [arrangement, setArrangement] = useState<'grid' | 'list'>('grid'),
+    [automaticTiers, setAutomaticTiers] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false),
@@ -162,7 +164,8 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
                     const p = resourcePresets.find((p) => p.id === e.target.value)!;
                     setDraft(structuredClone(p.definition));
                     setView(p.view);
-                    setArrangement(p.id === 'tiers' ? 'list' : 'grid');
+                    setArrangement(p.id === 'tiers' || p.id === 'ranked-tiers' ? 'list' : 'grid');
+                    setAutomaticTiers(p.id === 'ranked-tiers');
                   }}
                 >
                   {resourcePresets.map((p) => (
@@ -210,19 +213,11 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
                     checked={draft.features?.includes(feature) || false}
                     onChange={(e) =>
                       change((d) => {
-                        const features = new Set(d.features || []);
-                        if (e.target.checked) {
-                          features.add(feature);
-                          if (feature === 'answers' || feature === 'annotations')
-                            features.add('discussion');
-                        } else {
-                          features.delete(feature);
-                          if (feature === 'discussion') {
-                            features.delete('answers');
-                            features.delete('annotations');
-                          }
-                        }
-                        d.features = [...features];
+                        d.features = toggleActivityFeature(
+                          d.features || [],
+                          feature,
+                          e.target.checked,
+                        );
                       })
                     }
                   />
@@ -281,6 +276,9 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
                         'video',
                         'boolean',
                         'select',
+                        'ingredients',
+                        'steps',
+                        'gallery',
                       ].map((v) => (
                         <option key={v}>{v}</option>
                       ))}
@@ -534,8 +532,19 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
               </select>
             </label>
           )}
+          {view === 'board' && resource.features?.includes('ranking') && (
+            <label>
+              <input
+                type="checkbox"
+                checked={automaticTiers}
+                onChange={(e) => setAutomaticTiers(e.target.checked)}
+              />
+              Assign tiers from relative ratings
+            </label>
+          )}
           <RecordView
-            key={resource.id + '-' + epoch}
+            design={automaticTiers ? { automaticTiers: true } : undefined}
+            key={resource.id + '-' + epoch + '-' + automaticTiers}
             siteId={siteId}
             resourceId={resource.id}
             view={view}

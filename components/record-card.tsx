@@ -1,4 +1,5 @@
 'use client';
+import { StructuredContent } from './structured-content';
 import { RecordActivity } from './record-activity';
 import { Fragment, type ReactNode } from 'react';
 import type { Resource, AppRecord, recordViews } from '@/lib/records';
@@ -31,7 +32,7 @@ export function RecordCard({
     audio = field('audio'),
     ratingField = field('rating');
   const value = (f: ReturnType<typeof field>) => (f ? r.values[f.id] : undefined);
-  const rating = value(ratingField);
+  const rating = resource.features?.includes('ranking') ? r.rankingRating : value(ratingField);
   const parts: Record<string, ReactNode> = {
     media: value(video) ? (
       <video
@@ -59,15 +60,27 @@ export function RecordCard({
           {'★'.repeat(Math.round(Math.max(0, Math.min(5, rating))))} {rating}/5
         </p>
       ) : null,
-    writing: <p className="record-writing">{r.body}</p>,
+    writing: (
+      <>
+        <p className="record-writing">{r.body}</p>
+        <StructuredContent resource={resource} record={r} />
+      </>
+    ),
     audio: value(audio) ? <audio controls preload="none" src={String(value(audio))} /> : null,
     details: (
       <dl>
         {resource.fields
           .filter(
             (f) =>
-              !['image', 'audio', 'video'].includes(f.type) &&
+              !['image', 'audio', 'video', 'ingredients', 'steps', 'gallery'].includes(f.type) &&
               f.id !== ratingField?.id &&
+              !(f.id === 'lyrics' && f.type === 'longtext') &&
+              !(
+                f.id === 'genius' &&
+                f.type === 'url' &&
+                typeof r.values.genius === 'string' &&
+                r.values.genius.startsWith('https://genius.com/')
+              ) &&
               r.values[f.id] !== undefined &&
               r.values[f.id] !== '',
           )

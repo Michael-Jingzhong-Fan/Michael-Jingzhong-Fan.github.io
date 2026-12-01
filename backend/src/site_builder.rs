@@ -149,6 +149,8 @@ struct Item {
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct RecordDesign {
+    #[serde(rename = "automaticTiers", skip_serializing_if = "Option::is_none")]
+    automatic_tiers: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     preset: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -963,6 +965,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/sites", get(public_index))
         .route("/api/sites/{id}", get(public_site))
         .route("/api/admin/sites", get(index).post(create))
+        .route("/api/admin/site-kits", post(create_kit))
         .route(
             "/api/admin/sites/{id}",
             get(read).put(save).delete(delete_site),
@@ -1227,8 +1230,35 @@ async fn create(
     h: HeaderMap,
     ApiJson(value): ApiJson<Value>,
 ) -> ApiResult<Json<Value>> {
-    origin(&s, &h)?;
-    let actor = accounts::owner(&s, &h).await?;
+    create_site(&s, &h, value, vec![]).await
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KitSource {
+    id: Uuid,
+    definition: records::Definition,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SiteKit {
+    site: Value,
+    resources: Vec<KitSource>,
+}
+async fn create_kit(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(input): ApiJson<SiteKit>,
+) -> ApiResult<Json<Value>> {
+    create_site(&s, &h, input.site, input.resources).await
+}
+async fn create_site(
+    s: &AppState,
+    h: &HeaderMap,
+    value: Value,
+    resources: Vec<KitSource>,
+) -> ApiResult<Json<Value>> {
+    origin(s, h)?;
+    let actor = accounts::owner(s, h).await?;
     let d = validate(value.clone())?;
     let mut tx = s.pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(783127)")
@@ -1239,7 +1269,28 @@ async fn create(
         .await?;
     require(count < 20, "At most 20 sites")?;
 
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM site_projects WHERE id=$1)")
+        .bind(&d.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if exists {
+        return Err(ApiError(StatusCode::CONFLICT,"A website with this ID already exists; choose it from the website list or use another ID".into()));
+    }
     let row=sqlx::query("INSERT INTO site_projects(id,draft) VALUES($1,$2) RETURNING id,draft,revision,published_revision").bind(&d.id).bind(&value).fetch_one(&mut *tx).await?;
+    require(
+        resources.len() <= 30
+            && resources.iter().map(|r| r.id).collect::<HashSet<_>>().len() == resources.len(),
+        "Choose at most 30 distinct data sources",
+    )?;
+    for source in resources {
+        records::definition(&source.definition)?;
+        sqlx::query("INSERT INTO app_resources(id,site_id,definition) VALUES($1,$2,$3)")
+            .bind(source.id)
+            .bind(&d.id)
+            .bind(serde_json::to_value(&source.definition).unwrap())
+            .execute(&mut *tx)
+            .await?;
+    }
     check_media(&mut tx, &d, &actor).await?;
     snapshot(&mut tx, &d.id, 1, &value, actor.account_id).await?;
     tx.commit().await?;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { address, text, mediaUrl } from './contracts';
+import { structuredSchemas } from './structured-records';
 import { siteLink } from './site-paths';
 export const recordViews = [
   'table',
@@ -27,6 +28,9 @@ export const resourceField = z.strictObject({
     'video',
     'boolean',
     'select',
+    'ingredients',
+    'steps',
+    'gallery',
   ]),
   required: z.boolean(),
   options: z.array(text(1, 80)).max(20).optional(),
@@ -38,7 +42,26 @@ export const activityFeatures = [
   'rsvp',
   'annotations',
   'answers',
+  'ranking',
+  'timestamps',
 ] as const;
+export function toggleActivityFeature(
+  current: readonly (typeof activityFeatures)[number][],
+  feature: (typeof activityFeatures)[number],
+  enabled: boolean,
+) {
+  const next = new Set(current);
+  const needsDiscussion = ['answers', 'annotations', 'timestamps'];
+  if (enabled) {
+    next.add(feature);
+    if (needsDiscussion.includes(feature)) next.add('discussion');
+  } else {
+    next.delete(feature);
+    if (feature === 'discussion')
+      for (const f of ['answers', 'annotations', 'timestamps'] as const) next.delete(f);
+  }
+  return [...next];
+}
 export const resourceDefinition = z
   .strictObject({
     name: text(1, 100),
@@ -47,13 +70,13 @@ export const resourceDefinition = z
     write: z.enum(['editors', 'members']),
     scope: z.enum(['all', 'own']),
     fields: z.array(resourceField).max(20),
-    features: z.array(z.enum(activityFeatures)).max(6).optional(),
+    features: z.array(z.enum(activityFeatures)).max(8).optional(),
   })
   .superRefine((d, c) => {
     if (
       d.features &&
       (new Set(d.features).size !== d.features.length ||
-        (d.features.some((f) => f === 'answers' || f === 'annotations') &&
+        (d.features.some((f) => f === 'answers' || f === 'annotations' || f === 'timestamps') &&
           !d.features.includes('discussion')))
     )
       c.addIssue({
@@ -72,6 +95,8 @@ export const resourceDefinition = z
     for (const f of d.fields)
       if (f.options && new Set(f.options).size !== f.options.length)
         c.addIssue({ code: 'custom', message: 'Field choices must be distinct' });
+    if (d.features?.includes('ranking') && d.scope === 'own')
+      c.addIssue({ code: 'custom', message: 'Relative ranking requires a shared index' });
     if (d.read === 'public' && d.scope === 'own')
       c.addIssue({ code: 'custom', message: 'Personal records cannot be public' });
   });
@@ -85,7 +110,10 @@ export type ResourceDefinition = z.infer<typeof resourceDefinition>;
 export const recordInput = z.strictObject({
   title: text(1, 180),
   body: text(0, 20000),
-  values: z.record(address, z.union([text(0, 5000), z.number().finite(), z.boolean()])),
+  values: z.record(
+    address,
+    z.union([text(0, 5000), z.number().finite(), z.boolean(), ...Object.values(structuredSchemas)]),
+  ),
   sourceUrl: z.union([z.null(), siteLink.refine((s) => s.startsWith('https://'))]).optional(),
 });
 export const appRecord = recordInput.extend({
@@ -95,6 +123,7 @@ export const appRecord = recordInput.extend({
   createdAt: z.string(),
   updatedAt: z.string(),
   canEdit: z.boolean(),
+  rankingRating: z.number().min(0).max(5).nullable().optional(),
 });
 export type AppRecord = z.infer<typeof appRecord>;
 export type RecordInput = z.infer<typeof recordInput>;
@@ -106,6 +135,12 @@ export function validateRecord(resource: ResourceDefinition, raw: unknown): Reco
     const v = input.values[field.id];
     if (v === undefined || v === '') {
       if (field.required) throw Error(field.label + ' is required');
+      continue;
+    }
+    if (field.required && Array.isArray(v) && !v.length)
+      throw Error(field.label + ' needs at least one item');
+    if (field.type in structuredSchemas) {
+      structuredSchemas[field.type as keyof typeof structuredSchemas].parse(v);
       continue;
     }
     const valid =
@@ -129,6 +164,20 @@ export function validateRecord(resource: ResourceDefinition, raw: unknown): Reco
     if (field.type === 'date' && !z.iso.date().safeParse(v).success)
       throw Error('Choose a valid date');
   }
+  if (resource.fields.some((f) => f.type === 'ingredients'))
+    for (const [key, min, max] of [
+      ['servings', 1, 1000],
+      ['prep', 0, 10080],
+      ['cook', 0, 10080],
+    ] as const) {
+      const value = input.values[key];
+      if (
+        value !== undefined &&
+        value !== '' &&
+        (typeof value !== 'number' || value < min || value > max)
+      )
+        throw Error(`Use ${min}–${max} for ${key}`);
+    }
   return input;
 }
 const field = (
@@ -476,3 +525,100 @@ resourcePresets.push(
     },
   })),
 );
+
+for (const [id, name, fields, features, scope] of [
+  [
+    'film-ranked',
+    'Relative film blog',
+    resourcePresets
+      .find((p) => p.id === 'films')!
+      .definition.fields.filter((f) => f.id !== 'rating'),
+    ['discussion', 'ranking'],
+    'all',
+  ],
+  [
+    'recipe-blog',
+    'Recipe blog',
+    [
+      { ...field('ingredients', 'Ingredients', 'ingredients'), required: true },
+      { ...field('steps', 'Method', 'steps'), required: true },
+      field('servings', 'Base servings', 'number'),
+      field('prep', 'Prep minutes', 'number'),
+      field('cook', 'Cook minutes', 'number'),
+      field('category', 'Course', 'select', ['Breakfast', 'Main', 'Side', 'Dessert', 'Drink']),
+      field('cover', 'Photo', 'image'),
+    ],
+    ['discussion'],
+    'all',
+  ],
+  [
+    'music-review',
+    'Music review with timeline',
+    [
+      field('artist', 'Artist'),
+      field('audio', 'Audio', 'audio'),
+      field('lyrics', 'Lyrics (optional)', 'longtext'),
+      field('genius', 'Genius page (optional)', 'url'),
+      field('cover', 'Artwork', 'image'),
+    ],
+    ['discussion', 'annotations', 'timestamps'],
+    'all',
+  ],
+  [
+    'diary-blog',
+    'Private diary',
+    [
+      { ...field('date', 'Entry date', 'date'), required: true },
+      field('mood', 'Mood', 'select', ['Bright', 'Calm', 'Mixed', 'Difficult']),
+      field('photos', 'Photos', 'gallery'),
+    ],
+    [],
+    'own',
+  ],
+  [
+    'art-process',
+    'Art blog with drawing stages',
+    [
+      { ...field('stages', 'Drawing stages', 'gallery'), required: true },
+      field('medium', 'Medium'),
+      field('date', 'Created on', 'date'),
+    ],
+    ['discussion'],
+    'all',
+  ],
+  [
+    'ranked-tiers',
+    'Tier board with relative ratings',
+    resourcePresets.find((p) => p.id === 'tiers')!.definition.fields,
+    ['ranking', 'discussion'],
+    'all',
+  ],
+] as [
+  string,
+  string,
+  ResourceDefinition['fields'],
+  (typeof activityFeatures)[number][],
+  ResourceDefinition['scope'],
+][]) {
+  resourcePresets.push({
+    id,
+    name,
+    view:
+      id === 'ranked-tiers'
+        ? 'board'
+        : id === 'diary-blog'
+          ? 'feed'
+          : id === 'film-ranked'
+            ? 'reviews'
+            : 'cards',
+    definition: {
+      name,
+      description: 'Start writing, then customise only what you need.',
+      read: 'workspace',
+      write: scope === 'own' ? 'members' : 'editors',
+      scope,
+      fields: structuredClone(fields),
+      features,
+    },
+  });
+}

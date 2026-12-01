@@ -487,5 +487,226 @@
       },
       "sourceUrl": "https://letterboxd.com/film/test/"
     }
+  },
+  {
+    "name": "structured recipe",
+    "definition": {
+      "name": "Recipe blog",
+      "description": "Start writing, then customise only what you need.",
+      "read": "workspace",
+      "write": "editors",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "ingredients",
+          "label": "Ingredients",
+          "type": "ingredients",
+          "required": true
+        },
+        {
+          "id": "steps",
+          "label": "Method",
+          "type": "steps",
+          "required": true
+        },
+        {
+          "id": "servings",
+          "label": "Base servings",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "prep",
+          "label": "Prep minutes",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "cook",
+          "label": "Cook minutes",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "category",
+          "label": "Course",
+          "type": "select",
+          "required": false,
+          "options": ["Breakfast", "Main", "Side", "Dessert", "Drink"]
+        },
+        {
+          "id": "cover",
+          "label": "Photo",
+          "type": "image",
+          "required": false
+        }
+      ],
+      "features": ["discussion"]
+    },
+    "record": {
+      "title": "Recipe",
+      "body": "",
+      "values": {
+        "ingredients": [
+          {
+            "quantity": null,
+            "unit": "",
+            "item": "salt"
+          }
+        ],
+        "steps": [
+          {
+            "text": "Mix",
+            "seconds": 1
+          }
+        ]
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "required list cannot be empty",
+    "definition": {
+      "name": "Recipe blog",
+      "description": "Start writing, then customise only what you need.",
+      "read": "workspace",
+      "write": "editors",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "ingredients",
+          "label": "Ingredients",
+          "type": "ingredients",
+          "required": true
+        },
+        {
+          "id": "steps",
+          "label": "Method",
+          "type": "steps",
+          "required": true
+        },
+        {
+          "id": "servings",
+          "label": "Base servings",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "prep",
+          "label": "Prep minutes",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "cook",
+          "label": "Cook minutes",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "category",
+          "label": "Course",
+          "type": "select",
+          "required": false,
+          "options": ["Breakfast", "Main", "Side", "Dessert", "Drink"]
+        },
+        {
+          "id": "cover",
+          "label": "Photo",
+          "type": "image",
+          "required": false
+        }
+      ],
+      "features": ["discussion"]
+    },
+    "record": {
+      "title": "Recipe",
+      "body": "",
+      "values": {
+        "ingredients": [],
+        "steps": [
+          {
+            "text": "Mix"
+          }
+        ]
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "nested scripts rejected",
+    "definition": {
+      "name": "Recipe blog",
+      "description": "Start writing, then customise only what you need.",
+      "read": "workspace",
+      "write": "editors",
+      "scope": "all",
+      "fields": [
+        {
+          "id": "ingredients",
+          "label": "Ingredients",
+          "type": "ingredients",
+          "required": true
+        },
+        {
+          "id": "steps",
+          "label": "Method",
+          "type": "steps",
+          "required": true
+        },
+        {
+          "id": "servings",
+          "label": "Base servings",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "prep",
+          "label": "Prep minutes",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "cook",
+          "label": "Cook minutes",
+          "type": "number",
+          "required": false
+        },
+        {
+          "id": "category",
+          "label": "Course",
+          "type": "select",
+          "required": false,
+          "options": ["Breakfast", "Main", "Side", "Dessert", "Drink"]
+        },
+        {
+          "id": "cover",
+          "label": "Photo",
+          "type": "image",
+          "required": false
+        }
+      ],
+      "features": ["discussion"]
+    },
+    "record": {
+      "title": "Recipe",
+      "body": "",
+      "values": {
+        "ingredients": [
+          {
+            "quantity": 1,
+            "unit": "g",
+            "item": "flour",
+            "script": "x"
+          }
+        ],
+        "steps": [
+          {
+            "text": "Mix"
+          }
+        ]
+      }
+    },
+    "valid": false
   }
 ]

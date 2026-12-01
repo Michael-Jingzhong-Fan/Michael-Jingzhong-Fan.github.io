@@ -24,10 +24,12 @@ pub mod integrations;
 pub mod media;
 pub(crate) mod network;
 pub mod notifications;
+pub mod ranking;
 pub mod record_activity;
 pub mod records;
 pub mod site_builder;
 pub mod sources;
+pub mod structured;
 
 #[derive(Clone)]
 pub struct Config {
@@ -277,6 +279,7 @@ pub fn router(state: AppState) -> Router {
         .merge(content::routes())
         .merge(site_builder::routes())
         .merge(records::routes())
+        .merge(ranking::routes())
         .merge(record_activity::routes())
         .merge(sources::routes())
         .merge(media::routes())

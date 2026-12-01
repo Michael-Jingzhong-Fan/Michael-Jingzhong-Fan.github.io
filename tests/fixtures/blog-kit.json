@@ -1,0 +1,712 @@
+{
+  "site": {
+    "schemaVersion": 2,
+    "snippets": [],
+    "id": "blog-kit-fixture",
+    "name": "Mixed blog",
+    "description": "",
+    "footer": "Made with the site workshop.",
+    "theme": {
+      "background": "#111113",
+      "foreground": "#eee8e3",
+      "accent": "#d8b09b",
+      "surface": "#1c1b1e",
+      "font": "serif",
+      "motion": "full",
+      "navigationStyle": "top"
+    },
+    "navigation": [
+      {
+        "label": "Home",
+        "path": "/"
+      },
+      {
+        "label": "Films",
+        "path": "/films"
+      },
+      {
+        "label": "Recipes",
+        "path": "/recipes"
+      },
+      {
+        "label": "Tier lists",
+        "path": "/tiers"
+      },
+      {
+        "label": "Image boards",
+        "path": "/boards"
+      },
+      {
+        "label": "Music",
+        "path": "/music"
+      },
+      {
+        "label": "Diary",
+        "path": "/diary"
+      },
+      {
+        "label": "Art",
+        "path": "/art"
+      }
+    ],
+    "pages": [
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "home",
+        "path": "/",
+        "title": "Mixed blog",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-bbbb69b8",
+            "version": 1,
+            "kind": "hero",
+            "title": "Mixed blog",
+            "text": "A place for the different things worth keeping.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-9c94d083",
+            "version": 1,
+            "kind": "pages",
+            "title": "Find your way in",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "parentPath": "/"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "page-0",
+        "path": "/films",
+        "title": "Films",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-c81d8cd0",
+            "version": 1,
+            "kind": "hero",
+            "title": "Films",
+            "text": "Start writing, then customise only what you need.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-f4c46fb8",
+            "version": 1,
+            "kind": "records",
+            "title": "Films",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "a57b2675-8bc3-4fd1-8c80-368ed25a686f",
+              "recordView": "reviews"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "page-1",
+        "path": "/recipes",
+        "title": "Recipes",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-c08a28f1",
+            "version": 1,
+            "kind": "hero",
+            "title": "Recipes",
+            "text": "Start writing, then customise only what you need.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-2eb5c329",
+            "version": 1,
+            "kind": "records",
+            "title": "Recipes",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "9b204744-ea56-48c6-901b-5c0c2fe261a3",
+              "recordView": "cards"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "page-2",
+        "path": "/tiers",
+        "title": "Tier lists",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-a4e931da",
+            "version": 1,
+            "kind": "hero",
+            "title": "Tier lists",
+            "text": "Start writing, then customise only what you need.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-e2ae5568",
+            "version": 1,
+            "kind": "records",
+            "title": "Tier lists",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {
+              "recordDesign": {
+                "automaticTiers": true
+              },
+              "resourceId": "62c4d15c-898b-469b-b048-96f48e7c22cf",
+              "recordView": "board"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "page-3",
+        "path": "/boards",
+        "title": "Image boards",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-e5ba3a27",
+            "version": 1,
+            "kind": "hero",
+            "title": "Image boards",
+            "text": "Pictures and references worth keeping.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-310faa0e",
+            "version": 1,
+            "kind": "records",
+            "title": "Image boards",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "9b3432f5-52c1-48ed-8526-9fc322ec7465",
+              "recordView": "masonry"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "page-4",
+        "path": "/music",
+        "title": "Music",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-2e3d566a",
+            "version": 1,
+            "kind": "hero",
+            "title": "Music",
+            "text": "Start writing, then customise only what you need.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-cb031419",
+            "version": 1,
+            "kind": "records",
+            "title": "Music",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "01eb88cd-6f71-42c3-9b8a-8c9abdc23960",
+              "recordView": "cards"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "page-5",
+        "path": "/diary",
+        "title": "Diary",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-1d6a838e",
+            "version": 1,
+            "kind": "hero",
+            "title": "Diary",
+            "text": "Start writing, then customise only what you need.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-b7ff1785",
+            "version": 1,
+            "kind": "records",
+            "title": "Diary",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "7de06df6-4cac-4f3c-bf35-66b4d73851d9",
+              "recordView": "feed"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "frame": {
+          "navigationStyle": "inherit",
+          "composition": "inherit"
+        },
+        "id": "page-6",
+        "path": "/art",
+        "title": "Art",
+        "description": "",
+        "templateId": "",
+        "blocks": [
+          {
+            "id": "block-b5b01c01",
+            "version": 1,
+            "kind": "hero",
+            "title": "Art",
+            "text": "Start writing, then customise only what you need.",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "list",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-8857602c",
+            "version": 1,
+            "kind": "records",
+            "title": "Art",
+            "text": "",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {
+              "resourceId": "49d85f2f-ebd5-483a-b192-e01316e357f1",
+              "recordView": "cards"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "templates": [
+      {
+        "navigationStyle": "inherit",
+        "composition": "stack",
+        "navigation": [],
+        "id": "article",
+        "name": "Article",
+        "blocks": [
+          {
+            "id": "block-2cbdd276",
+            "version": 1,
+            "kind": "hero",
+            "title": "{{title}}",
+            "text": "{{summary}}",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {},
+            "children": []
+          },
+          {
+            "id": "block-660ce8c0",
+            "version": 1,
+            "kind": "markdown",
+            "title": "",
+            "text": "{{body}}",
+            "href": "",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "journal",
+            "layout": "grid",
+            "settings": {},
+            "children": []
+          }
+        ]
+      }
+    ],
+    "collections": []
+  },
+  "resources": [
+    {
+      "id": "a57b2675-8bc3-4fd1-8c80-368ed25a686f",
+      "definition": {
+        "name": "Relative film blog",
+        "description": "Start writing, then customise only what you need.",
+        "read": "public",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "watched",
+            "label": "Watched on",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "year",
+            "label": "Release year",
+            "type": "number",
+            "required": false
+          },
+          {
+            "id": "cover",
+            "label": "Poster",
+            "type": "image",
+            "required": false
+          },
+          {
+            "id": "director",
+            "label": "Director",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "image-source",
+            "label": "Poster source",
+            "type": "url",
+            "required": false
+          }
+        ],
+        "features": ["discussion", "ranking"]
+      }
+    },
+    {
+      "id": "9b204744-ea56-48c6-901b-5c0c2fe261a3",
+      "definition": {
+        "name": "Recipe blog",
+        "description": "Start writing, then customise only what you need.",
+        "read": "public",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "ingredients",
+            "label": "Ingredients",
+            "type": "ingredients",
+            "required": true
+          },
+          {
+            "id": "steps",
+            "label": "Method",
+            "type": "steps",
+            "required": true
+          },
+          {
+            "id": "servings",
+            "label": "Base servings",
+            "type": "number",
+            "required": false
+          },
+          {
+            "id": "prep",
+            "label": "Prep minutes",
+            "type": "number",
+            "required": false
+          },
+          {
+            "id": "cook",
+            "label": "Cook minutes",
+            "type": "number",
+            "required": false
+          },
+          {
+            "id": "category",
+            "label": "Course",
+            "type": "select",
+            "required": false,
+            "options": ["Breakfast", "Main", "Side", "Dessert", "Drink"]
+          },
+          {
+            "id": "cover",
+            "label": "Photo",
+            "type": "image",
+            "required": false
+          }
+        ],
+        "features": ["discussion"]
+      }
+    },
+    {
+      "id": "62c4d15c-898b-469b-b048-96f48e7c22cf",
+      "definition": {
+        "name": "Tier board with relative ratings",
+        "description": "Start writing, then customise only what you need.",
+        "read": "public",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "stage",
+            "label": "Tier",
+            "type": "select",
+            "required": false,
+            "options": ["S", "A", "B", "C", "D"]
+          },
+          {
+            "id": "cover",
+            "label": "Image",
+            "type": "image",
+            "required": false
+          }
+        ],
+        "features": ["ranking", "discussion"]
+      }
+    },
+    {
+      "id": "9b3432f5-52c1-48ed-8526-9fc322ec7465",
+      "definition": {
+        "name": "Image board",
+        "description": "Pictures and references worth keeping.",
+        "read": "public",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "cover",
+            "label": "Image",
+            "type": "image",
+            "required": false
+          },
+          {
+            "id": "category",
+            "label": "Board",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "image-source",
+            "label": "Original image source",
+            "type": "url",
+            "required": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "01eb88cd-6f71-42c3-9b8a-8c9abdc23960",
+      "definition": {
+        "name": "Music review with timeline",
+        "description": "Start writing, then customise only what you need.",
+        "read": "public",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "artist",
+            "label": "Artist",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "audio",
+            "label": "Audio",
+            "type": "audio",
+            "required": false
+          },
+          {
+            "id": "lyrics",
+            "label": "Lyrics (optional)",
+            "type": "longtext",
+            "required": false
+          },
+          {
+            "id": "genius",
+            "label": "Genius page (optional)",
+            "type": "url",
+            "required": false
+          },
+          {
+            "id": "cover",
+            "label": "Artwork",
+            "type": "image",
+            "required": false
+          }
+        ],
+        "features": ["discussion", "annotations", "timestamps"]
+      }
+    },
+    {
+      "id": "7de06df6-4cac-4f3c-bf35-66b4d73851d9",
+      "definition": {
+        "name": "Private diary",
+        "description": "Start writing, then customise only what you need.",
+        "read": "workspace",
+        "write": "members",
+        "scope": "own",
+        "fields": [
+          {
+            "id": "date",
+            "label": "Entry date",
+            "type": "date",
+            "required": true
+          },
+          {
+            "id": "mood",
+            "label": "Mood",
+            "type": "select",
+            "required": false,
+            "options": ["Bright", "Calm", "Mixed", "Difficult"]
+          },
+          {
+            "id": "photos",
+            "label": "Photos",
+            "type": "gallery",
+            "required": false
+          }
+        ],
+        "features": []
+      }
+    },
+    {
+      "id": "49d85f2f-ebd5-483a-b192-e01316e357f1",
+      "definition": {
+        "name": "Art blog with drawing stages",
+        "description": "Start writing, then customise only what you need.",
+        "read": "public",
+        "write": "editors",
+        "scope": "all",
+        "fields": [
+          {
+            "id": "stages",
+            "label": "Drawing stages",
+            "type": "gallery",
+            "required": true
+          },
+          {
+            "id": "medium",
+            "label": "Medium",
+            "type": "text",
+            "required": false
+          },
+          {
+            "id": "date",
+            "label": "Created on",
+            "type": "date",
+            "required": false
+          }
+        ],
+        "features": ["discussion"]
+      }
+    }
+  ]
+}

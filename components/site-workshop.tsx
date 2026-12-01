@@ -33,6 +33,7 @@ import {
   type SiteDefinition,
   type SiteBlock,
 } from '@/lib/site-builder';
+import { blogKits, buildBlogKit } from '@/lib/blog-kits';
 type Record = z.infer<typeof siteRecord>;
 const uuid = () => crypto.randomUUID().slice(0, 8);
 export function SiteWorkshop() {
@@ -44,6 +45,7 @@ export function SiteWorkshop() {
   const [canvas, setCanvas] = useState<'page' | 'template' | 'component' | null>(null);
   const [componentId, setComponentId] = useState('');
   const [starter, setStarter] = useState('scroll');
+  const [blogKit, setBlogKit] = useState('');
   const [sourceDirty, setSourceDirty] = useState(false);
   const [signed, setSigned] = useState<boolean | null>(null),
     [key, setKey] = useState('');
@@ -492,11 +494,12 @@ export function SiteWorkshop() {
               void perform(async () => {
                 address.parse(newId);
                 const saved = siteRecord.parse(
-                  await request('admin/sites', {
+                  await request(blogKit ? 'admin/site-kits' : 'admin/sites', {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
                     body: JSON.stringify(
                       (() => {
+                        if (blogKit) return buildBlogKit(newId, newName, blogKit);
                         const s = blankSite(newId, newName);
                         const design = layoutPresets.find((p) => p.id === starter)!.build();
                         s.pages[0].blocks = design.blocks;
@@ -532,8 +535,25 @@ export function SiteWorkshop() {
                 onChange={(e) => setNewName(e.target.value)}
               />
             </label>
+            <label>
+              Website template
+              <select value={blogKit} onChange={(e) => setBlogKit(e.target.value)}>
+                <option value="">Layout only</option>
+                {blogKits.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {blogKit && (
+              <p>
+                Creates a private draft with connected pages. Publishing shares the blog sections;
+                the diary stays private.
+              </p>
+            )}
             <p>Start with a layout; customize its navigation, regions and contents afterward.</p>
-            <LayoutPicker selected={starter} onChoose={setStarter} />
+            {!blogKit && <LayoutPicker selected={starter} onChoose={setStarter} />}
             <button className="button outline" disabled={busy || role !== 'owner'}>
               Create website
             </button>

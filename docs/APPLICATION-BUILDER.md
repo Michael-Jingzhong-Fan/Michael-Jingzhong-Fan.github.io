@@ -109,3 +109,5 @@ Save a configured live application as an existing reusable component to share it
 Internally, data loading (`use-record-data`), revision-aware writes (`record-client`), generated forms (`record-form`), entry composition (`record-card`/`record-design`) and collection arrangements (`record-collection`) have separate contracts. Boards/calendars receive fields and callbacks instead of API paths. The existing page document stores only optional `recordDesign` settings. Shared Rust/TypeScript fixtures validate the bounded format; migration marker `0009_record_design.sql` guards its runtime compatibility boundary.
 
 The subsequent [community recipes](COMMUNITY-RECIPES.md) add per-person tracking/private notes, discussions, quoted passages, votes, accepted answers and event responses, with a further eighteen-product assessment.
+
+The [blog templates](BLOG-TEMPLATES.md) add connected website kits, structured recipe/gallery fields, exact relative ranking and timestamped native audio comments.

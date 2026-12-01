@@ -11,6 +11,7 @@ import {
   type RecordInput,
   type AppRecord,
 } from '@/lib/records';
+import { RelativeRanking } from './relative-ranking';
 import { useRecordData } from './use-record-data';
 import { RecordDesignEditor } from './record-design-editor';
 import { RecordForm } from './record-form';
@@ -157,7 +158,7 @@ export function RecordView({
       field: '',
       choice: '',
       personal: '',
-      sort: 'updated',
+      sort: '',
       order: '',
     }),
     [offset, setOffset] = useState(0),
@@ -292,6 +293,9 @@ export function RecordView({
         </div>
         <div className="actions">
           <button onClick={() => setEpoch((v) => v + 1)}>Refresh records</button>
+          {resource.features?.includes('ranking') && (
+            <RelativeRanking resource={resource} onSaved={() => setEpoch((v) => v + 1)} />
+          )}
           {data.canCreate && (
             <button
               className="button gold"
@@ -339,29 +343,30 @@ export function RecordView({
           }}
         />
       </label>
-      {stageField && (
-        <label>
-          {stageField.label}
-          <select
-            aria-label={'Filter ' + stageField.label}
-            value={filters.choice}
-            onChange={(e) => {
-              setFilters({
-                ...filters,
-                field: e.target.value ? stageField.id : '',
-                choice: e.target.value,
-              });
-              setOffset(0);
-              setProfile(0);
-            }}
-          >
-            <option value="">All</option>
-            {stageField.options?.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-      )}
+      {stageField &&
+        !(view === 'board' && design?.automaticTiers && resource.features?.includes('ranking')) && (
+          <label>
+            {stageField.label}
+            <select
+              aria-label={'Filter ' + stageField.label}
+              value={filters.choice}
+              onChange={(e) => {
+                setFilters({
+                  ...filters,
+                  field: e.target.value ? stageField.id : '',
+                  choice: e.target.value,
+                });
+                setOffset(0);
+                setProfile(0);
+              }}
+            >
+              <option value="">All</option>
+              {stageField.options?.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        )}
       <details>
         <summary>Filter and sort entries</summary>
         <label>
@@ -377,6 +382,10 @@ export function RecordView({
               setProfile(0);
             }}
           >
+            <option value="">Automatic order</option>
+            {resource.features?.includes('ranking') && (
+              <option value="ranking">Relative rating</option>
+            )}
             <option value="updated">Recently updated</option>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
@@ -476,8 +485,12 @@ export function RecordView({
           </button>
         </form>
       )}
+      {view === 'board' && design?.automaticTiers && resource.features?.includes('ranking') && (
+        <p>Tiers follow relative ratings. Use Rank entries to change placement and spacing.</p>
+      )}
       <RecordCollection
         resource={resource}
+        automaticTiers={design?.automaticTiers}
         records={records}
         view={view}
         busy={busy}

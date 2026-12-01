@@ -1,10 +1,12 @@
 'use client';
+import { tierForRating } from '@/lib/record-design';
 import { RecordActivity } from './record-activity';
 import { z } from 'zod';
 import type { ReactNode } from 'react';
 import type { Resource, AppRecord, recordViews } from '@/lib/records';
 export function RecordCollection({
   resource,
+  automaticTiers = false,
   records,
   view,
   busy,
@@ -19,6 +21,7 @@ export function RecordCollection({
   setProfile,
 }: {
   resource: Resource;
+  automaticTiers?: boolean;
   records: AppRecord[];
   view: (typeof recordViews)[number];
   busy: boolean;
@@ -32,6 +35,11 @@ export function RecordCollection({
   profile: number;
   setProfile: (v: number | ((n: number) => number)) => void;
 }) {
+  const auto = automaticTiers && resource.features?.includes('ranking');
+  const stageOf = (r: AppRecord) =>
+    auto
+      ? tierForRating(r.rankingRating, stageField?.options || [])
+      : String(r.values[stageField!.id] || '');
   return view === 'table' ? (
     <div className="sheet-scroll">
       <table>
@@ -56,6 +64,8 @@ export function RecordCollection({
                       alt={r.title}
                       src={String(r.values[f.id])}
                     />
+                  ) : Array.isArray(r.values[f.id]) ? (
+                    `${(r.values[f.id] as unknown[]).length} items`
                   ) : (
                     String(r.values[f.id] ?? '')
                   )}
@@ -87,30 +97,30 @@ export function RecordCollection({
           key={stage}
           aria-label={stage || 'Unassigned'}
           onDragOver={(e) => {
-            if (!busy) e.preventDefault();
+            if (!auto && !busy) e.preventDefault();
           }}
           onDrop={(e) => {
             e.preventDefault();
             const id = e.dataTransfer.getData('application/x-in-between-record');
             const r = records.find((r) => r.id === id);
-            if (r?.canEdit && !busy) void move(r, stageField.id, stage);
+            if (!auto && r?.canEdit && !busy) void move(r, stageField.id, stage);
           }}
         >
           <h3>{stage || 'Unassigned'}</h3>
           <div className="record-lane-items">
             {records
-              .filter((r) => String(r.values[stageField.id] || '') === stage)
+              .filter((r) => stageOf(r) === stage)
               .map((r) => (
                 <div
                   className="board-entry"
-                  draggable={r.canEdit && !busy}
+                  draggable={!auto && r.canEdit && !busy}
                   onDragStart={(e) =>
                     e.dataTransfer.setData('application/x-in-between-record', r.id)
                   }
                   key={r.id}
                 >
                   {card(r)}
-                  {r.canEdit && (
+                  {!auto && r.canEdit && (
                     <label>
                       Move {r.title}
                       <select

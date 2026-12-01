@@ -21,44 +21,8 @@ async fn access(
     record: Uuid,
     write: bool,
 ) -> ApiResult<(sqlx::Transaction<'static, sqlx::Postgres>, Access)> {
-    if write {
-        origin(s, h)?;
-    }
-    let actor = accounts::actor(s, h).await.ok();
-    if write && actor.is_none() {
-        return Err(ApiError(
-            StatusCode::UNAUTHORIZED,
-            "Sign in to participate".into(),
-        ));
-    }
-    let mut tx = s.pool.begin().await?;
-    let definition: Value = sqlx::query_scalar(
-        "SELECT definition FROM app_resources WHERE id=$1 AND site_id=$2 FOR UPDATE",
-    )
-    .bind(resource)
-    .bind(site)
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or_else(missing)?;
-    let definition: Definition =
-        serde_json::from_value(definition).map_err(|_| bad("Invalid source"))?;
-    if actor.is_none() {
-        let published: Option<Value> = sqlx::query_scalar(
-            "SELECT published FROM site_projects WHERE id=$1 AND published IS NOT NULL",
-        )
-        .bind(site)
-        .fetch_optional(&mut *tx)
-        .await?;
-        if definition.read != "public"
-            || !published
-                .is_some_and(|v| site_builder::resource_reachable(v, resource).unwrap_or(false))
-        {
-            return Err(ApiError(
-                StatusCode::UNAUTHORIZED,
-                "Sign in to read this entry".into(),
-            ));
-        }
-    }
+    let (mut tx, definition, actor, _) =
+        records::locked_source(s, h, site, resource, write).await?;
     let row = sqlx::query("SELECT * FROM app_records WHERE id=$1 AND resource_id=$2 FOR UPDATE")
         .bind(record)
         .bind(resource)
@@ -139,7 +103,7 @@ async fn read(
     if enabled(&a.definition, "discussion") {
         let rows=sqlx::query("SELECT c.*,COALESCE((SELECT sum(vote) FROM app_comment_votes v WHERE v.comment_id=c.id),0)::bigint AS votes,COALESCE((SELECT vote FROM app_comment_votes v WHERE v.comment_id=c.id AND v.principal=$2),0)::smallint AS own_vote FROM app_comments c WHERE record_id=$1 ORDER BY created_at,id LIMIT 100 OFFSET $3").bind(record).bind(&principal).bind(page.offset).fetch_all(&mut *tx).await?;
         for row in rows {
-            comments.push(json!({"id":row.get::<Uuid,_>("id"),"parentId":row.get::<Option<Uuid>,_>("parent_id"),"author":row.get::<String,_>("author"),"body":row.get::<String,_>("body"),"quote":row.get::<Option<String>,_>("quote"),"depth":row.get::<i16,_>("depth"),"deleted":row.get::<bool,_>("deleted"),"revision":row.get::<i64,_>("revision"),"createdAt":row.get::<chrono::DateTime<chrono::Utc>,_>("created_at"),"votes":if enabled(&a.definition,"voting"){row.get::<i64,_>("votes")}else{0},"ownVote":if enabled(&a.definition,"voting"){row.get::<i16,_>("own_vote")}else{0},"canDelete":a.actor.is_some() && (moderator || principal.as_deref()==Some(row.get::<String,_>("principal").as_str()))}));
+            comments.push(json!({"id":row.get::<Uuid,_>("id"),"parentId":row.get::<Option<Uuid>,_>("parent_id"),"author":row.get::<String,_>("author"),"body":row.get::<String,_>("body"),"quote":row.get::<Option<String>,_>("quote"),"timestampMs":if enabled(&a.definition,"timestamps"){row.get::<Option<i32>,_>("timestamp_ms")}else{None},"depth":row.get::<i16,_>("depth"),"deleted":row.get::<bool,_>("deleted"),"revision":row.get::<i64,_>("revision"),"createdAt":row.get::<chrono::DateTime<chrono::Utc>,_>("created_at"),"votes":if enabled(&a.definition,"voting"){row.get::<i64,_>("votes")}else{0},"ownVote":if enabled(&a.definition,"voting"){row.get::<i16,_>("own_vote")}else{0},"canDelete":a.actor.is_some() && (moderator || principal.as_deref()==Some(row.get::<String,_>("principal").as_str()))}));
         }
         total = sqlx::query_scalar("SELECT count(*) FROM app_comments WHERE record_id=$1")
             .bind(record)
@@ -274,6 +238,7 @@ async fn state(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Comment {
+    timestamp_ms: Option<i32>,
     body: String,
     parent_id: Option<Uuid>,
     quote: Option<String>,
@@ -307,8 +272,21 @@ async fn comment(
             enabled(&a.definition, "annotations")
                 && !q.is_empty()
                 && q.chars().count() <= 2000
-                && doc["body"].as_str().is_some_and(|body| body.contains(q)),
+                && (doc["body"].as_str().is_some_and(|body| body.contains(q))
+                    || a.definition.fields.iter().any(|f| {
+                        f.id == "lyrics"
+                            && f.r#type == "longtext"
+                            && doc["values"][&f.id]
+                                .as_str()
+                                .is_some_and(|lyrics| lyrics.contains(q))
+                    })),
             "Quote a passage from this entry",
+        )?;
+    }
+    if let Some(ms) = input.timestamp_ms {
+        require(
+            enabled(&a.definition, "timestamps") && (0..=86400000).contains(&ms),
+            "Timestamped comments are disabled or out of range",
         )?;
     }
     let depth = if let Some(parent) = input.parent_id {
@@ -354,7 +332,7 @@ async fn comment(
         ));
     }
     let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO app_comments(id,record_id,parent_id,principal,author,body,quote,depth) VALUES($1,$2,$3,$4,$5,$6,$7,$8)").bind(id).bind(record).bind(input.parent_id).bind(p).bind(&actor.name).bind(input.body.trim()).bind(input.quote).bind(depth).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO app_comments(id,record_id,parent_id,principal,author,body,quote,depth,timestamp_ms) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)").bind(id).bind(record).bind(input.parent_id).bind(p).bind(&actor.name).bind(input.body.trim()).bind(input.quote).bind(depth).bind(input.timestamp_ms).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(Json(json!({"id":id})))
 }
@@ -385,7 +363,7 @@ async fn remove_comment(
     )?;
     conflict(row.get("revision"), input.revision)?;
     sqlx::query(
-        "UPDATE app_comments SET body='',quote=NULL,deleted=true,revision=revision+1 WHERE id=$1",
+        "UPDATE app_comments SET body='',quote=NULL,timestamp_ms=NULL,deleted=true,revision=revision+1 WHERE id=$1",
     )
     .bind(comment)
     .execute(&mut *tx)
