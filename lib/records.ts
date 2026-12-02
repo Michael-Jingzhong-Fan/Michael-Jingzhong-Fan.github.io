@@ -69,6 +69,7 @@ export function toggleActivityFeature(
 }
 export const resourceDefinition = z
   .strictObject({
+    lookup: z.enum(['none', 'film', 'music', 'image', 'problem']).optional(),
     people: z.boolean().optional(),
     conversations: z.boolean().optional(),
     project: z.boolean().optional(),
@@ -197,6 +198,13 @@ export function validateRecord(resource: ResourceDefinition, raw: unknown): Reco
   if (resource.conversations || resource.people)
     throw Error('Use participant-private conversation messages instead of source records');
   const input = recordInput.parse(raw);
+  if (
+    input.catalog &&
+    resource.lookup &&
+    resource.lookup !== 'none' &&
+    input.catalog.kind !== resource.lookup
+  )
+    throw Error('The linked item must match this section’s configured catalogue');
   if (resource.project) {
     filePath.parse(input.values.path);
     if (
@@ -640,7 +648,7 @@ for (const [id, name, fields, features, scope] of [
       field('lyrics-source', 'Lyrics source (optional)', 'url'),
       field('cover', 'Artwork', 'image'),
     ],
-    ['discussion', 'annotations', 'timestamps'],
+    ['discussion', 'annotations', 'timestamps', 'ranking'],
     'all',
   ],
   [
@@ -916,3 +924,13 @@ resourcePresets.push({
     people: true,
   },
 });
+
+// Presets describe the section's authoring task; entry writers never choose another task type.
+for (const preset of resourcePresets) {
+  if (['film-ranked', 'films'].includes(preset.id)) preset.definition.lookup = 'film';
+  else if (['music', 'music-review'].includes(preset.id)) preset.definition.lookup = 'music';
+  else if (preset.id === 'coding-problems') preset.definition.lookup = 'problem';
+  else if (['pins', 'image-board', 'artworks', 'art-process'].includes(preset.id))
+    preset.definition.lookup = 'image';
+  else preset.definition.lookup = 'none';
+}

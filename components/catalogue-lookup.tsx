@@ -3,20 +3,10 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { request } from '@/lib/api';
 import { mediaUrl } from '@/lib/contracts';
-import {
-  catalogueSearch,
-  catalogueResult,
-  type CatalogueKind,
-  type CatalogueResult,
-} from '@/lib/catalogue';
+import { catalogueSearch, catalogueResult, type CatalogueResult } from '@/lib/catalogue';
 import type { Resource } from '@/lib/records';
-export function lookupKind(resource: Resource): CatalogueKind {
-  if (resource.fields.some((f) => f.editor) || resource.fields.some((f) => f.id === 'difficulty'))
-    return 'problem';
-  if (resource.fields.some((f) => f.id === 'lyrics' || f.id === 'audio')) return 'music';
-  if (resource.fields.some((f) => f.id === 'watched' || f.id === 'year')) return 'film';
-  return 'image';
-}
+export { catalogueKind as lookupKind } from '@/lib/catalogue-kind';
+import { catalogueKind } from '@/lib/catalogue-kind';
 export function CatalogueLookup({
   resource,
   onSelect,
@@ -30,8 +20,9 @@ export function CatalogueLookup({
   onBusy: (v: boolean) => void;
   onError: (s: string) => void;
 }) {
-  const [kind, setKind] = useState<CatalogueKind>(() => lookupKind(resource)),
-    [query, setQuery] = useState(''),
+  const selected = catalogueKind(resource);
+  const kind = selected === 'none' ? 'image' : selected;
+  const [query, setQuery] = useState(''),
     [results, setResults] = useState<CatalogueResult[]>([]),
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false);
@@ -95,28 +86,21 @@ export function CatalogueLookup({
     }
   }
   return (
-    <details className="catalogue-lookup" open={lookupKind(resource) !== 'image'}>
-      <summary>Find a film, song, image or coding problem</summary>
+    <details className="catalogue-lookup" open={kind !== 'image'}>
+      <summary>
+        {
+          {
+            film: 'Find a film',
+            music: 'Find a song',
+            image: 'Find an image',
+            problem: 'Find a coding problem',
+          }[kind]
+        }
+      </summary>
       <p>
         Search runs only when you ask. Results are cached; nothing is added until you choose it.
       </p>
       <div className="actions">
-        <label>
-          Look for
-          <select
-            value={kind}
-            disabled={busy}
-            onChange={(e) => {
-              setKind(e.target.value as CatalogueKind);
-              setResults([]);
-            }}
-          >
-            <option value="film">Films</option>
-            <option value="music">Music</option>
-            <option value="image">Images for a board</option>
-            <option value="problem">LeetCode problems</option>
-          </select>
-        </label>
         <label>
           Title or keywords
           <input

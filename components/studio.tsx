@@ -18,6 +18,7 @@ import {
 } from '@/lib/contracts';
 import { AnnouncementComposer, OwnerNotifications } from './notifications';
 import { IntegrationInbox } from './integration-inbox';
+import { useRevealEditor } from './use-reveal-editor';
 type Kind = 'entries' | 'keepsakes';
 type Item = FullEntry | Memory;
 const identity = (item: Item) => ('slug' in item ? item.slug : item.id);
@@ -42,6 +43,7 @@ export function Studio() {
   const [kind, setKind] = useState<Kind>('entries');
   const [items, setItems] = useState<Item[]>([]);
   const [editor, setEditor] = useState<Record<string, unknown> | null>(null);
+  const editorRef = useRevealEditor(editor ? String(editor.slug || editor.id || 'new') : null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -318,7 +320,24 @@ export function Studio() {
               ))}
           </div>
         </aside>
-        <section className="panel editor">
+        <section ref={editorRef} className="panel editor">
+          {editor && (
+            <header className="dialog-toolbar">
+              <strong>{editor.revision ? 'Edit saved item' : 'New item'}</strong>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (!dirty || window.confirm('Discard unsaved edits?')) {
+                    setEditor(null);
+                    setDirty(false);
+                  }
+                }}
+              >
+                Close editor
+              </button>
+            </header>
+          )}
           {!editor ? (
             <>
               <h2>The next page is yours.</h2>

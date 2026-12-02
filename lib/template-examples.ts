@@ -8,8 +8,20 @@ import {
   type recordViews,
 } from './records';
 import { starterFiles } from './project-files';
-export const exampleMarker = 'In-Between filled examples v2';
+export const exampleMarker = 'In-Between filled examples v3';
 export const examplePages = [
+  [
+    'mixed-journal',
+    'A mixed personal blog',
+    'A journal with embedded film, music and recipe entries, linking to the complete review pages.',
+  ],
+  ['film-note', 'One film review', 'A single entry reused from the film index.'],
+  [
+    'song-note',
+    'One song review',
+    'A single music entry with the original playback and annotations.',
+  ],
+  ['recipe-note', 'One recipe', 'The same recipe embedded in a journal and shown on its own page.'],
   [
     'workbench',
     'Writing & publishing',
@@ -69,8 +81,38 @@ export const examplePages = [
     'Create participant-only rooms using invited accounts.',
   ],
 ] as const;
+export const exampleGroups = [
+  {
+    name: 'Start with your personal space',
+    paths: ['mixed-journal', 'workbench', 'journal', 'keepsakes', 'palace', 'diary'],
+  },
+  {
+    name: 'Reviews and collections',
+    paths: [
+      'films',
+      'film-note',
+      'music',
+      'song-note',
+      'recipes',
+      'recipe-note',
+      'art',
+      'boards',
+      'tiers',
+      'reading',
+      'places',
+    ],
+  },
+  { name: 'Work and make things', paths: ['dashboard', 'coding', 'editor', 'panels'] },
+  { name: 'People and conversations', paths: ['people', 'conversations'] },
+  { name: 'Games and advanced building', paths: ['castle', 'city', 'self-hosted-builder'] },
+];
 export type ExampleAssets = { images: string[]; audio?: string };
-export type ExampleSource = { id: string; definition: ResourceDefinition; records: RecordInput[] };
+export type ExampleSource = {
+  id: string;
+  definition: ResourceDefinition;
+  records: RecordInput[];
+  recordIds: string[];
+};
 export function buildExampleSite(id: string, assets: ExampleAssets = { images: [] }) {
   const site = blankSite(id, 'The personal-space playground');
   site.description = exampleMarker;
@@ -81,6 +123,7 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
     const r = {
       id: crypto.randomUUID(),
       definition: resourceDefinition.parse(definition),
+      recordIds: records.map(() => crypto.randomUUID()),
       records: records.map((i) => validateRecord(definition, i)),
     };
     resources.push(r);
@@ -290,6 +333,41 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
     settings: { resourceId: s.id, recordView: view as (typeof recordViews)[number] },
   });
   const pages: Record<string, SiteDefinition['pages'][number]['blocks']> = {
+    'mixed-journal': [
+      {
+        ...newBlock('markdown'),
+        title: 'Notes from a curious week',
+        text: 'A film that stayed with me, a song on repeat, and something to cook. Each card below is the original entry, reused here. Open its page for the full context.',
+      },
+      ...[
+        ['film-note', 'A film from my week'],
+        ['song-note', 'On repeat'],
+        ['recipe-note', 'From the kitchen'],
+      ].map(([path, title]) => ({
+        ...newBlock('page-embed'),
+        title,
+        href: '/' + path,
+        settings: { embedMode: 'component' as const },
+      })),
+    ],
+    'film-note': [
+      {
+        ...record(film, 'Film review', 'reviews'),
+        settings: { resourceId: film.id, recordId: film.recordIds[0], recordView: 'reviews' },
+      },
+    ],
+    'song-note': [
+      {
+        ...record(music, 'Music review', 'cards'),
+        settings: { resourceId: music.id, recordId: music.recordIds[0], recordView: 'cards' },
+      },
+    ],
+    'recipe-note': [
+      {
+        ...record(recipe, 'Recipe', 'cards'),
+        settings: { resourceId: recipe.id, recordId: recipe.recordIds[0], recordView: 'cards' },
+      },
+    ],
     workbench: [{ ...newBlock('authoring'), title: 'Your writing workspace' }],
     people: [record(people, 'Our community', 'cards')],
     'self-hosted-builder': [{ ...newBlock('site-workshop'), title: 'Website workshop' }],
@@ -403,11 +481,22 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
           text: 'An isolated, editable set of filled examples. Every image, entry and audio clip is labelled sample content.',
           layout: 'list' as const,
         },
-        {
-          ...newBlock('pages'),
-          title: 'Explore the examples',
-          settings: { directoryMode: 'previews', embedMode: 'summary' },
-        },
+        ...exampleGroups.flatMap((group) => [
+          { ...newBlock('heading'), title: group.name },
+          {
+            ...newBlock('layout'),
+            title: group.name,
+            settings: { columns: 3 as const },
+            children: examplePages
+              .filter(([path]) => group.paths.includes(path))
+              .map(([path, title, description]) => ({
+                ...newBlock('links'),
+                title,
+                text: description,
+                href: '/' + path,
+              })),
+          },
+        ]),
       ],
     },
     ...examplePages.map(([path, title, description]) => ({
@@ -425,6 +514,7 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
   ];
   site.navigation = [
     { label: 'Examples', path: '/' },
+    { label: 'Mixed blog', path: '/mixed-journal' },
     { label: 'Journal', path: '/journal' },
     { label: 'Keepsakes', path: '/keepsakes' },
     { label: 'Palace', path: '/palace' },

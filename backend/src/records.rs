@@ -19,6 +19,8 @@ pub struct Field {
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookup: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub people: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conversations: Option<bool>,
@@ -64,6 +66,12 @@ pub fn web_link(v: &str) -> bool {
 }
 pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
     crate::projects::definition(d)?;
+    require(
+        d.lookup
+            .as_deref()
+            .is_none_or(|v| ["none", "film", "music", "image", "problem"].contains(&v)),
+        "Choose a supported catalogue for this section",
+    )?;
     require(
         !d.people.unwrap_or(false)
             || (d.read == "workspace"
@@ -200,6 +208,15 @@ pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
         "Use participant-private conversation messages instead of source records",
     )?;
     crate::projects::validate(d, i)?;
+    if let (Some(kind), Some(catalog)) = (&d.lookup, &i.catalog) {
+        require(
+            kind == "none"
+                || serde_json::to_value(catalog).map_err(|_| bad("Invalid catalogue"))?["kind"]
+                    == *kind,
+            "The linked item must match this section's configured catalogue",
+        )?;
+    }
+
     if let Some(c) = &i.catalog {
         crate::catalogue::validate(c)?;
     }
@@ -445,6 +462,13 @@ async fn update_resource(
     if let Some(game) = &input.definition.game {
         crate::games::attach(&mut tx, game, &site, &actor).await?;
     }
+    if let Some(kind) = input.definition.lookup.as_deref().filter(|v| *v != "none") {
+        let incompatible:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_records WHERE resource_id=$1 AND document->'catalog'->>'kind' IS NOT NULL AND document->'catalog'->>'kind'<>$2) OR EXISTS(SELECT 1 FROM content_drafts WHERE resource_id=$1 AND document->'catalog'->>'kind' IS NOT NULL AND document->'catalog'->>'kind'<>$2)").bind(id).bind(kind).fetch_one(&mut *tx).await?;
+        require(
+            !incompatible,
+            "Existing linked entries use another catalogue. Keep their type or create a separate section",
+        )?;
+    }
     let used: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_records WHERE resource_id=$1) OR EXISTS(SELECT 1 FROM content_drafts WHERE resource_id=$1)")
             .bind(id)
@@ -523,6 +547,7 @@ pub(crate) fn conflict(actual: i64, expected: i64) -> ApiResult<()> {
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Query {
+    record: Option<Uuid>,
     q: String,
     offset: i64,
     limit: Option<i64>,
@@ -670,6 +695,9 @@ async fn read(
             "SELECT app_records.*,rs.score AS ranking_rating FROM app_records LEFT JOIN app_rank_scores rs ON rs.record_id=app_records.id AND rs.resource_id=app_records.resource_id WHERE app_records.resource_id="
         });
         b.push_bind(id);
+        if let Some(record) = q.record {
+            b.push(" AND app_records.id=").push_bind(record);
+        }
         if let Some(owner) = owner {
             b.push(" AND principal=").push_bind(owner.clone());
         }

@@ -60,6 +60,7 @@ export const moduleSettings = z
     frameHeight: z.number().int().min(200).max(1600).optional(),
     recordDesign: recordDesignSchema.optional(),
     resourceId: z.uuid().optional(),
+    recordId: z.uuid().optional(),
     recordView: z.enum(recordViews).optional(),
     audioUrl: videoUrl.optional(),
     initiallyOpen: z.boolean().optional(),
@@ -110,6 +111,10 @@ export const moduleSettings = z
       .array(z.array(text(0, 1000)).max(12))
       .max(200)
       .optional(),
+  })
+  .refine((v) => !v.recordId || !!v.resourceId, {
+    message: 'An entry embed needs a data source',
+    path: ['recordId'],
   })
   .default({});
 export type ModuleSettings = z.infer<typeof moduleSettings>;

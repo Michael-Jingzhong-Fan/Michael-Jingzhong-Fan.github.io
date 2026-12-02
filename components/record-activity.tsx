@@ -82,7 +82,9 @@ function ActivityDialog({
   }
   const path = `admin/sites/${resource.siteId}/resources/${resource.id}/records/${record.id}`;
   useEffect(() => {
-    ref.current?.showModal();
+    const node = ref.current;
+    node?.showModal();
+    return () => node?.close();
   }, []);
   useEffect(() => {
     const controller = new AbortController();
@@ -141,10 +143,12 @@ function ActivityDialog({
       }}
       onClose={close}
     >
-      <button type="button" disabled={busy} onClick={safeClose}>
-        Close entry
-      </button>
-      <h2>{record.title}</h2>
+      <header className="dialog-toolbar">
+        <h2>{record.title}</h2>
+        <button type="button" disabled={busy} onClick={safeClose}>
+          Close entry
+        </button>
+      </header>
       <p className="activity-writing">{record.body}</p>
       {audio && (
         <RecordPlayback

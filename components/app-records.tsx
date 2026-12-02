@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRevealEditor } from './use-reveal-editor';
 import { z } from 'zod';
 import { request, download } from '@/lib/api';
 import Link from 'next/link';
@@ -39,6 +40,10 @@ export function ResourceSetup({
   value: ModuleSettings;
   onChange: (v: ModuleSettings) => void;
 }) {
+  const [entryOptions, setEntryOptions] = useState<{ id: string; title: string; source: string }[]>(
+    [],
+  );
+  const [entryQuery, setEntryQuery] = useState('');
   const [resources, setResources] = useState<Resource[]>([]),
     [preset, setPreset] = useState(
       projectsOnly ? 'editor-workspace' : gamesOnly ? 'castle-strategy' : 'notes',
@@ -57,6 +62,27 @@ export function ResourceSetup({
       });
     return () => c.abort();
   }, [siteId, reload]);
+  useEffect(() => {
+    if (!value.resourceId || projectsOnly || gamesOnly) return;
+    const c = new AbortController();
+    void request(
+      `sites/${siteId}/resources/${value.resourceId}?limit=100&q=${encodeURIComponent(entryQuery)}`,
+      { signal: c.signal },
+    )
+      .then((v) => {
+        if (!c.signal.aborted)
+          setEntryOptions(
+            z
+              .object({ records: z.array(z.object({ id: z.uuid(), title: z.string() })) })
+              .parse(v)
+              .records.map((r) => ({ ...r, source: value.resourceId! })),
+          );
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) setError('Entries could not be loaded: ' + e.message);
+      });
+    return () => c.abort();
+  }, [value.resourceId, siteId, projectsOnly, gamesOnly, entryQuery]);
   return (
     <div className="form-grid">
       <label>
@@ -65,6 +91,8 @@ export function ResourceSetup({
           value={value.resourceId || ''}
           onChange={(e) => {
             const next = { ...value };
+            delete next.recordId;
+            setEntryQuery('');
             if (e.target.value) next.resourceId = e.target.value;
             else delete next.resourceId;
             onChange(next);
@@ -89,6 +117,41 @@ export function ResourceSetup({
           resources.find((r) => r.id === value.resourceId)?.people
         ) && (
           <>
+            <label>
+              Find an entry to embed
+              <input
+                type="search"
+                value={entryQuery}
+                onChange={(e) => setEntryQuery(e.target.value)}
+                placeholder="Search this section, or leave blank"
+                maxLength={200}
+              />
+            </label>
+            <label>
+              Display entries
+              <select
+                value={value.recordId || ''}
+                onChange={(e) => {
+                  const next = { ...value };
+                  if (e.target.value) next.recordId = e.target.value;
+                  else delete next.recordId;
+                  onChange(next);
+                }}
+              >
+                <option value="">Entire section</option>
+                {value.recordId &&
+                  !entryOptions.some(
+                    (r) => r.id === value.recordId && r.source === value.resourceId,
+                  ) && <option value={value.recordId}>Previously selected entry</option>}
+                {entryOptions
+                  .filter((r) => r.source === value.resourceId)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
             <label>
               Show as
               <select
@@ -144,7 +207,10 @@ export function ResourceSetup({
             })
               .then((v) => {
                 const r = resourceSchema.parse(v);
-                onChange({ ...value, resourceId: r.id, recordView: p.view });
+                const next = { ...value, resourceId: r.id, recordView: p.view };
+                delete next.recordId;
+                setEntryQuery('');
+                onChange(next);
                 setReload((v) => v + 1);
               })
               .catch((e) => setError(e.message))
@@ -165,6 +231,7 @@ export function ResourceSetup({
 export function RecordView({
   siteId,
   resourceId,
+  recordId,
   view = 'cards',
   title,
   base,
@@ -173,12 +240,15 @@ export function RecordView({
 }: {
   siteId: string;
   resourceId?: string;
+  recordId?: string;
   view?: (typeof recordViews)[number];
   title?: string;
   base?: string;
   layout?: 'grid' | 'list';
   design?: RecordDesign;
 }) {
+  const [notice, setNotice] = useState('');
+  const noticeRef = useRevealEditor(notice);
   const [error, setError] = useState(''),
     [query, setQuery] = useState(''),
     [filters, setFilters] = useState({
@@ -203,7 +273,11 @@ export function RecordView({
     offset,
     epoch,
     new URLSearchParams(
-      Object.fromEntries(Object.entries(filters).filter(([k, v]) => k !== 'following' || v)),
+      Object.fromEntries(
+        Object.entries({ ...filters, ...(recordId ? { record: recordId } : {}) }).filter(
+          ([k, v]) => k !== 'following' || v,
+        ),
+      ),
     ).toString(),
   );
   const path = `admin/sites/${siteId}/resources/${resourceId}`;
@@ -215,12 +289,18 @@ export function RecordView({
     return () => clearInterval(timer);
   }, [view, form, data?.resource.conversations]);
   async function save(input: RecordInput) {
+    setNotice('');
     setBusy(true);
     setError('');
     try {
       if (data?.resource.read === 'public') await stageEntry(data.resource, input, form?.record);
       else await saveRecord(path, input, form?.record);
       setForm(null);
+      setNotice(
+        data?.resource.read === 'public'
+          ? 'Private draft saved. Review Drafts & publishing before updating the visible entry.'
+          : 'Entry saved.',
+      );
       setOffset(0);
       setEpoch((v) => v + 1);
       return true;
@@ -276,7 +356,7 @@ export function RecordView({
     );
   const total = loadError ? 0 : data.total;
   const resource = data.resource,
-    records = loadError ? [] : data.records,
+    records = loadError ? [] : data.records.filter((r) => !recordId || r.id === recordId),
     stageField = resolveRecordField(resource, design, 'group'),
     dateField = resolveRecordField(resource, design, 'date');
   function edit(r: AppRecord) {
@@ -304,7 +384,12 @@ export function RecordView({
         busy={busy}
         onEdit={() => edit(r)}
         onDelete={() => {
-          if (!window.confirm(`Delete “${r.title}”?`)) return;
+          if (
+            !window.confirm(
+              `Delete “${r.title}”? This removes the shared entry everywhere it is displayed.`,
+            )
+          )
+            return;
           setBusy(true);
           setError('');
           void deleteRecord(path, r)
@@ -315,6 +400,48 @@ export function RecordView({
       />
     );
   }
+  const entryEditor = form ? (
+    <RecordForm
+      key={form.record?.id || 'new'}
+      resource={resource}
+      editing={!!form.record}
+      initial={form.initial}
+      onSave={(v) => void save(v)}
+      onCancel={() => setForm(null)}
+      busy={busy}
+      error={error}
+    />
+  ) : null;
+  const feedback = notice ? (
+    <div
+      className="record-feedback"
+      ref={noticeRef as React.RefObject<HTMLDivElement>}
+      role="status"
+    >
+      <p>{notice}</p>
+      <button type="button" onClick={() => setNotice('')}>
+        Dismiss message
+      </button>
+    </div>
+  ) : null;
+  if (recordId)
+    return (
+      <section className="container embedded-entry" aria-label={title || 'Embedded entry'}>
+        {(error || loadError) && <p role="alert">{error || loadError}</p>}
+        {feedback}
+        {records.map(card)}
+        {!records.length && <p>This entry is unavailable or private.</p>}
+        {data.canCreate && (
+          <EntryDrafts
+            resource={resource}
+            recordId={recordId}
+            epoch={epoch}
+            onPublished={() => setEpoch((v) => v + 1)}
+          />
+        )}
+        {entryEditor}
+      </section>
+    );
   if (resource.people) return <PeopleDirectory key={resource.id} resource={resource} />;
   if (resource.conversations)
     return <ConversationRooms key={resource.id} resource={resource} heading={title} />;
@@ -323,11 +450,12 @@ export function RecordView({
       className={`container live-records view-${view} layout-${layout}`}
       aria-label={title || resource.name}
     >
+      {feedback}
       <header className="records-heading">
         <div>
           <small>
-            {resource.read === 'public' ? 'PUBLIC DATA' : 'WORKSPACE DATA'}
-            {resource.scope === 'own' ? ' · PERSONAL RECORDS' : ''}
+            {resource.read === 'public' ? 'Public section' : 'Private section'}
+            {resource.scope === 'own' ? ' · Your personal entries' : ''}
           </small>
           <h2>{title || resource.name}</h2>
           <p>{resource.description}</p>
@@ -506,20 +634,7 @@ export function RecordView({
             onPublished={() => setEpoch((v) => v + 1)}
           />
         )}
-      {form && (
-        <RecordForm
-          key={form.record?.id || 'new'}
-          resource={resource}
-          editing={!!form.record}
-          initial={form.initial}
-          onSave={(v) => void save(v)}
-          onCancel={() => {
-            if (window.confirm('Discard these unsaved entry edits?')) setForm(null);
-          }}
-          busy={busy}
-          error={error}
-        />
-      )}
+      {entryEditor}
       {view === 'chat' && data.canCreate && !form && !resource.fields.some((f) => f.required) && (
         <form
           className="panel form-grid chat-composer"

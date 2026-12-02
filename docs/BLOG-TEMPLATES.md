@@ -12,10 +12,11 @@ A new site is a private draft. Ordinary blog sources become readable to visitors
 
 The film template uses one entry per indexed film/review. Add the writing and optional poster/year/watched-date fields, then open **Rank entries**:
 
-1. Find an entry across the whole source, including entries that are not ranked yet.
-2. Choose its insertion slot. The position slider traverses the whole index; reference search can place it directly above or below a known entry.
-3. Between two neighbours, drag **Relative closeness** towards the nearer one. Keyboard arrows also work. A value of 25 places it one quarter of the way down the gap from the upper neighbour.
-4. Save. The order and spacing persist, and every relative rating is recalculated from that index.
+1. Drag an entry into a gap in the ranked list, or select it and activate a gap with touch/keyboard.
+2. The placement pane opens. Drag the entry card between its two neighbours to express how close it is to each. Keyboard arrows also move the card; Shift + arrow uses larger steps.
+3. Save position and ratings. The order and spacing persist, and every relative rating is recalculated from the index.
+
+The same component is used by new music-review sections and relative tier lists. See [Authoring UX](AUTHORING-UX.md) for section-specific catalogue setup, focused edit dialogs, mobile controls and the mixed blog example.
 
 The model uses exact PostgreSQL `NUMERIC` positions. Between neighbours the inserted position is their weighted interpolation; an end position extends the index by one position unit. Displayed ratings are normalised across the source: the best entry is 5, the lowest is 0, and a lone ranked entry is 2.5. Ratings display to three decimal places. Equal rounded ratings retain the precise stored order. These are relative scores, not independently assigned stars; changing an extreme can change other films' ratings too. New unranked entries have no computed rating until placed. Separate rewatch entries are separate index items; update the existing entry when you want one index position per film.
 

@@ -10,7 +10,10 @@ import { entrySchema, type Entry } from '@/lib/contracts';
 import type { SiteChrome } from '@/lib/site-builder';
 import { siteHref } from '@/lib/site-links';
 export function Header({ site, base = '' }: { site: SiteChrome; base?: string }) {
-  const links = site.navigation.map((n) => [n.label, siteHref(base, n.path)]);
+  const links = [
+    { label: 'Home', path: '/' },
+    ...site.navigation.filter((n) => n.path !== '/'),
+  ].map((n) => [n.label, siteHref(base, n.path)]);
   const path = usePathname();
   const header = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState(false);

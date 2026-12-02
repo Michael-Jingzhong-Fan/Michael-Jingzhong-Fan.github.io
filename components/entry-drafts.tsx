@@ -26,10 +26,12 @@ export function EntryDrafts({
   resource,
   epoch = 0,
   onPublished,
+  recordId,
 }: {
   resource: Resource;
   epoch?: number;
   onPublished: () => void;
+  recordId?: string;
 }) {
   const [drafts, setDrafts] = useState<Draft[]>([]),
     [edit, setEdit] = useState<Draft | null>(null),
@@ -43,7 +45,12 @@ export function EntryDrafts({
     void request(path, { signal: controller.signal })
       .then((v) => {
         if (!controller.signal.aborted) {
-          setDrafts(z.object({ drafts: z.array(draftSchema) }).parse(v).drafts);
+          setDrafts(
+            z
+              .object({ drafts: z.array(draftSchema) })
+              .parse(v)
+              .drafts.filter((d) => !recordId || d.id === recordId),
+          );
           setError('');
         }
       })
@@ -51,7 +58,7 @@ export function EntryDrafts({
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
-  }, [path, epoch, tick]);
+  }, [path, epoch, tick, recordId]);
   useEffect(() => {
     const refresh = () => setTick((v) => v + 1);
     window.addEventListener('in-between:drafts', refresh);
@@ -86,10 +93,8 @@ export function EntryDrafts({
           initial={edit.record}
           editing
           busy={busy}
-          error=""
-          onCancel={() => {
-            if (window.confirm('Discard unsaved draft edits?')) setEdit(null);
-          }}
+          error={error}
+          onCancel={() => setEdit(null)}
           onSave={(record) =>
             void perform(() =>
               request(path + '/' + edit.id, {

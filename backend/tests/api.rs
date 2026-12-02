@@ -3958,3 +3958,81 @@ async fn draft_only_uploads_stay_private_until_a_live_typed_attachment_is_publis
     .await;
     f.close().await;
 }
+
+#[tokio::test]
+async fn section_catalogues_and_single_entry_views_keep_their_source_contracts() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let definition = json!({"name":"Film section","description":"","read":"workspace","write":"editors","scope":"all","lookup":"film","fields":[]});
+    let source = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/resources",
+        Some(&owner),
+        Some(definition),
+        200,
+    )
+    .await;
+    let id = source["id"].as_str().unwrap();
+    let write = format!("/api/admin/sites/main/resources/{id}/records");
+    let a = api(
+        &f,
+        "POST",
+        &write,
+        Some(&owner),
+        Some(json!({"title":"First film","body":"A review","values":{}})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &write,
+        Some(&owner),
+        Some(json!({"title":"Second film","body":"Another review","values":{}})),
+        200,
+    )
+    .await;
+    let wrong = api(
+        &f,
+        "POST",
+        &write,
+        Some(&owner),
+        Some(json!({"title":"Wrong item","body":"","values":{},"catalog":{"kind":"music","provider":"apple","externalId":"1","url":"https://music.apple.com/us/album/example/1","credit":"Apple"}})),
+        400,
+    )
+    .await;
+    assert!(
+        wrong["error"]
+            .as_str()
+            .unwrap()
+            .contains("configured catalogue")
+    );
+    let single = api(
+        &f,
+        "GET",
+        &format!(
+            "/api/sites/main/resources/{id}?record={}",
+            a["id"].as_str().unwrap()
+        ),
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(single["total"], 1);
+    assert_eq!(single["records"][0]["title"], "First film");
+    assert_eq!(
+        api(
+            &f,
+            "GET",
+            &format!("/api/sites/main/resources/{id}?record={}", Uuid::new_v4()),
+            Some(&owner),
+            None,
+            200
+        )
+        .await["total"],
+        0
+    );
+    f.close().await;
+}

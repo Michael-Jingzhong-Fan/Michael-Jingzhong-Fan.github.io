@@ -206,11 +206,9 @@ export function AuthoringHome({ initialSiteId = 'main' }: { initialSiteId?: stri
                   </option>
                 ))}
             </select>
-            {resource && (
-              <button type="button" onClick={() => setForm(true)}>
-                Add entry here
-              </button>
-            )}
+            <button type="button" disabled={!resource || busy} onClick={() => setForm(true)}>
+              Add entry here
+            </button>
           </details>
           {resource && (
             <>
@@ -221,10 +219,8 @@ export function AuthoringHome({ initialSiteId = 'main' }: { initialSiteId?: stri
                   resource={resource}
                   initial={{ title: '', body: '', values: {} }}
                   busy={busy}
-                  error=""
-                  onCancel={() => {
-                    if (window.confirm('Discard unsaved writing?')) setForm(false);
-                  }}
+                  error={error}
+                  onCancel={() => setForm(false)}
                   onSave={(input) => void save(input)}
                 />
               )}

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { PreviewNavigation } from '@/components/preview-navigation';
 import { cookies } from 'next/headers';
 import { redirect, notFound } from 'next/navigation';
 import { backend } from '@/lib/server';
@@ -29,11 +29,12 @@ export default async function Page({
   const base = siteBase(site, true);
   return (
     <>
-      <aside className="builder-preview-banner">
-        PRIVATE SITE DRAFT · Revision {record.revision} ·{' '}
-        <Link href="/studio/sites">Return to editor</Link> ·{' '}
-        <a href={siteBase(site) + '/'}>Published website</a>
-      </aside>
+      <PreviewNavigation
+        base={base}
+        name={record.site.name}
+        revision={record.revision}
+        pages={record.site.pages}
+      />
       <SiteFrame site={siteChrome(record.site)} base={base}>
         <RenderSite site={record.site} path={'/' + path.join('/')} base={base} preview />
       </SiteFrame>

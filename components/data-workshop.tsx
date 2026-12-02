@@ -20,6 +20,8 @@ import { GamePanel } from './game-panel';
 import { EditorWorkspace } from './editor-workspace';
 import { SourcePresetOptions } from './source-preset-options';
 import { RecordView } from './app-records';
+import { catalogueKind } from '@/lib/catalogue-kind';
+import { EditorDialog } from './editor-dialog';
 export function DataWorkshop({ siteId }: { siteId: string }) {
   const [resources, setResources] = useState<Resource[]>([]),
     [selected, setSelected] = useState(''),
@@ -28,6 +30,7 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
       structuredClone(resourcePresets.find((p) => p.id === 'notes')!.definition),
     ),
     [editing, setEditing] = useState(false),
+    [startingDefinition, setStartingDefinition] = useState(''),
     [view, setView] = useState<(typeof recordViews)[number]>('cards'),
     [arrangement, setArrangement] = useState<'grid' | 'list'>('grid'),
     [automaticTiers, setAutomaticTiers] = useState(false),
@@ -57,6 +60,15 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
       .catch(() => {});
   }, []);
   const resource = resources.find((r) => r.id === selected);
+  function closeEditor() {
+    if (busy) return;
+    if (
+      JSON.stringify(draft) !== startingDefinition &&
+      !window.confirm('Discard unsaved section settings?')
+    )
+      return;
+    setEditing(false);
+  }
   function change(fn: (d: ResourceDefinition) => void) {
     setDraft((d) => {
       const copy = structuredClone(d);
@@ -121,8 +133,13 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
         </label>
         <button
           onClick={() => {
+            const definition = structuredClone(
+              resourcePresets.find((p) => p.id === 'notes')!.definition,
+            );
             setRevision(0);
-            setDraft(structuredClone(resourcePresets.find((p) => p.id === 'notes')!.definition));
+            setDraft(definition);
+            setStartingDefinition(JSON.stringify(definition));
+            setError('');
             setEditing(true);
           }}
         >
@@ -136,6 +153,8 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
               void _siteId;
               setRevision(revision);
               setDraft(definition);
+              setStartingDefinition(JSON.stringify(definition));
+              setError('');
               setEditing(true);
             }}
           >
@@ -150,268 +169,295 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
         </p>
       )}
       {editing && (
-        <form
-          className="panel form-grid"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <h3>{revision ? 'Configure source' : 'New source'}</h3>
-          <fieldset disabled={busy}>
-            {!revision && (
+        <EditorDialog label={revision ? 'Configure section' : 'Create section'} close={closeEditor}>
+          <form
+            className="panel form-grid record-editor"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+          >
+            <header className="editor-toolbar">
+              <h3>{revision ? 'Configure source' : 'New source'}</h3>
+              <button type="button" disabled={busy} onClick={closeEditor}>
+                Close settings
+              </button>
+            </header>
+            <fieldset className="editor-body" disabled={busy}>
+              {!revision && (
+                <label>
+                  Starting point
+                  <select
+                    defaultValue="notes"
+                    onChange={(e) => {
+                      const p = resourcePresets.find((p) => p.id === e.target.value)!;
+                      setDraft(structuredClone(p.definition));
+                      setView(p.view);
+                      setArrangement(p.id === 'tiers' || p.id === 'ranked-tiers' ? 'list' : 'grid');
+                      setAutomaticTiers(p.id === 'ranked-tiers');
+                    }}
+                  >
+                    <SourcePresetOptions />
+                  </select>
+                </label>
+              )}
               <label>
-                Starting point
-                <select
-                  defaultValue="notes"
-                  onChange={(e) => {
-                    const p = resourcePresets.find((p) => p.id === e.target.value)!;
-                    setDraft(structuredClone(p.definition));
-                    setView(p.view);
-                    setArrangement(p.id === 'tiers' || p.id === 'ranked-tiers' ? 'list' : 'grid');
-                    setAutomaticTiers(p.id === 'ranked-tiers');
-                  }}
-                >
-                  <SourcePresetOptions />
-                </select>
+                Name
+                <input
+                  required
+                  value={draft.name}
+                  maxLength={100}
+                  onChange={(e) =>
+                    change((d) => {
+                      d.name = e.target.value;
+                    })
+                  }
+                />
               </label>
-            )}
-            <label>
-              Name
-              <input
-                required
-                value={draft.name}
-                maxLength={100}
-                onChange={(e) =>
-                  change((d) => {
-                    d.name = e.target.value;
-                  })
-                }
-              />
-            </label>
-            <label>
-              Description
-              <textarea
-                value={draft.description}
-                maxLength={500}
-                onChange={(e) =>
-                  change((d) => {
-                    d.description = e.target.value;
-                  })
-                }
-              />
-            </label>
-            {draft.game && (
-              <GameRulesEditor
-                value={draft.game}
-                siteId={siteId}
-                onChange={(game) =>
-                  change((d) => {
-                    d.game = game;
-                  })
-                }
-              />
-            )}
-            {draft.conversations || draft.people ? (
-              <p>
-                Rooms are private to selected participants. Entry fields and public access do not
-                apply to conversations.
-              </p>
-            ) : (
-              <>
-                <details>
-                  <summary>Community features</summary>
-                  <p>
-                    Enable only the behaviours this source needs. Participation uses invited
-                    accounts.
-                  </p>
-                  {activityFeatures.map((feature) => (
-                    <label key={feature}>
-                      <input
-                        type="checkbox"
-                        checked={draft.features?.includes(feature) || false}
-                        onChange={(e) =>
-                          change((d) => {
-                            d.features = toggleActivityFeature(
-                              d.features || [],
-                              feature,
-                              e.target.checked,
-                            );
-                          })
-                        }
-                      />
-                      {featureLabels[feature]}
-                    </label>
-                  ))}
-                </details>
-                <details>
-                  <summary>Fields and access</summary>
-                  <p>
-                    Existing field types and choices stay compatible with saved records. New
-                    optional fields can be added.
-                  </p>
-                  {draft.fields.map((f, i) => (
-                    <div className="resource-field" key={i}>
-                      <label>
-                        Field name
+              <label>
+                Description
+                <textarea
+                  value={draft.description}
+                  maxLength={500}
+                  onChange={(e) =>
+                    change((d) => {
+                      d.description = e.target.value;
+                    })
+                  }
+                />
+              </label>
+              {draft.game && (
+                <GameRulesEditor
+                  value={draft.game}
+                  siteId={siteId}
+                  onChange={(game) =>
+                    change((d) => {
+                      d.game = game;
+                    })
+                  }
+                />
+              )}
+              {draft.conversations || draft.people ? (
+                <p>
+                  Rooms are private to selected participants. Entry fields and public access do not
+                  apply to conversations.
+                </p>
+              ) : (
+                <>
+                  <label>
+                    Entry lookup catalogue
+                    <select
+                      value={catalogueKind(draft)}
+                      onChange={(e) =>
+                        change((d) => {
+                          d.lookup = e.target.value as typeof d.lookup;
+                        })
+                      }
+                    >
+                      <option value="none">No catalogue · write manually</option>
+                      <option value="film">Films</option>
+                      <option value="music">Music</option>
+                      <option value="image">Images</option>
+                      <option value="problem">Coding problems</option>
+                    </select>
+                  </label>
+                  <details>
+                    <summary>Community features</summary>
+                    <p>
+                      Enable only the behaviours this source needs. Participation uses invited
+                      accounts.
+                    </p>
+                    {activityFeatures.map((feature) => (
+                      <label key={feature}>
                         <input
-                          value={f.label}
+                          type="checkbox"
+                          checked={draft.features?.includes(feature) || false}
                           onChange={(e) =>
                             change((d) => {
-                              d.fields[i].label = e.target.value;
+                              d.features = toggleActivityFeature(
+                                d.features || [],
+                                feature,
+                                e.target.checked,
+                              );
                             })
                           }
                         />
+                        {featureLabels[feature]}
                       </label>
-                      <label>
-                        Field key
-                        <input
-                          value={f.id}
-                          onChange={(e) =>
-                            change((d) => {
-                              d.fields[i].id = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Field type
-                        <select
-                          value={f.type}
-                          onChange={(e) =>
-                            change((d) => {
-                              d.fields[i].type = e.target.value as typeof f.type;
-                            })
-                          }
-                        >
-                          {[
-                            'text',
-                            'longtext',
-                            'number',
-                            'date',
-                            'url',
-                            'image',
-                            'audio',
-                            'video',
-                            'boolean',
-                            'select',
-                            'ingredients',
-                            'steps',
-                            'gallery',
-                          ].map((v) => (
-                            <option key={v}>{v}</option>
-                          ))}
-                        </select>
-                      </label>
-                      {f.type === 'select' && (
+                    ))}
+                  </details>
+                  <details>
+                    <summary>Fields and access</summary>
+                    <p>
+                      Existing field types and choices stay compatible with saved records. New
+                      optional fields can be added.
+                    </p>
+                    {draft.fields.map((f, i) => (
+                      <div className="resource-field" key={i}>
                         <label>
-                          Choices, one per line
-                          <textarea
-                            value={f.options?.join('\n') || ''}
+                          Field name
+                          <input
+                            value={f.label}
                             onChange={(e) =>
                               change((d) => {
-                                d.fields[i].options = e.target.value.split('\n');
+                                d.fields[i].label = e.target.value;
                               })
                             }
                           />
                         </label>
-                      )}
-                      <label className="inline">
-                        <input
-                          type="checkbox"
-                          checked={f.required}
-                          onChange={(e) =>
+                        <label>
+                          Field key
+                          <input
+                            value={f.id}
+                            onChange={(e) =>
+                              change((d) => {
+                                d.fields[i].id = e.target.value;
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Field type
+                          <select
+                            value={f.type}
+                            onChange={(e) =>
+                              change((d) => {
+                                d.fields[i].type = e.target.value as typeof f.type;
+                              })
+                            }
+                          >
+                            {[
+                              'text',
+                              'longtext',
+                              'number',
+                              'date',
+                              'url',
+                              'image',
+                              'audio',
+                              'video',
+                              'boolean',
+                              'select',
+                              'ingredients',
+                              'steps',
+                              'gallery',
+                            ].map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
+                          </select>
+                        </label>
+                        {f.type === 'select' && (
+                          <label>
+                            Choices, one per line
+                            <textarea
+                              value={f.options?.join('\n') || ''}
+                              onChange={(e) =>
+                                change((d) => {
+                                  d.fields[i].options = e.target.value.split('\n');
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                        <label className="inline">
+                          <input
+                            type="checkbox"
+                            checked={f.required}
+                            onChange={(e) =>
+                              change((d) => {
+                                d.fields[i].required = e.target.checked;
+                              })
+                            }
+                          />
+                          Required
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
                             change((d) => {
-                              d.fields[i].required = e.target.checked;
+                              d.fields.splice(i, 1);
                             })
                           }
-                        />
-                        Required
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() =>
+                        >
+                          Remove field
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={draft.fields.length >= 20}
+                      onClick={() =>
+                        change((d) => {
+                          d.fields.push({
+                            id: 'field-' + crypto.randomUUID().slice(0, 8),
+                            label: 'New field',
+                            type: 'text',
+                            required: false,
+                          });
+                        })
+                      }
+                    >
+                      Add field
+                    </button>
+                    <label>
+                      Who can read?
+                      <select
+                        disabled={!owner}
+                        value={draft.read}
+                        onChange={(e) =>
                           change((d) => {
-                            d.fields.splice(i, 1);
+                            d.read = e.target.value as typeof d.read;
                           })
                         }
                       >
-                        Remove field
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    disabled={draft.fields.length >= 20}
-                    onClick={() =>
-                      change((d) => {
-                        d.fields.push({
-                          id: 'field-' + crypto.randomUUID().slice(0, 8),
-                          label: 'New field',
-                          type: 'text',
-                          required: false,
-                        });
-                      })
-                    }
-                  >
-                    Add field
-                  </button>
-                  <label>
-                    Who can read?
-                    <select
-                      disabled={!owner}
-                      value={draft.read}
-                      onChange={(e) =>
-                        change((d) => {
-                          d.read = e.target.value as typeof d.read;
-                        })
-                      }
-                    >
-                      <option value="workspace">Signed-in workspace members</option>
-                      <option value="public">Visitors, when placed on a published page</option>
-                    </select>
-                  </label>
-                  <label>
-                    Who can add entries?
-                    <select
-                      value={draft.write}
-                      onChange={(e) =>
-                        change((d) => {
-                          d.write = e.target.value as typeof d.write;
-                        })
-                      }
-                    >
-                      <option value="editors">Owners and editors</option>
-                      <option value="members">All invited members</option>
-                    </select>
-                  </label>
-                  <label>
-                    Record visibility
-                    <select
-                      value={draft.scope}
-                      onChange={(e) =>
-                        change((d) => {
-                          d.scope = e.target.value as typeof d.scope;
-                        })
-                      }
-                    >
-                      <option value="all">Share all records in this source</option>
-                      <option value="own">Each member sees their own; owners administer all</option>
-                    </select>
-                  </label>
-                </details>
-              </>
-            )}
-            <div className="actions">
-              <button className="button gold" type="submit">
+                        <option value="workspace">Signed-in workspace members</option>
+                        <option value="public">Visitors, when placed on a published page</option>
+                      </select>
+                    </label>
+                    <label>
+                      Who can add entries?
+                      <select
+                        value={draft.write}
+                        onChange={(e) =>
+                          change((d) => {
+                            d.write = e.target.value as typeof d.write;
+                          })
+                        }
+                      >
+                        <option value="editors">Owners and editors</option>
+                        <option value="members">All invited members</option>
+                      </select>
+                    </label>
+                    <label>
+                      Record visibility
+                      <select
+                        value={draft.scope}
+                        onChange={(e) =>
+                          change((d) => {
+                            d.scope = e.target.value as typeof d.scope;
+                          })
+                        }
+                      >
+                        <option value="all">Share all records in this source</option>
+                        <option value="own">
+                          Each member sees their own; owners administer all
+                        </option>
+                      </select>
+                    </label>
+                  </details>
+                </>
+              )}
+            </fieldset>
+            <footer className="editor-footer actions">
+              {error && <p role="alert">{error}</p>}
+              <button className="button gold" type="submit" disabled={busy}>
                 Save data source
               </button>
-              <button type="button" onClick={() => setEditing(false)}>
+              <button type="button" disabled={busy} onClick={closeEditor}>
                 Cancel
               </button>
-            </div>
-          </fieldset>
-        </form>
+            </footer>
+          </form>
+        </EditorDialog>
       )}
       {resource && (
         <>

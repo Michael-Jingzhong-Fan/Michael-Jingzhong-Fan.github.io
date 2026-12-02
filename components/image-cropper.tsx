@@ -78,6 +78,12 @@ export function ImageCropper({
         if (!busy) onCancel();
       }}
     >
+      <header className="dialog-toolbar">
+        <strong>Crop artwork</strong>
+        <button type="button" disabled={busy} onClick={onCancel}>
+          Close crop
+        </button>
+      </header>
       <h2>Frame your image</h2>
       <p>Drag the image or use the position controls. The original source credit is retained.</p>
       <canvas

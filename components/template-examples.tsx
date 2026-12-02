@@ -5,7 +5,12 @@ import { z } from 'zod';
 import { request } from '@/lib/api';
 import { uploadImage, uploadAudio } from '@/lib/media-upload';
 import { siteRecord, siteBase } from '@/lib/site-builder';
-import { exampleMarker, examplePages, buildExampleSite } from '@/lib/template-examples';
+import {
+  exampleMarker,
+  examplePages,
+  exampleGroups,
+  buildExampleSite,
+} from '@/lib/template-examples';
 export function TemplateExamples() {
   const [site, setSite] = useState(''),
     [paths, setPaths] = useState<string[]>([]),
@@ -224,25 +229,32 @@ export function TemplateExamples() {
           An owner can create the example website. It is then available through the private preview.
         </p>
       )}
-      <div className="example-catalog">
-        {examplePages.map(([path, title, description]) => (
-          <article className="panel" key={path}>
-            <h2>{title}</h2>
-            <p>{description}</p>
-            {site && paths.includes('/' + path) ? (
-              <Link className="button outline" href={siteBase(site, true) + '/' + path}>
-                Try {title} ↗
-              </Link>
-            ) : (
-              <small>
-                {site
-                  ? 'Make a fresh test copy to include this new example.'
-                  : 'Included in the filled example website'}
-              </small>
-            )}
-          </article>
-        ))}
-      </div>
+      {exampleGroups.map((group) => (
+        <section key={group.name}>
+          <h2>{group.name}</h2>
+          <div className="example-catalog">
+            {examplePages
+              .filter(([path]) => group.paths.includes(path))
+              .map(([path, title, description]) => (
+                <article className="panel" key={path}>
+                  <h2>{title}</h2>
+                  <p>{description}</p>
+                  {site && paths.includes('/' + path) ? (
+                    <Link className="button outline" href={siteBase(site, true) + '/' + path}>
+                      Try {title} ↗
+                    </Link>
+                  ) : (
+                    <small>
+                      {site
+                        ? 'Make a fresh test copy to include this new example.'
+                        : 'Included in the filled example website'}
+                    </small>
+                  )}
+                </article>
+              ))}
+          </div>
+        </section>
+      ))}
       <p>
         Creation adds one private site. Further visits reopen it and preserve your edits. Nothing is
         published automatically. You can inspect and adapt its pages in the normal builder.

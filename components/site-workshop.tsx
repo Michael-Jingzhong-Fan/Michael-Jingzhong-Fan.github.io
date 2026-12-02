@@ -641,16 +641,15 @@ export function SiteWorkshop({ initialSiteId = 'main' }: { initialSiteId?: strin
             >
               Save site draft
             </button>
-            {!dirty && !sourceDirty && (
-              <a
-                className="button outline"
-                href={siteBase(site.id, true) + '/'}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Preview saved draft ↗
-              </a>
-            )}
+            <a
+              className="button outline"
+              href={siteBase(site.id, true) + '/'}
+              target="_blank"
+              rel="noreferrer"
+              title="Shows the saved website. Save your draft to include unsaved changes."
+            >
+              Preview saved draft ↗
+            </a>
             {record.publishedRevision && (
               <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
                 Published website ↗
@@ -689,57 +688,58 @@ export function SiteWorkshop({ initialSiteId = 'main' }: { initialSiteId?: strin
               Reload saved draft
             </button>
           </div>
-          <div className="pills builder-tabs" aria-label="Site editor sections">
+          <nav className="builder-tool-groups" aria-label="Site editor sections">
             {[
-              'design',
-              'pages',
-              'templates',
-              'library',
-              'data',
-              'collections',
-              'appearance',
-              'navigation',
-              'source',
-              'history',
-            ].map((t) => (
-              <button
-                key={t}
-                aria-pressed={tab === t}
-                onClick={() => {
-                  if (sourceDirty && t !== 'source') {
-                    if (!window.confirm('Discard unapplied source edits?')) return;
-                    setSourceDirty(false);
-                  }
-                  setTab(t);
-                  if (t === 'source') setSource(JSON.stringify(site, null, 2));
-                  if (t === 'history')
-                    void perform(async () =>
-                      setHistory(
-                        z
-                          .object({
-                            versions: z.array(
-                              z.object({
-                                revision: z.number(),
-                                createdAt: z.string(),
-                                author: z.string().optional(),
-                              }),
+              { label: 'Pages & layout', tabs: ['design', 'pages', 'navigation', 'appearance'] },
+              { label: 'Content', tabs: ['data', 'collections'] },
+              { label: 'Reusable designs', tabs: ['templates', 'library'] },
+              { label: 'Advanced', tabs: ['source', 'history'] },
+            ].map((group) => (
+              <div className="builder-tool-group" key={group.label}>
+                <strong>{group.label}</strong>
+                <div className="pills builder-tabs">
+                  {group.tabs.map((t) => (
+                    <button
+                      key={t}
+                      aria-pressed={tab === t}
+                      onClick={() => {
+                        if (sourceDirty && t !== 'source') {
+                          if (!window.confirm('Discard unapplied source edits?')) return;
+                          setSourceDirty(false);
+                        }
+                        setTab(t);
+                        if (t === 'source') setSource(JSON.stringify(site, null, 2));
+                        if (t === 'history')
+                          void perform(async () =>
+                            setHistory(
+                              z
+                                .object({
+                                  versions: z.array(
+                                    z.object({
+                                      revision: z.number(),
+                                      createdAt: z.string(),
+                                      author: z.string().optional(),
+                                    }),
+                                  ),
+                                })
+                                .parse(await request(`admin/sites/${site.id}/versions`)).versions,
                             ),
-                          })
-                          .parse(await request(`admin/sites/${site.id}/versions`)).versions,
-                      ),
-                    );
-                }}
-              >
-                {t === 'data'
-                  ? 'Data & apps'
-                  : t === 'design'
-                    ? 'Design canvas'
-                    : t === 'source'
-                      ? 'Advanced source'
-                      : t[0].toUpperCase() + t.slice(1)}
-              </button>
+                          );
+                      }}
+                    >
+                      {t === 'data'
+                        ? 'Data & apps'
+                        : t === 'design'
+                          ? 'Design canvas'
+                          : t === 'source'
+                            ? 'Advanced source'
+                            : t[0].toUpperCase() + t.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
-          </div>
+          </nav>
           {sourceDirty && (
             <p role="status">
               Source edits are not applied. Choose Apply edited source before saving or previewing.

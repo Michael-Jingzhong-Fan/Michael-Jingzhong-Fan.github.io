@@ -140,12 +140,13 @@ export function SitePrimitive({
       </section>
     ) : (
       <RecordView
-        key={siteId + ':' + b.settings.resourceId}
+        key={siteId + ':' + b.settings.resourceId + ':' + (b.settings.recordId || '')}
         design={b.settings.recordDesign}
         layout={b.layout}
         base={base}
         siteId={siteId}
         resourceId={b.settings.resourceId}
+        recordId={b.settings.recordId}
         view={b.settings.recordView}
         title={b.title}
       />

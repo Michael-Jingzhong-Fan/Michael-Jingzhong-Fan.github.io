@@ -173,7 +173,7 @@ test('recipe authoring scales ingredients, keeps method timers and publishes onl
     await cleanup(page, id);
   }
 });
-for (const rankingKit of ['film-ranked', 'ranked-tiers']) {
+for (const rankingKit of ['film-ranked', 'ranked-tiers', 'music-review']) {
   test(`${rankingKit} uses insertion neighbours and a draggable closeness control`, async ({
     page,
   }) => {
@@ -194,25 +194,29 @@ for (const rankingKit of ['film-ranked', 'ranked-tiers']) {
       await page.goto(`/studio/sites/${id}/preview/`);
       await page.getByRole('button', { name: 'Rank entries', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Relative ranking', exact: true });
-      await dialog.getByRole('button', { name: 'First · Not ranked', exact: true }).click();
+      const gap = (position: number) =>
+        dialog.getByRole('button', {
+          name: `Place selected entry at position ${position}`,
+          exact: true,
+        });
+      await dialog.getByRole('button', { name: 'First · Not ranked', exact: true }).dragTo(gap(1));
+      await expect(dialog.getByRole('region', { name: 'Adjust placement' })).toBeVisible();
       await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
       await expect(
-        dialog.getByRole('button', { name: 'First · 2.5/5', exact: true }),
+        dialog.getByRole('button', { name: 'First · 2.5/5', exact: true }).first(),
       ).toBeVisible();
-      await dialog.getByRole('button', { name: 'Last · Not ranked', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Last · Not ranked', exact: true }).dragTo(gap(2));
       await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
-      await expect(dialog.getByRole('button', { name: 'First · 5/5', exact: true })).toBeVisible();
-      await dialog.getByRole('button', { name: 'Middle · Not ranked', exact: true }).click();
-      const position = dialog.getByRole('slider', { name: 'Position in index', exact: true });
-      await position.press('Home');
-      await position.press('ArrowRight');
+      await expect(
+        dialog.getByRole('button', { name: 'First · 5/5', exact: true }).first(),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Middle · Not ranked', exact: true }).dragTo(gap(2));
       const closeness = dialog.getByRole('slider', { name: 'Relative closeness', exact: true });
-      await closeness.scrollIntoViewIfNeeded();
-      const box = await closeness.boundingBox();
+      const box = await dialog.locator('.ranking-gap').boundingBox();
       expect(box).not.toBeNull();
-      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await closeness.hover();
       await page.mouse.down();
-      await page.mouse.move(box!.x + box!.width / 4, box!.y + box!.height / 2);
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 4, { steps: 8 });
       await page.mouse.up();
       await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
       await expect(dialog.getByRole('status', { name: 'Ranking operation' })).toContainText(

@@ -1,0 +1,32 @@
+'use client';
+import { useEffect, useRef, type ReactNode } from 'react';
+/** Native modal focus containment and restoration, shared by entry authoring surfaces. */
+export function EditorDialog({
+  children,
+  label,
+  close,
+}: {
+  children: ReactNode;
+  label: string;
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="editor-dialog"
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      {children}
+    </dialog>
+  );
+}

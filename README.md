@@ -4,6 +4,8 @@ Michael Fan’s personal space for writing, keepsakes, a browser-local productiv
 
 This is the reconstruction of the application lost from the earlier cloud workspace. [Recovery inventory](docs/RECOVERY-CHECKLIST.md) maps the conversation’s requirements to source and checks. Exact former source, wording and pixels were unavailable; example writing and memories are explicitly labelled samples. Source is saved on `recovery/in-between`; publishing the cloud environment does **not** publish Git commits or back up application data.
 
+The [authoring UX guide](docs/AUTHORING-UX.md) covers the redesigned editing dialogs, navigation, two-stage drag ranking and mixed blog with shared entry embeds.
+
 ## Run locally
 
 Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.

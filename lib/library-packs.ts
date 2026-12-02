@@ -106,8 +106,10 @@ export function installLibrary(site: SiteDefinition, pack: LibraryPack) {
     ...pack,
     snippets: copy,
     template: pack.template ? templates.at(-1) : undefined,
-  }))
+  })) {
     delete b.settings.resourceId;
+    delete b.settings.recordId;
+  }
   return siteSchema.parse({
     ...site,
     schemaVersion: 2,

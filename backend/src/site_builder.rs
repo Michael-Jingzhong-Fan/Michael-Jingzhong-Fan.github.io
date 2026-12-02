@@ -201,6 +201,8 @@ struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     resource_id: Option<Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    record_id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     record_view: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     audio_url: Option<String>,
@@ -1218,6 +1220,10 @@ async fn check_media(
     }
     let mut images: HashSet<&str> = flat.iter().filter_map(|b| b.image_url.as_deref()).collect();
     for b in &flat {
+        require(
+            b.settings.record_id.is_none() || b.settings.resource_id.is_some(),
+            "An entry embed needs a data source",
+        )?;
         if let Some(id) = b.settings.resource_id {
             let exists: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM app_resources WHERE id=$1 AND site_id=$2)",
