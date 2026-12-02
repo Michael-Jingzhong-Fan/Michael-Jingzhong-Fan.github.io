@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useUnsavedChanges } from './workspace-context';
 import Markdown from 'react-markdown';
 import { z } from 'zod';
 import { request, download } from '@/lib/api';
@@ -257,12 +258,7 @@ function ProjectWorkspace({
     }, 400);
     return () => clearTimeout(timer);
   }, [drafts, groups, active, ready, storageKey, recoveryBlocked]);
-  useEffect(() => {
-    if (!dirty.length && !orphans.length) return;
-    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', guard);
-    return () => window.removeEventListener('beforeunload', guard);
-  }, [dirty.length, orphans.length]);
+  useUnsavedChanges(!!dirty.length || !!orphans.length, busy);
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);

@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { request } from '@/lib/api';
 import type { Resource, AppRecord } from '@/lib/records';
 import { activitySchema, personalState, type Activity } from '@/lib/record-activity';
+import { useUnsavedChanges } from './workspace-context';
 export function RecordActivity({
   resource,
   record,
@@ -65,6 +66,13 @@ function ActivityDialog({
   const lyrics = typeof record.values.lyrics === 'string' ? record.values.lyrics : '';
   const genius = geniusLink(record.values.genius);
   const personalDirty = useRef(false);
+  useUnsavedChanges(
+    !!body ||
+      !!quote ||
+      stamp !== null ||
+      !!(data && draft && JSON.stringify(data.personal) !== JSON.stringify(draft)),
+    busy,
+  );
   const generation = useRef(0);
   function updateDraft(value: Activity['personal']) {
     personalDirty.current = true;

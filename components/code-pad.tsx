@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useUnsavedChanges } from './workspace-context';
 import { TextEditor, type EditorSyntax } from './text-editor';
 export function CodePad({
   initial = '',
@@ -16,12 +17,7 @@ export function CodePad({
 }) {
   const [value, setValue] = useState(initial),
     [message, setMessage] = useState('');
-  useEffect(() => {
-    if (value === initial) return;
-    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', guard);
-    return () => window.removeEventListener('beforeunload', guard);
-  }, [value, initial]);
+  useUnsavedChanges(!readOnly && value !== initial);
   return (
     <section className="container panel code-pad">
       <h2>{title}</h2>

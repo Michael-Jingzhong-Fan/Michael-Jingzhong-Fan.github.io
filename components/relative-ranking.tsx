@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { request } from '@/lib/api';
 import type { Resource } from '@/lib/records';
+import { useUnsavedChanges } from './workspace-context';
 const item = z.object({ id: z.uuid(), title: z.string(), score: z.number().nullable() });
 const indexSchema = z.object({
   revision: z.number().int(),
@@ -61,6 +62,7 @@ function RankingEditor({
   const index = Math.min(slot, others.length),
     above = others[index - 1],
     below = others[index];
+  useUnsavedChanges(phase === 'spacing', busy);
   function safeClose() {
     if (!busy && (phase !== 'spacing' || window.confirm('Discard this unsaved placement?')))
       close();

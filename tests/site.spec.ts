@@ -7,11 +7,11 @@ let signedCookies: Cookie[] = [];
 async function login(page: Page) {
   if (signedCookies.length) {
     await page.context().addCookies(signedCookies);
-    await page.goto('/studio');
+    await page.goto('/studio/legacy');
     await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
     return;
   }
-  await page.goto('/studio');
+  await page.goto('/studio/legacy');
   await page.getByLabel('Publishing key').fill(key);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
@@ -247,7 +247,7 @@ test('Studio publishes and revises Markdown, exports, detects conflicts and dele
   await expect(page.getByRole('status')).toContainText('Published.');
   await page.goto('/journal/' + slug);
   await expect(page.locator('.article-content strong')).toHaveText('kept');
-  await page.goto('/studio');
+  await page.goto('/studio/legacy');
   await page.getByRole('button', { name: /Browser recovery test/ }).click();
   await expect(page.getByLabel('Slug', { exact: true })).toBeDisabled();
   await owner(request);
@@ -491,7 +491,7 @@ test('Studio photo upload stays private as a draft, publishes in the collection 
   await card.click();
   await expect(page.getByRole('dialog').getByAltText('A browser photograph')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.goto('/studio');
+  await page.goto('/studio/legacy');
   await page.getByRole('button', { name: 'Memories & palace', exact: true }).click();
   await page.getByRole('button', { name: /A browser photograph/ }).click();
   page.once('dialog', (d) => d.accept());

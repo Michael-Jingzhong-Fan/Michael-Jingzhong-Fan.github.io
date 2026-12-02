@@ -1,6 +1,6 @@
 # Content workbench, relationships and personal applications
 
-The workbench closes the gap between designing a website and using it daily. Open **Studio → Write, find & publish** at `/studio/write`. It keeps task-based writing separate from layout work, while using the same generated record forms and source contracts as the canvas.
+The workbench closes the gap between designing a website and using it daily. Open **Studio → Write & publish** at `/studio/write`. It keeps task-based writing separate from layout work, while using the same generated record forms and source contracts as the canvas.
 
 ## Try the features
 
@@ -52,3 +52,5 @@ Download from a preview, switch to the published environment, review the package
 **Data & applications** now includes five atomic modules: Writing workspace, Website builder, Collection search, Media library and Personal notifications. They reuse the same components as their Studio routes. On the canvas they display a configuration placeholder; the saved preview opens the functional tool. This prevents recursively mounting a live editor inside itself during editing. Permissions still come from the API; placing a management module on a public page grants no edit access.
 
 Migrations 0018–0022 add the storage. The existing API container runs publication/reminder and notification workers; no extra service or frontend framework is required. No new dependency or competitor source was imported. Provider-backed email, paid order/subscription/ticket lifecycles, public community moderation, formulas/rollups and native media infrastructure are not implied by these additions. See the executable coverage assessment in `/studio/capabilities` for remaining systems.
+
+The workspace home now lists your websites. **Write here** selects the right website; section selection is retained in the URL, and **Configure this section** opens that same source in the builder. See [Workspace flows](WORKSPACE-FLOWS.md).

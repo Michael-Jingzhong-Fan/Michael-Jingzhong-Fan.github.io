@@ -13,6 +13,7 @@ import {
 import { Puck, Drawer, useGetPuck, usePuck, type Config, type Slot } from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
 import { SiteFrame } from './site-frame';
+import { useUnsavedChanges } from './workspace-context';
 import { PageSurface } from './page-surface';
 import {
   siteChrome,
@@ -790,7 +791,8 @@ function Workbench({
   const [panel, setPanel] = useState('layouts'),
     [category, setCategory] = useState('structure'),
     [query, setQuery] = useState(''),
-    [inspector, setInspector] = useState(true),
+    [dismissedSelection, setDismissedSelection] = useState<string | undefined>(undefined),
+    [inspector, setInspector] = useState(() => window.innerWidth >= 680),
     [device, setDevice] = useState(() => (window.innerWidth < 680 ? 390 : 1120)),
     [available, setAvailable] = useState(700),
     [saving, setSaving] = useState(false),
@@ -802,6 +804,17 @@ function Workbench({
     [recoveryNotice, setRecoveryNotice] = useState('');
   const viewport = useRef<HTMLDivElement>(null),
     menuElement = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 680px)');
+    const change = () => {
+      if (narrow.matches) {
+        setInspector(false);
+        setDismissedSelection(getPuck().selectedItem?.props.id);
+      }
+    };
+    narrow.addEventListener('change', change);
+    return () => narrow.removeEventListener('change', change);
+  }, [getPuck]);
   const persistRecovery = useCallback(
     (data: Data) => {
       if (!recoveryKey || !keepRecovery || recover) return;
@@ -837,22 +850,15 @@ function Workbench({
     menuElement.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [menu, getPuck]);
   useEffect(() => {
-    const prevent = (e: BeforeUnloadEvent) => {
-      if (hasChanges()) {
-        persistRecovery(getPuck().appState.data);
-        e.preventDefault();
-        e.returnValue = '';
-      }
-    };
     const flush = () => persistRecovery(getPuck().appState.data);
     const visibility = () => {
       if (document.hidden) flush();
     };
-    window.addEventListener('beforeunload', prevent);
+    window.addEventListener('beforeunload', flush);
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', visibility);
     return () => {
-      window.removeEventListener('beforeunload', prevent);
+      window.removeEventListener('beforeunload', flush);
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', visibility);
     };
@@ -877,6 +883,7 @@ function Workbench({
       return true;
     }
   }
+  useUnsavedChanges(hasChanges(), saving);
   function close() {
     if (!hasChanges() || window.confirm('Discard unapplied design changes?')) {
       persistRecovery(getPuck().appState.data);
@@ -1023,6 +1030,12 @@ function Workbench({
     JSON.stringify(api.appState.data);
   const selected = api.selectedItem;
   const selectedKind = selected ? libraryKind(selected.type) : null;
+  const selectionId = selected?.props.id;
+  const inspectorVisible = inspector || (!!selectionId && selectionId !== dismissedSelection);
+  function closeInspector() {
+    setInspector(false);
+    setDismissedSelection(selectionId);
+  }
   const scale = Math.min(1, available / device);
   const root = api.appState.data.root.props;
   const shown = library.filter(
@@ -1363,7 +1376,13 @@ function Workbench({
                 </button>
               ))}
             </div>
-            <button onClick={() => setInspector((v) => !v)} aria-expanded={inspector}>
+            <button
+              onClick={() => {
+                if (inspectorVisible) closeInspector();
+                else setInspector(true);
+              }}
+              aria-expanded={inspectorVisible}
+            >
               Inspector
             </button>
           </div>
@@ -1389,9 +1408,14 @@ function Workbench({
             section. Use + or Actions for keyboard/touch placement.
           </div>
         </div>
-        {inspector && (
+        {inspectorVisible && (
           <aside className="design-inspector" aria-label="Design inspector">
-            <h2>{selected ? 'Configure component' : 'Page frame'}</h2>
+            <header className="inspector-header">
+              <h2>{selected ? 'Configure component' : 'Page frame'}</h2>
+              <button type="button" onClick={closeInspector}>
+                Close inspector
+              </button>
+            </header>
             {selected ? (
               <>
                 <div className="inspector-selection">

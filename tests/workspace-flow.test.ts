@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pageOutline, workspaceHref } from '../lib/workspace-navigation';
+import { placeAuthoringSource } from '../lib/authoring-page';
+import { buildBlogKit } from '../lib/blog-kits';
+import { newBlock, siteSchema } from '../lib/site-builder';
+test('page outline uses nearest existing parents, preserves sibling order and original page indexes', () => {
+  const pages = [
+    { path: '/films/notes' },
+    { path: '/music' },
+    { path: '/' },
+    { path: '/films' },
+    { path: '/deep/missing/child' },
+  ];
+  assert.deepEqual(
+    pageOutline(pages).map((n) => [n.page.path, n.depth, n.index]),
+    [
+      ['/', 0, 2],
+      ['/music', 1, 1],
+      ['/films', 1, 3],
+      ['/films/notes', 2, 0],
+      ['/deep/missing/child', 1, 4],
+    ],
+  );
+  assert.deepEqual(
+    pageOutline([{ path: '/one/two' }, { path: '/one' }]).map((n) => n.depth),
+    [0, 1],
+  );
+});
+test('workspace links keep site, page and source identities without unsafe string interpolation', () => {
+  const scope = { siteId: 'my-films', pagePath: '/films/reviews', sourceId: 'abc' };
+  const design = new URL(workspaceHref('sites', scope, { tool: 'pages' }), 'https://example.com');
+  assert.equal(design.searchParams.get('site'), scope.siteId);
+  assert.equal(design.searchParams.get('page'), scope.pagePath);
+  assert.equal(design.searchParams.get('tool'), 'pages');
+  assert.equal(new URL(workspaceHref('write', scope), design).searchParams.get('source'), 'abc');
+});
+test('creating an authoring page does not inherit an unrelated representative component from home', () => {
+  const kit = buildBlogKit('personal', 'Personal', 'journal-blog');
+  const block = newBlock('markdown');
+  kit.site.pages[0].blocks.push(block);
+  kit.site.pages[0].presentation = { mode: 'component', blockId: block.id };
+  const resource = {
+    ...kit.resources[0].definition,
+    id: crypto.randomUUID(),
+    siteId: kit.site.id,
+    revision: 1,
+  };
+  const next = placeAuthoringSource(kit.site, resource, 'feed');
+  assert.equal(next.pages.at(-1)!.presentation, undefined);
+  assert.equal(next.pages[0].presentation?.blockId, block.id);
+  assert.ok(siteSchema.safeParse(next).success);
+});

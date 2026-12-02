@@ -1,5 +1,5 @@
-import { Studio } from '@/components/studio';
-export const metadata = { title: 'The private Studio', robots: { index: false, follow: false } };
+import { WorkspaceHome } from '@/components/workspace-home';
+export const metadata = { title: 'Your workspace', robots: { index: false, follow: false } };
 export default function Page() {
-  return <Studio />;
+  return <WorkspaceHome />;
 }

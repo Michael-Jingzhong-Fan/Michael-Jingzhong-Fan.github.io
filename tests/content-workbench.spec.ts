@@ -64,6 +64,7 @@ test('task-based authoring reviews drafts, keeps live edits isolated, restores h
     await drafts.getByRole('button', { name: 'Publish now', exact: true }).click();
     card = page.getByRole('article', { name: 'A draft worth keeping', exact: true });
     await expect(card).toContainText('A newer version.');
+    await card.getByText('Manage entry', { exact: true }).click();
     await card.getByText('Entry history', { exact: true }).click();
     await expect(card.getByText(/^Version 1 ·/)).toBeVisible();
     await card.getByRole('button', { name: 'Restore as draft' }).last().click();

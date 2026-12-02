@@ -12,6 +12,8 @@ import { MediaLibrary } from './media-library';
 import { ContentExplorer } from './content-explorer';
 import { siteRecord } from '@/lib/site-builder';
 import { placeAuthoringSource } from '@/lib/authoring-page';
+import { useWorkspace } from './workspace-context';
+import { workspaceHref } from '@/lib/workspace-navigation';
 const tasks = [
   ['journal-blog', 'Write a thought'],
   ['keepsake-cabinet', 'Save a memory'],
@@ -22,7 +24,11 @@ const tasks = [
   ['coding-conventions', 'Update coding conventions'],
   ['diary-blog', 'Write in my diary'],
 ] as const;
-export function AuthoringHome({ initialSiteId = 'main' }: { initialSiteId?: string } = {}) {
+export function AuthoringHome({
+  initialSiteId = 'main',
+  initialSourceId,
+}: { initialSiteId?: string; initialSourceId?: string } = {}) {
+  const { setScope } = useWorkspace();
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]),
     [site, setSite] = useState(initialSiteId),
     [sources, setSources] = useState<Resource[]>([]),
@@ -53,14 +59,38 @@ export function AuthoringHome({ initialSiteId = 'main' }: { initialSiteId?: stri
     const c = new AbortController();
     void request(`admin/sites/${site}/resources`, { signal: c.signal })
       .then((v) => {
-        if (!c.signal.aborted)
-          setSources(z.object({ resources: z.array(resourceSchema) }).parse(v).resources);
+        if (!c.signal.aborted) {
+          const list = z.object({ resources: z.array(resourceSchema) }).parse(v).resources;
+          setSources(list);
+          setResource((old) =>
+            old && list.some((r) => r.id === old.id)
+              ? list.find((r) => r.id === old.id)!
+              : list.find(
+                  (r) =>
+                    r.id === initialSourceId &&
+                    !r.project &&
+                    !r.game &&
+                    !r.people &&
+                    !r.conversations,
+                ) || null,
+          );
+        }
       })
       .catch((e) => {
         if (!c.signal.aborted) setError(e.message);
       });
     return () => c.abort();
-  }, [site, epoch]);
+  }, [site, epoch, initialSourceId]);
+  useEffect(() => {
+    setScope({ siteId: site, sourceId: resource?.id });
+    if (window.location.pathname === '/studio/write') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('site', site);
+      if (resource) url.searchParams.set('source', resource.id);
+      else url.searchParams.delete('source');
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, [site, resource, setScope]);
   async function choose(preset: string) {
     if (form && !window.confirm('Discard unsaved writing?')) return;
     setBusy(true);
@@ -123,7 +153,7 @@ export function AuthoringHome({ initialSiteId = 'main' }: { initialSiteId?: stri
     }
   }
   return (
-    <div className="container inner-page">
+    <div className="container inner-page authoring-workspace">
       <div className="page-heading">
         <span className="eyebrow">YOUR PERSONAL WORKSPACE</span>
         <h1>What would you like to keep?</h1>
@@ -174,21 +204,25 @@ export function AuthoringHome({ initialSiteId = 'main' }: { initialSiteId?: stri
                     : 'Media library'}
           </button>
         ))}
-        <Link href="/studio/sites">Website builder ↗</Link>
+        <Link href={workspaceHref('sites', { siteId: site })}>Website builder ↗</Link>
       </div>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {tab === 'write' ? (
         <>
-          <div className="actions">
-            {tasks.map(([id, label]) => (
-              <button type="button" disabled={busy} key={id} onClick={() => void choose(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <details>
-            <summary>Choose an existing section</summary>
+          <details className="panel" open={!resource}>
+            <summary>Start a new kind of entry</summary>
+            <p>Choose a starting format, or use one of this website’s existing sections below.</p>
+            <div className="actions">
+              {tasks.map(([id, label]) => (
+                <button type="button" disabled={busy} key={id} onClick={() => void choose(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
+          <section className="panel" aria-label="Website sections">
+            <h2>Write in an existing section</h2>
             <select
               value={resource?.id || ''}
               onChange={(e) => {
@@ -209,10 +243,22 @@ export function AuthoringHome({ initialSiteId = 'main' }: { initialSiteId?: stri
             <button type="button" disabled={!resource || busy} onClick={() => setForm(true)}>
               Add entry here
             </button>
-          </details>
+          </section>
           {resource && (
             <>
               <h2>{resource.name}</h2>
+              <div className="actions">
+                <Link
+                  href={workspaceHref(
+                    'sites',
+                    { siteId: site },
+                    { tool: 'data', source: resource.id },
+                  )}
+                >
+                  Configure this section in the builder ↗
+                </Link>
+                <Link href={`/studio/sites/${site}/preview/`}>Preview this website ↗</Link>
+              </div>
               {form && (
                 <RecordForm
                   key={resource.id}

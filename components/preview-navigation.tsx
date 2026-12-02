@@ -1,6 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { useWorkspace } from './workspace-context';
+import { workspaceHref, pageOutline } from '@/lib/workspace-navigation';
 export function PreviewNavigation({
   base,
   name,
@@ -14,6 +17,12 @@ export function PreviewNavigation({
 }) {
   const path = usePathname(),
     router = useRouter();
+  const { setScope } = useWorkspace();
+  const siteId = base.split('/')[3],
+    pagePath = path.slice(base.length) || '/';
+  useEffect(() => {
+    setScope({ siteId, pagePath });
+  }, [siteId, pagePath, setScope]);
   return (
     <nav className="builder-preview-banner preview-navigation" aria-label="Preview navigation">
       <div>
@@ -23,7 +32,8 @@ export function PreviewNavigation({
       <div className="actions">
         <Link href={base + '/'}>Website home</Link>
         <Link href="/studio/examples">All examples</Link>
-        <Link href="/studio/sites">Website builder</Link>
+        <Link href={workspaceHref('sites', { siteId, pagePath })}>Edit this page</Link>
+        <Link href={workspaceHref('write', { siteId })}>Write & publish</Link>
         <Link href="/studio">Studio</Link>
       </div>
       <label>
@@ -32,8 +42,9 @@ export function PreviewNavigation({
           value={path.slice(base.length) || '/'}
           onChange={(e) => router.push(base + (e.target.value === '/' ? '/' : e.target.value))}
         >
-          {pages.map((p) => (
+          {pageOutline(pages).map(({ page: p, depth }) => (
             <option key={p.path} value={p.path}>
+              {'— '.repeat(depth)}
               {p.title}
             </option>
           ))}

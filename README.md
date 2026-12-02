@@ -6,6 +6,8 @@ This is the reconstruction of the application lost from the earlier cloud worksp
 
 The [authoring UX guide](docs/AUTHORING-UX.md) covers the redesigned editing dialogs, navigation, two-stage drag ranking and mixed blog with shared entry embeds.
 
+See [Workspace flows](docs/WORKSPACE-FLOWS.md) for the task-first Studio, contextual page/section navigation and mobile inspector review.
+
 ## Run locally
 
 Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.

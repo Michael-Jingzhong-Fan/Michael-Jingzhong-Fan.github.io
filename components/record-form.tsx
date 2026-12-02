@@ -8,6 +8,7 @@ import { SectionTabs } from './section-interactions';
 import type { CatalogueResult } from '@/lib/catalogue';
 import { useId, useState } from 'react';
 import { EditorDialog } from './editor-dialog';
+import { useUnsavedChanges } from './workspace-context';
 import { validateRecord, type Resource, type RecordInput } from '@/lib/records';
 import { StructuredFieldEditor } from './structured-field-editor';
 import { uploadImage, uploadAudio, uploadVideo } from '@/lib/media-upload';
@@ -37,6 +38,7 @@ export function RecordForm({
       field: string;
       format: 'poster' | 'square' | 'original';
     } | null>(null);
+  useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(initial), busy || uploading);
   function requestClose() {
     if (busy || uploading) return;
     if (

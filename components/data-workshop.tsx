@@ -22,9 +22,18 @@ import { SourcePresetOptions } from './source-preset-options';
 import { RecordView } from './app-records';
 import { catalogueKind } from '@/lib/catalogue-kind';
 import { EditorDialog } from './editor-dialog';
-export function DataWorkshop({ siteId }: { siteId: string }) {
+import { useUnsavedChanges } from './workspace-context';
+export function DataWorkshop({
+  siteId,
+  initialSourceId = '',
+  onSelect,
+}: {
+  siteId: string;
+  initialSourceId?: string;
+  onSelect?: (id: string) => void;
+}) {
   const [resources, setResources] = useState<Resource[]>([]),
-    [selected, setSelected] = useState(''),
+    [selected, setSelected] = useState(initialSourceId),
     [revision, setRevision] = useState(0),
     [draft, setDraft] = useState<ResourceDefinition>(() =>
       structuredClone(resourcePresets.find((p) => p.id === 'notes')!.definition),
@@ -60,6 +69,10 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
       .catch(() => {});
   }, []);
   const resource = resources.find((r) => r.id === selected);
+  useEffect(() => {
+    if (selected) onSelect?.(selected);
+  }, [selected, onSelect]);
+  useUnsavedChanges(editing && JSON.stringify(draft) !== startingDefinition, editing && busy);
   function closeEditor() {
     if (busy) return;
     if (

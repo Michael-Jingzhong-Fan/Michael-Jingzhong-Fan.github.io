@@ -312,6 +312,15 @@ test('private group conversation UI sends persistent messages and removes their 
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Remove message' }).click();
     await expect(page.getByText('Message removed', { exact: true })).toBeVisible();
+    await page.getByLabel('Message', { exact: true }).fill('An unsent thought');
+    page.once('dialog', (d) => d.dismiss());
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
+      'An unsent thought',
+    );
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await expect(page.getByLabel('Conversation name', { exact: true })).toBeVisible();
   } finally {
     if (uid)
       await page.request.post('/api/admin/team/' + uid, {

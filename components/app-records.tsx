@@ -461,7 +461,6 @@ export function RecordView({
           <p>{resource.description}</p>
         </div>
         <div className="actions">
-          <button onClick={() => setEpoch((v) => v + 1)}>Refresh records</button>
           {resource.features?.includes('ranking') && (
             <RelativeRanking resource={resource} onSaved={() => setEpoch((v) => v + 1)} />
           )}
@@ -484,19 +483,27 @@ export function RecordView({
               Add entry
             </button>
           )}
-          <button
-            onClick={() =>
-              download(resource.name + '-page.json', {
-                resource,
-                records: records.map(({ canEdit: _canEdit, ...r }) => {
-                  void _canEdit;
-                  return r;
-                }),
-              })
-            }
-          >
-            Export this page
-          </button>
+          <details className="collection-tools">
+            <summary>More tools</summary>
+            <div className="form-grid">
+              <button type="button" onClick={() => setEpoch((v) => v + 1)}>
+                Refresh records
+              </button>{' '}
+              <button
+                onClick={() =>
+                  download(resource.name + '-page.json', {
+                    resource,
+                    records: records.map(({ canEdit: _canEdit, ...r }) => {
+                      void _canEdit;
+                      return r;
+                    }),
+                  })
+                }
+              >
+                Export displayed entries
+              </button>
+            </div>
+          </details>
         </div>
       </header>
       <label>

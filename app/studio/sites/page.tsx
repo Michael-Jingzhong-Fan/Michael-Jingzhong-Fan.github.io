@@ -1,5 +1,20 @@
 import { SiteWorkshop } from '@/components/site-workshop';
-export const metadata = { title: 'Site workshop', robots: { index: false, follow: false } };
-export default function Page() {
-  return <SiteWorkshop />;
+export const metadata = { title: 'Website builder', robots: { index: false, follow: false } };
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ site?: string; page?: string; tool?: string; source?: string }>;
+}) {
+  const q = await searchParams;
+  const site =
+    typeof q.site === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(q.site) ? q.site : 'main';
+  return (
+    <SiteWorkshop
+      key={site + ':' + (q.page || '') + ':' + (q.tool || '')}
+      initialSiteId={site}
+      initialPage={q.page}
+      initialTool={q.tool}
+      initialSourceId={q.source}
+    />
+  );
 }

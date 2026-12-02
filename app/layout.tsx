@@ -5,6 +5,7 @@ import { siteDefinition } from '@/lib/server';
 import './globals.css';
 import { Dictation } from '@/components/dictation';
 import { ReleaseControls } from '@/components/release-controls';
+import { WorkspaceContext } from '@/components/workspace-context';
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || 'https://michaelfan.dev'),
   title: { default: 'The In-Between · Michael Fan', template: '%s · The In-Between' },
@@ -20,14 +21,16 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return (
     <html lang="en">
       <body>
-        <a href="#main" className="skip-link">
-          Skip to content
-        </a>
-        <SiteFrame site={siteChrome(record.site)} root>
-          {children}
-        </SiteFrame>
-        <ReleaseControls />
-        <Dictation />
+        <WorkspaceContext>
+          <a href="#main" className="skip-link">
+            Skip to content
+          </a>
+          <SiteFrame site={siteChrome(record.site)} root>
+            {children}
+          </SiteFrame>
+          <ReleaseControls />
+          <Dictation />
+        </WorkspaceContext>
       </body>
     </html>
   );

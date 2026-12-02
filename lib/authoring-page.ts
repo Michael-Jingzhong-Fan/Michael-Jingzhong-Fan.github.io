@@ -20,7 +20,7 @@ export function placeAuthoringSource(
     pages: [
       ...site.pages,
       {
-        ...site.pages[0],
+        frame: { ...site.pages[0].frame },
         id,
         path,
         title: resource.name,

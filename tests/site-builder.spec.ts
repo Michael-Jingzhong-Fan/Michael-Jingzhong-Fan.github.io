@@ -31,7 +31,7 @@ test('create an independent website, section and template in the UI; preview, pu
       .selectOption('sidebar');
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByLabel('Template name', { exact: true }).fill('Reusable review');
-    await page.getByRole('button', { name: 'Collections', exact: true }).click();
+    await page.getByRole('button', { name: 'Page collections', exact: true }).click();
     await page.getByRole('button', { name: 'Add content section', exact: true }).click();
     await page.getByLabel('Section name', { exact: true }).fill('Book reviews');
     await page.getByLabel('Section path', { exact: true }).fill('/reviews');

@@ -128,25 +128,30 @@ export function RecordCard({
           .map((p) => (
             <Fragment key={p}>{parts[p]}</Fragment>
           ))}
-        {!draftPreview && <EntryLinks resource={resource} record={r} />}
-        {!draftPreview && r.canEdit && !resource.project && !resource.game && (
-          <EntryHistory resource={resource} record={r} />
-        )}
         <CatalogueDetails resource={resource} record={r} />
+        {!draftPreview && !r.canEdit && <EntryLinks resource={resource} record={r} />}
         {!draftPreview && r.canEdit && (
-          <div className="actions">
+          <>
             <button disabled={busy} type="button" aria-label={'Edit ' + r.title} onClick={onEdit}>
               Edit
             </button>
-            <button
-              disabled={busy}
-              type="button"
-              aria-label={'Delete ' + r.title}
-              onClick={onDelete}
-            >
-              Delete
-            </button>
-          </div>
+            <details className="entry-management">
+              <summary>Manage entry</summary>
+              <EntryLinks resource={resource} record={r} />
+              {!resource.project && !resource.game && (
+                <EntryHistory resource={resource} record={r} />
+              )}
+              <button
+                className="danger"
+                disabled={busy}
+                type="button"
+                aria-label={'Delete ' + r.title}
+                onClick={onDelete}
+              >
+                Delete entry
+              </button>
+            </details>
+          </>
         )}
         {!draftPreview && !!resource.features?.length && (
           <RecordActivity resource={resource} record={r} design={design} />

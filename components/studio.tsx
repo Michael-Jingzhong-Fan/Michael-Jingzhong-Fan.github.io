@@ -19,6 +19,7 @@ import {
 import { AnnouncementComposer, OwnerNotifications } from './notifications';
 import { IntegrationInbox } from './integration-inbox';
 import { useRevealEditor } from './use-reveal-editor';
+import { useUnsavedChanges } from './workspace-context';
 type Kind = 'entries' | 'keepsakes';
 type Item = FullEntry | Memory;
 const identity = (item: Item) => ('slug' in item ? item.slug : item.id);
@@ -86,16 +87,7 @@ export function Studio() {
       });
     return () => a.abort();
   }, [signed, kind, load]);
-  useEffect(() => {
-    const before = (e: BeforeUnloadEvent) => {
-      if (dirty) {
-        e.preventDefault();
-        e.returnValue = '';
-      }
-    };
-    window.addEventListener('beforeunload', before);
-    return () => window.removeEventListener('beforeunload', before);
-  }, [dirty]);
+  useUnsavedChanges(dirty, busy);
   const field = (name: string, value: unknown) => {
     setEditor((e) => (e ? { ...e, [name]: value } : e));
     setDirty(true);

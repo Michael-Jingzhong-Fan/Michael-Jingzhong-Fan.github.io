@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { request } from '@/lib/api';
 import type { Resource } from '@/lib/records';
+import { useUnsavedChanges } from './workspace-context';
 const roomList = z.object({
   rooms: z.array(
     z.object({ id: z.uuid(), title: z.string(), participants: z.number(), unread: z.number() }),
@@ -46,6 +47,12 @@ export function ConversationRooms({
     [error, setError] = useState(''),
     [epoch, setEpoch] = useState(0),
     [busy, setBusy] = useState(false);
+  const [composer, setComposer] = useState({ dirty: false, busy: false });
+  useUnsavedChanges(creating && (!!title || !!participants.length), busy);
+  function leaveRoom() {
+    if (composer.busy) return false;
+    return !composer.dirty || window.confirm('Discard the unsent message in this conversation?');
+  }
   const path = `sites/${resource.siteId}/resources/${resource.id}/conversations`;
   useEffect(() => {
     const abort = new AbortController();
@@ -109,7 +116,16 @@ export function ConversationRooms({
       <div className="conversation-layout">
         <aside aria-label="Conversation rooms">
           {allowCreate && (
-            <button type="button" onClick={() => setCreating((v) => !v)}>
+            <button
+              type="button"
+              disabled={composer.busy}
+              onClick={() => {
+                if (leaveRoom()) {
+                  setComposer({ dirty: false, busy: false });
+                  setCreating((v) => !v);
+                }
+              }}
+            >
               New conversation
             </button>
           )}
@@ -118,7 +134,10 @@ export function ConversationRooms({
               type="button"
               key={r.id}
               aria-pressed={active === r.id}
+              disabled={composer.busy}
               onClick={() => {
+                if (active !== r.id && !leaveRoom()) return;
+                if (active !== r.id) setComposer({ dirty: false, busy: false });
                 setActive(r.id);
                 setCreating(false);
               }}
@@ -176,6 +195,7 @@ export function ConversationRooms({
               path={path + '/' + active}
               title={rooms.find((r) => r.id === active)?.title || 'Conversation'}
               onRead={() => setEpoch((e) => e + 1)}
+              onCompose={setComposer}
             />
           ) : (
             <p>Choose a conversation or start a new one.</p>
@@ -185,13 +205,24 @@ export function ConversationRooms({
     </section>
   );
 }
-function Room({ path, title, onRead }: { path: string; title: string; onRead: () => void }) {
+function Room({
+  path,
+  title,
+  onRead,
+  onCompose,
+}: {
+  path: string;
+  title: string;
+  onRead: () => void;
+  onCompose: (state: { dirty: boolean; busy: boolean }) => void;
+}) {
   const [page, setPage] = useState<Messages | null>(null),
     [body, setBody] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [before, setBefore] = useState<number | undefined>(),
     [epoch, setEpoch] = useState(0);
+  useUnsavedChanges(!!body, busy);
   const nonce = useRef<string | null>(null),
     read = useRef(0),
     refreshRead = useRef(onRead);
@@ -238,6 +269,8 @@ function Room({ path, title, onRead }: { path: string; title: string; onRead: ()
     };
   }, [path, before, epoch]);
   async function send() {
+    let sent = false;
+    onCompose({ dirty: !!body, busy: true });
     setBusy(true);
     setError('');
     nonce.current ||= crypto.randomUUID();
@@ -248,6 +281,7 @@ function Room({ path, title, onRead }: { path: string; title: string; onRead: ()
         body: JSON.stringify({ id: nonce.current, body }),
       });
       setBody('');
+      sent = true;
       nonce.current = null;
       setBefore(undefined);
       setEpoch((e) => e + 1);
@@ -255,6 +289,7 @@ function Room({ path, title, onRead }: { path: string; title: string; onRead: ()
       setError(e instanceof Error ? e.message : 'Message failed');
     } finally {
       setBusy(false);
+      onCompose({ dirty: !sent && !!body, busy: false });
     }
   }
   return (
@@ -335,6 +370,7 @@ function Room({ path, title, onRead }: { path: string; title: string; onRead: ()
             disabled={busy}
             onChange={(e) => {
               setBody(e.target.value);
+              onCompose({ dirty: !!e.target.value, busy: false });
               nonce.current = null;
             }}
             required

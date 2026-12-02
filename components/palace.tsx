@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from './workspace-context';
 import dynamic from 'next/dynamic';
 import { PalaceEditor } from './palace-editor';
 import { request } from '@/lib/api';
@@ -59,12 +60,7 @@ export function Palace({
       });
     return () => c.abort();
   }, [path]);
-  useEffect(() => {
-    if (!dirty) return;
-    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', guard);
-    return () => window.removeEventListener('beforeunload', guard);
-  }, [dirty]);
+  useUnsavedChanges(dirty, saving);
   const rooms = layout.rooms.map((r) => r.name);
   async function saveLayout(publish = false) {
     setSaving(true);
