@@ -188,9 +188,9 @@ test('library design editing and direct canvas saves persist through Rust withou
       .locator('.design-inspector')
       .getByRole('textbox', { name: 'Text / Markdown', exact: true })
       .fill('Welcome to this space.');
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(
-      page.getByRole('heading', { name: 'Your reusable design library', exact: true }),
+      page.getByRole('heading', { name: 'Ready when you are', exact: true }),
     ).toBeVisible();
     let saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     expect(saved.publishedRevision).toBeNull();
@@ -198,7 +198,8 @@ test('library design editing and direct canvas saves persist through Rust withou
     expect(saved.draft.snippets[0].versions[1].root.title).toBe('Reusable invitation');
     await page.getByRole('button', { name: 'Design canvas', exact: true }).click();
     await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
-    await page.getByRole('tab', { name: '3 · Reuse', exact: true }).click();
+    await page.getByRole('tab', { name: '2 · Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await page.getByRole('button', { name: 'Add New component', exact: true }).click();
     await expect(
       frame.getByRole('heading', { name: 'Reusable invitation', exact: true }),
@@ -211,7 +212,7 @@ test('library design editing and direct canvas saves persist through Rust withou
         .getByRole('navigation', { name: 'On this page', exact: true })
         .getByRole('link', { name: 'Reusable invitation', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Design saved privately',
     );
@@ -268,7 +269,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
         });
       } else await route.continue();
     });
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     try {
       await expect(page.locator('.design-workspace')).toHaveAttribute('inert', '');
       await expect(
@@ -288,11 +289,12 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
     await expect(
       frame.getByRole('heading', { name: 'Recovered draft content', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Design saved privately',
     );
     expect(await page.evaluate((key) => localStorage.getItem(key), recoveryKey)).toBeNull();
+    await page.getByRole('button', { name: 'Design canvas', exact: true }).click();
     await page.getByRole('button', { name: 'Library', exact: true }).click();
     const source = blankSite('source', 'Source');
     const component = captureSnippet(

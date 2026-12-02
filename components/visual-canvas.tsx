@@ -13,6 +13,7 @@ import {
 import { Puck, Drawer, useGetPuck, usePuck, type Config, type Slot } from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
 import { SiteFrame } from './site-frame';
+import { BuilderStageHeading } from './builder-stage-heading';
 import { useUnsavedChanges } from './workspace-context';
 import { PageSurface } from './page-surface';
 import {
@@ -75,6 +76,10 @@ const MenuContext = createContext({
   },
   close: () => {},
 });
+const CanvasViewContext = createContext<{
+  structure: boolean;
+  setStructure: (value: boolean) => void;
+}>({ structure: false, setStructure: () => {} });
 const ContentsContext = createContext<{ id: string; title: string }[]>([]);
 function CanvasFrameEvents({
   children,
@@ -86,6 +91,7 @@ function CanvasFrameEvents({
   inherited?: SiteBlock[];
 }) {
   const menu = useContext(MenuContext);
+  const { structure } = useContext(CanvasViewContext);
   const api = usePuck<DesignConfig>();
   const data = api.appState.data;
   const getPuck = useGetPuck();
@@ -120,6 +126,7 @@ function CanvasFrameEvents({
           if ((e.target as HTMLElement).closest('a')) e.preventDefault();
         }}
         onDoubleClickCapture={(e) => {
+          if (structure) return;
           const target = e.target as HTMLElement;
           if (target.closest('input,textarea,button,select,[contenteditable=true]')) return;
           const component = target.closest('[data-canvas-component], [data-puck-component]');
@@ -270,6 +277,25 @@ function ModuleContent({
   navigation: SiteDefinition['navigation'];
 }) {
   const outline = useContext(ContentsContext);
+  const { structure } = useContext(CanvasViewContext);
+  if (structure)
+    return (
+      <section
+        className={`canvas-wireframe wireframe-${block.kind} ${block.kind === 'layout' ? `module-layout module-columns-${block.settings.columns || 2} gap-${block.settings.gap || 'medium'} ratio-${block.settings.ratio || 'even'}` : ''}`}
+        data-structure-component={block.kind}
+      >
+        <strong>{capabilities[block.kind].name}</strong>
+        {capabilities[block.kind].container ? (
+          children
+        ) : (
+          <span className="wireframe-lines" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+      </section>
+    );
   if (block.kind === 'instance') {
     let expanded: SiteBlock[];
     try {
@@ -435,6 +461,19 @@ export default function VisualCanvas({
 }) {
   const initial = useMemo(() => toCanvas(blocks, frame), [blocks, frame]);
   const library = useMemo(() => libraryForSite(site), [site]);
+  const [structure, setStructureView] = useState(() => {
+    try {
+      return localStorage.getItem('in-between:canvas-structure') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const setStructure = useCallback((value: boolean) => {
+    setStructureView(value);
+    try {
+      localStorage.setItem('in-between:canvas-structure', String(value));
+    } catch {}
+  }, []);
   const [menu, setMenu] = useState<MenuState | null>(null),
     [error, setError] = useState('');
   const menuContext = useMemo(() => ({ open: setMenu, close: () => setMenu(null) }), []);
@@ -727,35 +766,37 @@ export default function VisualCanvas({
   }
   return (
     <section className="visual-workshop design-workshop" aria-label="Visual page editor">
-      <MenuContext.Provider value={menuContext}>
-        {error && (
-          <p role="alert" className="design-error">
-            {error}
-          </p>
-        )}
-        <Puck
-          config={config}
-          data={initial}
-          iframe={{ enabled: true }}
-          height="auto"
-          dnd={{ behavior: 'static', enableDragHandle: true }}
-          overrides={{ componentOverlay: ContextOverlay }}
-        >
-          <Workbench
-            title={title}
-            library={library}
-            initial={initial}
-            onApply={apply}
-            onClose={onClose}
-            menu={menu}
-            closeMenu={() => setMenu(null)}
-            editingTemplate={editingTemplate}
-            onSave={onSave}
-            recoveryKey={recoveryKey}
-            site={site}
-          />
-        </Puck>
-      </MenuContext.Provider>
+      <CanvasViewContext.Provider value={{ structure, setStructure }}>
+        <MenuContext.Provider value={menuContext}>
+          {error && (
+            <p role="alert" className="design-error">
+              {error}
+            </p>
+          )}
+          <Puck
+            config={config}
+            data={initial}
+            iframe={{ enabled: true }}
+            height="auto"
+            dnd={{ behavior: 'static', enableDragHandle: true }}
+            overrides={{ componentOverlay: ContextOverlay }}
+          >
+            <Workbench
+              title={title}
+              library={library}
+              initial={initial}
+              onApply={apply}
+              onClose={onClose}
+              menu={menu}
+              closeMenu={() => setMenu(null)}
+              editingTemplate={editingTemplate}
+              onSave={onSave}
+              recoveryKey={recoveryKey}
+              site={site}
+            />
+          </Puck>
+        </MenuContext.Provider>
+      </CanvasViewContext.Provider>
     </section>
   );
 }
@@ -788,6 +829,7 @@ function Workbench({
   const api = usePuck<DesignConfig>(),
     getPuck = useGetPuck();
   const menuContext = useContext(MenuContext);
+  const { structure, setStructure } = useContext(CanvasViewContext);
   const [panel, setPanel] = useState('layouts'),
     [category, setCategory] = useState('structure'),
     [query, setQuery] = useState(''),
@@ -1181,17 +1223,22 @@ function Workbench({
                 })();
               }}
             >
-              {saving ? 'Saving…' : 'Save draft'}
+              {saving ? 'Saving…' : 'Save & review'}
             </button>
           )}
-          <button disabled={saving} onClick={() => onApply(getPuck().appState.data)}>
-            Apply canvas to site draft
-          </button>
+          <details className="design-more-actions">
+            <summary>More actions</summary>
+            <button disabled={saving} onClick={() => onApply(getPuck().appState.data)}>
+              Keep changes in workshop
+            </button>
+            <small>Returns to the unsaved site draft.</small>
+          </details>
         </div>
       </header>
       <div className="design-help">
-        Choose a layout → drag components into the frame → right-click to configure, duplicate or
-        snap. Apply updates a private draft.
+        {panel === 'layouts'
+          ? 'Choose the page shape. Next, add components.'
+          : 'Drag components into the frame. Select or right-click to configure.'}
       </div>
       {saveError && (
         <div role="alert" className="design-error">
@@ -1266,16 +1313,30 @@ function Workbench({
             {[
               ['layouts', '1 · Layout'],
               ['components', '2 · Add'],
-              ['saved', '3 · Reuse'],
             ].map(([id, label]) => (
-              <button key={id} role="tab" aria-selected={panel === id} onClick={() => setPanel(id)}>
+              <button
+                key={id}
+                role="tab"
+                aria-selected={panel === id || (id === 'components' && panel === 'saved')}
+                onClick={() => setPanel(id)}
+              >
                 {label}
               </button>
             ))}
           </div>
+          <BuilderStageHeading
+            eyebrow={panel === 'layouts' ? 'LAYOUT' : 'COMPONENTS'}
+            title={
+              panel === 'layouts'
+                ? 'Choose the layout'
+                : panel === 'saved'
+                  ? 'Reuse a design'
+                  : 'Add components'
+            }
+          />
           {panel === 'layouts' ? (
             <>
-              <h2>Start with the shape</h2>
+              <h3>Start with the shape</h3>
               <p>Pick a frame. Change its menus and boxes afterward.</p>
               <div className="layout-gallery">
                 {layoutPresets.map((p) => (
@@ -1294,7 +1355,17 @@ function Workbench({
             </>
           ) : (
             <>
-              <h2>{panel === 'saved' ? 'Your reusable sections' : 'Drag a component'}</h2>
+              <div className="actions">
+                <button
+                  aria-pressed={panel === 'components'}
+                  onClick={() => setPanel('components')}
+                >
+                  Components
+                </button>
+                <button aria-pressed={panel === 'saved'} onClick={() => setPanel('saved')}>
+                  Reuse sections
+                </button>
+              </div>
               <label className="design-search">
                 Search components
                 <input
@@ -1353,6 +1424,11 @@ function Workbench({
               )}
             </>
           )}
+          {panel === 'layouts' && (
+            <button className="design-next" onClick={() => setPanel('components')}>
+              Next: add components →
+            </button>
+          )}
           <details className="design-outline">
             <summary>Page outline · reorder regions</summary>
             <Puck.Outline />
@@ -1360,7 +1436,14 @@ function Workbench({
         </aside>
         <div className="design-canvas-column">
           <div className="device-toolbar">
-            <span>Page frame</span>
+            <div className="canvas-view-toggle" role="group" aria-label="Page display">
+              <button aria-pressed={structure} onClick={() => setStructure(true)}>
+                Structure
+              </button>
+              <button aria-pressed={!structure} onClick={() => setStructure(false)}>
+                Content
+              </button>
+            </div>
             <div aria-label="Canvas viewport">
               {[
                 [1120, 'Desktop'],
@@ -1397,7 +1480,9 @@ function Workbench({
               >
                 <div className="browser-address">
                   <span>● ● ●</span>
-                  <span>{title} · responsive preview</span>
+                  <span>
+                    {structure ? 'Structure · content hidden' : title + ' · responsive preview'}
+                  </span>
                 </div>
                 <Puck.Preview />
               </div>

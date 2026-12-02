@@ -15,7 +15,7 @@ Start with the [layout-first visual design guide](DESIGN-WORKFLOW.md): choose a 
 5. **Advanced → Page collections:** add a new blog/content section. Set its name, path, article template and optional fields (text, Markdown, number, date, link, uploaded image/video, boolean). Create posts directly in the section. Custom field values are also displayed in article details. Mark posts as drafts or eligible for publication.
 6. **Appearance/Navigation:** edit branding, colors, typography, motion, footer text, top/left or right sidebar/bottom/minimal/no-global navigation layout and navigation links/order. Local navigation is scoped to the selected website; HTTPS links can point elsewhere. Removing a navigation link does not delete or unpublish its target.
 7. **Save site draft**, then **Preview saved draft**. Preview routes are `/studio/sites/<id>/preview/...` and require a workspace member session. Ordinary visitors cannot open them. The preview banner identifies the revision and links back to the editor or published site.
-8. **Publish saved site** asks for confirmation and atomically replaces that website's published snapshot. Draft posts are removed from the public snapshot, not just hidden in the browser. Unsaved or unapplied source edits disable publication. Refresh an already-open published tab to see its new snapshot.
+8. **Review & publish → Publish website** asks for confirmation and atomically replaces that website's published snapshot. Draft posts are removed from the public snapshot, not just hidden in the browser. Unsaved or unapplied source edits disable publication. Refresh an already-open published tab to see its new snapshot.
 9. **History:** restore one of the latest 50 saved revisions into a new private draft. Review and publish separately; restoring never silently changes the live site. Stale saves/publishes/restores are rejected rather than overwriting another editing session.
 10. **Source:** export/import the version-1 JSON source, or edit it with validation. Importing another ID creates a separate private website. Source contains media references; image binaries need the normal matching database/upload backup. Legacy journal/keepsake data has its existing Studio export and is not embedded in the site source.
 
@@ -49,3 +49,5 @@ This infrastructure refresh is needed for the route-specific video upload limit 
 Do not use the earlier `repair-auth` hotfix for this update: that operator command deliberately refuses migration changes. Across migrations, image-only rollback is insufficient; use the existing matching backup/recovery procedure after reviewing compatibility.
 
 For the current task-first workspace, nested-page navigator and section-specific writing flow, see [Workspace flows](WORKSPACE-FLOWS.md). The original journal/keepsake editor is now at `/studio/legacy`.
+
+For the current task headings, structure display and save/review flow, see [Builder guidance](BUILDER-GUIDANCE.md).

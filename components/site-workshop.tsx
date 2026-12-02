@@ -36,6 +36,7 @@ import {
 import { blogKits, buildBlogKit, templateGroup } from '@/lib/blog-kits';
 import { useUnsavedChanges, useWorkspace } from './workspace-context';
 import { useRevealEditor } from './use-reveal-editor';
+import { BuilderStageHeading } from './builder-stage-heading';
 import { WebsitePageOutline } from './website-page-outline';
 type Record = z.infer<typeof siteRecord>;
 const uuid = () => crypto.randomUUID().slice(0, 8);
@@ -52,6 +53,7 @@ export function SiteWorkshop({
 } = {}) {
   const { setScope } = useWorkspace();
   const addressHint = useId();
+  const stageHeading = useRef<HTMLDivElement>(null);
   const [role, setRole] = useState<'owner' | 'editor' | 'viewer'>('owner');
   const [live, setLive] = useState(false),
     [peers, setPeers] = useState<{ name: string; role: string; label: string }[]>([]),
@@ -72,6 +74,7 @@ export function SiteWorkshop({
     [site, setSite] = useState<SiteDefinition | null>(null);
   const [tab, setTab] = useState(
       [
+        'review',
         'design',
         'pages',
         'templates',
@@ -155,6 +158,9 @@ export function SiteWorkshop({
       window.history.replaceState(window.history.state, '', url);
     }
   }, [record, selectedPath, tab, sourceId, setScope]);
+  useEffect(() => {
+    stageHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [tab, canvas]);
   async function load(id?: string) {
     const result = z.object({ sites: z.array(siteRecord) }).parse(await request('admin/sites'));
     setRecords(result.sites);
@@ -514,8 +520,8 @@ export function SiteWorkshop({
           );
           choose(saved);
           setCanvas(null);
+          setTab('review');
           setNotice('Design saved privately. Preview it, then publish when ready.');
-          if (canvas === 'component') setTab('library');
         }}
         onApply={(result) => {
           setSite(canvasSite(result));
@@ -537,14 +543,41 @@ export function SiteWorkshop({
       />
     );
   return (
-    <div className="container inner-page site-workshop">
-      <div className="page-heading">
-        <div className="eyebrow">THE SITE WORKSHOP</div>
-        <h1>Design a space of your own.</h1>
-        <p>
-          Create pages, content types, templates and complete websites. Save privately, preview,
-          then publish a reviewed revision.
-        </p>
+    <div
+      className={
+        'container inner-page site-workshop' + (tab === 'review' ? ' builder-review-mode' : '')
+      }
+    >
+      <div ref={stageHeading} className="page-heading builder-workshop-heading">
+        <BuilderStageHeading
+          level={1}
+          eyebrow="WEBSITE BUILDER"
+          title={
+            (
+              {
+                design: 'Design your pages',
+                pages: 'Pages & hierarchy',
+                review: 'Review & publish',
+                navigation: 'Website menus',
+                appearance: 'Website appearance',
+                templates: 'Page templates',
+                library: 'Reusable sections',
+                data: 'Entries & applications',
+                collections: 'Page collections',
+                source: 'Advanced source',
+                history: 'Saved revisions',
+              } as { [key: string]: string }
+            )[tab] || 'Website builder'
+          }
+        >
+          {(
+            {
+              design: 'Choose a page, then open its canvas to arrange the layout and components.',
+              pages: 'Organise your website: add pages, set their addresses and group subpages.',
+              review: 'Save a private draft, check it, then choose when to make it visible.',
+            } as { [key: string]: string }
+          )[tab] || 'Configure this part of your website. Changes stay private until published.'}
+        </BuilderStageHeading>
         <div className="actions">
           <Link href="/studio">← Content Studio</Link>
           <Link className="button outline" href="/studio/examples">
@@ -552,169 +585,203 @@ export function SiteWorkshop({
           </Link>
         </div>
       </div>
-      <div className="panel form-grid">
-        <label>
-          Website
-          <select
-            value={record?.id || ''}
-            disabled={busy}
-            onChange={(e) => {
-              if (discard()) choose(records.find((r) => r.id === e.target.value)!);
-            }}
-          >
-            <option value="">Choose a website</option>
-            {records.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.draft.name} · {r.id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <details>
-          <summary>Create a separate website</summary>
-          <form
-            className="form-grid"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!discard()) return;
-              void perform(async () => {
-                address.parse(newId);
-                const saved = siteRecord.parse(
-                  await request(blogKit ? 'admin/site-kits' : 'admin/sites', {
-                    method: 'POST',
-                    headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify(
-                      (() => {
-                        if (blogKit) return buildBlogKit(newId, newName, blogKit);
-                        const s = blankSite(newId, newName);
-                        const design = layoutPresets.find((p) => p.id === starter)!.build();
-                        s.pages[0].blocks = design.blocks;
-                        s.pages[0].frame = design.frame;
-                        return s;
-                      })(),
-                    ),
-                  }),
-                );
-                setRecords((r) => [...r, saved]);
-                choose(saved);
-                setNewId('');
-                setNewName('');
-                setCustomAddress(false);
-                setNotice('New private website created.');
-              });
-            }}
-          >
-            <label>
-              New website name
-              <input
-                required
-                maxLength={100}
-                value={newName}
-                onChange={(e) => {
-                  setNewName(e.target.value);
-                  if (!customAddress)
-                    setNewId(
-                      e.target.value
-                        .normalize('NFKD')
-                        .replace(/[\u0300-\u036f]/g, '')
-                        .toLowerCase()
-                        .replace(/[^a-z0-9]+/g, '-')
-                        .replace(/^-|-$/g, '')
-                        .slice(0, 100)
-                        .replace(/-$/g, ''),
-                    );
-                }}
-              />
-            </label>
-            <label>
-              New website ID
-              <input
-                aria-describedby={addressHint}
-                required
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                value={newId}
-                maxLength={100}
-                onChange={(e) => {
-                  setCustomAddress(true);
-                  setNewId(e.target.value);
-                }}
-              />
-            </label>
-            <small id={addressHint}>
-              Website address: /sites/{newId || 'your-website'}. Generated from the name; you can
-              change it.
-            </small>
-            <label>
-              Website template
-              <select value={blogKit} onChange={(e) => setBlogKit(e.target.value)}>
-                <option value="">Layout only</option>
-                {[
-                  'Personal space',
-                  'Reviews & interests',
-                  'Community',
-                  'Workspaces',
-                  'Experiments',
-                ].map((group) => (
-                  <optgroup key={group} label={group}>
-                    {blogKits
-                      .filter((k) => templateGroup(k.id) === group)
-                      .map((k) => (
-                        <option key={k.id} value={k.id}>
-                          {k.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-            {blogKit && (
-              <p>
-                Creates a draft with connected data sources. Personal notes, conversations and
-                community starting points stay private. Review each source’s access before sharing.
-              </p>
-            )}
-            <p>Start with a layout; customize its navigation, regions and contents afterward.</p>
-            {!blogKit && <LayoutPicker selected={starter} onChoose={setStarter} />}
-            <button className="button outline" disabled={busy || role !== 'owner'}>
-              Create website
+      {site && record && (
+        <nav className="builder-journey" aria-label="Website workflow">
+          {(
+            [
+              ['pages', '1', 'Pages', 'Organise your website'],
+              ['design', '2', 'Design canvas', 'Arrange each page'],
+              ['review', '3', 'Review & publish', 'Save, check and share'],
+            ] as const
+          ).map(([id, number, label, hint]) => (
+            <button
+              type="button"
+              key={id}
+              aria-current={
+                id === (tab === 'pages' ? 'pages' : tab === 'review' ? 'review' : 'design')
+                  ? 'step'
+                  : undefined
+              }
+              aria-label={label}
+              onClick={() => {
+                if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
+                setSourceDirty(false);
+                setTab(id);
+              }}
+            >
+              <span aria-hidden="true">{number}</span>
+              <strong>{label}</strong>
+              <small>{hint}</small>
             </button>
-          </form>
+          ))}
+        </nav>
+      )}
+      <div className="builder-project-controls">
+        <div className="panel form-grid">
+          <label>
+            Website
+            <select
+              value={record?.id || ''}
+              disabled={busy}
+              onChange={(e) => {
+                if (discard()) choose(records.find((r) => r.id === e.target.value)!);
+              }}
+            >
+              <option value="">Choose a website</option>
+              {records.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.draft.name} · {r.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <details>
+            <summary>Create a separate website</summary>
+            <form
+              className="form-grid"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!discard()) return;
+                void perform(async () => {
+                  address.parse(newId);
+                  const saved = siteRecord.parse(
+                    await request(blogKit ? 'admin/site-kits' : 'admin/sites', {
+                      method: 'POST',
+                      headers: { 'content-type': 'application/json' },
+                      body: JSON.stringify(
+                        (() => {
+                          if (blogKit) return buildBlogKit(newId, newName, blogKit);
+                          const s = blankSite(newId, newName);
+                          const design = layoutPresets.find((p) => p.id === starter)!.build();
+                          s.pages[0].blocks = design.blocks;
+                          s.pages[0].frame = design.frame;
+                          return s;
+                        })(),
+                      ),
+                    }),
+                  );
+                  setRecords((r) => [...r, saved]);
+                  choose(saved);
+                  setNewId('');
+                  setNewName('');
+                  setCustomAddress(false);
+                  setNotice('New private website created.');
+                });
+              }}
+            >
+              <label>
+                New website name
+                <input
+                  required
+                  maxLength={100}
+                  value={newName}
+                  onChange={(e) => {
+                    setNewName(e.target.value);
+                    if (!customAddress)
+                      setNewId(
+                        e.target.value
+                          .normalize('NFKD')
+                          .replace(/[\u0300-\u036f]/g, '')
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, '-')
+                          .replace(/^-|-$/g, '')
+                          .slice(0, 100)
+                          .replace(/-$/g, ''),
+                      );
+                  }}
+                />
+              </label>
+              <label>
+                New website ID
+                <input
+                  aria-describedby={addressHint}
+                  required
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  value={newId}
+                  maxLength={100}
+                  onChange={(e) => {
+                    setCustomAddress(true);
+                    setNewId(e.target.value);
+                  }}
+                />
+              </label>
+              <small id={addressHint}>
+                Website address: /sites/{newId || 'your-website'}. Generated from the name; you can
+                change it.
+              </small>
+              <label>
+                Website template
+                <select value={blogKit} onChange={(e) => setBlogKit(e.target.value)}>
+                  <option value="">Layout only</option>
+                  {[
+                    'Personal space',
+                    'Reviews & interests',
+                    'Community',
+                    'Workspaces',
+                    'Experiments',
+                  ].map((group) => (
+                    <optgroup key={group} label={group}>
+                      {blogKits
+                        .filter((k) => templateGroup(k.id) === group)
+                        .map((k) => (
+                          <option key={k.id} value={k.id}>
+                            {k.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              {blogKit && (
+                <p>
+                  Creates a draft with connected data sources. Personal notes, conversations and
+                  community starting points stay private. Review each source’s access before
+                  sharing.
+                </p>
+              )}
+              <p>Start with a layout; customize its navigation, regions and contents afterward.</p>
+              {!blogKit && <LayoutPicker selected={starter} onChoose={setStarter} />}
+              <button className="button outline" disabled={busy || role !== 'owner'}>
+                Create website
+              </button>
+            </form>
+          </details>
+        </div>
+        <details className="panel collaboration-controls">
+          <summary>Sharing & collaboration</summary>
+          <strong>Workspace role: {role}</strong>
+          <Link href="/studio/account">Accounts & invitations ↗</Link>
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={live}
+              disabled={role === 'viewer'}
+              onChange={(e) => setLive(e.target.checked)}
+            />
+            Live shared drafts
+          </label>
+          <p>
+            {live
+              ? 'Valid changes save after a short pause. Different fields merge; overlapping edits require reconciliation.'
+              : 'Manual saving is enabled. Other collaborators’ saved drafts appear automatically when you have no local edits.'}
+          </p>
+          {peers.length > 0 && (
+            <p role="status">
+              Here now: {peers.map((p) => p.name + ' (' + p.label + ')').join(', ')}
+            </p>
+          )}
+          <button
+            type="button"
+            className="text-button"
+            disabled={!site}
+            onClick={() => {
+              if (site) download(site.id + '-local-draft.json', site);
+            }}
+          >
+            Download my local draft
+          </button>
         </details>
       </div>
-      <details className="panel collaboration-controls">
-        <summary>Sharing & collaboration</summary>
-        <strong>Workspace role: {role}</strong>
-        <Link href="/studio/account">Accounts & invitations ↗</Link>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={live}
-            disabled={role === 'viewer'}
-            onChange={(e) => setLive(e.target.checked)}
-          />
-          Live shared drafts
-        </label>
-        <p>
-          {live
-            ? 'Valid changes save after a short pause. Different fields merge; overlapping edits require reconciliation.'
-            : 'Manual saving is enabled. Other collaborators’ saved drafts appear automatically when you have no local edits.'}
-        </p>
-        {peers.length > 0 && (
-          <p role="status">
-            Here now: {peers.map((p) => p.name + ' (' + p.label + ')').join(', ')}
-          </p>
-        )}
-        <button
-          type="button"
-          className="text-button"
-          disabled={!site}
-          onClick={() => {
-            if (site) download(site.id + '-local-draft.json', site);
-          }}
-        >
-          Download my local draft
-        </button>
-      </details>
       {remote && (
         <p role="status">
           A newer shared draft is available. Your unsaved changes have been kept. Save with live
@@ -737,109 +804,193 @@ export function SiteWorkshop({
       {site && record && (
         <>
           <div className="builder-actions panel">
-            <strong>{site.name}</strong>
-            <span>
-              Draft {record.revision} · Published {record.publishedRevision ?? 'never'}
-              {dirty ? ' · UNSAVED' : ''}
-            </span>
-            <button
-              className="button gold"
-              disabled={busy || !dirty || sourceDirty || role === 'viewer'}
-              onClick={() => void perform(save)}
-            >
-              Save site draft
-            </button>
-            <a
-              className="button outline"
-              href={siteBase(site.id, true) + '/'}
-              target="_blank"
-              rel="noreferrer"
-              title="Shows the saved website. Save your draft to include unsaved changes."
-            >
-              Preview saved draft ↗
-            </a>
-            {record.publishedRevision && (
-              <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
-                Published website ↗
-              </a>
+            <div className="builder-save-state">
+              <strong>{site.name}</strong>
+              <span>
+                {dirty ? 'Unsaved changes' : `Private draft · revision ${record.revision}`} ·
+                Published {record.publishedRevision ?? 'never'}
+              </span>
+            </div>
+            {tab !== 'review' && (
+              <>
+                <button
+                  className="button outline"
+                  disabled={busy || !dirty || sourceDirty || role === 'viewer'}
+                  onClick={() => void perform(save)}
+                >
+                  Save site draft
+                </button>
+                <button
+                  type="button"
+                  className="button gold"
+                  disabled={busy || sourceDirty}
+                  onClick={() => setTab('review')}
+                >
+                  Continue to review →
+                </button>
+              </>
             )}
-            <button
-              className="button outline"
-              disabled={busy || dirty || sourceDirty || role !== 'owner'}
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    `Publish saved site revision ${record.revision}? It will replace the published layout, navigation and content for this website.`,
-                  )
-                )
-                  return;
-                void perform(async () => {
-                  await request(`admin/sites/${site.id}/publish`, {
-                    method: 'POST',
-                    headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify({ revision: record.revision }),
-                  });
-                  await load(site.id);
-                  setNotice('Site published. Refresh the website to see the new revision.');
-                });
-              }}
-            >
-              Publish saved site
-            </button>
-            <button
-              className="text-button"
-              disabled={busy}
-              onClick={() => {
-                if (discard()) void perform(() => load(site.id));
-              }}
-            >
-              Reload saved draft
-            </button>
+            <details className="builder-draft-options">
+              <summary>Draft options</summary>
+              <a
+                href={siteBase(site.id, true) + (page?.path || '/')}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Preview saved draft ↗
+              </a>
+              {record.publishedRevision && (
+                <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
+                  Published website ↗
+                </a>
+              )}
+              <button
+                className="text-button"
+                disabled={busy}
+                onClick={() => {
+                  if (discard()) void perform(() => load(site.id));
+                }}
+              >
+                Reload saved draft
+              </button>
+            </details>
           </div>
-          <nav className="builder-tool-groups" aria-label="Site editor sections">
-            {[
-              { label: 'Pages & layout', tabs: ['design', 'pages', 'navigation', 'appearance'] },
-              { label: 'Entries & applications', tabs: ['data'] },
-              { label: 'Reusable designs', tabs: ['templates', 'library'] },
-              { label: 'Advanced', tabs: ['collections', 'source', 'history'] },
-            ].map((group) => (
-              <div className="builder-tool-group" key={group.label}>
-                <strong>{group.label}</strong>
-                <div className="pills builder-tabs">
-                  {group.tabs.map((t) => (
-                    <button
-                      key={t}
-                      aria-pressed={tab === t}
-                      onClick={() => {
-                        if (sourceDirty && t !== 'source') {
-                          if (!window.confirm('Discard unapplied source edits?')) return;
-                          setSourceDirty(false);
-                        }
-                        setTab(t);
-                        if (t === 'source') setSource(JSON.stringify(site, null, 2));
-                      }}
-                    >
-                      {t === 'data'
-                        ? 'Data & apps'
-                        : t === 'design'
-                          ? 'Design canvas'
-                          : t === 'collections'
-                            ? 'Page collections'
-                            : t === 'source'
-                              ? 'Advanced source'
-                              : t[0].toUpperCase() + t.slice(1)}
-                    </button>
-                  ))}
+
+          {tab !== 'review' && (
+            <nav className="builder-tool-groups" aria-label="Site editor sections">
+              {[
+                { label: 'Pages & layout', tabs: ['navigation', 'appearance'] },
+                { label: 'Entries & applications', tabs: ['data'] },
+                { label: 'Reusable designs', tabs: ['templates', 'library'] },
+                { label: 'Advanced', tabs: ['collections', 'source', 'history'] },
+              ].map((group) => (
+                <div className="builder-tool-group" key={group.label}>
+                  <strong>{group.label}</strong>
+                  <div className="pills builder-tabs">
+                    {group.tabs.map((t) => (
+                      <button
+                        key={t}
+                        aria-pressed={tab === t}
+                        onClick={() => {
+                          if (sourceDirty && t !== 'source') {
+                            if (!window.confirm('Discard unapplied source edits?')) return;
+                            setSourceDirty(false);
+                          }
+                          setTab(t);
+                          if (t === 'source') setSource(JSON.stringify(site, null, 2));
+                        }}
+                      >
+                        {t === 'data'
+                          ? 'Data & apps'
+                          : t === 'design'
+                            ? 'Design canvas'
+                            : t === 'collections'
+                              ? 'Page collections'
+                              : t === 'source'
+                                ? 'Advanced source'
+                                : t[0].toUpperCase() + t.slice(1)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </nav>
+              ))}
+            </nav>
+          )}
           {sourceDirty && (
             <p role="status">
               Source edits are not applied. Choose Apply edited source before saving or previewing.
             </p>
           )}
-          <div className={tab === 'design' || tab === 'pages' ? 'builder-page-workspace' : ''}>
+          {tab === 'review' && (
+            <section className="builder-review panel" aria-label="Review website publication">
+              <BuilderStageHeading eyebrow="STEP 3 OF 3" title="Ready when you are">
+                Saving keeps your work private. Publishing updates the website visitors see.
+              </BuilderStageHeading>
+              <ol className="publication-checklist">
+                <li>
+                  <h3>Save your changes</h3>
+                  <p>
+                    {dirty
+                      ? 'You have unsaved changes.'
+                      : `Draft revision ${record.revision} is saved privately.`}
+                  </p>
+                  <button
+                    type="button"
+                    className="button outline"
+                    disabled={busy || !dirty || sourceDirty || role === 'viewer'}
+                    onClick={() => void perform(save)}
+                  >
+                    Save website draft
+                  </button>
+                </li>
+                <li>
+                  <h3>Check the saved website</h3>
+                  <p>
+                    {site.pages.length} pages · Check navigation, content and the mobile layout.
+                  </p>
+                  <a
+                    className="button outline"
+                    href={siteBase(site.id, true) + (page?.path || '/')}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open saved preview ↗
+                  </a>
+                  {dirty && (
+                    <small>The preview shows the last saved draft. Save changes first.</small>
+                  )}
+                </li>
+                <li>
+                  <h3>Publish when ready</h3>
+                  <p>
+                    {record.publishedRevision
+                      ? `Visitors currently see revision ${record.publishedRevision}.`
+                      : 'This website has not been published.'}{' '}
+                    Publishing includes the whole saved website.
+                  </p>
+                  <button
+                    className="button gold"
+                    disabled={busy || dirty || sourceDirty || role !== 'owner'}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          `Publish website revision ${record.revision}? It will replace the published layout, navigation and content for this website.`,
+                        )
+                      )
+                        return;
+                      void perform(async () => {
+                        await request(`admin/sites/${site.id}/publish`, {
+                          method: 'POST',
+                          headers: { 'content-type': 'application/json' },
+                          body: JSON.stringify({ revision: record.revision }),
+                        });
+                        await load(site.id);
+                        setNotice('Site published. Refresh the website to see the new revision.');
+                      });
+                    }}
+                  >
+                    Publish website
+                  </button>
+
+                  {(dirty || sourceDirty) && <small>Save your changes before publishing.</small>}
+                  {role !== 'owner' && (
+                    <small>
+                      Only the website owner can publish. You can still review the saved draft.
+                    </small>
+                  )}
+                </li>
+              </ol>
+              <button type="button" onClick={() => setTab('design')}>
+                Back to designing
+              </button>
+            </section>
+          )}
+          <div
+            className={
+              'workshop-workspace ' +
+              (tab === 'design' || tab === 'pages' ? 'builder-page-workspace' : '')
+            }
+          >
             {(tab === 'design' || tab === 'pages') && (
               <WebsitePageOutline
                 site={site}
@@ -859,16 +1010,12 @@ export function SiteWorkshop({
             >
               {tab === 'design' && (
                 <>
-                  <div className="workshop-design-intro">
-                    <span className="eyebrow">LAYOUT → COMPONENTS → PREVIEW</span>
-                    <h2>Start with the shape. Fill it with things.</h2>
-                    <p>
-                      Use a ready-made layout or build your own. Drag navigation to the page edges,
-                      add sections and boxes, then place writing, photos and working tools inside.
-                      Right-click a component for actions.
-                    </p>
-                  </div>
-                  <h2>Design: {page?.title}</h2>
+                  <BuilderStageHeading
+                    eyebrow="SELECTED PAGE"
+                    title={page?.title || 'Choose a page'}
+                  >
+                    Open the canvas to choose a layout and add components.
+                  </BuilderStageHeading>
                   <button
                     type="button"
                     className="button gold design-launch"
@@ -876,27 +1023,29 @@ export function SiteWorkshop({
                   >
                     Open visual page canvas
                   </button>
-                  <h3>Quick-start layouts</h3>
-                  <p>
-                    Choose a preset to replace this page’s editable regions. Existing content
-                    remains in saved revision history.
-                  </p>
-                  <LayoutPicker
-                    onChoose={(id) => {
-                      if (
-                        !window.confirm(
-                          'Replace this page’s editable regions with the selected layout?',
+                  <details>
+                    <summary>Replace this page with a starting layout</summary>
+                    <p>
+                      Choose a preset to replace this page’s editable regions. Existing content
+                      remains in saved revision history.
+                    </p>
+                    <LayoutPicker
+                      onChoose={(id) => {
+                        if (
+                          !window.confirm(
+                            'Replace this page’s editable regions with the selected layout?',
+                          )
                         )
-                      )
-                        return;
-                      const p = layoutPresets.find((p) => p.id === id)!.build();
-                      edit((s) => {
-                        s.pages[pageIndex].blocks = p.blocks;
-                        s.pages[pageIndex].frame = p.frame;
-                      });
-                      setCanvas('page');
-                    }}
-                  />
+                          return;
+                        const p = layoutPresets.find((p) => p.id === id)!.build();
+                        edit((s) => {
+                          s.pages[pageIndex].blocks = p.blocks;
+                          s.pages[pageIndex].frame = p.frame;
+                        });
+                        setCanvas('page');
+                      }}
+                    />
+                  </details>
                   <details>
                     <summary>How shared templates work</summary>
                     <p>
@@ -928,6 +1077,13 @@ export function SiteWorkshop({
               )}
               {tab === 'pages' && (
                 <>
+                  <BuilderStageHeading
+                    eyebrow="PAGE SETTINGS"
+                    title={page?.title || 'Choose a page'}
+                  >
+                    Select a page in the outline. These settings control its name and place in your
+                    website.
+                  </BuilderStageHeading>
                   <div className="actions">
                     <button
                       type="button"

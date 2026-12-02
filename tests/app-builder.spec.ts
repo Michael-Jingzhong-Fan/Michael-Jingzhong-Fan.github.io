@@ -125,7 +125,7 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
       .locator('.design-inspector')
       .getByRole('combobox', { name: 'Presentation', exact: true })
       .selectOption({ label: 'Tier rows / list' });
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Design saved privately',
     );

@@ -52,7 +52,7 @@ test('workspace journeys preserve selected website and nested page through previ
     await card.getByRole('link', { name: 'Design pages', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Website', exact: true })).toHaveValue(id);
     const pages = page.getByRole('navigation', { name: 'Website pages', exact: true });
-    await pages.getByRole('button', { name: 'Nested note /films/notes', exact: true }).click();
+    await pages.getByRole('button', { name: 'Nested note', exact: true }).click();
     await expect(page).toHaveURL(/page=%2Ffilms%2Fnotes/);
     await pages.getByRole('link', { name: 'Preview selected page ↗', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/studio/sites/${id}/preview/films/notes$`));
@@ -64,23 +64,26 @@ test('workspace journeys preserve selected website and nested page through previ
     await expect(
       page
         .getByRole('navigation', { name: 'Website pages' })
-        .getByRole('button', { name: 'Nested note /films/notes', exact: true }),
+        .getByRole('button', { name: 'Nested note', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
     await page.reload();
     await expect(
       page
         .getByRole('navigation', { name: 'Website pages' })
-        .getByRole('button', { name: 'Nested note /films/notes', exact: true }),
+        .getByRole('button', { name: 'Nested note', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
     await page
       .getByRole('navigation', { name: 'Website pages', exact: true })
       .scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath('website-page-hierarchy-desktop.png') });
     await page.setViewportSize({ width: 390, height: 844 });
+    await page
+      .getByRole('navigation', { name: 'Website pages', exact: true })
+      .scrollIntoViewIfNeeded();
     await expect(
       page
         .getByRole('navigation', { name: 'Website pages', exact: true })
-        .getByRole('button', { name: 'Nested note /films/notes', exact: true }),
+        .getByRole('button', { name: 'Nested note', exact: true }),
     ).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
@@ -197,7 +200,7 @@ test('mobile canvas opens the selected component inspector in view and saves thr
     await page.screenshot({ path: test.info().outputPath('canvas-inspector-mobile.png') });
     await inspector.getByRole('button', { name: 'Close inspector', exact: true }).click();
     await expect(inspector).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Design saved privately',
     );

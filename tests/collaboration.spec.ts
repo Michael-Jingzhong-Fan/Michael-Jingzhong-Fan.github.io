@@ -69,9 +69,12 @@ test('invited accounts co-edit separate fields live, retain overlapping edits, a
     await select(page, id);
     await select(editor.page, id);
     await expect(editor.page.getByText('Workspace role: editor', { exact: true })).toBeVisible();
+    await editor.page.getByRole('button', { name: 'Review & publish', exact: true }).click();
     await expect(
-      editor.page.getByRole('button', { name: 'Publish saved site', exact: true }),
+      editor.page.getByRole('button', { name: 'Publish website', exact: true }),
     ).toBeDisabled();
+    await editor.page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await editor.page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Live shared drafts', { exact: true }).check();
     await page.getByLabel('Website name', { exact: true }).fill('Owner live edit');
     await editor.page
@@ -119,9 +122,12 @@ test('invited accounts co-edit separate fields live, retain overlapping edits, a
     viewer = await invited(page.request, browser, 'reader-' + suffix, 'viewer');
     await select(viewer.page, id);
     await expect(viewer.page.getByLabel('Website name', { exact: true })).toBeDisabled();
+    await viewer.page.getByRole('button', { name: 'Review & publish', exact: true }).click();
     await expect(
-      viewer.page.getByRole('button', { name: 'Publish saved site', exact: true }),
+      viewer.page.getByRole('button', { name: 'Publish website', exact: true }),
     ).toBeDisabled();
+    await viewer.page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await viewer.page.getByRole('button', { name: 'Appearance', exact: true }).click();
     const privateInbox = await editor.page.request.get('/api/admin/integrations/events');
     expect(privateInbox.status()).toBe(403);
     const author = await page.request.get(`/api/admin/sites/${id}/versions`);

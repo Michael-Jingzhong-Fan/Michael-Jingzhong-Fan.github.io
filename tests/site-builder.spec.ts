@@ -62,8 +62,9 @@ test('create an independent website, section and template in the UI; preview, pu
     await expect(preview.locator('.builder-preview-banner')).toContainText('PRIVATE SITE DRAFT');
     await other.goto(`/studio/sites/${id}/preview/reviews`);
     await expect(other).toHaveURL(/\/studio$/);
+    await page.getByRole('button', { name: /Continue to review/ }).click();
     page.once('dialog', (d) => d.accept());
-    await page.getByRole('button', { name: 'Publish saved site', exact: true }).click();
+    await page.getByRole('button', { name: 'Publish website', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Site published',
     );
@@ -73,6 +74,7 @@ test('create an independent website, section and template in the UI; preview, pu
     ).toBeVisible();
     await expect(other.locator('.brand')).toContainText('A SEPARATE READING ROOM');
     await expect(other.locator('.site-frame.layout-sidebar')).toBeVisible();
+    await page.getByRole('button', { name: 'Design canvas', exact: true }).click();
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Website name', { exact: true }).fill('An unpublished identity');
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();

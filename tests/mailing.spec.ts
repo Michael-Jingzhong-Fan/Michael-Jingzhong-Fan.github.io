@@ -77,12 +77,12 @@ test('canvas mailing list, double opt-in, reviewed email and unsubscribe work th
     await expect(
       inspector.getByRole('combobox', { name: 'Mailing list', exact: true }),
     ).toHaveValue(list.id);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Design saved privately',
     );
     page.once('dialog', (d) => d.accept());
-    await page.getByRole('button', { name: 'Publish saved site', exact: true }).click();
+    await page.getByRole('button', { name: 'Publish website', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Site published',
     );

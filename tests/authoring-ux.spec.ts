@@ -120,6 +120,7 @@ test('section settings keep save, cancel and close visible and preview remains a
     await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(kit.id);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Website name', { exact: true }).fill('My unsaved website name');
+    await page.getByText('Draft options', { exact: true }).click();
     await expect(
       page.getByRole('link', { name: 'Preview saved draft ↗', exact: true }),
     ).toBeVisible();

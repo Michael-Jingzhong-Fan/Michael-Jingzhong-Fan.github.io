@@ -1,6 +1,6 @@
 # A general builder with a simple starting point
 
-Open **Website builder → Design canvas**. Start with a layout, place components, fill in content, then **Save draft → Preview saved draft → Publish**. Saving a page never publishes it. Live application records and generated forms are now available through [Data & apps](APPLICATION-BUILDER.md); a general workflow programming interface remains a separate extension.
+Open **Website builder → Design canvas**. Start with a layout, place components, fill in content, then **Save & review → Open saved preview → Publish website**. Saving a page never publishes it. Live application records and generated forms are now available through [Data & apps](APPLICATION-BUILDER.md); a general workflow programming interface remains a separate extension.
 
 ## Pages and content
 
@@ -19,7 +19,7 @@ Linked components own page content; page templates own the surrounding frame. Fo
 There are three distinct choices:
 
 - **Independent copy:** drag a saved template preset into a page and edit its copy. Multiple sections retain a vertical stack instead of being unexpectedly converted into columns.
-- **Linked component:** right-click a component and choose **Save as linked component**, or use **Library → Create reusable component**. This creates a library definition. The original section remains an independent copy; insert the linked definition from **3 · Reuse** when you want a linked instance.
+- **Linked component:** right-click a component and choose **Save as linked component**, or use **Library → Create reusable component**. This creates a library definition. The original section remains an independent copy; insert the linked definition from **Add → Reuse sections** when you want a linked instance.
 - **Shared page template:** select a page template to inherit its frame and shared sections, using the existing Templates workflow.
 
 In **Library**, edit a component's shared design using the same canvas. Saving creates its next numbered version. Existing instances keep their pinned version. Under **Choose editable content fields**, expose only the titles, writing, or links that authors should customize. Saving the field configuration also makes a new version.
@@ -44,7 +44,7 @@ An **Action button** can open its configured page/HTTPS link, scroll to a chosen
 
 ## Save and recover
 
-The canvas's primary **Save draft** applies the design and saves the complete validated site through the revision-checked Rust API. Editing pauses while the request runs so that the saved snapshot cannot close over newer edits. Errors retain the canvas and provide an export. **Apply canvas to site draft** remains available when you want to stage changes in the workshop first. Publication is still a separate owner action.
+The canvas's primary **Save draft** applies the design and saves the complete validated site through the revision-checked Rust API. Editing pauses while the request runs so that the saved snapshot cannot close over newer edits. Errors retain the canvas and provide an export. **More actions → Keep changes in workshop** remains available when you want to stage changes in the workshop first. Publication is still a separate owner action.
 
 **Browser recovery** is optional and disabled initially. On a trusted device, enable it to retain a local copy for up to seven days. On reopening that page/template/component canvas, restore it explicitly. If the saved base differs, the copy can be downloaded for reconciliation rather than silently overwriting newer work. Disabling recovery or a successful direct save removes its copy. Browser storage can be unavailable; server saves and explicit downloads remain available. Recovery copies contain private page content and should be used only on a trusted browser.
 
@@ -63,3 +63,5 @@ Migration **0006_capability_library.sql** records the runtime compatibility boun
 The implementation draws on Notion's documented [block editing](https://www.notion.com/help/writing-and-editing-basics), [synced blocks](https://www.notion.com/help/synced-blocks), [subpages](https://www.notion.com/help/create-a-subpage), [headings/contents](https://www.notion.com/help/columns-headings-and-dividers), [buttons](https://www.notion.com/help/buttons), and [templates](https://www.notion.com/help/guides/start-with-a-template), fetched on 30 November 2026. The useful pattern is composable pages, understandable defaults, reusable content, and optional advanced controls. Our linked components use explicit pinned versions rather than instantly updating every instance like a Notion synced block.
 
 Cross-component data workflows, per-site membership policies, real-time canvas/text collaboration, public marketplace moderation, and arbitrary CSS/JavaScript remain separate extensions. No competitor source code or new dependency was copied into this implementation.
+
+For the current task headings, structure display and save/review flow, see [Builder guidance](BUILDER-GUIDANCE.md).

@@ -51,7 +51,8 @@ test('the open-source visual canvas edits a real component and saves it through 
     await expect(page.frameLocator('iframe').locator('.builder-prose')).toContainText(
       'Changed in the functional visual canvas',
     );
-    await page.getByRole('button', { name: 'Apply canvas to site draft', exact: true }).click();
+    await page.getByText('More actions', { exact: true }).click();
+    await page.getByRole('button', { name: 'Keep changes in workshop', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Canvas applied',
     );

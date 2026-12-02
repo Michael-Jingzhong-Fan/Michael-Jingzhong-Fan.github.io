@@ -22,7 +22,7 @@ In `/studio/sites`, **Live shared drafts** is enabled initially for editors and 
 
 The client sends bounded property patches with previous values and stable region/array guards. Rust locks the site row, checks those guards, applies all operations atomically, validates the resulting complete document and records a new revision with its author. Independent fields merge even if their base revisions differ. Overlapping changes or moved regions return 409, disable automatic saving and **keep the local draft**. Download the local draft, reload the saved version and reconcile deliberately. Changing array structure is conservative: simultaneous edits in the affected region can conflict. This is property-level collaboration, not character-by-character CRDT text editing or live shared mouse cursors.
 
-Manual saves still require the exact current revision. Only an owner can publish a saved revision, with confirmation. Editing or restoring never publishes. The Puck canvas is a local editing session until **Apply canvas to site draft**; live saving can then save it as a shared draft. Other collaborators do not see intermediate drag movements. If the source/canvas has been open while others edit, apply and reconcile against the newer shared draft before publication.
+Manual saves still require the exact current revision. Only an owner can publish a saved revision, with confirmation. Editing or restoring never publishes. The canvas is a local editing session until **Save & review** persists it, or **More actions → Keep changes in workshop** transfers it to the unsaved workshop draft; live saving can then save that draft. Other collaborators do not see intermediate drag movements. If the source/canvas has been open while others edit, apply and reconcile against the newer shared draft before publication.
 
 ## Template sharing
 
@@ -46,3 +46,5 @@ Accounts, password hashes, invitations, site revisions and scoped asset metadata
 - `POST /api/admin/sites/:id/collaboration`: `{revision, edits}`. Each edit has `{path, before, after, existed, remove, guards}`; guards check array length and region identity. See `lib/collaboration.ts` for the typed client contract. Up to 200 edits; full replacements use the existing revision-checked PUT.
 
 Mutations require the configured same-origin header and the relevant app session. Permission checks run on the server; disabled controls are a convenience. Limits: 100 named accounts, 100 outstanding invitations, bounded Argon2 concurrency and sign-in rate, 30-second presence freshness. This is sized for a small community rather than a large public identity service.
+
+For the current task headings, structure display and save/review flow, see [Builder guidance](BUILDER-GUIDANCE.md).

@@ -22,8 +22,8 @@ async function open(page: Page, id: string) {
   await page.goto('/studio/sites');
   await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
   await expect(page.getByRole('button', { name: 'Design canvas', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
+    'aria-current',
+    'step',
   );
   await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
   await expect(
@@ -120,7 +120,8 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await expect(
       frame.getByRole('heading', { name: 'Dragged into a real section', exact: true }),
     ).toHaveCount(1);
-    await page.getByRole('button', { name: 'Apply canvas to site draft', exact: true }).click();
+    await page.getByText('More actions', { exact: true }).click();
+    await page.getByRole('button', { name: 'Keep changes in workshop', exact: true }).click();
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
@@ -197,7 +198,8 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     );
     await page.getByRole('button', { name: 'Open visual template canvas', exact: true }).click();
     await expect(page.getByText('TEMPLATE DESIGNER', { exact: true })).toBeVisible();
-    await page.getByRole('tab', { name: '3 · Reuse', exact: true }).click();
+    await page.getByRole('tab', { name: '2 · Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await expect(
       page
         .locator('.dock-component')
@@ -206,7 +208,8 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
     );
-    await page.getByRole('button', { name: 'Apply canvas to site draft', exact: true }).click();
+    await page.getByText('More actions', { exact: true }).click();
+    await page.getByRole('button', { name: 'Keep changes in workshop', exact: true }).click();
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();

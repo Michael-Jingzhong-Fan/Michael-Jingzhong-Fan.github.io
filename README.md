@@ -8,6 +8,8 @@ The [authoring UX guide](docs/AUTHORING-UX.md) covers the redesigned editing dia
 
 See [Workspace flows](docs/WORKSPACE-FLOWS.md) for the task-first Studio, contextual page/section navigation and mobile inspector review.
 
+The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design, and Review & publish, with a quiet structure view and clearer task landmarks.
+
 ## Run locally
 
 Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.

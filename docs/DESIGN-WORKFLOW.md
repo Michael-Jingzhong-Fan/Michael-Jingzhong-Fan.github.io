@@ -29,13 +29,13 @@ Navigation can be **always visible or collapsible**, optionally stay visible dur
 
 Select or right-click a component to configure its writing, uploads, data or provider connection. Text/media/tools use the same rendering primitives as the published website. Existing server applications are labelled placeholders in the canvas and run in the saved private preview.
 
-**Save as reusable section** captures the selected component and its nested contents. **Save page as reusable template** captures the effective page, including inherited sections, its frame and navigation choices. These actions apply the current canvas into the local site draft and return to the workshop; **Save site draft** persists both the design and new template. The **3 · Reuse** dock offers saved templates as draggable components with fresh nested identities. Copies can be edited independently.
+**Save as reusable section** captures the selected component and its nested contents. **Save page as reusable template** captures the effective page, including inherited sections, its frame and navigation choices. These actions apply the current canvas into the local site draft and return to the workshop; **Save site draft** persists both the design and new template. The **Add → Reuse sections** dock offers saved templates as draggable components with fresh nested identities. Copies can be edited independently.
 
 For shared page layouts, choose a template in **Pages → Page template**. Use **Templates → Open visual template canvas** to edit its shared sections and frame. Its changes affect pages that inherit it when the site is published. A frame-only template can omit content regions; articles using it retain the default title and body. Inherited sections are labelled in a page canvas; edit their template to change them. Template JSON packs can still be exported/imported for sharing with other people. Use **Appearance → Export reusable theme / Import reusable theme** to share site colors, typography, motion and global menu style separately from content. Theme packs contain no pages, posts or account data. Imports change only the private site draft until you save and publish; page-specific frame overrides still apply. The detailed component forms and source JSON are available under explicitly advanced controls.
 
 ## 4. Review and publish
 
-**Save draft → Preview saved draft → Publish saved site.** The canvas now saves directly through the Rust API. **Apply canvas to site draft → Save site draft** remains available for staging local changes. Applying or saving a design never publishes it. Owners retain publication control; invited editors can co-edit saved drafts, and viewers can preview them. Existing conflict protection and history apply to page frames and navigation too.
+**Save & review → Open saved preview → Publish website.** The canvas now saves directly through the Rust API. **More actions → Keep changes in workshop → Save site draft** remains available for staging local changes. Applying or saving a design never publishes it. Owners retain publication control; invited editors can co-edit saved drafts, and viewers can preview them. Existing conflict protection and history apply to page frames and navigation too.
 
 Site data belongs to the environment you are viewing. Experiments made in a code-release preview stay in that preview database. Return to the published code environment for real content changes, or deliberately transfer a reviewed exported document.
 
@@ -48,3 +48,5 @@ Migration `0005_canvas_frames.sql` records this additive document-contract bound
 The previously accepted release `a7dc728` was fast-forwarded to GitHub `main` on 30 November 2026. This redesign is developed on `recovery/in-between` for the next private preview. Moving a Git branch does not change the VPS's published-image pointer. Use `/_releases` to build and select the new development preview, then review and publish after testing. Saved credentials are unchanged.
 
 See [the general builder guide](BUILDER-CAPABILITIES.md) for the expanded layout/content library, linked components, portable dependencies, Notion-inspired pages, appearance controls and browser recovery.
+
+For the current task headings, structure display and save/review flow, see [Builder guidance](BUILDER-GUIDANCE.md).

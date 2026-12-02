@@ -217,7 +217,7 @@ test('opt-in profiles and builder-inside-a-page examples use the ordinary site r
     ).toBeVisible();
     await page.goto(`/studio/sites/${kit.id}/preview/self-hosted-builder`);
     await expect(
-      page.getByRole('heading', { name: 'Design a space of your own.', exact: true }),
+      page.getByRole('heading', { name: 'Design your pages', exact: true }),
     ).toBeAttached();
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
