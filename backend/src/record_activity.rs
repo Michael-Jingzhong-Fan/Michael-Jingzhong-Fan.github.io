@@ -332,7 +332,8 @@ async fn comment(
         ));
     }
     let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO app_comments(id,record_id,parent_id,principal,author,body,quote,depth,timestamp_ms) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)").bind(id).bind(record).bind(input.parent_id).bind(p).bind(&actor.name).bind(input.body.trim()).bind(input.quote).bind(depth).bind(input.timestamp_ms).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO app_comments(id,record_id,parent_id,principal,author,body,quote,depth,timestamp_ms) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)").bind(id).bind(record).bind(input.parent_id).bind(&p).bind(&actor.name).bind(input.body.trim()).bind(input.quote).bind(depth).bind(input.timestamp_ms).execute(&mut *tx).await?;
+    crate::personal_events::changed(&s, &mut tx, record, &p).await?;
     tx.commit().await?;
     Ok(Json(json!({"id":id})))
 }

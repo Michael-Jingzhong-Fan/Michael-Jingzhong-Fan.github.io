@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { z } from 'zod';
 import { request, mutate, ApiError } from '@/lib/api';
 import {
@@ -248,6 +248,7 @@ export function NotificationSettings() {
   );
 }
 export function OwnerNotifications() {
+  const heading = useId();
   const [d, setD] = useState<Device | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [configured, setConfigured] = useState(false);
@@ -283,8 +284,8 @@ export function OwnerNotifications() {
     };
   }, []);
   return (
-    <section className="panel" aria-labelledby="owner-alert-heading">
-      <h2 id="owner-alert-heading">Your inbox, wherever you are</h2>
+    <section className="panel" aria-labelledby={heading}>
+      <h2 id={heading}>Your inbox, wherever you are</h2>
       <p>
         Generic background alerts for new private tool events. Event titles, sources, details and
         links stay inside Studio, not on your lock screen.
@@ -411,6 +412,88 @@ export function AnnouncementComposer() {
           {message}
         </p>
       )}
+    </section>
+  );
+}
+
+/** The device capability and the signed-in account are both required to connect an inbox. */
+export function PersonalNotifications() {
+  const [device, setDevice] = useState<Device | null>(null),
+    [enabled, setEnabled] = useState(false),
+    [busy, setBusy] = useState(false),
+    [message, setMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    try {
+      const parsed = deviceSchema.safeParse(JSON.parse(localStorage.getItem(DEVICE_KEY) || 'null'));
+      if (parsed.success) {
+        const d = parsed.data;
+        void mutate(
+          `notifications/devices/${d.id}/personal/status`,
+          z.object({ enabled: z.boolean() }),
+          { token: d.token },
+        )
+          .then((v) => {
+            if (active) {
+              setDevice(d);
+              setEnabled(v.enabled);
+            }
+          })
+          .catch((e) => {
+            if (active) setMessage(reason(e));
+          });
+      }
+    } catch {
+      /* Browser storage may be unavailable. */
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    <section className="panel">
+      <h3>Personal background alerts</h3>
+      <p>
+        Connect this browser to your reminders and watched entries. Alerts contain a generic
+        message; private notes stay inside the website. A shared browser can be connected to one
+        account at a time.
+      </p>
+      {device ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const result = await mutate(
+                `notifications/devices/${device.id}/personal`,
+                z.object({ enabled: z.boolean() }),
+                { token: device.token, enabled: !enabled },
+                'PUT',
+              );
+              setEnabled(result.enabled);
+              setMessage(
+                result.enabled
+                  ? 'This browser is connected to your personal inbox.'
+                  : 'Personal background alerts disabled.',
+              );
+            } catch (e) {
+              setMessage(reason(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {enabled ? 'Disable personal background alerts' : 'Enable personal background alerts'}
+        </button>
+      ) : (
+        <Link href="/observatory">Enable browser notifications first, then return here ↗</Link>
+      )}
+      <p className="small">
+        Signing out keeps this device’s consent. Disable alerts here before sharing a browser;
+        changing your account password revokes consent.
+      </p>
+      {message && <p role="status">{message}</p>}
     </section>
   );
 }

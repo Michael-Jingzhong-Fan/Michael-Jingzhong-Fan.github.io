@@ -21,12 +21,17 @@ pub mod accounts;
 pub mod assets;
 pub mod catalogue;
 pub mod content;
+pub mod content_packages;
 pub mod conversations;
+pub mod drafts;
 pub mod games;
 pub mod integrations;
 pub mod media;
 pub(crate) mod network;
 pub mod notifications;
+pub mod palaces;
+pub mod people;
+pub mod personal_events;
 pub mod projects;
 pub mod ranking;
 pub mod record_activity;
@@ -35,6 +40,7 @@ pub mod site_builder;
 pub mod sources;
 pub mod structured;
 pub mod transcription;
+pub mod workbench;
 
 #[derive(Clone)]
 pub struct Config {
@@ -282,6 +288,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/logout", post(logout))
         .route("/api/auth/session", get(session))
         .merge(content::routes())
+        .merge(drafts::routes())
+        .merge(content_packages::routes())
+        .merge(workbench::routes())
+        .merge(palaces::routes())
+        .merge(people::routes())
+        .merge(personal_events::routes())
         .merge(catalogue::routes())
         .merge(conversations::routes())
         .merge(transcription::routes())
@@ -343,25 +355,27 @@ async fn login(
         if rate.0.elapsed() > Duration::from_secs(60) {
             *rate = (Instant::now(), 0);
         }
+        // Check the budget before verifying a key: once exhausted, every guess is blocked.
+        // Successful sign-ins do not consume the failed-guess budget.
         if rate.1 >= 10 {
             return Err(ApiError(
                 StatusCode::TOO_MANY_REQUESTS,
                 "Try signing in again in a minute".into(),
             ));
         }
-        rate.1 += 1;
-    }
-    if input.key.len() > 512
-        || hash(&input.key)
-            .as_bytes()
-            .ct_eq(hash(&s.config.admin_key).as_bytes())
-            .unwrap_u8()
-            != 1
-    {
-        return Err(ApiError(
-            StatusCode::UNAUTHORIZED,
-            "Invalid publishing key".into(),
-        ));
+        let valid = input.key.len() <= 512
+            && hash(&input.key)
+                .as_bytes()
+                .ct_eq(hash(&s.config.admin_key).as_bytes())
+                .unwrap_u8()
+                == 1;
+        if !valid {
+            rate.1 += 1;
+            return Err(ApiError(
+                StatusCode::UNAUTHORIZED,
+                "Invalid publishing key".into(),
+            ));
+        }
     }
     let value = token();
     sqlx::query("DELETE FROM sessions WHERE expires_at<now()")

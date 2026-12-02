@@ -183,6 +183,9 @@ export function Studio() {
         <p>Write, keep, and connect. Published items are public; drafts stay private.</p>
       </div>
       <div className="studio-toolbar">
+        <Link className="button gold" href="/studio/write">
+          Write, find & publish ↗
+        </Link>
         <Link className="button outline" href="/studio/examples">
           Filled template examples ↗
         </Link>

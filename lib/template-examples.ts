@@ -8,11 +8,30 @@ import {
   type recordViews,
 } from './records';
 import { starterFiles } from './project-files';
-export const exampleMarker = 'In-Between filled examples v1';
+export const exampleMarker = 'In-Between filled examples v2';
 export const examplePages = [
+  [
+    'workbench',
+    'Writing & publishing',
+    'Task-based authoring, private drafts, revision history, scheduling, shared media and content transfer.',
+  ],
+  [
+    'people',
+    'People & matching',
+    'Opt-in profiles, follows, mutual matching and private conversations. Invite a second account to test together.',
+  ],
+  [
+    'self-hosted-builder',
+    'Builder within a page',
+    'The site builder is itself an atomic component you can reuse inside your own pages.',
+  ],
   ['journal', 'Journal', 'Long-form writing, headings, lists and photographs.'],
   ['keepsakes', 'Keepsakes', 'Objects, places and memories with photos and room assignments.'],
-  ['palace', 'Dream palace', 'The same keepsakes in the existing lazy 3D gallery.'],
+  [
+    'palace',
+    'Dream palace',
+    'Design saved rooms, connect doors, place memories and walk through the lazy 3D view.',
+  ],
   ['films', 'Film reviews', 'Relative ordering, closeness and automatic ratings.'],
   [
     'music',
@@ -262,6 +281,7 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
     }),
   ]);
   const editor = source('editor-workspace', starterFiles);
+  const people = source('people');
   const castle = source('castle-strategy'),
     city = source('city-rpg');
   const record = (s: ExampleSource, title: string, view: string) => ({
@@ -270,6 +290,9 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
     settings: { resourceId: s.id, recordView: view as (typeof recordViews)[number] },
   });
   const pages: Record<string, SiteDefinition['pages'][number]['blocks']> = {
+    workbench: [{ ...newBlock('authoring'), title: 'Your writing workspace' }],
+    people: [record(people, 'Our community', 'cards')],
+    'self-hosted-builder': [{ ...newBlock('site-workshop'), title: 'Website workshop' }],
     journal: [record(journal, 'Journal', 'feed')],
     keepsakes: [record(memories, 'Keepsake cabinet', 'masonry')],
     palace: [record(memories, 'Dream palace', 'palace')],

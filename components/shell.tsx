@@ -1,4 +1,5 @@
 'use client';
+import { ContentExplorer } from './content-explorer';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -177,6 +178,10 @@ function SearchDialog({ open, close }: { open: boolean; close: () => void }) {
       {completedQuery === q && !error && !results.length && (
         <p>No entries found. Try another thread.</p>
       )}
+      <details>
+        <summary>Search all websites, pages and entry types</summary>
+        {open && <ContentExplorer initialQuery={q} compact onClose={close} />}
+      </details>
       <div className="search-results">
         {(completedQuery === q ? results : []).map((e) => (
           <Link href={`/journal/${e.slug}`} key={e.slug} onClick={close}>

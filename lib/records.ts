@@ -69,6 +69,7 @@ export function toggleActivityFeature(
 }
 export const resourceDefinition = z
   .strictObject({
+    people: z.boolean().optional(),
     conversations: z.boolean().optional(),
     project: z.boolean().optional(),
     game: gameDefinition.optional(),
@@ -81,6 +82,21 @@ export const resourceDefinition = z
     features: z.array(z.enum(activityFeatures)).max(8).optional(),
   })
   .superRefine((d, c) => {
+    if (
+      d.people &&
+      (d.read !== 'workspace' ||
+        d.write !== 'members' ||
+        d.scope !== 'all' ||
+        d.fields.length ||
+        d.project ||
+        d.game ||
+        d.conversations ||
+        d.features?.length)
+    )
+      c.addIssue({
+        code: 'custom',
+        message: 'People directories use private member access without record fields',
+      });
     if (
       d.conversations &&
       (d.read !== 'workspace' ||
@@ -178,7 +194,7 @@ export const appRecord = recordInput.extend({
 export type AppRecord = z.infer<typeof appRecord>;
 export type RecordInput = z.infer<typeof recordInput>;
 export function validateRecord(resource: ResourceDefinition, raw: unknown): RecordInput {
-  if (resource.conversations)
+  if (resource.conversations || resource.people)
     throw Error('Use participant-private conversation messages instead of source records');
   const input = recordInput.parse(raw);
   if (resource.project) {
@@ -853,6 +869,7 @@ export function resourcePresetGroup(id: string) {
     [
       'posts',
       'profiles',
+      'people',
       'chat',
       'private-chat',
       'forum',
@@ -884,3 +901,18 @@ export function resourcePresetGroup(id: string) {
     return 'Media & interests';
   return 'Writing & memories';
 }
+
+resourcePresets.push({
+  id: 'people',
+  name: 'People · follows, matching and opt-in pairing',
+  view: 'profiles',
+  definition: {
+    name: 'Our people',
+    description: 'Profiles and mutual connections for invited members.',
+    read: 'workspace',
+    write: 'members',
+    scope: 'all',
+    fields: [],
+    people: true,
+  },
+});

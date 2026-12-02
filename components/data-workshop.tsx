@@ -212,7 +212,7 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
                 }
               />
             )}
-            {draft.conversations ? (
+            {draft.conversations || draft.people ? (
               <p>
                 Rooms are private to selected participants. Entry fields and public access do not
                 apply to conversations.
@@ -415,7 +415,7 @@ export function DataWorkshop({ siteId }: { siteId: string }) {
       )}
       {resource && (
         <>
-          {!resource.game && !resource.project && !resource.conversations && (
+          {!resource.game && !resource.project && !resource.conversations && !resource.people && (
             <>
               <details className="panel">
                 <summary>Import records with review</summary>

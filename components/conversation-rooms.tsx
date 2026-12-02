@@ -28,7 +28,15 @@ const messagePage = z.object({
   participants: z.array(z.object({ id: z.string(), name: z.string(), active: z.boolean() })),
 });
 type Messages = z.infer<typeof messagePage>;
-export function ConversationRooms({ resource, heading }: { resource: Resource; heading?: string }) {
+export function ConversationRooms({
+  resource,
+  heading,
+  allowCreate = true,
+}: {
+  resource: Resource;
+  heading?: string;
+  allowCreate?: boolean;
+}) {
   const [rooms, setRooms] = useState<z.infer<typeof roomList>['rooms']>([]),
     [people, setPeople] = useState<z.infer<typeof roster> | null>(null),
     [active, setActive] = useState(''),
@@ -100,9 +108,11 @@ export function ConversationRooms({ resource, heading }: { resource: Resource; h
       {error && <p role="alert">{error}</p>}
       <div className="conversation-layout">
         <aside aria-label="Conversation rooms">
-          <button type="button" onClick={() => setCreating((v) => !v)}>
-            New conversation
-          </button>
+          {allowCreate && (
+            <button type="button" onClick={() => setCreating((v) => !v)}>
+              New conversation
+            </button>
+          )}
           {rooms.map((r) => (
             <button
               type="button"

@@ -15,7 +15,9 @@ import { SourcePresetOptions } from './source-preset-options';
 import { RelativeRanking } from './relative-ranking';
 import { useRecordData } from './use-record-data';
 import { RecordDesignEditor } from './record-design-editor';
+import { PeopleDirectory } from './people-directory';
 import { ConversationRooms } from './conversation-rooms';
+import { EntryDrafts, stageEntry } from './entry-drafts';
 import { RecordForm } from './record-form';
 export { RecordForm } from './record-form';
 import { RecordCard } from './record-card';
@@ -82,7 +84,10 @@ export function ResourceSetup({
       </label>
       {!gamesOnly &&
         !projectsOnly &&
-        !resources.find((r) => r.id === value.resourceId)?.conversations && (
+        !(
+          resources.find((r) => r.id === value.resourceId)?.conversations ||
+          resources.find((r) => r.id === value.resourceId)?.people
+        ) && (
           <>
             <label>
               Show as
@@ -182,6 +187,7 @@ export function RecordView({
       personal: '',
       sort: '',
       order: '',
+      following: '',
     }),
     [offset, setOffset] = useState(0),
     [epoch, setEpoch] = useState(0),
@@ -196,7 +202,9 @@ export function RecordView({
     query,
     offset,
     epoch,
-    new URLSearchParams(filters).toString(),
+    new URLSearchParams(
+      Object.fromEntries(Object.entries(filters).filter(([k, v]) => k !== 'following' || v)),
+    ).toString(),
   );
   const path = `admin/sites/${siteId}/resources/${resourceId}`;
   useEffect(() => {
@@ -210,7 +218,8 @@ export function RecordView({
     setBusy(true);
     setError('');
     try {
-      await saveRecord(path, input, form?.record);
+      if (data?.resource.read === 'public') await stageEntry(data.resource, input, form?.record);
+      else await saveRecord(path, input, form?.record);
       setForm(null);
       setOffset(0);
       setEpoch((v) => v + 1);
@@ -306,6 +315,7 @@ export function RecordView({
       />
     );
   }
+  if (resource.people) return <PeopleDirectory key={resource.id} resource={resource} />;
   if (resource.conversations)
     return <ConversationRooms key={resource.id} resource={resource} heading={title} />;
   return (
@@ -461,12 +471,41 @@ export function RecordView({
           </label>
         )}
       </details>
+      {!!data.peopleDirectories.length && (
+        <label>
+          Show posts from
+          <select
+            value={filters.following}
+            onChange={(e) => {
+              setFilters({ ...filters, following: e.target.value });
+              setOffset(0);
+            }}
+          >
+            <option value="">Everyone in this source</option>
+            {data.peopleDirectories.map((p) => (
+              <option key={p.id} value={p.id}>
+                People I follow in {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {(error || loadError) && <p role="alert">{error || loadError}</p>}
       {needsSignIn && (
         <Link className="button gold" href="/studio/account">
           Sign in
         </Link>
       )}
+      {data.canCreate &&
+        !resource.project &&
+        !resource.game &&
+        (view !== 'chat' || resource.read === 'public') && (
+          <EntryDrafts
+            resource={resource}
+            epoch={epoch}
+            onPublished={() => setEpoch((v) => v + 1)}
+          />
+        )}
       {form && (
         <RecordForm
           key={form.record?.id || 'new'}
@@ -508,11 +547,11 @@ export function RecordView({
           </label>
           <small>
             {resource.read === 'public'
-              ? 'Messages in this source are public when it is published.'
+              ? 'Messages are saved as private drafts. Review them in Drafts & publishing before sharing.'
               : 'Messages are visible to the invited members who can read this source.'}
           </small>
           <button className="button gold" disabled={busy || !message.trim()}>
-            Send message
+            {resource.read === 'public' ? 'Save message draft' : 'Send message'}
           </button>
         </form>
       )}

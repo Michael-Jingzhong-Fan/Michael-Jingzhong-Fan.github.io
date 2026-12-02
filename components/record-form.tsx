@@ -1,6 +1,7 @@
 'use client';
 import { MusicSourceEditor } from './music-source-editor';
 import { CatalogueLookup, lookupKind } from './catalogue-lookup';
+import { MediaLibrary } from './media-library';
 import { ImageCropper } from './image-cropper';
 import { TextEditor } from './text-editor';
 import { SectionTabs } from './section-interactions';
@@ -90,8 +91,8 @@ export function RecordForm({
       <fieldset disabled={busy || uploading}>
         {resource.read === 'public' && (
           <p>
-            When this source is used on a published page, saved entries and edits are visible
-            immediately. Use a private source or development preview for drafts.
+            Save your entry as a private draft. Review it in Drafts & publishing, then publish now
+            or choose a publication time. The current published entry is preserved while you write.
           </p>
         )}
         {!resource.project && (
@@ -105,6 +106,18 @@ export function RecordForm({
         )}
         {resource.fields.some((f) => f.id === 'lyrics') && (
           <MusicSourceEditor draft={draft} change={setDraft} error={setLocalError} />
+        )}
+        {picture && (
+          <details>
+            <summary>Reuse an uploaded image</summary>
+            <MediaLibrary
+              site={resource.siteId}
+              onSelect={(url) => {
+                if (picture.type === 'image') value(picture.id, url);
+                else setCrop({ url, field: picture.id, format });
+              }}
+            />
+          </details>
         )}
         {draft.catalog && (
           <details>

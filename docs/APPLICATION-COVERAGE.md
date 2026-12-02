@@ -2,7 +2,7 @@
 
 The current, executable assessment is [`lib/application-recipes.ts`](../lib/application-recipes.ts), displayed at **Studio → Template capabilities** (`/studio/capabilities`). It covers all 36 named references, including the original social/media products, later community/commerce products, both games, the IDE, LeetCode, Notion and Figma. Each entry names a working starting template, implemented behavior and remaining systems. A coverage test requires every reference and validates connected template sources.
 
-This supersedes the missing-capability columns in the earlier application/community research where newer behavior has been added. It does not claim commercial feature parity. In particular, real email, payment-backed orders/subscriptions/pledges, random matching, follower graphs, event capacity/tickets, recommendations, end-to-end encryption, native multiparty media and a code judge still require development or provider integrations. A page resembling those products is not evidence those systems exist.
+This supersedes the missing-capability columns in the earlier application/community research where newer behavior has been added. It does not claim commercial feature parity. In particular, real email, payment-backed orders/subscriptions/pledges, event capacity/tickets, recommendations, end-to-end encryption, native multiparty media and a code judge still require development or provider integrations. Opt-in invited-member profiles, follows, matching and pairing are now implemented; see [Content workbench](CONTENT-WORKBENCH.md). A page resembling those products is not evidence those systems exist.
 
 ## Reuse and authoring hierarchy
 
@@ -61,3 +61,7 @@ OPENAI_API_KEY=
 Recreate the API container after changing environment values. Neither key is a `NEXT_PUBLIC_*` setting or stored in a website document. Release staging copies optional provider credentials to its mode-0600 preview environment, so explicit preview lookups/dictation use the same provider account and can incur provider usage. Production push/integration credentials remain isolated as before. Previews do not run a crawler or automatically transcribe anything.
 
 Migrations `0015`–`0017` add catalogue caches/tickets, private rooms/messages and transcription rate records. Review them in the existing release panel before publication. No production release is published by pushing this branch.
+
+## Content and personal application update
+
+[Content workbench](CONTENT-WORKBENCH.md) describes task-based authoring, separate editorial drafts, scheduling/history, relationships, discovery, media reuse, private reminders/push, room design/walking, opt-in profiles/follows/matching, additive content transfer and self-hosted builder modules. It distinguishes those contracts from remaining provider, commercial and public-community systems.

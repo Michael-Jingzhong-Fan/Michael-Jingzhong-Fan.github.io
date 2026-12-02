@@ -2476,6 +2476,19 @@ async fn blog_kits_and_relative_indexes_are_atomic_and_revision_checked() {
     let rows = api(&f, "GET", &list, Some(&owner), None, 200).await;
     assert_eq!(rows["records"][0]["id"], ids[0]);
     assert_eq!(rows["records"][1]["rankingRating"], 3.75);
+    let discovered = api(
+        &f,
+        "GET",
+        &format!(
+            "/api/explore?record={}",
+            rows["records"][1]["id"].as_str().unwrap()
+        ),
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(discovered["results"][0]["record"]["rankingRating"], 3.75);
     api(
         &f,
         "PUT",
@@ -3018,5 +3031,930 @@ async fn private_example_kit_and_project_files_preserve_contracts_and_atomicity(
             .await
             .unwrap();
     assert_eq!(rows, 0);
+    f.close().await;
+}
+
+#[tokio::test]
+async fn editorial_drafts_keep_live_records_media_and_history_isolated_until_publication() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (reader, _) = collaborator(&f, &owner, "draft-reader", "viewer").await;
+    let source=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"Editorial","description":"","read":"workspace","write":"editors","scope":"all","fields":[],"features":["discussion"]})),200).await;
+    let resource = source["id"].as_str().unwrap();
+    let base = format!("/api/admin/sites/main/resources/{resource}");
+    let mut draft = api(
+        &f,
+        "POST",
+        &(base.clone() + "/drafts"),
+        Some(&owner),
+        Some(json!({"record":{"title":"A private draft","body":"Unpublished words","values":{}}})),
+        200,
+    )
+    .await;
+    let mut incompatible = source.clone();
+    incompatible.as_object_mut().unwrap().remove("id");
+    incompatible.as_object_mut().unwrap().remove("siteId");
+    incompatible.as_object_mut().unwrap().remove("revision");
+    incompatible["fields"] =
+        json!([{"id":"required-new","label":"New required field","type":"text","required":true}]);
+    api(
+        &f,
+        "PUT",
+        &base,
+        Some(&owner),
+        Some(json!({"revision":1,"definition":incompatible})),
+        400,
+    )
+    .await;
+    let id = draft["id"].as_str().unwrap().to_string();
+    let path = format!("{base}/drafts/{id}");
+    assert_eq!(
+        api(
+            &f,
+            "GET",
+            &format!("/api/sites/main/resources/{resource}"),
+            Some(&reader),
+            None,
+            200
+        )
+        .await["total"],
+        0
+    );
+    api(
+        &f,
+        "GET",
+        &(base.clone() + "/drafts"),
+        Some(&reader),
+        None,
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/publish"),
+        Some(&owner),
+        Some(json!({"revision":draft["revision"]})),
+        200,
+    )
+    .await;
+    let published = api(
+        &f,
+        "GET",
+        &format!("/api/sites/main/resources/{resource}"),
+        Some(&reader),
+        None,
+        200,
+    )
+    .await["records"][0]
+        .clone();
+    assert_eq!(published["body"], "Unpublished words");
+    draft=api(&f,"POST",&(base.clone()+"/drafts"),Some(&owner),Some(json!({"recordId":id,"baseRevision":1,"record":{"title":"Edited title","body":"Still private","values":{}}})),200).await;
+    assert_eq!(
+        api(
+            &f,
+            "GET",
+            &format!("/api/sites/main/resources/{resource}"),
+            Some(&reader),
+            None,
+            200
+        )
+        .await["records"][0]["body"],
+        "Unpublished words"
+    );
+    api(&f,"POST",&(base.clone()+"/drafts"),Some(&owner),Some(json!({"recordId":id,"baseRevision":1,"record":{"title":"Overwrite attempt","body":"","values":{}}})),409).await;
+    // A concurrent live edit prevents a stale draft replacing it.
+    api(&f,"PUT",&format!("{base}/records/{id}"),Some(&owner),Some(json!({"revision":1,"record":{"title":"Live edit","body":"Newer live writing","values":{}}})),200).await;
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/publish"),
+        Some(&owner),
+        Some(json!({"revision":draft["revision"]})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "DELETE",
+        &format!("{path}?revision=1"),
+        Some(&owner),
+        None,
+        204,
+    )
+    .await;
+    let history = api(
+        &f,
+        "GET",
+        &format!("{base}/records/{id}/history"),
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(history["versions"].as_array().unwrap().len(), 2);
+    api(
+        &f,
+        "POST",
+        &format!("{base}/records/{id}/restore"),
+        Some(&owner),
+        Some(json!({"revision":2,"fromRevision":1})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/publish"),
+        Some(&owner),
+        Some(
+            json!({"revision":1,"at":(chrono::Utc::now()+chrono::Duration::hours(1)).to_rfc3339()}),
+        ),
+        200,
+    )
+    .await;
+    sqlx::query("UPDATE content_drafts SET publish_at=now()-interval '1 second' WHERE id=$1")
+        .bind(Uuid::parse_str(&id).unwrap())
+        .execute(&f.state.pool)
+        .await
+        .unwrap();
+    in_between_api::drafts::settle(&f.state).await.unwrap();
+    let live = api(
+        &f,
+        "GET",
+        &format!("/api/sites/main/resources/{resource}"),
+        Some(&reader),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(live["records"][0]["revision"], 3);
+    assert_eq!(live["records"][0]["body"], "Unpublished words");
+    assert!(
+        api(
+            &f,
+            "GET",
+            &(base.clone() + "/drafts"),
+            Some(&owner),
+            None,
+            200
+        )
+        .await["drafts"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    api(&f,"POST",&(base.clone()+"/drafts"),Some(&owner),Some(json!({"recordId":id,"baseRevision":3,"record":{"title":"A pending edit","body":"Still unpublished","values":{}}})),200).await;
+    api(
+        &f,
+        "DELETE",
+        &format!("{base}/records/{id}?revision=3"),
+        Some(&owner),
+        None,
+        204,
+    )
+    .await;
+    assert!(
+        api(
+            &f,
+            "GET",
+            &(base.clone() + "/drafts"),
+            Some(&owner),
+            None,
+            200
+        )
+        .await["drafts"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    f.close().await;
+}
+
+#[tokio::test]
+async fn discovery_connections_reminders_and_palace_drafts_respect_identity_and_scope() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (alice, _) = collaborator(&f, &owner, "connections-alice", "viewer").await;
+    let (bob, _) = collaborator(&f, &owner, "connections-bob", "viewer").await;
+    let own=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"Personal entries","description":"","read":"workspace","write":"members","scope":"own","fields":[]})),200).await;
+    let resource = own["id"].as_str().unwrap();
+    let base = format!("/api/admin/sites/main/resources/{resource}/records");
+    let a = api(
+        &f,
+        "POST",
+        &base,
+        Some(&alice),
+        Some(json!({"title":"A unique constellation","body":"Private Alice","values":{}})),
+        200,
+    )
+    .await;
+    let b = api(
+        &f,
+        "POST",
+        &base,
+        Some(&bob),
+        Some(json!({"title":"A unique constellation","body":"Private Bob","values":{}})),
+        200,
+    )
+    .await;
+    let another = api(
+        &f,
+        "POST",
+        &base,
+        Some(&alice),
+        Some(json!({"title":"Another note","body":"","values":{}})),
+        200,
+    )
+    .await;
+    let results = api(
+        &f,
+        "GET",
+        "/api/explore?q=constellation",
+        Some(&alice),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(results["results"].as_array().unwrap().len(), 1);
+    assert_eq!(results["results"][0]["record"]["body"], "Private Alice");
+    assert!(
+        api(&f, "GET", "/api/explore?q=constellation", None, None, 200).await["results"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let path = format!(
+        "/api/sites/main/resources/{resource}/records/{}/links",
+        a["id"].as_str().unwrap()
+    );
+    api(
+        &f,
+        "POST",
+        &path,
+        Some(&alice),
+        Some(json!({"resourceId":resource,"recordId":b["id"],"label":"Related"})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &path,
+        Some(&alice),
+        Some(json!({"resourceId":resource,"recordId":another["id"],"label":"Uses convention"})),
+        200,
+    )
+    .await;
+    let back = format!(
+        "/api/sites/main/resources/{resource}/records/{}/links",
+        another["id"].as_str().unwrap()
+    );
+    assert_eq!(
+        api(&f, "GET", &back, Some(&alice), None, 200).await["links"][0]["incoming"],
+        true
+    );
+    api(&f, "GET", &path, Some(&bob), None, 403).await;
+    let reminder=api(&f,"POST","/api/personal/reminders",Some(&alice),Some(json!({"title":"Revisit this pattern","body":"A private reminder","dueAt":(chrono::Utc::now()+chrono::Duration::hours(1)).to_rfc3339()})),200).await;
+    sqlx::query("UPDATE personal_reminders SET due_at=now()-interval '1 second' WHERE id=$1")
+        .bind(Uuid::parse_str(reminder["id"].as_str().unwrap()).unwrap())
+        .execute(&f.state.pool)
+        .await
+        .unwrap();
+    in_between_api::personal_events::settle(&f.state)
+        .await
+        .unwrap();
+    in_between_api::personal_events::settle(&f.state)
+        .await
+        .unwrap();
+    assert_eq!(
+        api(&f, "GET", "/api/personal/inbox", Some(&alice), None, 200).await["events"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(
+        api(&f, "GET", "/api/personal/inbox", Some(&bob), None, 200).await["events"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let layout = json!({"rooms":[{"id":"atrium","name":"My room","width":10,"depth":10,"style":"gallery"}],"doors":[],"placements":{}});
+    let palace = format!("/api/sites/main/resources/{resource}/palace");
+    api(
+        &f,
+        "PUT",
+        &palace,
+        Some(&alice),
+        Some(json!({"revision":0,"layout":layout})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &palace, Some(&alice), None, 200).await["draft"],
+        true
+    );
+    assert!(api(&f, "GET", &palace, Some(&bob), None, 200).await["layout"].is_null());
+    api(
+        &f,
+        "POST",
+        &(palace.clone() + "/publish"),
+        Some(&alice),
+        Some(json!({"revision":1})),
+        204,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &palace, Some(&alice), None, 200).await["draft"],
+        false
+    );
+    api(
+        &f,
+        "PUT",
+        &palace,
+        Some(&alice),
+        Some(json!({"revision":1,"layout":layout})),
+        409,
+    )
+    .await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn opt_in_people_matching_pairing_and_blocks_share_private_room_contracts() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (alice, alice_id) = collaborator(&f, &owner, "people-alice", "viewer").await;
+    let (bob, bob_id) = collaborator(&f, &owner, "people-bob", "viewer").await;
+    let (chris, _) = collaborator(&f, &owner, "people-chris", "viewer").await;
+    let source=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"People","description":"","read":"workspace","write":"members","scope":"all","fields":[],"people":true})),200).await;
+    let resource = source["id"].as_str().unwrap();
+    let base = format!("/api/sites/main/resources/{resource}");
+    let path = base.clone() + "/people";
+    for (cookie, name) in [(&alice, "Alice"), (&bob, "Bob"), (&chris, "Chris")] {
+        api(&f,"PUT",&path,Some(cookie),Some(json!({"name":name,"bio":"An invited member","discoverable":true,"matching":true,"revision":0})),204).await;
+    }
+    api(&f, "GET", &path, None, None, 401).await;
+    assert_eq!(
+        api(&f, "GET", &path, Some(&alice), None, 200).await["people"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let feed=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"Shared posts","description":"","read":"workspace","write":"members","scope":"all","fields":[]})),200).await;
+    let feed_id = feed["id"].as_str().unwrap();
+    for (cookie, title) in [(&bob, "Bob's note"), (&chris, "Chris's note")] {
+        api(
+            &f,
+            "POST",
+            &format!("/api/admin/sites/main/resources/{feed_id}/records"),
+            Some(cookie),
+            Some(json!({"title":title,"body":"An ordinary post","values":{}})),
+            200,
+        )
+        .await;
+    }
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/decision"),
+        Some(&alice),
+        Some(json!({"target":bob_id,"choice":"follow"})),
+        200,
+    )
+    .await;
+    let following = api(
+        &f,
+        "GET",
+        &format!("/api/sites/main/resources/{feed_id}?following={resource}"),
+        Some(&alice),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(following["total"], 1);
+    assert_eq!(following["records"][0]["title"], "Bob's note");
+    api(
+        &f,
+        "GET",
+        &format!(
+            "/api/sites/main/resources/{feed_id}?following={}",
+            Uuid::new_v4()
+        ),
+        Some(&alice),
+        None,
+        400,
+    )
+    .await;
+    let first = api(
+        &f,
+        "POST",
+        &(path.clone() + "/decision"),
+        Some(&alice),
+        Some(json!({"target":bob_id,"choice":"like"})),
+        200,
+    )
+    .await;
+    assert!(first["matched"].is_null());
+    let matched = api(
+        &f,
+        "POST",
+        &(path.clone() + "/decision"),
+        Some(&bob),
+        Some(json!({"target":alice_id,"choice":"like"})),
+        200,
+    )
+    .await;
+    let room = matched["matched"].as_str().unwrap();
+    let messages = format!("{base}/conversations/{room}");
+    api(&f, "GET", &messages, Some(&owner), None, 404).await;
+    api(
+        &f,
+        "POST",
+        &messages,
+        Some(&alice),
+        Some(json!({"id":Uuid::new_v4(),"body":"A mutual conversation"})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &messages, Some(&bob), None, 200).await["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/decision"),
+        Some(&alice),
+        Some(json!({"target":bob_id,"choice":"block"})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &messages,
+        Some(&bob),
+        Some(json!({"id":Uuid::new_v4(),"body":"Must not send after blocking"})),
+        403,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", &path, Some(&alice), None, 200).await["people"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let queued = api(
+        &f,
+        "POST",
+        &(path.clone() + "/pair"),
+        Some(&alice),
+        Some(json!({"enabled":true})),
+        200,
+    )
+    .await;
+    assert_eq!(queued["queued"], true);
+    let paired = api(
+        &f,
+        "POST",
+        &(path.clone() + "/pair"),
+        Some(&chris),
+        Some(json!({"enabled":true})),
+        200,
+    )
+    .await;
+    assert!(paired["room"].is_string());
+    let collected = api(
+        &f,
+        "POST",
+        &(path.clone() + "/pair"),
+        Some(&alice),
+        Some(json!({"enabled":true})),
+        200,
+    )
+    .await;
+    assert_eq!(collected["room"], paired["room"]);
+    api(
+        &f,
+        "POST",
+        &(base.clone() + "/conversations"),
+        Some(&alice),
+        Some(json!({"title":"Bypass matching","participants":[bob_id.to_string()]})),
+        403,
+    )
+    .await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn reviewed_content_packages_install_atomically_as_private_copies() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (reader, _) = collaborator(&f, &owner, "package-reader", "viewer").await;
+    let source=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"A source to transfer","description":"","read":"workspace","write":"editors","scope":"all","fields":[]})),200).await;
+    let resource = source["id"].as_str().unwrap();
+    let base = format!("/api/admin/sites/main/resources/{resource}/records");
+    let a = api(
+        &f,
+        "POST",
+        &base,
+        Some(&owner),
+        Some(json!({"title":"First","body":"My own writing","values":{}})),
+        200,
+    )
+    .await;
+    let b = api(
+        &f,
+        "POST",
+        &base,
+        Some(&owner),
+        Some(json!({"title":"Second","body":"A related memory","values":{}})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &format!(
+            "/api/sites/main/resources/{resource}/records/{}/links",
+            a["id"].as_str().unwrap()
+        ),
+        Some(&owner),
+        Some(json!({"resourceId":resource,"recordId":b["id"],"label":"Part of"})),
+        200,
+    )
+    .await;
+    let pack = api(
+        &f,
+        "GET",
+        "/api/admin/sites/main/content-package?entries=true",
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(pack["resources"][0]["records"].as_array().unwrap().len(), 2);
+    assert_eq!(pack["links"].as_array().unwrap().len(), 1);
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/main/content-package?entries=true",
+        Some(&reader),
+        None,
+        403,
+    )
+    .await;
+    let mut site = pack["site"].clone();
+    site["id"] = json!("transferred");
+    let id = Uuid::new_v4();
+    let first = Uuid::new_v4();
+    let second = Uuid::new_v4();
+    let mut definition = pack["resources"][0]["definition"].clone();
+    definition["read"] = json!("public");
+    let payload = json!({"site":site,"resources":[{"id":id,"definition":definition,"recordIds":[first,second],"records":pack["resources"][0]["records"]}],"links":[{"from":first,"to":second,"label":"Part of"}],"palaces":[]});
+    let installed = api(
+        &f,
+        "POST",
+        "/api/admin/content-packages/install",
+        Some(&owner),
+        Some(payload.clone()),
+        200,
+    )
+    .await;
+    assert!(installed["publishedRevision"].is_null());
+    let resources = api(
+        &f,
+        "GET",
+        "/api/admin/sites/transferred/resources",
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(resources["resources"][0]["read"], "workspace");
+    api(
+        &f,
+        "GET",
+        &format!("/api/sites/transferred/resources/{id}"),
+        None,
+        None,
+        401,
+    )
+    .await;
+    assert_eq!(
+        api(
+            &f,
+            "GET",
+            &format!("/api/sites/transferred/resources/{id}/records/{first}/links"),
+            Some(&owner),
+            None,
+            200
+        )
+        .await["links"][0]["targetId"],
+        second.to_string()
+    );
+    let mut bad = payload;
+    bad["site"]["id"] = json!("must-rollback");
+    bad["resources"][0]["id"] = json!(Uuid::new_v4());
+    bad["resources"][0]["recordIds"] = json!([Uuid::new_v4(), Uuid::new_v4()]);
+    // Stale/cross-site record identities cannot be smuggled into a newly created site.
+    api(
+        &f,
+        "POST",
+        "/api/admin/content-packages/install",
+        Some(&owner),
+        Some(bad),
+        400,
+    )
+    .await;
+    assert!(
+        !sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM site_projects WHERE id='must-rollback')"
+        )
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap()
+    );
+    assert_eq!(
+        api(
+            &f,
+            "GET",
+            &format!("/api/sites/main/resources/{resource}"),
+            Some(&owner),
+            None,
+            200
+        )
+        .await["total"],
+        2
+    );
+    f.close().await;
+}
+
+#[tokio::test]
+async fn personal_push_requires_both_browser_capability_and_account_consent() {
+    let f = Fixture::new(true).await;
+    let owner = f.login().await;
+    let (alice, alice_id) = collaborator(&f, &owner, "push-alice", "viewer").await;
+    let (bob, _) = collaborator(&f, &owner, "push-bob", "viewer").await;
+    let id = Uuid::new_v4();
+    let token = "f".repeat(64);
+    use sha2::{Digest, Sha256};
+    let digest = format!("{:x}", Sha256::digest(token.as_bytes()));
+    sqlx::query("INSERT INTO push_subscriptions(id,endpoint,subscription,token_hash,expires_at) VALUES($1,'https://fcm.googleapis.com/personal-test','{}',$2,now()+interval '1 day')").bind(id).bind(digest).execute(&f.state.pool).await.unwrap();
+    let path = format!("/api/notifications/devices/{id}/personal");
+    api(
+        &f,
+        "PUT",
+        &path,
+        None,
+        Some(json!({"token":token,"enabled":true})),
+        401,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &path,
+        Some(&alice),
+        Some(json!({"token":"e".repeat(64),"enabled":true})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        &path,
+        Some(&alice),
+        Some(json!({"token":token,"enabled":true})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(
+            &f,
+            "POST",
+            &(path.clone() + "/status"),
+            Some(&bob),
+            Some(json!({"token":token})),
+            200
+        )
+        .await["enabled"],
+        false
+    );
+    let reminder=api(&f,"POST","/api/personal/reminders",Some(&alice),Some(json!({"title":"Secret appointment","body":"Private notes must never appear in push payloads","dueAt":(chrono::Utc::now()+chrono::Duration::hours(1)).to_rfc3339()})),200).await;
+    sqlx::query("UPDATE personal_reminders SET due_at=now()-interval '1 second' WHERE id=$1")
+        .bind(Uuid::parse_str(reminder["id"].as_str().unwrap()).unwrap())
+        .execute(&f.state.pool)
+        .await
+        .unwrap();
+    in_between_api::personal_events::settle(&f.state)
+        .await
+        .unwrap();
+    in_between_api::personal_events::settle(&f.state)
+        .await
+        .unwrap();
+    let jobs = sqlx::query("SELECT payload,recipient FROM push_outbox WHERE subscription_id=$1")
+        .bind(id)
+        .fetch_all(&f.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].get::<String, _>("recipient"), alice_id.to_string());
+    assert!(
+        !jobs[0]
+            .get::<Value, _>("payload")
+            .to_string()
+            .contains("Secret appointment")
+    );
+    // Connecting a shared browser to another account removes pending jobs from the previous account.
+    api(
+        &f,
+        "PUT",
+        &path,
+        Some(&bob),
+        Some(json!({"token":token,"enabled":true})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM push_outbox WHERE subscription_id=$1")
+            .bind(id)
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        api(
+            &f,
+            "POST",
+            &(path.clone() + "/status"),
+            Some(&alice),
+            Some(json!({"token":token})),
+            200
+        )
+        .await["enabled"],
+        false
+    );
+    api(
+        &f,
+        "PUT",
+        &path,
+        Some(&bob),
+        Some(json!({"token":token,"enabled":false})),
+        200,
+    )
+    .await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn owner_sign_in_throttles_failed_guesses_without_counting_successes() {
+    let f = Fixture::new(false).await;
+    for _ in 0..12 {
+        f.login().await;
+    }
+    let owner = f.login().await;
+    for n in 0..11 {
+        api(
+            &f,
+            "POST",
+            "/api/auth/login",
+            None,
+            Some(json!({"key":"an-invalid-key"})),
+            if n < 10 { 401 } else { 429 },
+        )
+        .await;
+    }
+    api(
+        &f,
+        "POST",
+        "/api/auth/login",
+        None,
+        Some(json!({"key":KEY})),
+        429,
+    )
+    .await;
+    api(&f, "GET", "/api/accounts/me", Some(&owner), None, 200).await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn draft_only_uploads_stay_private_until_a_live_typed_attachment_is_published() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (reader, _) = collaborator(&f, &owner, "media-draft-reader", "viewer").await;
+    let source=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"Public photographs","description":"","read":"public","write":"editors","scope":"all","fields":[{"id":"cover","label":"Cover","type":"image","required":false}]})),200).await;
+    let resource = source["id"].as_str().unwrap();
+    let site = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    let mut definition = site["draft"].clone();
+    definition["pages"][0]["blocks"][0]["kind"] = json!("records");
+    definition["pages"][0]["blocks"][0]["settings"] =
+        json!({"resourceId":resource,"recordView":"cards"});
+    let updated = api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":site["revision"],"definition":definition})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&owner),
+        Some(json!({"revision":updated["revision"]})),
+        200,
+    )
+    .await;
+    let image = Uuid::new_v4();
+    let url = format!("/api/media/{image}");
+    sqlx::query("INSERT INTO media(id,site_id,app_resource_id,app_principal) VALUES($1,'main',$2,'legacy-owner')").bind(image).bind(Uuid::parse_str(resource).unwrap()).execute(&f.state.pool).await.unwrap();
+    let mut bytes = std::io::Cursor::new(vec![]);
+    image::DynamicImage::new_rgb8(8, 8)
+        .write_to(&mut bytes, image::ImageFormat::Jpeg)
+        .unwrap();
+    std::fs::write(
+        f.config.upload_dir.join(format!("{image}.jpg")),
+        bytes.into_inner(),
+    )
+    .unwrap();
+    let draft=api(&f,"POST",&format!("/api/admin/sites/main/resources/{resource}/drafts"),Some(&owner),Some(json!({"record":{"title":"A private photograph","body":"Draft only","values":{"cover":url}}})),200).await;
+    let public = api(
+        &f,
+        "GET",
+        &format!("/api/sites/main/resources/{resource}"),
+        None,
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(public["total"], 0);
+    assert_eq!(
+        raw(&f.app, "GET", &url, None, None, None, None).await.0,
+        404
+    );
+    assert_eq!(
+        raw(&f.app, "GET", &url, Some(&reader), None, None, None)
+            .await
+            .0,
+        404
+    );
+    assert_eq!(
+        raw(&f.app, "GET", &url, Some(&owner), None, None, None)
+            .await
+            .0,
+        200
+    );
+    let reuse=api(&f,"POST","/api/admin/sites/main/resources",Some(&owner),Some(json!({"name":"Member uploads","description":"","read":"workspace","write":"members","scope":"all","fields":[{"id":"cover","label":"Cover","type":"image","required":false}]})),200).await;
+    let reuse_path = format!(
+        "/api/admin/sites/main/resources/{}/records",
+        reuse["id"].as_str().unwrap()
+    );
+    api(&f,"POST",&reuse_path,Some(&reader),Some(json!({"title":"Must not expose someone else's draft asset","body":"","values":{"cover":url}})),403).await;
+    let library = api(
+        &f,
+        "GET",
+        "/api/admin/media-library?site=main",
+        Some(&reader),
+        None,
+        200,
+    )
+    .await;
+    assert!(library["media"].as_array().unwrap().is_empty());
+    api(
+        &f,
+        "POST",
+        &format!(
+            "/api/admin/sites/main/resources/{resource}/drafts/{}/publish",
+            draft["id"].as_str().unwrap()
+        ),
+        Some(&owner),
+        Some(json!({"revision":draft["revision"]})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        raw(&f.app, "GET", &url, None, None, None, None).await.0,
+        200
+    );
+    api(
+        &f,
+        "POST",
+        &reuse_path,
+        Some(&reader),
+        Some(json!({"title":"Reuse a shared live image","body":"","values":{"cover":url}})),
+        200,
+    )
+    .await;
     f.close().await;
 }

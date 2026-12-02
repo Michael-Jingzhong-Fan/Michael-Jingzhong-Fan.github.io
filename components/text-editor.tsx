@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Compartment, EditorState, Transaction } from '@codemirror/state';
+import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
 import {
   EditorView,
   keymap,
@@ -35,6 +35,7 @@ import { python } from '@codemirror/lang-python';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
 import type { editorSyntaxes } from '@/lib/project-files';
 export type EditorSyntax = (typeof editorSyntaxes)[number] | 'cpp';
+const externalValue = Annotation.define<boolean>();
 function language(syntax: EditorSyntax) {
   switch (syntax) {
     case 'javascript':
@@ -109,6 +110,7 @@ export function TextEditor({
 }) {
   const host = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null),
+    synchronization = useRef({ parent: value, pending: [] as string[] }),
     states = useRef(new Map<string, EditorState>()),
     compartments = useRef({
       attributes: new Compartment(),
@@ -137,6 +139,7 @@ export function TextEditor({
   useEffect(() => {
     const initial = current(),
       c = compartments.current;
+    synchronization.current = { parent: initial.value, pending: [] };
     const state =
       states.current.get(fileKey) ||
       EditorState.create({
@@ -180,7 +183,13 @@ export function TextEditor({
             EditorView.contentAttributes.of({ 'aria-label': initial.label, spellcheck: 'false' }),
           ),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) emit(update.state.doc.toString());
+            if (update.transactions.some((t) => t.docChanged && !t.annotation(externalValue))) {
+              const text = update.state.doc.toString(),
+                pending = synchronization.current.pending;
+              pending.push(text);
+              if (pending.length > 128) pending.splice(0, pending.length - 128);
+              emit(text);
+            }
             if (update.selectionSet || update.docChanged) {
               const pos = update.state.selection.main.head,
                 line = update.state.doc.lineAt(pos);
@@ -192,6 +201,11 @@ export function TextEditor({
     const cache = states.current;
     const editor = new EditorView({ state, parent: host.current! });
     view.current = editor;
+    if (editor.state.doc.toString() !== initial.value)
+      editor.dispatch({
+        changes: { from: 0, to: editor.state.doc.length, insert: initial.value },
+        annotations: [externalValue.of(true), Transaction.addToHistory.of(false)],
+      });
     const dictate = (event: Event) => {
       const detail = (event as CustomEvent<{ text: string; accepted: boolean }>).detail;
       const text = detail?.text;
@@ -216,10 +230,23 @@ export function TextEditor({
   }, [fileKey]);
   useEffect(() => {
     const editor = view.current;
-    if (editor && editor.state.doc.toString() !== value)
+    if (!editor) return;
+    const sync = synchronization.current;
+    if (value === sync.parent) return;
+    sync.parent = value;
+    // React may acknowledge an older keystroke after CodeMirror has received more input.
+    // Such acknowledgements must never replace the newer document. Other values are
+    // external changes (reload, reset or the other split pane), which do not echo onChange.
+    const acknowledged = sync.pending.lastIndexOf(value);
+    if (acknowledged >= 0) {
+      sync.pending.splice(0, acknowledged + 1);
+      return;
+    }
+    sync.pending = [];
+    if (editor.state.doc.toString() !== value)
       editor.dispatch({
         changes: { from: 0, to: editor.state.doc.length, insert: value },
-        annotations: Transaction.addToHistory.of(false),
+        annotations: [externalValue.of(true), Transaction.addToHistory.of(false)],
       });
   }, [value, fileKey]);
   useEffect(() => {

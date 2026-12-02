@@ -24,9 +24,11 @@ Do not run native and container frontends on the same port simultaneously. GitHu
 
 ## What is included
 
+The [content workbench](docs/CONTENT-WORKBENCH.md) adds task-based writing, private record drafts/history/scheduling, linked entries, shared photographs, reminders/push, editable palace rooms, opt-in profiles/matching and reviewed content transfer. Its authoring and management tools are reusable builder components.
+
 The builder also supports [connected blog templates](docs/BLOG-TEMPLATES.md), [playable strategy/RPG templates and reusable page embeddings](docs/GAMES-AND-EMBEDS.md).
 
-Open **Studio → Filled template examples** for an isolated 18-page personal-site playground. See the [component review](docs/COMPONENT-REVIEW.md) and [editor workspace guide](docs/EDITOR-WORKSPACES.md).
+Open **Studio → Filled template examples** for an isolated personal-site playground, including writing/publishing, people/matching and a builder embedded in a page. See the [component review](docs/COMPONENT-REVIEW.md) and [editor workspace guide](docs/EDITOR-WORKSPACES.md).
 
 - Journal, category/text filters, grid/list views, Markdown article pages, reading bookmarks, eight-visible-second reading tracking, activity charts and exports.
 - Keepsake categories, dialogs and permanent pages; owner photo uploads; daily memory rediscovery.

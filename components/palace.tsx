@@ -1,34 +1,129 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
+import { PalaceEditor } from './palace-editor';
+import { request } from '@/lib/api';
+import { palaceLayout, defaultPalace, type PalaceLayout } from '@/lib/palace-layout';
+import type { Resource } from '@/lib/records';
+import { z } from 'zod';
+import { useEffect, useState } from 'react';
 import type { Memory } from '@/lib/contracts';
 import { MemoryDialog } from './content';
 const Scene = dynamic(() => import('./palace-scene'), {
   ssr: false,
   loading: () => <p className="palace-gate">Opening the palace…</p>,
 });
-const rooms = ['The quiet atrium', 'The memory room', 'The idea garden'];
+
 export function Palace({
   memories,
   nativeLinks = true,
+  resource,
 }: {
   memories: Memory[];
+  resource?: Resource;
   nativeLinks?: boolean;
 }) {
-  const [inside, setInside] = useState(false);
-  const [reset, setReset] = useState(0);
+  const [layout, setLayout] = useState<PalaceLayout>(structuredClone(defaultPalace)),
+    [revision, setRevision] = useState(0),
+    [canEdit, setCanEdit] = useState(false),
+    [dirty, setDirty] = useState(false),
+    [layoutError, setLayoutError] = useState(''),
+    [saving, setSaving] = useState(false),
+    [walking, setWalking] = useState(false),
+    [move, setMove] = useState({ forward: 0, turn: 0 });
   const [room, setRoom] = useState(0);
   const [page, setPage] = useState(0);
+  const path = resource ? `sites/${resource.siteId}/resources/${resource.id}/palace` : '';
+  useEffect(() => {
+    if (!path) return;
+    const c = new AbortController();
+    void request(path, { signal: c.signal })
+      .then((v) => {
+        if (c.signal.aborted) return;
+        const data = z
+          .object({
+            layout: palaceLayout.nullable(),
+            revision: z.number(),
+            canEdit: z.boolean(),
+            draft: z.boolean(),
+          })
+          .parse(v);
+        setLayout(data.layout || structuredClone(defaultPalace));
+        setRevision(data.revision);
+        setCanEdit(data.canEdit);
+        setDirty(false);
+        setRoom(0);
+        setPage(0);
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) setLayoutError(e.message);
+      });
+    return () => c.abort();
+  }, [path]);
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [dirty]);
+  const rooms = layout.rooms.map((r) => r.name);
+  async function saveLayout(publish = false) {
+    setSaving(true);
+    setLayoutError('');
+    try {
+      const value = await request(path + (publish ? '/publish' : ''), {
+        method: publish ? 'POST' : 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          publish ? { revision } : { revision, layout: palaceLayout.parse(layout) },
+        ),
+      });
+      if (publish) setRevision((v) => v + 1);
+      else {
+        const data = z.object({ revision: z.number(), layout: palaceLayout }).parse(value);
+        setRevision(data.revision);
+        setLayout(data.layout);
+        setDirty(false);
+      }
+    } catch (e) {
+      setLayoutError(e instanceof Error ? e.message : 'Layout could not save');
+    } finally {
+      setSaving(false);
+    }
+  }
+  const [inside, setInside] = useState(false);
+  const [reset, setReset] = useState(0);
   const [animate, setAnimate] = useState(false);
   const [selected, setSelected] = useState<Memory | null>(null);
-  const list = memories.filter((m) => m.room === room);
+  const arranged = memories.map((m) => ({
+    ...m,
+    room: layout.placements[m.id]
+      ? layout.rooms.findIndex((r) => r.id === layout.placements[m.id].room)
+      : Math.min(m.room, rooms.length - 1),
+  }));
+  const list = arranged.filter((m) => m.room === room);
   const visible = list.slice(page * 8, page * 8 + 8);
   function change(n: number) {
-    setRoom((n + 3) % 3);
+    setRoom((n + rooms.length) % rooms.length);
     setPage(0);
   }
   return (
     <>
+      {canEdit && (
+        <PalaceEditor
+          value={layout}
+          memories={memories}
+          change={(v) => {
+            setLayout(v);
+            setDirty(true);
+            if (room >= v.rooms.length) setRoom(0);
+          }}
+          busy={saving}
+          onSave={() => void saveLayout()}
+          onPublish={() => void saveLayout(true)}
+          error={layoutError}
+          dirty={dirty}
+        />
+      )}
       <div className="palace-stage">
         {inside ? (
           <>
@@ -38,9 +133,15 @@ export function Palace({
               room={room}
               animate={animate && !selected}
               inspect={setSelected}
+              layout={layout}
+              onRoom={change}
+              walking={walking}
+              move={move}
             />
             <div className="scene-hud">
-              <div className="eyebrow">ROOM {String(room + 1).padStart(3, '0')} OF 003</div>
+              <div className="eyebrow">
+                ROOM {String(room + 1).padStart(3, '0')} OF {String(rooms.length).padStart(3, '0')}
+              </div>
               <h2>{rooms[room]}</h2>
               <p className="small scene-memory-count">{list.length} memories · select an object</p>
             </div>
@@ -51,6 +152,39 @@ export function Palace({
               <button aria-label="Next room" onClick={() => change(room + 1)}>
                 Next room →
               </button>
+              <button
+                aria-pressed={walking}
+                onClick={() => {
+                  setWalking((v) => !v);
+                  setMove({ forward: 0, turn: 0 });
+                }}
+              >
+                {' '}
+                {walking ? 'Orbit view' : 'Walk through rooms'}{' '}
+              </button>
+              {walking && (
+                <div className="actions" onPointerLeave={() => setMove({ forward: 0, turn: 0 })}>
+                  {[
+                    ['Forward', 1, 0],
+                    ['Back', -1, 0],
+                    ['Turn left', 0, 1],
+                    ['Turn right', 0, -1],
+                  ].map(([label, forward, turn]) => (
+                    <button
+                      type="button"
+                      key={label}
+                      onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        setMove({ forward: Number(forward), turn: Number(turn) });
+                      }}
+                      onPointerUp={() => setMove({ forward: 0, turn: 0 })}
+                      onPointerCancel={() => setMove({ forward: 0, turn: 0 })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <button aria-pressed={animate} onClick={() => setAnimate(!animate)}>
                 {animate ? 'Pause' : 'Animate'}
               </button>

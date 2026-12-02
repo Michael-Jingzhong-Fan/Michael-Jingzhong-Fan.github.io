@@ -6,7 +6,7 @@ The mixed template includes a home directory and connected Films, Recipes, Tier 
 
 The directory now starts with summary cards. [Page presentations](GAMES-AND-EMBEDS.md) let each page choose a representative component automatically or explicitly; the directory can display these interactive components or full pages without knowing the blog type.
 
-A new site is a private draft. Ordinary blog sources become readable to visitors when referenced on the published site. The diary remains private. **Save entry updates live application data immediately once its source is published**; it is separate from saving a page-design draft. Use a private source or the isolated development release for content experiments. No hosting purchase, provider key or repository edit is required for the new native components.
+A new site is a private draft. Ordinary blog sources become readable to visitors when referenced on the published site. The diary remains private. **Save entry on public sources now stages a private editorial draft**, with formatted preview, revision checks, immediate or scheduled publication, and history restore. Private application sources retain their direct-save behavior. The task-based [content workbench](CONTENT-WORKBENCH.md) always stages drafts. Page-design publication remains separate. No hosting purchase, provider key or repository edit is required for the new native components.
 
 ## Relative film ratings and tier boards
 

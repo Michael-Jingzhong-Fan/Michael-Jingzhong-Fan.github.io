@@ -37,7 +37,9 @@ async fn source(s: &AppState, site: &str, id: Uuid) -> ApiResult<()> {
             .await?
             .ok_or_else(missing)?;
     authorize(
-        value["conversations"] == true && value["read"] == "workspace" && value["scope"] == "all",
+        (value["conversations"] == true || value["people"] == true)
+            && value["read"] == "workspace"
+            && value["scope"] == "all",
     )
 }
 async fn member(s: &AppState, scope: &RoomScope, a: &accounts::Actor) -> ApiResult<()> {
@@ -215,6 +217,12 @@ async fn send(
         "Messages need 1–5000 characters",
     )?;
     let mut tx = s.pool.begin().await?;
+    sqlx::query("SELECT id FROM app_resources WHERE id=$1 FOR UPDATE")
+        .bind(scope.1)
+        .fetch_one(&mut *tx)
+        .await?;
+    let blocked:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM people_decisions d JOIN conversation_members m ON m.room_id=$2 WHERE d.resource_id=$1 AND d.choice='block' AND ((d.actor=$3 AND d.target=m.principal) OR (d.target=$3 AND d.actor=m.principal)))").bind(scope.1).bind(scope.2).bind(principal(&a)).fetch_one(&mut *tx).await?;
+    authorize(!blocked)?;
     // Serialise per principal before per room; limits and retries are transactional.
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1,783155))")
         .bind(principal(&a))

@@ -77,6 +77,14 @@ pub fn routes() -> Router<AppState> {
         .route("/api/notifications/subscriptions/{id}/test", post(test))
         .route("/api/admin/notifications", post(broadcast))
         .route(
+            "/api/notifications/devices/{id}/personal/status",
+            post(personal_status),
+        )
+        .route(
+            "/api/notifications/devices/{id}/personal",
+            axum::routing::put(personal_set),
+        )
+        .route(
             "/api/admin/notifications/devices/{id}/status",
             post(owner_status),
         )
@@ -435,6 +443,86 @@ async fn owner_set(
     tx.commit().await?;
     Ok(Json(json!({"ownerEnabled":input.enabled})))
 }
+async fn personal_status(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<Uuid>,
+    ApiJson(input): ApiJson<Capability>,
+) -> ApiResult<Json<Value>> {
+    origin(&s, &h)?;
+    let actor = accounts::actor(&s, &h).await?;
+    let row = sqlx::query("SELECT token_hash,personal_principal,personal_digest FROM push_subscriptions WHERE id=$1 AND expires_at>now()")
+        .bind(id).fetch_optional(&s.pool).await?.ok_or_else(missing)?;
+    capability(&input.token, &row.get::<String, _>("token_hash"))?;
+    let enabled = row
+        .get::<Option<String>, _>("personal_principal")
+        .as_deref()
+        == Some(records::principal(&actor).as_str())
+        && (actor.account_id.is_some()
+            || row.get::<Option<String>, _>("personal_digest").as_deref()
+                == Some(hash(&s.config.admin_key).as_str()));
+    Ok(Json(json!({"enabled":enabled})))
+}
+async fn personal_set(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<Uuid>,
+    ApiJson(input): ApiJson<Preference>,
+) -> ApiResult<Json<Value>> {
+    origin(&s, &h)?;
+    let actor = accounts::actor(&s, &h).await?;
+    if input.enabled {
+        s.push.require()?;
+    }
+    let who = records::principal(&actor);
+    let mut tx = s.pool.begin().await?;
+    lock(&mut tx).await?;
+    let row = sqlx::query(
+        "SELECT token_hash FROM push_subscriptions WHERE id=$1 AND expires_at>now() FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(missing)?;
+    capability(&input.token, &row.get::<String, _>("token_hash"))?;
+    if input.enabled {
+        let count:i64=sqlx::query_scalar("SELECT count(*) FROM push_subscriptions WHERE personal_principal=$1 AND id<>$2 AND expires_at>now()")
+            .bind(&who).bind(id).fetch_one(&mut *tx).await?;
+        records::require(count < 10, "At most ten browsers per account")?;
+    }
+    // A shared browser can belong to only one personal inbox. Never deliver a previous account's queued alerts.
+    sqlx::query("DELETE FROM push_outbox WHERE subscription_id=$1 AND audience='personal' AND finished_at IS NULL").bind(id).execute(&mut *tx).await?;
+    sqlx::query(
+        "UPDATE push_subscriptions SET personal_principal=$2,personal_digest=$3 WHERE id=$1",
+    )
+    .bind(id)
+    .bind(input.enabled.then_some(who))
+    .bind((input.enabled && actor.account_id.is_none()).then(|| hash(&s.config.admin_key)))
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"enabled":input.enabled})))
+}
+pub async fn queue_personal(
+    c: &mut sqlx::PgConnection,
+    who: &str,
+    digest: &str,
+) -> ApiResult<usize> {
+    lock(c).await?;
+    let ids:Vec<Uuid>=sqlx::query_scalar("SELECT id FROM push_subscriptions WHERE personal_principal=$1 AND expires_at>now() AND (($1='legacy-owner' AND personal_digest=$2) OR EXISTS(SELECT 1 FROM accounts WHERE id::text=$1 AND active))")
+        .bind(who).bind(digest).fetch_all(&mut *c).await?;
+    // Personal alert delivery must not roll back an authored entry or a due reminder when the transport is busy.
+    let remaining: i64 = sqlx::query_scalar(
+        "SELECT GREATEST(0,2000-count(*)) FROM push_outbox WHERE finished_at IS NULL",
+    )
+    .fetch_one(&mut *c)
+    .await?;
+    let ids = &ids[..ids.len().min(remaining as usize)];
+    enqueue(c,ids,json!({"title":"Your personal inbox","body":"An update is waiting in your website.","url":"/studio/write"}),"personal").await?;
+    sqlx::query("UPDATE push_outbox SET recipient=$2 WHERE subscription_id=ANY($1) AND audience='personal' AND recipient IS NULL")
+        .bind(ids).bind(who).execute(&mut *c).await?;
+    Ok(ids.len())
+}
 pub async fn queue_owner(c: &mut sqlx::PgConnection, digest: &str) -> ApiResult<usize> {
     lock(c).await?;
     let ids: Vec<Uuid> = sqlx::query_scalar(
@@ -531,8 +619,36 @@ async fn run_batch(s: &AppState) -> ApiResult<()> {
     let mut tasks = tokio::task::JoinSet::new();
     for row in jobs {
         let s = s.clone();
-        tasks.spawn(async move{let id:Uuid=row.get("id");let sid:Uuid=row.get("subscription_id");let audience:String=row.get("audience");let attempt:i32=row.get("attempts");let sub=sqlx::query("SELECT subscription,owner_digest,(owner_account_id IS NULL OR EXISTS(SELECT 1 FROM accounts WHERE id=owner_account_id AND active AND role='owner')) AS owner_allowed FROM push_subscriptions WHERE id=$1 AND expires_at>now()").bind(sid).fetch_optional(&s.pool).await?;let status=match sub{None=>410,Some(sub)=>if audience=="owner"&&(!sub.get::<bool,_>("owner_allowed")||sub.get::<Option<String>,_>("owner_digest").as_deref()!=Some(hash(&s.config.admin_key).as_str())){400}else{match serde_json::from_value::<SubscriptionInfo>(sub.get("subscription")){Ok(sub)=>deliver(&s.push,sub,&row.get("payload")).await,Err(_)=>400}}};
- if matches!(status,404|410){sqlx::query("DELETE FROM push_subscriptions WHERE id=$1").bind(sid).execute(&s.pool).await?;}else if (status==408||status==429||status>=500)&&attempt<5{sqlx::query("UPDATE push_outbox SET available_at=now()+make_interval(secs=>$2) WHERE id=$1").bind(id).bind(30.0*2_f64.powi(attempt)).execute(&s.pool).await?;}else{sqlx::query("UPDATE push_outbox SET finished_at=now(),outcome=$2 WHERE id=$1").bind(id).bind(if (200..300).contains(&status){"delivered"}else{"failed"}).execute(&s.pool).await?;}Ok::<(),sqlx::Error>(())});
+        tasks.spawn(async move {
+            let id:Uuid=row.get("id");
+            let sid:Uuid=row.get("subscription_id");
+            let audience:String=row.get("audience");
+            let attempt:i32=row.get("attempts");
+            let recipient:Option<String>=row.get("recipient");
+            let sub=sqlx::query("SELECT subscription,owner_digest,personal_principal,personal_digest,EXISTS(SELECT 1 FROM accounts WHERE id::text=personal_principal AND active) AS personal_active,(owner_account_id IS NULL OR EXISTS(SELECT 1 FROM accounts WHERE id=owner_account_id AND active AND role='owner')) AS owner_allowed FROM push_subscriptions WHERE id=$1 AND expires_at>now()")
+                .bind(sid).fetch_optional(&s.pool).await?;
+            let status=match sub {
+                None=>410,
+                Some(sub)=> {
+                    let revoked_owner=audience=="owner"&&(!sub.get::<bool,_>("owner_allowed")||sub.get::<Option<String>,_>("owner_digest").as_deref()!=Some(hash(&s.config.admin_key).as_str()));
+                    let revoked_personal=audience=="personal" && (recipient.is_none() || sub.get::<Option<String>,_>("personal_principal")!=recipient || !(sub.get::<bool,_>("personal_active") || (recipient.as_deref()==Some("legacy-owner") && sub.get::<Option<String>,_>("personal_digest").as_deref()==Some(hash(&s.config.admin_key).as_str()))));
+                    if revoked_owner||revoked_personal {400} else {
+                        match serde_json::from_value::<SubscriptionInfo>(sub.get("subscription")) {
+                            Ok(sub)=>deliver(&s.push,sub,&row.get("payload")).await,
+                            Err(_)=>400,
+                        }
+                    }
+                }
+            };
+            if matches!(status,404|410) {
+                sqlx::query("DELETE FROM push_subscriptions WHERE id=$1").bind(sid).execute(&s.pool).await?;
+            } else if (status==408||status==429||status>=500)&&attempt<5 {
+                sqlx::query("UPDATE push_outbox SET available_at=now()+make_interval(secs=>$2) WHERE id=$1").bind(id).bind(30.0*2_f64.powi(attempt)).execute(&s.pool).await?;
+            } else {
+                sqlx::query("UPDATE push_outbox SET finished_at=now(),outcome=$2 WHERE id=$1").bind(id).bind(if (200..300).contains(&status){"delivered"}else{"failed"}).execute(&s.pool).await?;
+            }
+            Ok::<(),sqlx::Error>(())
+        });
     }
     while let Some(result) = tasks.join_next().await {
         if !matches!(result, Ok(Ok(()))) {

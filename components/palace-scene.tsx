@@ -1,5 +1,8 @@
 'use client';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { PalaceWalk } from './palace-walk';
+import { Html } from '@react-three/drei';
+import type { PalaceLayout } from '@/lib/palace-layout';
 import { OrbitControls } from '@react-three/drei';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TextureLoader, SRGBColorSpace, Vector3, type Texture, type Group } from 'three';
@@ -84,13 +87,26 @@ function World({
   room,
   animate,
   inspect,
+  layout,
+  onRoom,
+  walking,
+  move,
+  reset,
 }: {
+  reset?: number;
+  layout?: PalaceLayout;
+  onRoom?: (room: number) => void;
+  walking?: boolean;
+  move?: { forward: number; turn: number };
   memories: Memory[];
   room: number;
   animate: boolean;
   inspect: (m: Memory) => void;
 }) {
   const orb = useRef<Group>(null);
+  const design = layout?.rooms[room],
+    width = design?.width || 10,
+    depth = design?.depth || 10;
   useFrame((_, delta) => {
     if (animate && orb.current) orb.current.rotation.y += Math.min(delta, 0.05) * 0.3;
   });
@@ -99,9 +115,15 @@ function World({
       <ambientLight intensity={1.5} />
       <directionalLight position={[4, 8, 5]} intensity={3} color="#f4d0b5" />
       <mesh position={[0, -0.1, 0]}>
-        <cylinderGeometry args={[5, 5, 0.18, 64]} />
+        <boxGeometry args={[width, 0.18, depth]} />
         <meshStandardMaterial
-          color={room === 2 ? '#38392d' : '#342724'}
+          color={
+            design?.style === 'garden'
+              ? '#38392d'
+              : design?.style === 'library'
+                ? '#28252f'
+                : '#342724'
+          }
           metalness={0.3}
           roughness={0.7}
         />
@@ -128,10 +150,11 @@ function World({
       ))}
       {memories.map((m, i) => {
         const angle = (i / Math.max(1, memories.length)) * Math.PI * 2;
-        const x = Math.sin(angle) * 3.3,
-          z = Math.cos(angle) * 3.3;
+        const saved = layout?.placements[m.id];
+        const x = saved?.x ?? Math.sin(angle) * Math.min(3.3, width / 2 - 1),
+          z = saved?.z ?? Math.cos(angle) * Math.min(3.3, depth / 2 - 1);
         return (
-          <group key={m.id} position={[x, 0.9, z]} rotation={[0, angle, 0]}>
+          <group key={m.id} position={[x, 0.9, z]} rotation={[0, saved?.yaw ?? angle, 0]}>
             <mesh position={[0, -0.4, 0]}>
               <cylinderGeometry args={[0.2, 0.28, 1, 18]} />
               <meshStandardMaterial color="#5a4035" />
@@ -153,14 +176,47 @@ function World({
           </group>
         );
       })}
-      <OrbitControls
-        makeDefault
-        target={[0, 1, 0]}
-        minDistance={5}
-        maxDistance={15}
-        minPolarAngle={0.2}
-        maxPolarAngle={Math.PI / 2.05}
-      />
+      {layout?.doors
+        .filter((d) => d.from === layout.rooms[room]?.id || d.to === layout.rooms[room]?.id)
+        .map((d, i, all) => {
+          const target = layout.rooms.findIndex(
+            (r) => r.id === (d.from === layout.rooms[room]?.id ? d.to : d.from),
+          );
+          return (
+            <group
+              key={d.from + d.to}
+              position={[((i + 1) / (all.length + 1) - 0.5) * (width - 2), 1.2, -depth / 2 + 0.7]}
+            >
+              <mesh>
+                <boxGeometry args={[0.65, 2, 0.15]} />
+                <meshStandardMaterial color="#bd927f" />
+              </mesh>
+              <Html center>
+                <button type="button" className="palace-door" onClick={() => onRoom?.(target)}>
+                  Enter {layout.rooms[target]?.name}
+                </button>
+              </Html>
+            </group>
+          );
+        })}
+      {walking ? (
+        <PalaceWalk
+          reset={reset || 0}
+          room={room}
+          move={move || { forward: 0, turn: 0 }}
+          width={width}
+          depth={depth}
+        />
+      ) : (
+        <OrbitControls
+          makeDefault
+          target={[0, 1, 0]}
+          minDistance={5}
+          maxDistance={15}
+          minPolarAngle={0.2}
+          maxPolarAngle={Math.PI / 2.05}
+        />
+      )}
     </>
   );
 }
@@ -180,6 +236,10 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
   }
 }
 export default function Scene(props: {
+  layout?: PalaceLayout;
+  onRoom?: (room: number) => void;
+  walking?: boolean;
+  move?: { forward: number; turn: number };
   reset: number;
   memories: Memory[];
   room: number;
@@ -202,7 +262,7 @@ export default function Scene(props: {
         frameloop={props.animate && visible ? 'always' : 'demand'}
         gl={{ antialias: true, alpha: true }}
       >
-        <CameraKeys reset={props.reset} />
+        {!props.walking && <CameraKeys reset={props.reset} />}
         <World {...props} animate={props.animate && visible} />
       </Canvas>
     </Boundary>

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 import { safeUrl, text } from '@/lib/contracts';
 import { request, mutate } from '@/lib/api';
@@ -15,6 +15,7 @@ const eventSchema = z.object({
 });
 const inboxSchema = z.object({ enabled: z.boolean(), events: z.array(eventSchema).max(100) });
 export function IntegrationInbox() {
+  const heading = useId();
   const [data, setData] = useState<z.infer<typeof inboxSchema> | null>(null);
   const [q, setQ] = useState('');
   const [source, setSource] = useState('');
@@ -68,9 +69,9 @@ export function IntegrationInbox() {
           .every((w) => `${e.source} ${e.title} ${e.body}`.toLowerCase().includes(w)),
     ) || [];
   return (
-    <section className="panel" aria-labelledby="inbox-heading">
+    <section className="panel" aria-labelledby={heading}>
       <div className="panel-heading">
-        <h2 id="inbox-heading">Your connected-tool inbox</h2>
+        <h2 id={heading}>Your connected-tool inbox</h2>
         <button className="text-button" disabled={busy} onClick={() => void perform()}>
           Refresh inbox
         </button>

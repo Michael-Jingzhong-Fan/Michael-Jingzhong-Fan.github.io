@@ -1,0 +1,1 @@
+CREATE TABLE palace_layouts(resource_id UUID NOT NULL REFERENCES app_resources(id) ON DELETE CASCADE,principal TEXT NOT NULL DEFAULT '',document JSONB NOT NULL,published JSONB,revision BIGINT NOT NULL DEFAULT 1,PRIMARY KEY(resource_id,principal));

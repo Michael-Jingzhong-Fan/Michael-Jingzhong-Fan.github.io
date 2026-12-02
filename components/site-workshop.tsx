@@ -36,7 +36,7 @@ import {
 import { blogKits, buildBlogKit, templateGroup } from '@/lib/blog-kits';
 type Record = z.infer<typeof siteRecord>;
 const uuid = () => crypto.randomUUID().slice(0, 8);
-export function SiteWorkshop() {
+export function SiteWorkshop({ initialSiteId = 'main' }: { initialSiteId?: string } = {}) {
   const [role, setRole] = useState<'owner' | 'editor' | 'viewer'>('owner');
   const [live, setLive] = useState(false),
     [peers, setPeers] = useState<{ name: string; role: string; label: string }[]>([]),
@@ -99,7 +99,7 @@ export function SiteWorkshop() {
     if (result.sites.length)
       choose(
         result.sites.find((r) => r.id === id) ||
-          result.sites.find((r) => r.id === 'main') ||
+          result.sites.find((r) => r.id === initialSiteId) ||
           result.sites[0],
       );
   }
@@ -156,7 +156,7 @@ export function SiteWorkshop() {
         if (!abort.signal.aborted) {
           setRecords(result.sites);
           if (result.sites.length)
-            choose(result.sites.find((r) => r.id === 'main') || result.sites[0]);
+            choose(result.sites.find((r) => r.id === initialSiteId) || result.sites[0]);
         }
       })
       .catch((e) => {
@@ -164,7 +164,7 @@ export function SiteWorkshop() {
           setError(e instanceof Error ? e.message : 'Could not load websites');
       });
     return () => abort.abort();
-  }, [signed, choose]);
+  }, [signed, choose, initialSiteId]);
   useEffect(() => {
     const before = (e: BeforeUnloadEvent) => {
       if (dirty || sourceDirty) {

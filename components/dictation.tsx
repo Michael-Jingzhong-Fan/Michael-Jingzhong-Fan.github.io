@@ -33,16 +33,16 @@ export function Dictation() {
         return;
       const element = el as HTMLElement;
       if (
-        element.matches('textarea') &&
+        element.matches('textarea,input:not([type]),input[type="text"]') &&
         !(element as HTMLTextAreaElement).readOnly &&
         !(element as HTMLTextAreaElement).disabled
       ) {
-        const area = element as HTMLTextAreaElement;
+        const area = element as HTMLTextAreaElement | HTMLInputElement;
         setTarget({
           element: area,
           value: area.value,
-          start: area.selectionStart,
-          end: area.selectionEnd,
+          start: area.selectionStart ?? area.value.length,
+          end: area.selectionEnd ?? area.value.length,
         });
       } else if (element.matches('.cm-content[contenteditable="true"]'))
         setTarget({ element, value: '', start: 0, end: 0 });
@@ -230,8 +230,8 @@ export function Dictation() {
       setError('The original field has closed. Copy the transcript into your chosen field.');
       return;
     }
-    if (el.matches('textarea')) {
-      const area = el as HTMLTextAreaElement;
+    if (el.matches('textarea,input:not([type]),input[type="text"]')) {
+      const area = el as HTMLTextAreaElement | HTMLInputElement;
       if (area.disabled || area.readOnly) {
         setError('The original field is no longer editable.');
         return;
@@ -248,8 +248,11 @@ export function Dictation() {
       }
       const win = area.ownerDocument.defaultView!;
       Object.getOwnPropertyDescriptor(
-        (win as unknown as { HTMLTextAreaElement: typeof HTMLTextAreaElement }).HTMLTextAreaElement
-          .prototype,
+        (area.tagName === 'INPUT'
+          ? (win as unknown as { HTMLInputElement: typeof HTMLInputElement }).HTMLInputElement
+          : (win as unknown as { HTMLTextAreaElement: typeof HTMLTextAreaElement })
+              .HTMLTextAreaElement
+        ).prototype,
         'value',
       )!.set!.call(area, next);
       area.dispatchEvent(new Event('input', { bubbles: true }));
@@ -339,13 +342,13 @@ export function Dictation() {
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            if (el.matches('textarea')) {
-              const area = el as HTMLTextAreaElement;
+            if (el.matches('textarea,input:not([type]),input[type="text"]')) {
+              const area = el as HTMLTextAreaElement | HTMLInputElement;
               setTarget({
                 element: area,
                 value: area.value,
-                start: area.selectionStart,
-                end: area.selectionEnd,
+                start: area.selectionStart ?? area.value.length,
+                end: area.selectionEnd ?? area.value.length,
               });
             }
             setOpen(true);

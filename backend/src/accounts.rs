@@ -447,6 +447,8 @@ pub async fn private_media(s: &AppState, h: &HeaderMap, scope: Option<&str>) -> 
 }
 
 async fn revoke(tx: &mut sqlx::PgConnection, id: Uuid, keep: Option<&str>) -> ApiResult<()> {
+    sqlx::query("DELETE FROM push_outbox WHERE audience='personal' AND finished_at IS NULL AND recipient=$1").bind(id.to_string()).execute(&mut *tx).await?;
+    sqlx::query("UPDATE push_subscriptions SET personal_principal=NULL,personal_digest=NULL WHERE personal_principal=$1").bind(id.to_string()).execute(&mut *tx).await?;
     sqlx::query("DELETE FROM push_outbox WHERE audience='owner' AND finished_at IS NULL AND subscription_id IN (SELECT id FROM push_subscriptions WHERE owner_account_id=$1)").bind(id).execute(&mut *tx).await?;
     sqlx::query("UPDATE push_subscriptions SET owner_digest=NULL,owner_account_id=NULL WHERE owner_account_id=$1").bind(id).execute(&mut *tx).await?;
     sqlx::query(

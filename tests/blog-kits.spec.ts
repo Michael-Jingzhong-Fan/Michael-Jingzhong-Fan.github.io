@@ -124,6 +124,10 @@ test('recipe authoring scales ingredients, keeps method timers and publishes onl
       .setInputFiles({ name: 'step.png', mimeType: 'image/png', buffer: await png(page) });
     await expect(form.locator('img.upload-preview')).toHaveCount(1);
     await form.getByRole('button', { name: 'Save entry', exact: true }).click();
+    await page
+      .locator('.entry-drafts')
+      .getByRole('button', { name: 'Publish now', exact: true })
+      .click();
     const recipe = page.getByRole('region', { name: 'Recipe: Scaled bread', exact: true });
     await expect(recipe).toBeVisible();
     await recipe.getByRole('spinbutton', { name: 'Servings', exact: true }).fill('6');
@@ -267,6 +271,10 @@ test('music timestamps seek uploaded audio, lyrics accept annotations and art st
       .setInputFiles({ name: 'track.wav', mimeType: 'audio/wav', buffer: wav() });
     await expect(form.getByText('Uploaded asset attached', { exact: true })).toBeVisible();
     await form.getByRole('button', { name: 'Save entry', exact: true }).click();
+    await page
+      .locator('.entry-drafts')
+      .getByRole('button', { name: 'Publish now', exact: true })
+      .click();
     await expect(
       page.getByRole('link', { name: 'Open lyrics and annotations on Genius ↗', exact: true }),
     ).toHaveAttribute('href', 'https://genius.com/Example-lyrics');
@@ -305,6 +313,10 @@ test('music timestamps seek uploaded audio, lyrics accept annotations and art st
       await expect(form.locator('img.upload-preview')).toHaveCount(index + 1);
     }
     await form.getByRole('button', { name: 'Save entry', exact: true }).click();
+    await page
+      .locator('.entry-drafts')
+      .getByRole('button', { name: 'Publish now', exact: true })
+      .click();
     const art = page.getByRole('figure', { name: 'Artwork stages', exact: true });
     await expect(art.getByRole('img', { name: 'Final', exact: true })).toBeVisible();
     await art.getByText('Explore the drawing process', { exact: true }).click();

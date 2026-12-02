@@ -19,6 +19,8 @@ pub struct Field {
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub people: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conversations: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<bool>,
@@ -62,6 +64,18 @@ pub fn web_link(v: &str) -> bool {
 }
 pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
     crate::projects::definition(d)?;
+    require(
+        !d.people.unwrap_or(false)
+            || (d.read == "workspace"
+                && d.write == "members"
+                && d.scope == "all"
+                && d.fields.is_empty()
+                && !d.project.unwrap_or(false)
+                && d.game.is_none()
+                && !d.conversations.unwrap_or(false)
+                && d.features.as_ref().is_none_or(|f| f.is_empty())),
+        "People directories use private member access without record fields",
+    )?;
     require(
         !d.conversations.unwrap_or(false)
             || (d.read == "workspace"
@@ -182,7 +196,7 @@ pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
 }
 pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
     require(
-        !d.conversations.unwrap_or(false),
+        !d.conversations.unwrap_or(false) && !d.people.unwrap_or(false),
         "Use participant-private conversation messages instead of source records",
     )?;
     crate::projects::validate(d, i)?;
@@ -410,6 +424,15 @@ async fn update_resource(
         !playing || old.game == input.definition.game,
         "Game rules are locked after the first player joins; create a new world to change them",
     )?;
+    let profiles: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM people_profiles WHERE resource_id=$1)")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+    require(
+        !profiles || input.definition.people == Some(true),
+        "Existing people sources must retain their privacy mode",
+    )?;
     let rooms: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM conversation_rooms WHERE resource_id=$1)")
             .bind(id)
@@ -423,13 +446,14 @@ async fn update_resource(
         crate::games::attach(&mut tx, game, &site, &actor).await?;
     }
     let used: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_records WHERE resource_id=$1)")
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_records WHERE resource_id=$1) OR EXISTS(SELECT 1 FROM content_drafts WHERE resource_id=$1)")
             .bind(id)
             .fetch_one(&mut *tx)
             .await?;
     if used {
         require(
-            old.conversations.unwrap_or(false) == input.definition.conversations.unwrap_or(false),
+            old.conversations.unwrap_or(false) == input.definition.conversations.unwrap_or(false)
+                && old.people.unwrap_or(false) == input.definition.people.unwrap_or(false),
             "Existing sources cannot change conversation mode",
         )?;
         require(
@@ -467,7 +491,7 @@ async fn update_resource(
         &input.definition,
     )))
 }
-async fn load(
+pub(crate) async fn load(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     site: &str,
     id: Uuid,
@@ -507,6 +531,7 @@ struct Query {
     personal: String,
     sort: String,
     order: String,
+    following: Option<Uuid>,
 }
 async fn read(
     State(s): State<AppState>,
@@ -612,12 +637,31 @@ async fn read(
             )
         })?))
     };
+    let follow_actor = if let Some(community) = q.following {
+        let actor = a.as_ref().ok_or_else(|| {
+            ApiError(
+                StatusCode::UNAUTHORIZED,
+                "Sign in to use a following feed".into(),
+            )
+        })?;
+        let valid:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_resources WHERE id=$1 AND site_id=$2 AND definition->>'people'='true')").bind(community).bind(&site).fetch_one(&s.pool).await?;
+        require(valid, "Choose a people directory in this website")?;
+        Some(principal(actor))
+    } else {
+        None
+    };
+    let communities = if a.is_some() {
+        sqlx::query("SELECT id,definition->>'name' AS name FROM app_resources WHERE site_id=$1 AND definition->>'people'='true' ORDER BY id").bind(&site).fetch_all(&s.pool).await?.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"name":r.get::<String,_>("name")})).collect::<Vec<_>>()
+    } else {
+        vec![]
+    };
     fn selection(
         id: Uuid,
         owner: &Option<String>,
         pattern: &str,
         q: &Query,
         personal: &Option<String>,
+        follow_actor: &Option<String>,
         count: bool,
     ) -> sqlx::QueryBuilder<'static, sqlx::Postgres> {
         let mut b = sqlx::QueryBuilder::new(if count {
@@ -645,9 +689,16 @@ async fn read(
             }
             b.push(")");
         }
+        if let (Some(community), Some(actor)) = (q.following, follow_actor) {
+            b.push(" AND EXISTS(SELECT 1 FROM people_decisions d WHERE d.resource_id=")
+                .push_bind(community)
+                .push(" AND d.actor=")
+                .push_bind(actor.clone())
+                .push(" AND d.target=app_records.principal AND d.choice='follow')");
+        }
         b
     }
-    let mut query = selection(id, &owner, &pattern, &q, &personal, false);
+    let mut query = selection(id, &owner, &pattern, &q, &personal, &follow_actor, false);
     query.push(" ORDER BY ");
     let sorting = if q.sort.is_empty()
         && d.features
@@ -697,15 +748,15 @@ async fn read(
         .push(" OFFSET ")
         .push_bind(q.offset);
     let rows = query.build().fetch_all(&s.pool).await?;
-    let total: i64 = selection(id, &owner, &pattern, &q, &personal, true)
+    let total: i64 = selection(id, &owner, &pattern, &q, &personal, &follow_actor, true)
         .build_query_scalar()
         .fetch_one(&s.pool)
         .await?;
     Ok(Json(
-        json!({"resource":resource_json(id,&site,row.get("revision"),&d),"records":rows.iter().map(|r|record_json(r,&d,a.as_ref())).collect::<Vec<_>>(),"total":total,"canCreate":a.as_ref().is_some_and(|a|writable(&d,a)),"canManage":a.as_ref().is_some_and(|a|a.role=="owner")}),
+        json!({"resource":resource_json(id,&site,row.get("revision"),&d),"records":rows.iter().map(|r|record_json(r,&d,a.as_ref())).collect::<Vec<_>>(),"total":total,"peopleDirectories":communities,"canCreate":a.as_ref().is_some_and(|a|writable(&d,a)),"canManage":a.as_ref().is_some_and(|a|a.role=="owner")}),
     ))
 }
-async fn media(
+pub(crate) async fn media(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     site: &str,
     d: &Definition,
@@ -814,6 +865,7 @@ async fn update(
         .bind(id)
         .execute(&mut *tx)
         .await?;
+    crate::personal_events::changed(&s, &mut tx, record, &principal(&a)).await?;
     tx.commit().await?;
     Ok(Json(record_json(&row, &d, Some(&a))))
 }
@@ -842,6 +894,11 @@ async fn remove(
     .ok_or_else(missing)?;
     authorize(editable(&d, &a, &row.get::<String, _>("principal")))?;
     conflict(row.get("revision"), input.revision)?;
+    sqlx::query("DELETE FROM content_drafts WHERE id=$1 AND resource_id=$2")
+        .bind(record)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM app_records WHERE id=$1")
         .bind(record)
         .execute(&mut *tx)
@@ -853,7 +910,7 @@ async fn remove(
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
-async fn capacity(
+pub(crate) async fn capacity(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     id: Uuid,
     extra: usize,
@@ -980,13 +1037,73 @@ async fn restricted_asset(
     }
 }
 pub async fn private_asset(s: &AppState, h: &HeaderMap, table: &str, id: Uuid) -> ApiResult<()> {
+    let actor = accounts::actor(s, h).await.ok();
     let mut conn = s.pool.acquire().await?;
-    let owner = restricted_asset(&mut conn, table, id).await?;
-    drop(conn);
-    if let Some(owner) = owner {
-        let a = accounts::actor(s, h).await.map_err(|_| missing())?;
-        if a.role != "owner" && principal(&a) != owner {
-            return Err(missing());
+    asset_access(&mut conn, table, id, actor.as_ref())
+        .await
+        .map_err(|e| {
+            if e.0 == StatusCode::FORBIDDEN {
+                missing()
+            } else {
+                e
+            }
+        })
+}
+async fn asset_access(
+    conn: &mut sqlx::PgConnection,
+    table: &str,
+    id: Uuid,
+    actor: Option<&accounts::Actor>,
+) -> ApiResult<()> {
+    if let Some(owner) = restricted_asset(conn, table, id).await? {
+        let a = actor.ok_or_else(missing)?;
+        authorize(a.role == "owner" || principal(a) == owner)?;
+        return Ok(());
+    }
+    let row = sqlx::query(&format!(
+        "SELECT app_resource_id,app_principal FROM {table} WHERE id=$1"
+    ))
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or_else(missing)?;
+    if let Some(source) = row.get::<Option<Uuid>, _>("app_resource_id") {
+        let a = actor.ok_or_else(missing)?;
+        let who = principal(a);
+        if a.role == "owner"
+            || a.role == "editor"
+            || row.get::<Option<String>, _>("app_principal").as_deref() == Some(&who)
+        {
+            return Ok(());
+        }
+        let url = format!(
+            "/api/{}/{id}",
+            if table == "media" { "media" } else { "assets" }
+        );
+        // Draft-only/unattached media stays with its author and source editors. Sharing a live typed
+        // attachment grants the same read access as its containing record, never an arbitrary UUID in text.
+        let records=sqlx::query("SELECT a.document,a.principal,r.definition FROM app_records a JOIN app_resources r ON r.id=a.resource_id WHERE a.document::text LIKE '%'||$1||'%'")
+            .bind(&url).fetch_all(&mut *conn).await?;
+        for row in records {
+            let d: Definition =
+                serde_json::from_value(row.get("definition")).map_err(|_| bad("Invalid source"))?;
+            let input: Input =
+                serde_json::from_value(row.get("document")).map_err(|_| bad("Invalid record"))?;
+            if (d.scope != "own" || row.get::<String, _>("principal") == who)
+                && crate::structured::assets(&d, &input)
+                    .iter()
+                    .any(|(asset, _)| asset == &url)
+            {
+                return Ok(());
+            }
+        }
+        let visible_profile:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM people_profiles p WHERE p.resource_id=$1 AND p.image_url=$2 AND p.discoverable AND (p.principal='legacy-owner' OR EXISTS(SELECT 1 FROM accounts WHERE id::text=p.principal AND active)) AND NOT EXISTS(SELECT 1 FROM people_decisions d WHERE d.resource_id=p.resource_id AND d.choice='block' AND ((d.actor=$3 AND d.target=p.principal) OR (d.target=$3 AND d.actor=p.principal))))")
+            .bind(source).bind(url).bind(who).fetch_one(&mut *conn).await?;
+        if !visible_profile {
+            return Err(ApiError(
+                StatusCode::FORBIDDEN,
+                "This upload is private to its author".into(),
+            ));
         }
     }
     Ok(())
@@ -997,16 +1114,13 @@ pub async fn attach_asset(
     id: Uuid,
     a: &accounts::Actor,
 ) -> ApiResult<()> {
-    if let Some(owner) = restricted_asset(conn, table, id).await.map_err(|e| {
+    asset_access(conn, table, id, Some(a)).await.map_err(|e| {
         if e.0 == StatusCode::NOT_FOUND {
             bad("Upload media before attaching it")
         } else {
             e
         }
-    })? {
-        authorize(a.role == "owner" || principal(a) == owner)?;
-    }
-    Ok(())
+    })
 }
 pub(crate) async fn locked_source(
     s: &AppState,
@@ -1068,15 +1182,22 @@ pub(crate) async fn seed_records(
     id: Uuid,
     d: &Definition,
     records: Vec<Input>,
+    record_ids: Vec<Uuid>,
     actor: &accounts::Actor,
 ) -> ApiResult<()> {
     require(records.len() <= 100, "Seed at most 100 entries per source")?;
     let count = records.len();
+    require(
+        record_ids.is_empty()
+            || (record_ids.len() == count
+                && record_ids.iter().collect::<HashSet<_>>().len() == count),
+        "Record identities must be distinct and match the seed entries",
+    )?;
     for (index, input) in records.into_iter().enumerate() {
         validate(d, &input)?;
         crate::projects::unique_path(tx, id, d, &input, None).await?;
         media(tx, site, d, &input, actor).await?;
-        let record = Uuid::new_v4();
+        let record = record_ids.get(index).copied().unwrap_or_else(Uuid::new_v4);
         sqlx::query("INSERT INTO app_records(id,resource_id,document,principal,author,source_url) VALUES($1,$2,$3,$4,$5,$6)").bind(record).bind(id).bind(serde_json::to_value(&input).unwrap()).bind(principal(actor)).bind(&actor.name).bind(&input.source_url).execute(&mut **tx).await?;
         if d.features
             .as_ref()

@@ -3,6 +3,8 @@ import Markdown from 'react-markdown';
 import { RecordPlayback } from './record-playback';
 import { CatalogueDetails } from './catalogue-details';
 import { StructuredContent } from './structured-content';
+import { EntryHistory } from './entry-drafts';
+import { EntryLinks } from './entry-links';
 import { RecordActivity } from './record-activity';
 import { Fragment, type ReactNode } from 'react';
 import type { Resource, AppRecord, recordViews } from '@/lib/records';
@@ -17,6 +19,7 @@ export function RecordCard({
   busy,
   onEdit,
   onDelete,
+  draftPreview = false,
 }: {
   record: AppRecord;
   resource: Resource;
@@ -26,6 +29,7 @@ export function RecordCard({
   busy: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  draftPreview?: boolean;
 }) {
   const { order, hidden } = entryTemplate(design);
   const field = (role: Parameters<typeof resolveRecordField>[2]) =>
@@ -124,8 +128,12 @@ export function RecordCard({
           .map((p) => (
             <Fragment key={p}>{parts[p]}</Fragment>
           ))}
+        {!draftPreview && <EntryLinks resource={resource} record={r} />}
+        {!draftPreview && r.canEdit && !resource.project && !resource.game && (
+          <EntryHistory resource={resource} record={r} />
+        )}
         <CatalogueDetails resource={resource} record={r} />
-        {r.canEdit && (
+        {!draftPreview && r.canEdit && (
           <div className="actions">
             <button disabled={busy} type="button" aria-label={'Edit ' + r.title} onClick={onEdit}>
               Edit
@@ -140,7 +148,7 @@ export function RecordCard({
             </button>
           </div>
         )}
-        {!!resource.features?.length && (
+        {!draftPreview && !!resource.features?.length && (
           <RecordActivity resource={resource} record={r} design={design} />
         )}
       </div>

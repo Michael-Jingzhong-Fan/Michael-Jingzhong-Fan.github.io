@@ -17,7 +17,7 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/api/assets/{id}", get(read))
 }
-fn extension(mime: &str) -> &str {
+pub(crate) fn extension(mime: &str) -> &str {
     match mime {
         "video/mp4" | "audio/mp4" => "mp4",
         "audio/mpeg" => "mp3",

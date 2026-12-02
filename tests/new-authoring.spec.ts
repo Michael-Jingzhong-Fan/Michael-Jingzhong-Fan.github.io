@@ -31,6 +31,7 @@ async function remove(page: Page, id: string) {
 test('coding lookup creates editable Python/C++ notes and shared dictation inserts into controlled writing', async ({
   page,
 }) => {
+  test.setTimeout(90000);
   const kit = await make(page, 'coding-notebook');
   try {
     await page.addInitScript(() => {
@@ -91,6 +92,18 @@ test('coding lookup creates editable Python/C++ notes and shared dictation inser
     await form.getByRole('button', { name: 'Search catalogue' }).click();
     await form.getByRole('button', { name: 'Use details', exact: true }).click();
     await expect(form.getByLabel('Title', { exact: true })).toHaveValue('Two Sum');
+    // Plain text inputs use the same reviewed dictation path as textareas and CodeMirror.
+    await form.getByRole('textbox', { name: 'Title', exact: true }).fill('');
+    await page.getByRole('button', { name: 'Dictate', exact: true }).click();
+    await page.getByRole('button', { name: 'Record voice' }).click();
+    await page.getByRole('button', { name: 'Stop recording' }).click();
+    await page.getByRole('button', { name: 'Transcribe recording' }).click();
+    await expect(page.getByLabel('Review transcript')).toHaveValue('Dictated reflection.');
+    await page.getByRole('button', { name: 'Insert transcript' }).click();
+    await expect(form.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+      'Dictated reflection.',
+    );
+    await form.getByRole('textbox', { name: 'Title', exact: true }).fill('Two Sum');
     await form.getByRole('textbox', { name: 'Writing', exact: true }).fill('My note: ');
     await page.getByRole('button', { name: 'Dictate', exact: true }).click();
     await page.getByRole('button', { name: 'Record voice' }).click();
@@ -216,6 +229,10 @@ test('music artwork is cropped through the existing upload service and provider 
     await page.getByLabel('SoundCloud track URL').fill('https://soundcloud.com/artist/track');
     await page.getByRole('button', { name: 'Use SoundCloud track' }).click();
     await page.getByRole('button', { name: 'Save entry', exact: true }).click();
+    await page
+      .locator('.entry-drafts')
+      .getByRole('button', { name: 'Publish now', exact: true })
+      .click();
     const entry = page.getByRole('article', { name: 'An evening track' });
     await expect(entry).toBeVisible();
     await expect(entry.getByRole('button', { name: 'Load SoundCloud player' })).toBeVisible();

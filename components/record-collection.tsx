@@ -48,6 +48,7 @@ export function RecordCollection({
     return (
       <div className="record-palace">
         <Palace
+          resource={resource}
           nativeLinks={false}
           memories={records.map((r, i) => ({
             id: r.id,

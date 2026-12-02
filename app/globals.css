@@ -916,6 +916,7 @@ dialog::backdrop {
   border: 1px solid var(--line);
   background: radial-gradient(ellipse, #30232366, transparent);
   margin: 30px 0;
+  overflow: hidden;
 }
 .palace-gate {
   height: 100%;
@@ -3859,4 +3860,87 @@ summary {
 }
 .canvas-quick-writing textarea {
   width: 100%;
+}
+
+.entry-drafts article {
+  margin-block: 1rem;
+}
+.content-explorer > a {
+  display: block;
+  padding: 0.6rem;
+}
+.content-explorer .record-card {
+  margin-block: 1rem;
+}
+.palace-plan {
+  position: relative;
+  aspect-ratio: 1;
+  max-width: 600px;
+  overflow: hidden;
+  margin-block: 1rem;
+  border: 1px solid #bd927f;
+  background:
+    repeating-linear-gradient(0deg, transparent, transparent calc(5% - 1px), #bd927f22 5%),
+    repeating-linear-gradient(90deg, #111113, #111113 calc(5% - 1px), #bd927f22 5%);
+}
+.palace-plan-memory {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 120px;
+  font-size: 0.75rem;
+  touch-action: none;
+}
+.palace-memory-dock {
+  display: flex;
+  gap: 0.5rem;
+  overflow: auto;
+  padding: 0.6rem 0;
+}
+.palace-memory-dock button {
+  flex: 0 0 140px;
+}
+.palace-door {
+  color: #111113;
+  background: #d8b09b;
+  padding: 0.4rem;
+  border-radius: 6px;
+  max-width: 130px;
+  font-size: 0.8rem;
+}
+.palace-editor input[type='range'] {
+  width: 100%;
+}
+.palace-editor fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.palace-editor label {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+.palace-editor input,
+.palace-editor select {
+  max-width: 100%;
+}
+.scene-hud {
+  max-width: calc(100% - 48px);
+}
+.people-directory .catalogue-results {
+  margin-block: 1rem;
+}
+.entry-drafts .record-writing {
+  white-space: pre-wrap;
+}
+@media (max-width: 650px) {
+  .scene-controls {
+    max-width: 95%;
+    flex-wrap: wrap;
+  }
+  .palace-plan-memory {
+    max-width: 90px;
+    font-size: 0.65rem;
+  }
 }

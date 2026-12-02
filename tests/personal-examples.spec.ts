@@ -174,6 +174,7 @@ test('IDE workspace preserves buffers across tabs and reload, shares split edito
     const editor = () =>
       page.getByRole('textbox', { name: 'Edit README.md in editor 1', exact: true });
     await writeCode(editor(), 'An unsaved thought');
+    await expect(editor()).toContainText('An unsaved thought');
     await expect
       .poll(async () =>
         page.evaluate(() =>

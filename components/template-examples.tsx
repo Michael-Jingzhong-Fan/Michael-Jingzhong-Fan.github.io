@@ -8,6 +8,7 @@ import { siteRecord, siteBase } from '@/lib/site-builder';
 import { exampleMarker, examplePages, buildExampleSite } from '@/lib/template-examples';
 export function TemplateExamples() {
   const [site, setSite] = useState(''),
+    [paths, setPaths] = useState<string[]>([]),
     [role, setRole] = useState(''),
     [profileKey, setProfileKey] = useState(''),
     [ready, setReady] = useState(false),
@@ -34,7 +35,10 @@ export function TemplateExamples() {
         const existing =
           sites.find((s) => s.id === preferred) ||
           sites.find((s) => s.draft.description === exampleMarker);
-        if (existing) setSite(existing.id);
+        if (existing) {
+          setSite(existing.id);
+          setPaths(existing.draft.pages.map((p) => p.path));
+        }
         setReady(true);
       })
       .catch((e) => {
@@ -137,6 +141,7 @@ export function TemplateExamples() {
         }),
       );
       setSite(saved.id);
+      setPaths(saved.draft.pages.map((p) => p.path));
       try {
         localStorage.setItem(profileKey, saved.id);
       } catch {}
@@ -224,12 +229,16 @@ export function TemplateExamples() {
           <article className="panel" key={path}>
             <h2>{title}</h2>
             <p>{description}</p>
-            {site ? (
+            {site && paths.includes('/' + path) ? (
               <Link className="button outline" href={siteBase(site, true) + '/' + path}>
                 Try {title} ↗
               </Link>
             ) : (
-              <small>Included in the filled example website</small>
+              <small>
+                {site
+                  ? 'Make a fresh test copy to include this new example.'
+                  : 'Included in the filled example website'}
+              </small>
             )}
           </article>
         ))}

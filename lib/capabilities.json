@@ -485,5 +485,70 @@
       "title": "Workspace windows"
     },
     "events": {}
+  },
+  "authoring": {
+    "name": "Writing workspace",
+    "category": "tools",
+    "description": "Quick authoring, private drafts and publication.",
+    "symbol": "+",
+    "fields": ["title", "text"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Writing workspace"
+    },
+    "events": {}
+  },
+  "site-workshop": {
+    "name": "Website builder",
+    "category": "tools",
+    "description": "The authenticated site workshop inside a generated page.",
+    "symbol": "+",
+    "fields": ["title", "text"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Website builder"
+    },
+    "events": {}
+  },
+  "content-search": {
+    "name": "Collection search",
+    "category": "tools",
+    "description": "Permission-aware search across this website’s pages and entries.",
+    "symbol": "+",
+    "fields": ["title", "text"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Collection search"
+    },
+    "events": {}
+  },
+  "media-library": {
+    "name": "Media library",
+    "category": "tools",
+    "description": "Reusable uploaded images for signed-in members.",
+    "symbol": "+",
+    "fields": ["title", "text"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Media library"
+    },
+    "events": {}
+  },
+  "personal-inbox": {
+    "name": "Personal notifications",
+    "category": "tools",
+    "description": "Your own reminders and watched-entry notifications.",
+    "symbol": "+",
+    "fields": ["title", "text"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Personal notifications"
+    },
+    "events": {}
   }
 }

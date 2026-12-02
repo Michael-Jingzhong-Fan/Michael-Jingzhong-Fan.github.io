@@ -6,7 +6,7 @@ export const applicationRecipes = [
     group: 'Community',
     sources: [
       ['posts', 'Updates', '/'],
-      ['profiles', 'People', '/people'],
+      ['people', 'People', '/people'],
       ['private-chat', 'Messages', '/messages'],
     ],
   },
@@ -75,7 +75,7 @@ export const applicationRecipes = [
     name: 'People · profile directory and invited conversations',
     group: 'Community',
     sources: [
-      ['profiles', 'People', '/'],
+      ['people', 'People', '/'],
       ['private-chat', 'Conversations', '/messages'],
     ],
   },
@@ -109,14 +109,14 @@ export const productCoverage = [
   [
     'Instagram',
     'social-space',
-    'Media feed, member entries, discussion, votes, personal saves and profiles',
-    'Follows, stories/reels processing and recommendation graph',
+    'Media feed, member entries, discussion, votes, personal saves, opt-in profiles and following feeds',
+    'Stories/reels processing and recommendation graph',
   ],
   [
     'Twitter/X',
     'social-space',
-    'Text/media feed, discussion threads and votes',
-    'Mentions, reposts, follows and feed ranking',
+    'Text/media feed, discussion threads, votes, follows and following feeds',
+    'Mentions, reposts and recommendation ranking',
   ],
   [
     'WhatsApp',
@@ -133,14 +133,14 @@ export const productCoverage = [
   [
     'Hinge',
     'profile-space',
-    'Profiles with prompts/fields, deck browsing and invited private rooms',
-    'Likes, mutual matching, discovery preferences and dating safety workflows',
+    'Opt-in photo/bio profiles, follows, deck decisions, mutual matching and participant-private rooms',
+    'Task-specific profile prompts, location discovery, reports and dating safety workflows',
   ],
   [
     'Tinder',
     'profile-space',
-    'Profile decks and private invited conversations',
-    'Swipe decisions, mutual matches, location discovery and reports',
+    'Opt-in profile decks, like/pass decisions, mutual matches, blocking and private conversations',
+    'Location discovery, reports, age assurance and public discovery moderation',
   ],
   [
     'BeReal',
@@ -152,7 +152,7 @@ export const productCoverage = [
     'Letterboxd',
     'film-ranked',
     'Public film lookup/poster crop, diary, relative ratings, review discussion and reviewed CSV/RSS import',
-    'Follows, licensed account sync and recommendations',
+    'Licensed account sync and recommendations; following is available through a people source in the same site',
   ],
   [
     'Goodreads',
@@ -198,9 +198,9 @@ export const productCoverage = [
   ],
   [
     'Omegle',
-    'community-hub',
-    'Invited private rooms and explicit provider calls',
-    'Random/anonymous matching, disconnect/rematch lifecycle and abuse controls',
+    'profile-space',
+    'Opt-in random pairing of invited accounts, private rooms, explicit provider calls and blocking',
+    'Anonymous public matching, public abuse controls and dedicated disconnect/rematch lifecycle',
   ],
   [
     '4chan',

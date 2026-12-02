@@ -1333,34 +1333,63 @@ async fn create(
     h: HeaderMap,
     ApiJson(value): ApiJson<Value>,
 ) -> ApiResult<Json<Value>> {
-    create_site(&s, &h, value, vec![]).await
+    create_site(&s, &h, value, vec![], vec![], vec![]).await
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct KitSource {
+pub(crate) struct KitSource {
     id: Uuid,
     definition: records::Definition,
     #[serde(default)]
     records: Vec<records::Input>,
+    #[serde(default, rename = "recordIds")]
+    record_ids: Vec<Uuid>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SiteKit {
+pub(crate) struct SiteKit {
     site: Value,
     resources: Vec<KitSource>,
+    #[serde(default)]
+    links: Vec<KitLink>,
+    #[serde(default)]
+    palaces: Vec<KitPalace>,
 }
-async fn create_kit(
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KitLink {
+    from: Uuid,
+    to: Uuid,
+    label: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct KitPalace {
+    resource_id: Uuid,
+    layout: crate::palaces::Layout,
+}
+pub(crate) async fn create_kit(
     State(s): State<AppState>,
     h: HeaderMap,
     ApiJson(input): ApiJson<SiteKit>,
 ) -> ApiResult<Json<Value>> {
-    create_site(&s, &h, input.site, input.resources).await
+    create_site(
+        &s,
+        &h,
+        input.site,
+        input.resources,
+        input.links,
+        input.palaces,
+    )
+    .await
 }
 async fn create_site(
     s: &AppState,
     h: &HeaderMap,
     value: Value,
     resources: Vec<KitSource>,
+    links: Vec<KitLink>,
+    palaces: Vec<KitPalace>,
 ) -> ApiResult<Json<Value>> {
     origin(s, h)?;
     let actor = accounts::owner(s, h).await?;
@@ -1404,9 +1433,57 @@ async fn create_site(
             source.id,
             &source.definition,
             source.records,
+            source.record_ids,
             &actor,
         )
         .await?;
+    }
+    require(
+        links.len() <= 500 && palaces.len() <= 30,
+        "Content package has too many links or palaces",
+    )?;
+    for link in links {
+        require(
+            link.from != link.to && text(&link.label, 1, 60),
+            "Invalid content connection",
+        )?;
+        let n:i64=sqlx::query_scalar("SELECT count(*) FROM app_records a JOIN app_resources r ON r.id=a.resource_id WHERE r.site_id=$1 AND a.id IN($2,$3)").bind(&d.id).bind(link.from).bind(link.to).fetch_one(&mut *tx).await?;
+        require(
+            n == 2,
+            "Imported connections must join entries in the new website",
+        )?;
+        sqlx::query("INSERT INTO record_links(id,from_record,to_record,label,created_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING").bind(Uuid::new_v4()).bind(link.from).bind(link.to).bind(link.label).bind(records::principal(&actor)).execute(&mut *tx).await?;
+    }
+    for palace in palaces {
+        crate::palaces::validate(&palace.layout)?;
+        let definition: Value =
+            sqlx::query_scalar("SELECT definition FROM app_resources WHERE site_id=$1 AND id=$2")
+                .bind(&d.id)
+                .bind(palace.resource_id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .ok_or_else(|| bad("Palace must use a source in the new website"))?;
+        for id in palace.layout.placements.keys() {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM app_records WHERE resource_id=$1 AND id=$2)",
+            )
+            .bind(palace.resource_id)
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+            require(exists, "Palace placements must use imported entries")?;
+        }
+        let principal = if definition["scope"] == "own" {
+            records::principal(&actor)
+        } else {
+            String::new()
+        };
+        sqlx::query("INSERT INTO palace_layouts(resource_id,principal,document) VALUES($1,$2,$3)")
+            .bind(palace.resource_id)
+            .bind(principal)
+            .bind(serde_json::to_value(palace.layout).unwrap())
+            .execute(&mut *tx)
+            .await?;
     }
     check_media(&mut tx, &d, &actor).await?;
     snapshot(&mut tx, &d.id, 1, &value, actor.account_id).await?;

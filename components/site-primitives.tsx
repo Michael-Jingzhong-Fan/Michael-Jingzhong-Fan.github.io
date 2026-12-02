@@ -1,3 +1,4 @@
+import { WorkbenchWidget } from './workbench-widgets';
 import Link from 'next/link';
 import { EditorWorkspace } from './editor-workspace';
 import { CodePad } from './code-pad';
@@ -31,6 +32,24 @@ export function SitePrimitive({
   editing?: boolean;
   navigation?: { label: string; path: string }[];
 }) {
+  if (
+    ['authoring', 'site-workshop', 'content-search', 'media-library', 'personal-inbox'].includes(
+      b.kind,
+    )
+  )
+    return (
+      <section className="container panel">
+        <h2>{b.title}</h2>
+        {editing ? (
+          <p>
+            {b.text ||
+              'This functional workspace opens in the saved preview. Account permissions apply.'}
+          </p>
+        ) : (
+          <WorkbenchWidget kind={b.kind} siteId={siteId} />
+        )}
+      </section>
+    );
   if (b.kind === 'text-editor')
     return editing ? (
       <section className="container panel">

@@ -9,6 +9,7 @@ const resultSchema = z.object({
   total: z.number(),
   canCreate: z.boolean(),
   canManage: z.boolean(),
+  peopleDirectories: z.array(z.object({ id: z.uuid(), name: z.string() })).default([]),
 });
 type Result = z.infer<typeof resultSchema>;
 export function useRecordData(
