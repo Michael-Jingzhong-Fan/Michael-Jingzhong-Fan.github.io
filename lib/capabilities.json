@@ -550,5 +550,19 @@
       "title": "Personal notifications"
     },
     "events": {}
+  },
+  "mailing-list": {
+    "name": "Mailing list",
+    "category": "tools",
+    "description": "Email signup with confirmation, unsubscribe and owner-reviewed updates.",
+    "symbol": "✉",
+    "fields": ["title", "text", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Keep in touch",
+      "text": "Occasional updates, delivered to your inbox."
+    },
+    "events": {}
   }
 }

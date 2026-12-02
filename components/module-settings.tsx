@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { MailingListSetup } from './mailing-list';
 import { editorSyntaxes } from '@/lib/project-files';
 import { GamePartPicker } from './game-panel';
 import type { SiteDefinition, SiteBlock } from '@/lib/site-builder';
@@ -29,6 +30,19 @@ export function ModuleSettingsEditor({
   }
   return (
     <div className="module-settings form-grid">
+      {kind === 'mailing-list' && siteId && (
+        <MailingListSetup
+          siteId={siteId}
+          value={value.mailingListId || ''}
+          onChange={(id) => {
+            const next = { ...value };
+            if (id) next.mailingListId = id;
+            else delete next.mailingListId;
+            onChange(next);
+          }}
+        />
+      )}
+
       {kind === 'editor-workspace' && siteId && (
         <ResourceSetup projectsOnly siteId={siteId} value={value} onChange={onChange} />
       )}

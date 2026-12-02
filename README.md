@@ -44,6 +44,8 @@ Open **Studio → Filled template examples** for an isolated personal-site playg
 - RSS, sitemap, robots rules, social image, local fonts, error/empty states, legacy `/Programming.html` redirect, mobile navigation and global keyboard search.
 - Non-root application containers, PostgreSQL, automatic HTTPS via Caddy, health checks, matching database/upload backup and restore scripts, validation CI and optional GitHub-to-server container releases.
 
+The reusable [Mailing list component](docs/MAILING-LISTS.md) supports confirmed subscriptions, owner-only subscriber management, reviewed email updates, durable delivery and unsubscribe. Delivery uses optional server-side Resend credentials; previews pause delivery and isolate audiences.
+
 ## Private access and release previews
 
 Production HTTPS now passes through a cookie-authenticated gateway. [Enable it on the existing VPS](docs/PRIVATE-RELEASES.md) to hide the entire unfinished site, remember sign-in for 30 days, build isolated previews from Git commits and publish or roll back code through developer controls. Preview data is disposable; publication preserves live content. Git pushes create development code, while publication is a separate reviewed action.

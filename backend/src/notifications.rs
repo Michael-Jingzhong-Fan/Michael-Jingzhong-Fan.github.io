@@ -759,6 +759,7 @@ mod tests {
         sqlx::query("INSERT INTO push_outbox(id,subscription_id,payload,created_at,available_at) VALUES(gen_random_uuid(),$1,'{}',now()-interval '2 days',now()-interval '1 day')").bind(sid).execute(&pool).await.unwrap();
         let dir = std::env::temp_dir().join(format!("push-test-{}", Uuid::new_v4()));
         let state = AppState {
+            mail: Arc::new(crate::mailing::Mailer::new(None, None, false).unwrap()),
             pool: pool.clone(),
             config: Arc::new(Config {
                 database_url: String::new(),

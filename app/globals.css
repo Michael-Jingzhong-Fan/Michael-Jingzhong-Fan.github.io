@@ -4520,3 +4520,67 @@ button.danger {
     font-size: 20px;
   }
 }
+.mailing-signup {
+  max-width: 720px;
+  margin-block: 24px;
+}
+.mailing-signup .inline {
+  align-items: flex-start;
+}
+.mailing-honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.mailing-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.mailing-manager .panel {
+  margin-block: 20px;
+  min-width: 0;
+}
+.mailing-manager h3 {
+  overflow-wrap: anywhere;
+}
+.mailing-action h1 {
+  font-size: clamp(32px, 4vw, 52px);
+}
+
+@media (max-width: 600px) {
+  .mailing-subscribers,
+  .mailing-subscribers tbody {
+    display: block;
+    width: 100%;
+  }
+  .mailing-subscribers thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .mailing-subscribers tr {
+    display: grid;
+    gap: 12px;
+    padding-block: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mailing-subscribers td {
+    display: block;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .mailing-subscribers td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    margin-bottom: 4px;
+    color: var(--muted);
+  }
+}

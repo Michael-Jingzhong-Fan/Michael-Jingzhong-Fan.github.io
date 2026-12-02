@@ -1,3 +1,4 @@
+import { MailingList } from './mailing-list';
 import { WorkbenchWidget } from './workbench-widgets';
 import Link from 'next/link';
 import { EditorWorkspace } from './editor-workspace';
@@ -32,6 +33,17 @@ export function SitePrimitive({
   editing?: boolean;
   navigation?: { label: string; path: string }[];
 }) {
+  if (b.kind === 'mailing-list')
+    return (
+      <MailingList
+        key={siteId + ':' + b.settings.mailingListId}
+        siteId={siteId}
+        id={b.settings.mailingListId}
+        title={b.title}
+        description={b.text}
+        editing={editing}
+      />
+    );
   if (
     ['authoring', 'site-workshop', 'content-search', 'media-library', 'personal-inbox'].includes(
       b.kind,

@@ -4036,3 +4036,222 @@ async fn section_catalogues_and_single_entry_views_keep_their_source_contracts()
     );
     f.close().await;
 }
+
+#[tokio::test]
+async fn mailing_lists_require_confirmation_keep_addresses_private_and_cancel_queued_mail() {
+    let mut f = Fixture::new(false).await;
+    f.state.pool.close().await;
+    f.state = in_between_api::connect_with_services(
+        f.config.clone(),
+        Push::new(None, None).unwrap(),
+        in_between_api::mailing::Mailer::new(
+            Some("test-key-never-sent".into()),
+            Some("hello@example.test".into()),
+            false,
+        )
+        .unwrap(),
+    )
+    .await
+    .unwrap();
+    f.app = router(f.state.clone());
+    let owner = f.login().await;
+    let l = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/mailing-lists",
+        Some(&owner),
+        Some(json!({"name":"Personal updates"})),
+        200,
+    )
+    .await;
+    let id = l["id"].as_str().unwrap();
+    let public = format!("/api/sites/main/mailing-lists/{id}");
+    let admin = format!("/api/admin/sites/main/mailing-lists/{id}");
+    api(&f, "GET", &public, None, None, 404).await;
+    api(&f, "GET", &admin, None, None, 401).await;
+    let mut site = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    site["draft"]["pages"][0]["blocks"].as_array_mut().unwrap().push(json!({"id":"subscribe","kind":"mailing-list","title":"Updates","text":"","href":"","imageUrl":null,"collectionId":"","feature":"home","layout":"grid","settings":{"mailingListId":id},"children":[]}));
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":site["revision"],"definition":site["draft"]})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/publish",
+        Some(&owner),
+        Some(json!({"revision":2})),
+        200,
+    )
+    .await;
+    let info = api(&f, "GET", &public, None, None, 200).await;
+    assert_eq!(info["accepting"], true);
+    assert!(info.get("subscribers").is_none());
+    api(
+        &f,
+        "POST",
+        &public,
+        None,
+        Some(json!({"email":"reader@example.test","consent":false})),
+        400,
+    )
+    .await;
+    assert_eq!(
+        raw(
+            &f.app,
+            "POST",
+            &public,
+            None,
+            None,
+            Some(json!({"email":"reader@example.test","consent":true})),
+            None
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    for _ in 0..2 {
+        api(
+            &f,
+            "POST",
+            &public,
+            None,
+            Some(json!({"email":"Reader@example.test","consent":true})),
+            202,
+        )
+        .await;
+    }
+    let jobs: i64 = sqlx::query_scalar("SELECT count(*) FROM mailing_outbox")
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(jobs, 1);
+    let body: String = sqlx::query_scalar("SELECT body FROM mailing_outbox")
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap();
+    let confirmation = body
+        .split("#token=")
+        .nth(1)
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap();
+    let report = api(&f, "GET", &admin, Some(&owner), None, 200).await;
+    assert_eq!(report["active"], 0);
+    assert_eq!(report["pending"], 1);
+    api(
+        &f,
+        "POST",
+        "/api/mailing/confirm",
+        None,
+        Some(json!({"token":confirmation})),
+        204,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/mailing/confirm",
+        None,
+        Some(json!({"token":confirmation})),
+        400,
+    )
+    .await;
+    let send = json!({"id":Uuid::new_v4(),"subject":"A small update","body":"Hello, reader.","recipients":1});
+    api(
+        &f,
+        "POST",
+        &(admin.clone() + "/campaigns"),
+        Some(&owner),
+        Some(json!({"id":Uuid::new_v4(),"subject":"Update","body":"Hello","recipients":2})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &(admin.clone() + "/campaigns"),
+        Some(&owner),
+        Some(send.clone()),
+        200,
+    )
+    .await;
+    let repeated = api(
+        &f,
+        "POST",
+        &(admin.clone() + "/campaigns"),
+        Some(&owner),
+        Some(send.clone()),
+        200,
+    )
+    .await;
+    assert_eq!(repeated["duplicate"], true);
+    let first_body: String =
+        sqlx::query_scalar("SELECT body FROM mailing_outbox WHERE campaign_id=$1")
+            .bind(Uuid::parse_str(send["id"].as_str().unwrap()).unwrap())
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    let unsubscribe = first_body.split("#token=").last().unwrap().trim();
+    api(&f,"POST",&(admin.clone()+"/campaigns"),Some(&owner),Some(json!({"id":Uuid::new_v4(),"subject":"Another update","body":"Hello again","recipients":1})),200).await;
+    // A newer email must not invalidate the unsubscribe link in an older email.
+    api(
+        &f,
+        "POST",
+        "/api/mailing/unsubscribe",
+        None,
+        Some(json!({"token":unsubscribe})),
+        204,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/mailing/unsubscribe",
+        None,
+        Some(json!({"token":unsubscribe})),
+        204,
+    )
+    .await;
+    let report = api(&f, "GET", &admin, Some(&owner), None, 200).await;
+    assert_eq!(report["active"], 0);
+    assert_eq!(report["subscribers"][0]["email"], "reader@example.test");
+    let queued: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM mailing_outbox WHERE status IN ('queued','sending')",
+    )
+    .fetch_one(&f.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(queued, 0);
+    api(
+        &f,
+        "POST",
+        "/api/mailing/confirm",
+        None,
+        Some(json!({"token":confirmation})),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &public,
+        None,
+        Some(json!({"email":"reader@example.test","consent":true})),
+        202,
+    )
+    .await;
+    let pending: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM mailing_subscribers WHERE status='pending'")
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(pending, 1);
+    f.close().await;
+}

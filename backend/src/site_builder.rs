@@ -201,6 +201,8 @@ struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     resource_id: Option<Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    mailing_list_id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     record_id: Option<Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
     record_view: Option<String>,
@@ -1198,6 +1200,45 @@ pub async fn published_resource(pool: &PgPool, site: &str, id: Uuid) -> ApiResul
     };
     resource_reachable(value, id)
 }
+pub async fn published_mailing_list(pool: &PgPool, site: &str, id: Uuid) -> ApiResult<bool> {
+    let value: Option<Value> = sqlx::query_scalar(
+        "SELECT published FROM site_projects WHERE id=$1 AND published IS NOT NULL",
+    )
+    .bind(site)
+    .fetch_optional(pool)
+    .await?;
+    let Some(value) = value else {
+        return Ok(false);
+    };
+    let d: Definition = serde_json::from_value(value).map_err(|_| bad("Invalid published site"))?;
+    Ok(mailing_reachable(&d, id))
+}
+fn mailing_reachable(d: &Definition, id: Uuid) -> bool {
+    fn contains(d: &Definition, blocks: &[Block], id: Uuid, depth: usize) -> bool {
+        depth <= 6
+            && blocks.iter().any(|b| {
+                (b.kind == "mailing-list" && b.settings.mailing_list_id == Some(id))
+                    || contains(d, &b.children, id, depth + 1)
+                    || (b.kind == "instance"
+                        && snippet_version(d, b).is_some_and(|v| {
+                            contains(d, std::slice::from_ref(&v.root), id, depth + 1)
+                        }))
+            })
+    }
+    let template_contains = |template_id: &str| {
+        d.templates
+            .iter()
+            .find(|t| t.id == template_id)
+            .is_some_and(|t| contains(d, &t.blocks, id, 0))
+    };
+    // Stored presets and unused snippet versions do not open a signup endpoint.
+    d.pages
+        .iter()
+        .any(|p| contains(d, &p.blocks, id, 0) || template_contains(&p.template_id))
+        || d.collections.iter().any(|c| {
+            c.items.iter().any(|i| i.status == "published") && template_contains(&c.template_id)
+        })
+}
 pub(crate) fn resource_reachable(value: Value, id: Uuid) -> ApiResult<bool> {
     let d: Definition = serde_json::from_value(value).map_err(|_| bad("Invalid published site"))?;
     fn contains(blocks: &[Block], id: Uuid) -> bool {
@@ -1224,6 +1265,16 @@ async fn check_media(
             b.settings.record_id.is_none() || b.settings.resource_id.is_some(),
             "An entry embed needs a data source",
         )?;
+        if let Some(id) = b.settings.mailing_list_id {
+            let exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM mailing_lists WHERE id=$1 AND site_id=$2)",
+            )
+            .bind(id)
+            .bind(&d.id)
+            .fetch_one(&mut *tx)
+            .await?;
+            require(exists, "Connect a mailing list belonging to this website")?;
+        }
         if let Some(id) = b.settings.resource_id {
             let exists: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM app_resources WHERE id=$1 AND site_id=$2)",
@@ -1716,6 +1767,32 @@ async fn delete_site(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mailing_signup_requires_a_rendered_component_not_an_unused_library_version() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/capability-sites.json"))
+                .unwrap();
+        let mut d = validate(cases[0]["site"].clone()).unwrap();
+        let id = Uuid::new_v4();
+        d.snippets[0].versions[0].root.kind = "mailing-list".into();
+        d.snippets[0].versions[0].root.settings.mailing_list_id = Some(id);
+        assert!(mailing_reachable(&d, id));
+        let instance = d.pages[0].blocks.remove(0);
+        assert!(!mailing_reachable(&d, id));
+        d.templates.push(Template {
+            id: "updates".into(),
+            name: "Updates".into(),
+            footer_style: None,
+            navigation_style: "inherit".into(),
+            composition: "stack".into(),
+            navigation: vec![],
+            blocks: vec![instance],
+        });
+        assert!(!mailing_reachable(&d, id));
+        d.pages[0].template_id = "updates".into();
+        assert!(mailing_reachable(&d, id));
+        assert!(!mailing_reachable(&d, Uuid::new_v4()));
+    }
     #[test]
     fn capability_contract_fixtures() {
         let cases: Vec<Value> =

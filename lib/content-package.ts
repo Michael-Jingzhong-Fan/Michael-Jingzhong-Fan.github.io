@@ -68,7 +68,9 @@ export function rewriteContentPackage(
     if (Array.isArray(value)) return value.map((v) => rewrite(v));
     if (value && typeof value === 'object')
       return Object.fromEntries(
-        Object.entries(value).map(([k, v]) => [replacements[k] || k, rewrite(v, k)]),
+        Object.entries(value)
+          .filter(([k]) => k !== 'mailingListId')
+          .map(([k, v]) => [replacements[k] || k, rewrite(v, k)]),
       );
     return value;
   }

@@ -70,7 +70,7 @@ def root_config():
 def command_env(extra=None):
     result=os.environ.copy()
     # Compose must use the selected deployment's files, not a caller's unrelated exports.
-    for key in ['SITE_URL','WEB_PORT','ADMIN_KEY','INTEGRATION_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT','SOURCE_IMPORT_HOSTS','TMDB_API_TOKEN','OPENAI_API_KEY','POSTGRES_PASSWORD','API_IMAGE','WEB_IMAGE','GATE_IMAGE','GATE_COOKIE_SECRET','SITE_PASSWORD_HASH','RELEASE_SHA','PREVIEW_ALIAS','COMPOSE_FILE','COMPOSE_PROFILES','COMPOSE_ENV_FILES','COMPOSE_DISABLE_ENV_FILE']:
+    for key in ['SITE_URL','WEB_PORT','ADMIN_KEY','INTEGRATION_KEY','RESEND_API_KEY','MAIL_FROM','MAIL_DELIVERY_ENABLED','VAPID_PRIVATE_KEY','VAPID_SUBJECT','SOURCE_IMPORT_HOSTS','TMDB_API_TOKEN','OPENAI_API_KEY','POSTGRES_PASSWORD','API_IMAGE','WEB_IMAGE','GATE_IMAGE','GATE_COOKIE_SECRET','SITE_PASSWORD_HASH','RELEASE_SHA','PREVIEW_ALIAS','COMPOSE_FILE','COMPOSE_PROFILES','COMPOSE_ENV_FILES','COMPOSE_DISABLE_ENV_FILE']:
         result.pop(key,None)
     result['COMPOSE_PROJECT_NAME']=PROJECT
     if extra:result.update(extra)
@@ -183,7 +183,7 @@ def stage(runner, requested=None, image_base=None):
     runner.phase('Copying a private test snapshot of the live database and immutable photos…')
     password=secrets.token_hex(32);runner.hidden.add(password)
     preview_env=STATE/f'preview-{commit}.env'
-    with os.fdopen(os.open(preview_env,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as target:target.write(f"POSTGRES_PASSWORD={password}\nADMIN_KEY={config['ADMIN_KEY']}\nSITE_URL={config['SITE_URL']}\nAPI_IMAGE={api}\nWEB_IMAGE={web}\nPREVIEW_ALIAS=preview-{commit[:12]}\n")
+    with os.fdopen(os.open(preview_env,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as target:target.write(f"POSTGRES_PASSWORD={password}\nADMIN_KEY={config['ADMIN_KEY']}\nSITE_URL={config['SITE_URL']}\nAPI_IMAGE={api}\nWEB_IMAGE={web}\nPREVIEW_ALIAS=preview-{commit[:12]}\nMAIL_DELIVERY_ENABLED=false\n")
     # Optional provider keys are copied into the private preview environment only.
     # Normal preview dictation still requires a deliberate record/transcribe action.
     with preview_env.open('a') as target:
@@ -204,7 +204,7 @@ def stage(runner, requested=None, image_base=None):
             with photos.open('wb') as f:runner.run(compose()+['exec','-T','api','tar','-C','/data','-czf','-','uploads'],stdout=f)
             with dump.open('rb') as f:runner.run(compose(commit)+['exec','-T','db','pg_restore','-U','inbetween','-d','inbetween','--no-owner','--no-privileges','--exit-on-error'],stdin=f)
             # Preview sessions and pushes must never impersonate live browsers or send real alerts.
-            runner.run(compose(commit)+['exec','-T','db','psql','-U','inbetween','-d','inbetween','-v','ON_ERROR_STOP=1','-c','DELETE FROM sessions; DELETE FROM push_subscriptions;'])
+            runner.run(compose(commit)+['exec','-T','db','psql','-U','inbetween','-d','inbetween','-v','ON_ERROR_STOP=1','-c','DELETE FROM sessions; DELETE FROM push_subscriptions; DO $$ BEGIN IF to_regclass($table$public.mailing_subscribers$table$) IS NOT NULL THEN DELETE FROM mailing_subscribers; DELETE FROM mailing_campaigns; END IF; END $$;'])
             with photos.open('rb') as f:runner.run(compose(commit)+['run','--rm','--no-deps','-T','--user','root','--entrypoint','sh','api','-c','tar -xzf - -C /data --no-same-owner && chown -R 10001:10001 /data/uploads'],stdin=f)
         runner.phase('Starting and checking the isolated preview…')
         runner.run(compose(commit)+['up','-d','--no-build','--wait','--wait-timeout','300','api','web'])

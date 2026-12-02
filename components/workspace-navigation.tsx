@@ -6,6 +6,7 @@ import { workspaceHref } from '@/lib/workspace-navigation';
 export function WorkspaceNavigation() {
   const path = usePathname();
   const { scope } = useWorkspace();
+  if (/^\/studio\/mailing\/(confirm|unsubscribe)$/.test(path)) return null;
   if (/^\/studio\/sites\/[^/]+\/preview(?:\/|$)/.test(path)) return null;
   return (
     <nav className="workspace-navigation" aria-label="Workspace navigation">

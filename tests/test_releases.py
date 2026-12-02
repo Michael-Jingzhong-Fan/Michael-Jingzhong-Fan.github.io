@@ -76,10 +76,11 @@ class Releases(unittest.TestCase):
         self.base['releases']=self.base['releases'][:2];self.base['releases'][0]['schema']='unknown';r.atomic(r.STATE/'state.json',self.base)
         with self.assertRaises(ValueError):r.state()
     def test_compose_environment_cannot_override_the_selected_database_or_project(self):
-        with patch.dict(os.environ,{'API_IMAGE':'unrelated','POSTGRES_PASSWORD':'wrong','COMPOSE_PROJECT_NAME':'wrong','COMPOSE_FILE':'elsewhere.yaml'}):
+        with patch.dict(os.environ,{'API_IMAGE':'unrelated','POSTGRES_PASSWORD':'wrong','COMPOSE_PROJECT_NAME':'wrong','COMPOSE_FILE':'elsewhere.yaml','RESEND_API_KEY':'test-only','MAIL_FROM':'wrong@example.test','MAIL_DELIVERY_ENABLED':'true'}):
             env=r.command_env()
         self.assertEqual(env['COMPOSE_PROJECT_NAME'],r.PROJECT)
         self.assertNotIn('API_IMAGE',env);self.assertNotIn('POSTGRES_PASSWORD',env);self.assertNotIn('COMPOSE_FILE',env)
+        for key in ['RESEND_API_KEY','MAIL_FROM','MAIL_DELIVERY_ENABLED']:self.assertNotIn(key,env)
     def test_secret_values_are_redacted_from_deployment_logs(self):
         (r.APP/'.env.deploy').write_text('ADMIN_KEY=only-a-test-secret-value\n')
         runner=r.Runner();self.assertEqual(runner.redact('failure only-a-test-secret-value'), 'failure [redacted]')

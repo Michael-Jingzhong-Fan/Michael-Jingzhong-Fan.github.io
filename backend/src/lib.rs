@@ -26,6 +26,7 @@ pub mod conversations;
 pub mod drafts;
 pub mod games;
 pub mod integrations;
+pub mod mailing;
 pub mod media;
 pub(crate) mod network;
 pub mod notifications;
@@ -89,6 +90,7 @@ pub struct AppState {
     pub pool: PgPool,
     pub(crate) config: Arc<Config>,
     pub(crate) push: Arc<notifications::Push>,
+    pub(crate) mail: Arc<mailing::Mailer>,
     pub(crate) image_slots: Arc<tokio::sync::Semaphore>,
     attempts: Arc<Mutex<(Instant, u32)>>,
     pub(crate) member_attempts: Arc<Mutex<(Instant, u32)>>,
@@ -100,6 +102,13 @@ pub async fn connect(config: Config) -> Result<AppState, Box<dyn std::error::Err
 pub async fn connect_with_push(
     config: Config,
     push: notifications::Push,
+) -> Result<AppState, Box<dyn std::error::Error>> {
+    connect_with_services(config, push, mailing::Mailer::from_env()?).await
+}
+pub async fn connect_with_services(
+    config: Config,
+    push: notifications::Push,
+    mail: mailing::Mailer,
 ) -> Result<AppState, Box<dyn std::error::Error>> {
     let push = Arc::new(push);
 
@@ -122,6 +131,7 @@ pub async fn connect_with_push(
         pool,
         config: Arc::new(config),
         push,
+        mail: Arc::new(mail),
         image_slots: Arc::new(tokio::sync::Semaphore::new(2)),
         attempts: Arc::new(Mutex::new((Instant::now(), 0))),
         member_attempts: Arc::new(Mutex::new((Instant::now(), 0))),
@@ -307,6 +317,7 @@ pub fn router(state: AppState) -> Router {
         .merge(media::routes())
         .merge(assets::routes())
         .merge(accounts::routes())
+        .merge(mailing::routes())
         .merge(notifications::routes())
         .merge(integrations::routes())
         .fallback(|| async { missing() })

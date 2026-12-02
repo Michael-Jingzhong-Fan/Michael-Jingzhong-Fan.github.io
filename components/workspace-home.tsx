@@ -151,6 +151,7 @@ export function WorkspaceHome() {
             <div className="actions">
               <Link href="/studio/account">Accounts & invitations</Link>
               <Link href="/studio/capabilities">Supported features</Link>
+              {role === 'owner' && <Link href="/studio/mailing">Mailing lists</Link>}
               {role === 'owner' && (
                 <Link href="/studio/legacy">Original journal & keepsake editor</Link>
               )}

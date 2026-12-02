@@ -107,6 +107,7 @@ export function installLibrary(site: SiteDefinition, pack: LibraryPack) {
     snippets: copy,
     template: pack.template ? templates.at(-1) : undefined,
   })) {
+    delete b.settings.mailingListId;
     delete b.settings.resourceId;
     delete b.settings.recordId;
   }
