@@ -51,3 +51,34 @@ test('creating an authoring page does not inherit an unrelated representative co
   assert.equal(next.pages[0].presentation?.blockId, block.id);
   assert.ok(siteSchema.safeParse(next).success);
 });
+test('task-based page creation uses shared limits, readable unique paths and inherited site chrome', () => {
+  const kit = buildBlogKit('notes', 'Notes', 'journal-blog');
+  kit.site.pages[0].frame = {
+    navigationStyle: 'none',
+    composition: 'dashboard',
+    navigation: [{ label: 'Special home', path: '/' }],
+  };
+  for (let i = 1; i < 51; i++)
+    kit.site.pages.push({
+      ...structuredClone(kit.site.pages[0]),
+      id: 'page-' + i,
+      path: '/page-' + i,
+    });
+  const resource = {
+    ...kit.resources[0].definition,
+    name: 'Studio',
+    id: crypto.randomUUID(),
+    siteId: 'notes',
+    revision: 1,
+  };
+  const first = placeAuthoringSource(kit.site, resource, 'feed');
+  assert.equal(first.pages.at(-1)!.path, '/studio-2');
+  assert.deepEqual(first.pages.at(-1)!.frame, {
+    navigationStyle: 'inherit',
+    composition: 'inherit',
+  });
+  const second = placeAuthoringSource(first, { ...resource, id: crypto.randomUUID() }, 'feed');
+  assert.equal(second.pages.at(-1)!.path, '/studio-3');
+  assert.ok(siteSchema.safeParse(second).success);
+  assert.equal(kit.site.pages.length, 51);
+});

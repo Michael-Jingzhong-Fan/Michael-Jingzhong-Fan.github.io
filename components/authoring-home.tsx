@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import Link from 'next/link';
 import { request } from '@/lib/api';
-import { resourcePresets, resourceSchema, type Resource, type RecordInput } from '@/lib/records';
+import { resourceSchema, type Resource, type RecordInput } from '@/lib/records';
 import { RecordForm } from './record-form';
 import { EntryDrafts, stageEntry } from './entry-drafts';
 import { PersonalInbox } from './personal-inbox';
@@ -11,19 +11,10 @@ import { ContentTransfer } from './content-transfer';
 import { MediaLibrary } from './media-library';
 import { ContentExplorer } from './content-explorer';
 import { siteRecord } from '@/lib/site-builder';
-import { placeAuthoringSource } from '@/lib/authoring-page';
+import { prepareWritingSource, writingTasks } from '@/lib/writing-source';
 import { useWorkspace } from './workspace-context';
 import { workspaceHref } from '@/lib/workspace-navigation';
-const tasks = [
-  ['journal-blog', 'Write a thought'],
-  ['keepsake-cabinet', 'Save a memory'],
-  ['film-ranked', 'Review a film'],
-  ['music-review', 'Review music'],
-  ['recipe-blog', 'Write a recipe'],
-  ['coding-problems', 'Log a coding problem'],
-  ['coding-conventions', 'Update coding conventions'],
-  ['diary-blog', 'Write in my diary'],
-] as const;
+const tasks = writingTasks;
 export function AuthoringHome({
   initialSiteId = 'main',
   initialSourceId,
@@ -96,41 +87,17 @@ export function AuthoringHome({
     setBusy(true);
     setError('');
     try {
-      const p = resourcePresets.find((p) => p.id === preset)!;
-      let r = sources.find(
-        (r) =>
-          r.name === p.definition.name &&
-          r.scope === p.definition.scope &&
-          p.definition.fields.every((f) =>
-            r.fields.some((g) => g.id === f.id && g.type === f.type),
-          ),
-      );
-      if (!r) {
-        r = resourceSchema.parse(
-          await request(`admin/sites/${site}/resources`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(p.definition),
-          }),
-        );
-        setEpoch((v) => v + 1);
-      }
-      setResource(r);
+      const prepared = await prepareWritingSource(site, preset, sources);
+      setResource(prepared.resource);
       setForm(true);
-      setNotice('');
-      // Page creation is a site draft change, with the same optimistic revision check as the canvas.
-      const current = siteRecord.parse(await request(`admin/sites/${site}`));
-      const definition = placeAuthoringSource(current.draft, r, p.view);
-      if (definition !== current.draft) {
-        await request(`admin/sites/${site}`, {
-          method: 'PUT',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ revision: current.revision, definition }),
-        });
-        setNotice(
-          'A page for these entries was added to the website draft. Review it in Site workshop before publishing the page.',
-        );
-      }
+      setEpoch((v) => v + 1);
+      setNotice(
+        prepared.pageAdded
+          ? 'A page for these entries was added to the website draft. Review it in Site workshop before publishing the page.'
+          : '',
+      );
+      if (prepared.pageError)
+        setError('The section is ready, but its page needs attention: ' + prepared.pageError);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open writing form');
     } finally {

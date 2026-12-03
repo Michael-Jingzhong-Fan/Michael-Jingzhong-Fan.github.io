@@ -20,6 +20,7 @@ export function RecordForm({
   busy,
   error,
   editing = false,
+  notice,
 }: {
   resource: Resource;
   initial: RecordInput;
@@ -28,6 +29,7 @@ export function RecordForm({
   busy: boolean;
   error: string;
   editing?: boolean;
+  notice?: string;
 }) {
   const formId = useId();
   const [draft, setDraft] = useState(initial),
@@ -38,7 +40,7 @@ export function RecordForm({
       field: string;
       format: 'poster' | 'square' | 'original';
     } | null>(null);
-  useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(initial), busy || uploading);
+  useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(initial), busy || uploading, true);
   function requestClose() {
     if (busy || uploading) return;
     if (
@@ -112,6 +114,7 @@ export function RecordForm({
           </button>
         </header>
         <fieldset className="editor-body" disabled={busy || uploading}>
+          {notice && <p role="status">{notice}</p>}
           {resource.read === 'public' && (
             <p>
               Save your entry as a private draft. Review it in Drafts & publishing, then publish now

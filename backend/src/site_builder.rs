@@ -188,6 +188,10 @@ struct Item {
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct RecordDesign {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    composition: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    regions: Option<std::collections::BTreeMap<String, String>>,
     #[serde(rename = "automaticTiers", skip_serializing_if = "Option::is_none")]
     automatic_tiers: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -552,9 +556,18 @@ fn settings(b: &Block) -> ApiResult<()> {
             "media", "heading", "rating", "writing", "audio", "details", "source",
         ];
         require(
-            d.preset
+            d.composition
                 .as_deref()
-                .is_none_or(|p| ["standard", "compact", "media", "message"].contains(&p))
+                .is_none_or(|v| ["stack", "split"].contains(&v))
+                && d.regions.as_ref().is_none_or(|v| {
+                    v.iter().all(|(k, v)| {
+                        parts.contains(&k.as_str())
+                            && ["lead", "main", "aside"].contains(&v.as_str())
+                    })
+                })
+                && d.preset
+                    .as_deref()
+                    .is_none_or(|p| ["standard", "compact", "media", "message"].contains(&p))
                 && d.bindings.as_ref().is_none_or(|v| {
                     v.iter().all(|(k, v)| {
                         ["image", "audio", "video", "rating", "group", "date"].contains(&k.as_str())

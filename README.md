@@ -12,6 +12,8 @@ The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design,
 
 [Spatial website organisation](docs/SPATIAL-WEBSITE-WORKFLOW.md) adds interchangeable hierarchy/palace views of the same page pool, shared page-embed presentation and on-demand interactive previews, application dock presets and context-anchored inline annotations.
 
+[The authoring coherence review](docs/COHERENCE-REVIEW.md) connects creation, reuse, private draft conversion, visual entry regions and a combined publication review. Fresh v4 examples demonstrate split review layouts and a navigable page-palace arrangement.
+
 ## Run locally
 
 Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.

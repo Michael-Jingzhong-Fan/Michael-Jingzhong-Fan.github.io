@@ -48,6 +48,7 @@ import { duplicatePage, reviewFormats, formatBase } from '@/lib/page-formats';
 import { BuilderStageHeading } from './builder-stage-heading';
 import { workspaceHref } from '@/lib/workspace-navigation';
 import { WebsitePalaceView } from './website-palace';
+import { PublicationReview } from './publication-review';
 import { WebsitePageOutline } from './website-page-outline';
 type Record = z.infer<typeof siteRecord>;
 const uuid = () => crypto.randomUUID().slice(0, 8);
@@ -66,6 +67,7 @@ export function SiteWorkshop({
 } = {}) {
   const { setScope } = useWorkspace();
   const [pageView, setPageView] = useState<'hierarchy' | 'palace'>('hierarchy');
+  const [publicationReady, setPublicationReady] = useState(false);
   const addressHint = useId();
   const autoOpened = useRef(false);
   const stageHeading = useRef<HTMLDivElement>(null);
@@ -99,6 +101,7 @@ export function SiteWorkshop({
   const [tab, setTab] = useState(
       [
         'review',
+        'reuse',
         'content',
         'design',
         'pages',
@@ -334,9 +337,12 @@ export function SiteWorkshop({
         setPeers(result.peers);
         const latest = shared.current;
         if (result.record && latest.record && result.record.revision > latest.record.revision) {
-          if (!latest.dirty && !latest.busy && !latest.sourceDirty && !latest.canvas)
+          if (!latest.dirty && !latest.busy && !latest.sourceDirty && !latest.canvas) {
             choose(result.record);
-          else setRemote(true);
+            setNotice(
+              'The saved website was refreshed with a newer layout revision. Review its pages before publishing.',
+            );
+          } else setRemote(true);
         }
       } catch (e) {
         if (!stopped && e instanceof ApiError && e.status === 401) setSigned(false);
@@ -678,6 +684,7 @@ export function SiteWorkshop({
                 appearance: 'Website appearance',
                 templates: 'Page templates',
                 library: 'Reusable sections',
+                reuse: 'Reuse this design',
                 data: 'Entries & applications',
                 collections: 'Page collections',
                 source: 'Advanced source',
@@ -755,7 +762,10 @@ export function SiteWorkshop({
               <option value="">Choose a website</option>
               {records.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.draft.name} · {r.id}
+                  {r.draft.name}
+                  {records.filter((other) => other.draft.name === r.draft.name).length > 1
+                    ? ` · ${r.id}`
+                    : ''}
                 </option>
               ))}
             </select>
@@ -1007,7 +1017,13 @@ export function SiteWorkshop({
               {[
                 { label: 'Pages & layout', tabs: ['navigation', 'appearance'] },
                 { label: 'Entries & applications', tabs: ['data'] },
-                { label: 'Reusable designs', tabs: ['templates', 'library'] },
+                {
+                  label: 'Reuse',
+                  tabs: [
+                    'reuse',
+                    ...(['templates', 'library'].includes(tab) ? ['templates', 'library'] : []),
+                  ],
+                },
                 { label: 'Advanced', tabs: ['collections', 'source', 'history'] },
               ].map((group) => (
                 <div className="builder-tool-group" key={group.label}>
@@ -1027,15 +1043,17 @@ export function SiteWorkshop({
                           if (t === 'source') setSource(JSON.stringify(site, null, 2));
                         }}
                       >
-                        {t === 'data'
-                          ? 'Data & apps'
-                          : t === 'design'
-                            ? 'Design canvas'
-                            : t === 'collections'
-                              ? 'Page collections'
-                              : t === 'source'
-                                ? 'Advanced source'
-                                : t[0].toUpperCase() + t.slice(1)}
+                        {t === 'reuse'
+                          ? 'Reuse this design'
+                          : t === 'data'
+                            ? 'Data & apps'
+                            : t === 'design'
+                              ? 'Design canvas'
+                              : t === 'collections'
+                                ? 'Page collections'
+                                : t === 'source'
+                                  ? 'Advanced source'
+                                  : t[0].toUpperCase() + t.slice(1)}
                       </button>
                     ))}
                   </div>
@@ -1089,6 +1107,14 @@ export function SiteWorkshop({
                 </li>
                 <li>
                   <h3>Publish when ready</h3>
+                  <PublicationReview
+                    siteId={site.id}
+                    revision={record.revision}
+                    onReady={setPublicationReady}
+                    onReload={() => {
+                      if (discard()) void perform(() => load(site.id));
+                    }}
+                  />
                   <Link href={workspaceHref('write', { siteId: site.id })}>
                     Review entry drafts & publication ↗
                   </Link>
@@ -1102,7 +1128,7 @@ export function SiteWorkshop({
                   </p>
                   <button
                     className="button gold"
-                    disabled={busy || dirty || sourceDirty || role !== 'owner'}
+                    disabled={busy || dirty || sourceDirty || role !== 'owner' || !publicationReady}
                     onClick={() => {
                       if (
                         !window.confirm(
@@ -1132,7 +1158,12 @@ export function SiteWorkshop({
                   )}
                 </li>
               </ol>
-              <button type="button" onClick={() => setTab('design')}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmEmbeddedLeave()) setTab('design');
+                }}
+              >
                 Back to designing
               </button>
             </section>
@@ -1241,6 +1272,47 @@ export function SiteWorkshop({
               hidden={pageView === 'palace' && ['pages', 'design', 'content'].includes(tab)}
               disabled={busy || role === 'viewer'}
             >
+              {tab === 'reuse' && (
+                <section className="form-grid" aria-label="Reuse a design">
+                  <BuilderStageHeading
+                    eyebrow="REUSE"
+                    title="Start from something you already made"
+                  >
+                    Copy a page to keep its layout and write different content. Matching layouts
+                    stay connected, and shared changes are reviewed before saving.
+                  </BuilderStageHeading>
+                  <button
+                    type="button"
+                    disabled={!page || site.pages.length >= builderLimits.pages}
+                    onClick={() => {
+                      const copy = duplicatePage(site, page!);
+                      edit((s) => s.pages.push(copy));
+                      setPageIndex(site.pages.length);
+                      setTab('content');
+                      setPageSelection((v) => v + 1);
+                    }}
+                  >
+                    Reuse {page?.title || 'this page'} as a new page
+                  </button>
+                  <p>For a whole website, use File → Make a copy or Merge another document.</p>
+                  <details>
+                    <summary>Reusable sections and starting layouts</summary>
+                    <p>
+                      Use the Library for a reusable part of a page. Templates are starting layouts
+                      or shared page sections. These use your existing designs and preserve their
+                      update rules.
+                    </p>
+                    <div className="actions">
+                      <button type="button" onClick={() => setTab('library')}>
+                        Library
+                      </button>
+                      <button type="button" onClick={() => setTab('templates')}>
+                        Templates
+                      </button>
+                    </div>
+                  </details>
+                </section>
+              )}
               {tab === 'content' && (
                 <>
                   <BuilderStageHeading eyebrow="CONTENT" title={page?.title || 'Choose a page'}>

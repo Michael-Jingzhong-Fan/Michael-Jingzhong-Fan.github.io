@@ -118,6 +118,36 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
     await inspector
       .getByRole('combobox', { name: 'Entry style', exact: true })
       .selectOption('compact');
+    await inspector.getByText('Arrange visually', { exact: true }).click();
+    const entryLayout = inspector.getByLabel('Entry layout preview', { exact: true });
+    await entryLayout
+      .getByRole('button', { name: 'Title & author', exact: true })
+      .click({ button: 'right' });
+    await inspector.getByRole('button', { name: 'Move selected part up', exact: true }).click();
+    await expect(entryLayout.getByRole('button').first()).toHaveText('Title & author');
+    await inspector.getByRole('button', { name: 'Move selected part down', exact: true }).click();
+    await expect(entryLayout.getByRole('button').first()).toHaveText('Cover image or video');
+    await inspector
+      .getByRole('combobox', { name: 'Entry layout', exact: true })
+      .selectOption('split');
+    await entryLayout.getByRole('button', { name: 'Writing · hidden', exact: true }).click();
+    await inspector
+      .getByRole('combobox', { name: 'Place selected part in', exact: true })
+      .selectOption('aside');
+    await expect(
+      entryLayout
+        .locator('.entry-region-aside')
+        .getByRole('button', { name: 'Writing · hidden', exact: true }),
+    ).toBeVisible();
+    await inspector
+      .getByRole('combobox', { name: 'Place selected part in', exact: true })
+      .selectOption('main');
+    await entryLayout
+      .getByRole('button', { name: 'Writing · hidden', exact: true })
+      .dragTo(entryLayout.getByRole('region', { name: 'Side panel', exact: true }));
+    await expect(
+      inspector.getByRole('combobox', { name: 'Place selected part in', exact: true }),
+    ).toHaveValue('aside');
     await inspector.getByText('Choose fields', { exact: true }).click();
     await inspector.getByRole('combobox', { name: 'group', exact: true }).selectOption('stage');
     await inspector.getByText('Arrange entry content', { exact: true }).click();
@@ -134,6 +164,8 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
     const saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     const connected = saved.draft.pages.flatMap((p) => p.blocks).find((b) => b.kind === 'records');
     expect(connected?.settings.recordDesign?.preset).toBe('compact');
+    expect(connected?.settings.recordDesign?.composition).toBe('split');
+    expect(connected?.settings.recordDesign?.regions?.writing).toBe('aside');
     expect(connected?.settings.recordDesign?.order?.[0]).toBe('heading');
     expect(connected?.settings.recordDesign?.hidden).not.toContain('writing');
     expect(connected?.settings.recordDesign?.bindings?.group).toBe('stage');

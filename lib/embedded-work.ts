@@ -17,12 +17,12 @@ export function embeddedWork(root: ParentNode = document, approve = false) {
 }
 export function confirmEmbeddedLeave(root: ParentNode = document) {
   const state = embeddedWork(root);
+  window.dispatchEvent(new CustomEvent('in-between-query-panel-work', { detail: state }));
   if (state.busy) {
-    window.alert('Please wait for the embedded save or upload to finish.');
+    window.alert('Please wait for the current save or upload to finish.');
     return false;
   }
-  if (state.dirty && !window.confirm('Discard unsaved changes in the embedded preview?'))
-    return false;
+  if (state.dirty && !window.confirm('Discard unsaved changes in the open editor?')) return false;
   if (state.dirty) embeddedWork(root, true);
   return true;
 }

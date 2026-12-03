@@ -7,6 +7,7 @@ import {
   entryTemplate,
   resolveRecordField,
   recordParts,
+  entryRegions,
 } from '../lib/record-design';
 import { RecordCard } from '../components/record-card';
 import { resourcePresets, type Resource, type AppRecord } from '../lib/records';
@@ -24,6 +25,9 @@ test('entry templates complete partial orders without duplicate parts and valida
     { hidden: ['details', 'details'] },
     { bindings: { sql: 'title' } },
     { preset: 'arbitrary' },
+    { composition: 'arbitrary' },
+    { regions: { writing: 'unknown' } },
+    { regions: { arbitrary: 'aside' } },
   ])
     assert.equal(recordDesignSchema.safeParse(v).success, false);
 });
@@ -79,11 +83,35 @@ test('the shared card renders presets, custom order and bindings while retaining
   const ordered = render({ order: ['writing', 'heading'], hidden: ['rating', 'author'] });
   assert.ok(ordered.indexOf('A personal review') < ordered.indexOf('<h3>'));
   assert.ok(!ordered.includes('Rating 4'));
+  const split = render({
+    composition: 'split',
+    regions: { writing: 'aside', rating: 'main' },
+    hidden: ['author'],
+  });
+  assert.ok(split.includes('entry-region-aside'));
+  assert.equal(split.split('A personal review').length - 1, 1);
+  assert.ok(split.indexOf('entry-region-main') < split.indexOf('Rating 4'));
+  assert.ok(split.indexOf('entry-region-aside') < split.indexOf('A personal review'));
+});
+test('entry regions share ordering and visibility rules between editor and renderer', () => {
+  const regions = entryRegions({
+    composition: 'split',
+    order: ['audio', 'heading'],
+    regions: { audio: 'aside', media: 'main' },
+    hidden: ['details'],
+  });
+  assert.equal(regions.main[0], 'heading');
+  assert.ok(regions.main.includes('media'));
+  assert.equal(regions.aside[0], 'audio');
+  assert.ok(!Object.values(regions).flat().includes('details'));
+  assert.equal(new Set(Object.values(regions).flat()).size, 6);
 });
 test('custom entry designs travel through existing reusable component packs', () => {
   const source = blankSite('source', 'Source');
   const design = {
     preset: 'compact' as const,
+    composition: 'split' as const,
+    regions: { writing: 'main' as const, rating: 'aside' as const },
     bindings: { rating: 'score' },
     order: ['writing', 'heading'] as ('writing' | 'heading')[],
   };

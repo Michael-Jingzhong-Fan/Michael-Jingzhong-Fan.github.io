@@ -3056,6 +3056,50 @@ async fn editorial_drafts_keep_live_records_media_and_history_isolated_until_pub
     )
     .await;
     let mut incompatible = source.clone();
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/main/publication-review",
+        None,
+        None,
+        401,
+    )
+    .await;
+    let review = api(
+        &f,
+        "GET",
+        "/api/admin/sites/main/publication-review",
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    let section = review["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["resource"]["id"] == resource)
+        .unwrap();
+    assert_eq!(section["pendingDrafts"], 1);
+    assert_eq!(section["publicEligible"], false);
+    assert_eq!(section["liveEntries"], 0);
+    assert!(!review.to_string().contains("Unpublished words"));
+    let reader_review = api(
+        &f,
+        "GET",
+        "/api/admin/sites/main/publication-review",
+        Some(&reader),
+        None,
+        200,
+    )
+    .await;
+    let reader_section = reader_review["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["resource"]["id"] == resource)
+        .unwrap();
+    assert_eq!(reader_section["pendingDrafts"], 0);
     incompatible.as_object_mut().unwrap().remove("id");
     incompatible.as_object_mut().unwrap().remove("siteId");
     incompatible.as_object_mut().unwrap().remove("revision");
@@ -4365,6 +4409,8 @@ async fn website_palaces_validate_page_identity_and_preserve_saved_snapshots() {
     document["pagePalace"] = json!({"layout":{"rooms":[{"id":"entrance","name":"Entrance","width":10,"depth":10,"style":"gallery"}],"doors":[],"placements":{object.clone():{"room":"entrance","x":1,"z":2,"yaw":0}}},"pages":{object.clone():document["pages"][0]["id"].clone()}});
     document["pages"][0]["blocks"][0]["kind"] = json!("layout");
     document["pages"][0]["blocks"][0]["settings"]["applicationGroup"] = json!("shop");
+    document["pages"][0]["blocks"][0]["settings"]["recordDesign"] =
+        json!({"composition":"split","regions":{"media":"aside"}});
     let updated = api(
         &f,
         "PUT",
@@ -4386,6 +4432,18 @@ async fn website_palaces_validate_page_identity_and_preserve_saved_snapshots() {
         "/api/admin/sites/main",
         Some(&owner),
         Some(json!({"revision":updated["revision"],"definition":invalid})),
+        400,
+    )
+    .await;
+    let mut invalid_group = updated["draft"].clone();
+    invalid_group["pages"][0]["blocks"][0]["settings"]["recordDesign"]["regions"]["media"] =
+        json!("unknown");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":updated["revision"],"definition":invalid_group})),
         400,
     )
     .await;

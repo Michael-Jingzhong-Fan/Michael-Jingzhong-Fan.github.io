@@ -15,6 +15,8 @@ Pages also offers **Hierarchy / Memory palace** views of the same saved page poo
 
 In Design, **Save & add content** saves the private design and opens Content. There, **Save & review** saves privately and opens the publication stage. A failed save retains the editor and its changes. New writing documents open directly in Content; designing a custom layout is optional. **More actions → Keep changes in workshop** retains the existing unsaved-draft alternative.
 
+Review now includes **What visitors will see**: source visibility, saved entries, editable drafts and separate keepsake-palace layout changes. Review entry drafts there without switching writing surfaces. Existing public entries are explicitly identified as already public. An entry's **Copy to another format** preserves the original and stages an independent private copy. **Reuse this design** is the normal route to page copies; reusable-section/template choices are secondary. The [coherence guide](COHERENCE-REVIEW.md) follows this complete journey and documents its boundaries.
+
 Published pages show signed-in owners **Edit content** and **Edit layout**. Edit content opens only the simpler content editor. **More actions → Full page editor** deliberately combines structural and content controls for advanced work. Reusable template/component authoring also retains full controls. No additional tool-switching mode is needed for ordinary selection and drag handles.
 
 ## File operations

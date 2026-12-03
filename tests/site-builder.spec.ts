@@ -29,6 +29,8 @@ test('create an independent website, section and template in the UI; preview, pu
     await page
       .getByRole('combobox', { name: 'Navigation layout', exact: true })
       .selectOption('sidebar');
+    await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
+    await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByLabel('Template name', { exact: true }).fill('Reusable review');
     await page.getByRole('button', { name: 'Page collections', exact: true }).click();

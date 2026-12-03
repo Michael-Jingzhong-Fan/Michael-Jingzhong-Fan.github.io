@@ -8,7 +8,9 @@ import {
   type recordViews,
 } from './records';
 import { starterFiles } from './project-files';
-export const exampleMarker = 'In-Between filled examples v3';
+import { arrangeWebsite, placeUnarrangedPages } from './website-palace';
+import { walkBlocks } from './site-library';
+export const exampleMarker = 'In-Between filled examples v4';
 export const examplePages = [
   [
     'mixed-journal',
@@ -521,5 +523,15 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
     { label: 'Music', path: '/music' },
     { label: 'Dashboard', path: '/dashboard' },
   ];
+  for (const page of site.pages.filter((p) =>
+    ['/film-note', 'song-note', 'recipe-note'].includes(p.path),
+  ))
+    for (const block of walkBlocks(page.blocks).filter((b) => b.kind === 'records'))
+      block.settings.recordDesign = {
+        ...block.settings.recordDesign,
+        composition: 'split',
+        regions: { media: 'aside', rating: 'aside', writing: 'main', audio: 'main' },
+      };
+  site.pagePalace = placeUnarrangedPages(arrangeWebsite(site));
   return { site: siteSchema.parse(site), resources };
 }

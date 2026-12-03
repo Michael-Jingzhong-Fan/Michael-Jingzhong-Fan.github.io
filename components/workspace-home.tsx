@@ -44,15 +44,6 @@ export function WorkspaceHome() {
       <div className="page-heading">
         <span className="eyebrow">YOUR WORKSPACE</span>
         <h1>What would you like to make?</h1>
-        {role === 'owner' && signed && (
-          <DocumentActions
-            quickNew
-            documents={sites}
-            onOpen={(saved) =>
-              router.push('/studio/sites?site=' + saved.id + '&tool=content&editor=content')
-            }
-          />
-        )}
         <p>Write inside a website. Design its pages. Reuse a layout when it helps.</p>
       </div>
       {error && (
@@ -110,6 +101,16 @@ export function WorkspaceHome() {
           <section aria-label="Start a task" className="workspace-task-grid">
             <article className="panel">
               <h2>Write & publish</h2>
+              {role === 'owner' && (
+                <DocumentActions
+                  quickNew
+                  documents={sites}
+                  onOpen={(saved) =>
+                    router.push('/studio/sites?site=' + saved.id + '&tool=content&editor=content')
+                  }
+                />
+              )}
+
               <p>
                 Add a thought, review, recipe or memory to an existing section. Review drafts before
                 publishing.
@@ -126,15 +127,22 @@ export function WorkspaceHome() {
               </Link>
             </article>
             <article className="panel">
-              <h2>Try a starting point</h2>
-              <p>Explore working examples in a private playground before adapting them.</p>
+              <h2>Organise existing work</h2>
+              <p>
+                Find a website below, organise its pages, or use File to copy and merge saved work.
+              </p>
+              <a className="button outline" href="#your-websites">
+                Choose existing work ↓
+              </a>
               <Link className="button outline" href="/studio/examples">
                 Filled template examples ↗
               </Link>
             </article>
           </section>
           <section aria-label="Your websites">
-            <h2>Your websites</h2>
+            <h2 id="your-websites" tabIndex={-1}>
+              Your websites
+            </h2>
             <p>
               Design and content have separate drafts. A preview shows this website’s saved design.
             </p>

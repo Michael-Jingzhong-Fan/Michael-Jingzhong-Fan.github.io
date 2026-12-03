@@ -8,7 +8,12 @@ import { EntryLinks } from './entry-links';
 import { RecordActivity } from './record-activity';
 import { Fragment, type ReactNode } from 'react';
 import type { Resource, AppRecord, recordViews } from '@/lib/records';
-import { entryTemplate, resolveRecordField, type RecordDesign } from '@/lib/record-design';
+import {
+  entryTemplate,
+  entryRegions,
+  resolveRecordField,
+  type RecordDesign,
+} from '@/lib/record-design';
 import { siteHref } from '@/lib/site-links';
 export function RecordCard({
   record: r,
@@ -121,13 +126,26 @@ export function RecordCard({
   };
   return (
     <article aria-label={r.title} className={`panel record-card${design ? ' custom-entry' : ''}`}>
-      {order[0] === 'media' && !hidden.has('media') && parts.media}
+      {design?.composition !== 'split' &&
+        order[0] === 'media' &&
+        !hidden.has('media') &&
+        parts.media}
       <div className="record-card-content">
-        {order
-          .filter((p) => !hidden.has(p) && !(p === 'media' && order[0] === 'media'))
-          .map((p) => (
-            <Fragment key={p}>{parts[p]}</Fragment>
-          ))}
+        {design?.composition === 'split' ? (
+          <div className="entry-designed-layout">
+            {Object.entries(entryRegions(design)).map(([region, items]) => (
+              <div key={region} className={'entry-region entry-region-' + region}>
+                {items.map((part) => (
+                  <Fragment key={part}>{parts[part]}</Fragment>
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          order
+            .filter((p) => !hidden.has(p) && !(p === 'media' && order[0] === 'media'))
+            .map((p) => <Fragment key={p}>{parts[p]}</Fragment>)
+        )}
         <CatalogueDetails resource={resource} record={r} />
         {!draftPreview && !r.canEdit && <EntryLinks resource={resource} record={r} />}
         {!draftPreview && r.canEdit && (

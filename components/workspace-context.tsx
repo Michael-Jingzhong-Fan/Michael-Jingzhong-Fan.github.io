@@ -100,12 +100,20 @@ export function WorkspaceContext({ children }: { children: ReactNode }) {
   );
 }
 export const useWorkspace = () => useContext(Scope);
-export function useUnsavedChanges(dirty: boolean, busy = false) {
+export function useUnsavedChanges(dirty: boolean, busy = false, protectPanelSwitch = false) {
   const edits = useContext(Edits),
     token = useRef(Symbol());
   useEffect(() => {
     const id = token.current;
     edits?.set(id, { dirty, busy });
+    const panel = (event: Event) => {
+      const state = (event as CustomEvent<{ dirty: boolean; busy: boolean }>).detail;
+      if (state) {
+        state.dirty ||= dirty;
+        state.busy ||= busy;
+      }
+    };
+    if (protectPanelSwitch) window.addEventListener('in-between-query-panel-work', panel);
     // Standalone embeds without the workspace provider still protect full-page navigation.
     const leave = (e: BeforeUnloadEvent) => {
       if (dirty || busy) {
@@ -117,6 +125,7 @@ export function useUnsavedChanges(dirty: boolean, busy = false) {
     return () => {
       edits?.delete(id);
       window.removeEventListener('beforeunload', leave);
+      window.removeEventListener('in-between-query-panel-work', panel);
     };
-  }, [edits, dirty, busy]);
+  }, [edits, dirty, busy, protectPanelSwitch]);
 }

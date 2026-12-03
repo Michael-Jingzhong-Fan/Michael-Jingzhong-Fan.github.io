@@ -15,7 +15,74 @@ pub fn routes() -> Router<AppState> {
             axum::routing::delete(unlink),
         )
         .route("/api/admin/media-library", get(media))
+        .route(
+            "/api/admin/sites/{site}/publication-review",
+            get(publication_review),
+        )
         .route("/api/admin/media-library/{id}", axum::routing::put(rename))
+}
+async fn publication_review(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(site): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let actor = accounts::actor(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await?;
+    let project = sqlx::query(
+        "SELECT draft,published,revision,published_revision FROM site_projects WHERE id=$1",
+    )
+    .bind(&site)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(missing)?;
+    let draft: Value = project.get("draft");
+    let published: Option<Value> = project.get("published");
+    let rows = sqlx::query("SELECT id,definition,revision FROM app_resources WHERE site_id=$1 ORDER BY created_at,id LIMIT 101")
+        .bind(&site).fetch_all(&mut *tx).await?;
+    require(
+        rows.len() <= 100,
+        "Publication review supports up to 100 sections",
+    )?;
+    let mut sections = Vec::new();
+    for row in rows {
+        let id: Uuid = row.get("id");
+        let definition: records::Definition =
+            serde_json::from_value(row.get("definition")).map_err(|_| bad("Invalid section"))?;
+        let all = actor.role == "owner" || definition.scope == "all";
+        let live: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM app_records WHERE resource_id=$1 AND ($2 OR principal=$3)",
+        )
+        .bind(id)
+        .bind(all)
+        .bind(principal(&actor))
+        .fetch_one(&mut *tx)
+        .await?;
+        let can_edit_all = records::editable(&definition, &actor, "~other");
+        let pending: i64 = sqlx::query_scalar("SELECT count(*) FROM content_drafts WHERE resource_id=$1 AND $2 AND ($3 OR principal=$4)")
+            .bind(id).bind(records::writable(&definition, &actor)).bind(can_edit_all).bind(principal(&actor)).fetch_one(&mut *tx).await?;
+        let in_draft = site_builder::resource_reachable(draft.clone(), id)?;
+        let palace_key = if definition.scope == "own" {
+            principal(&actor)
+        } else {
+            String::new()
+        };
+        let palace = sqlx::query("SELECT revision,published IS NOT NULL AS has_published,document IS DISTINCT FROM published AS changed FROM palace_layouts WHERE resource_id=$1 AND principal=$2")
+            .bind(id).bind(palace_key).fetch_optional(&mut *tx).await?;
+        let palace = palace.map(|p| json!({"revision":p.get::<i64,_>("revision"),"hasPublished":p.get::<bool,_>("has_published"),"changed":p.get::<bool,_>("changed"),"canPublish":records::writable(&definition,&actor) && (definition.scope=="own" || actor.role=="owner" || actor.role=="editor")}));
+        let in_published = published
+            .clone()
+            .map(|p| site_builder::resource_reachable(p, id))
+            .transpose()?
+            .unwrap_or(false);
+        sections.push(json!({"resource":records::resource_json(id,&site,row.get("revision"),&definition),"liveEntries":live,"pendingDrafts":pending,"inDraft":in_draft,"inPublished":in_published,"publicEligible":definition.read=="public" && definition.scope=="all","palace":palace}));
+    }
+    tx.commit().await?;
+    Ok(Json(
+        json!({"revision":project.get::<i64,_>("revision"),"publishedRevision":project.get::<Option<i64>,_>("published_revision"),"sections":sections}),
+    ))
 }
 pub(crate) async fn visible(
     s: &AppState,

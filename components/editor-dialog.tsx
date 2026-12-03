@@ -5,10 +5,12 @@ export function EditorDialog({
   children,
   label,
   close,
+  compact = false,
 }: {
   children: ReactNode;
   label: string;
   close: () => void;
+  compact?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -19,7 +21,7 @@ export function EditorDialog({
   return (
     <dialog
       ref={dialog}
-      className="editor-dialog"
+      className={'editor-dialog' + (compact ? ' compact-editor-dialog' : '')}
       aria-label={label}
       onCancel={(e) => {
         e.preventDefault();

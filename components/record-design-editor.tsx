@@ -1,4 +1,5 @@
 'use client';
+import { EntryLayoutPreview } from './entry-layout-preview';
 import {
   recordRoles,
   recordTemplates,
@@ -50,6 +51,19 @@ export function RecordDesignEditor({
             ))}
           </select>
         </label>
+        <label>
+          Entry layout
+          <select
+            value={value?.composition || 'stack'}
+            onChange={(event) =>
+              onChange({ ...value, composition: event.target.value as 'stack' | 'split' })
+            }
+          >
+            <option value="stack">Single column</option>
+            <option value="split">Main content & side panel</option>
+          </select>
+        </label>
+        <EntryLayoutPreview value={value} onChange={onChange} />
         <details>
           <summary>Choose fields</summary>
           <p>

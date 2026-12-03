@@ -5,6 +5,8 @@ import { request } from '@/lib/api';
 import { recordInput, type RecordInput, type Resource, type AppRecord } from '@/lib/records';
 import { RecordForm } from './record-form';
 import { RecordCard } from './record-card';
+import { useUnsavedChanges } from './workspace-context';
+import { CopyWriting } from './copy-writing';
 const draftSchema = z.object({
   id: z.uuid(),
   record: recordInput,
@@ -40,6 +42,7 @@ export function EntryDrafts({
     [tick, setTick] = useState(0),
     [when, setWhen] = useState<Record<string, string>>({});
   const path = `admin/sites/${resource.siteId}/resources/${resource.id}/drafts`;
+  useUnsavedChanges(false, busy, true);
   useEffect(() => {
     const controller = new AbortController();
     void request(path, { signal: controller.signal })
@@ -142,6 +145,7 @@ export function EntryDrafts({
               <button type="button" disabled={busy} onClick={() => setEdit(d)}>
                 Edit draft
               </button>
+              <CopyWriting resource={resource} record={d.record} onSaved={onPublished} />
               <button
                 type="button"
                 disabled={busy}

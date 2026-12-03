@@ -7,7 +7,12 @@ import { PagePresentationEditor } from './page-presentation-editor';
 import { PalacePagePreview } from './palace-page-preview';
 import { Palace } from './palace';
 import { PalaceEditor } from './palace-editor';
-import { arrangeWebsite, palacePages, type WebsitePalace } from '@/lib/website-palace';
+import {
+  arrangeWebsite,
+  palacePages,
+  placeUnarrangedPages,
+  type WebsitePalace,
+} from '@/lib/website-palace';
 import { movePage, disconnectPageLink } from '@/lib/page-navigation';
 import { newBlock, siteBase, type SiteDefinition } from '@/lib/site-builder';
 import { walkBlocks } from '@/lib/site-library';
@@ -48,29 +53,7 @@ export function WebsitePalaceView({
         edit its relationships. Moving an object keeps its address and links unchanged.
       </p>
       {canEdit && (
-        <button
-          disabled={busy}
-          onClick={() => {
-            const next = structuredClone(palace);
-            Object.keys(next.pages).forEach((id, i) => {
-              if (next.layout.placements[id]) return;
-              const room = next.layout.rooms[Math.floor(i / 16) % next.layout.rooms.length];
-              next.layout.placements[id] = {
-                room: room.id,
-                x: Math.max(
-                  -room.width / 2 + 0.5,
-                  Math.min(room.width / 2 - 0.5, ((i % 4) - 1.5) * 1.5),
-                ),
-                z: Math.max(
-                  -room.depth / 2 + 0.5,
-                  Math.min(room.depth / 2 - 0.5, ((Math.floor(i / 4) % 4) - 1.5) * 1.5),
-                ),
-                yaw: 0,
-              };
-            });
-            change(next);
-          }}
-        >
+        <button disabled={busy} onClick={() => change(placeUnarrangedPages(palace))}>
           Place unarranged pages
         </button>
       )}

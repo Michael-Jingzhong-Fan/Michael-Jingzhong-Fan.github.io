@@ -172,6 +172,8 @@ test('library design editing and direct canvas saves persist through Rust withou
   try {
     await page.goto('/studio/sites');
     await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
+    await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
+    await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
     await page.getByRole('button', { name: 'Library', exact: true }).click();
     await page.getByRole('button', { name: 'Create reusable component', exact: true }).click();
     await page
@@ -298,6 +300,8 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
     );
     expect(await page.evaluate((key) => localStorage.getItem(key), recoveryKey)).toBeNull();
     await page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
+    await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
     await page.getByRole('button', { name: 'Library', exact: true }).click();
     const source = blankSite('source', 'Source');
     const component = captureSnippet(

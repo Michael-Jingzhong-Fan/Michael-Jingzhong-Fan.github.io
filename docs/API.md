@@ -77,6 +77,14 @@ Comments accept optional `anchor: {source: body|lyrics, start, exact, prefix, su
 
 See [Spatial workflow](SPATIAL-WEBSITE-WORKFLOW.md) for UI use and remaining service boundaries. Migrations `0026` and `0027` require normal reviewed deployment/backup handling.
 
+## Publication review and entry regions
+
+`GET /api/admin/sites/{site}/publication-review` requires a workspace session and reads one repeatable-read database snapshot. It returns website `revision`/`publishedRevision` and `sections`: each has its existing `resource` contract, `liveEntries`, editable `pendingDrafts`, `inDraft`/`inPublished` reachability, `publicEligible` and optional `palace` state (`revision`, `hasPublished`, `changed`, `canPublish`). Counts respect own-record scope and draft edit rights. No draft text is returned. The UI uses the existing draft and source-palace APIs for deliberate publication; this endpoint performs no mutations or permission changes.
+
+`settings.recordDesign` optionally accepts `composition: stack|split` and `regions: {part: lead|main|aside}`. Keys use the existing seven entry parts; omitted regions use shared sensible defaults. Ordering and visibility retain their existing contracts. Both TypeScript and Rust reject unknown layouts/regions. Migration `0028_entry_layout_regions.sql` marks the strict JSON-client compatibility boundary. These fields are portable through existing template/component packs.
+
+**Copy to another format** creates a new private draft through the existing draft API. Title/writing and compatible fields are copied; the original, publication, discussions and history are preserved. Section setup is shared with normal task-based writing. New page connections use the existing exact-revision website save; connection failures preserve the saved draft and report that its page needs attention. See [Coherence review](COHERENCE-REVIEW.md).
+
 ## Mailing lists
 
 See [Mailing lists](MAILING-LISTS.md) for setup, consent and delivery limits. All writes require the configured same-origin header. Owner operations require the existing owner session; editor sessions can read list identifiers/names for component configuration. Subscriber addresses are never in public site records or list metadata.

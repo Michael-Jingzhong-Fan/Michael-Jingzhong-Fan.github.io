@@ -12,6 +12,8 @@ export const recordParts = [
   'source',
 ] as const;
 export const recordDesignSchema = z.strictObject({
+  composition: z.enum(['stack', 'split']).optional(),
+  regions: z.partialRecord(z.enum(recordParts), z.enum(['lead', 'main', 'aside'])).optional(),
   automaticTiers: z.boolean().optional(),
   preset: z.enum(['standard', 'compact', 'media', 'message']).optional(),
   bindings: z
@@ -34,6 +36,25 @@ export const recordDesignSchema = z.strictObject({
     .optional(),
 });
 export type RecordDesign = z.infer<typeof recordDesignSchema>;
+export function entryRegion(part: (typeof recordParts)[number], design?: RecordDesign) {
+  return (
+    design?.regions?.[part] ||
+    (part === 'media' ? 'lead' : ['rating', 'details', 'source'].includes(part) ? 'aside' : 'main')
+  );
+}
+export function entryRegions(design?: RecordDesign) {
+  const template = entryTemplate(design);
+  const regions: Record<'lead' | 'main' | 'aside', (typeof recordParts)[number][]> = {
+    lead: [],
+    main: [],
+    aside: [],
+  };
+  for (const part of template.order) {
+    if (template.hidden.has(part)) continue;
+    regions[entryRegion(part, design)].push(part);
+  }
+  return regions;
+}
 export const recordTemplates = {
   standard: { name: 'Classic', order: [...recordParts], hidden: [] },
   compact: { name: 'Compact', order: [...recordParts], hidden: ['writing', 'details', 'source'] },
