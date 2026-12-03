@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import type { Memory } from '@/lib/contracts';
+import type { PalaceItem } from '@/lib/palace-items';
 import { palaceLayout, type PalaceLayout } from '@/lib/palace-layout';
 export function PalaceEditor({
   value,
@@ -11,13 +11,15 @@ export function PalaceEditor({
   onPublish,
   error,
   dirty,
+  itemLabel = 'memory',
 }: {
+  itemLabel?: 'memory' | 'page';
   value: PalaceLayout;
-  memories: Memory[];
+  memories: PalaceItem[];
   change: (v: PalaceLayout) => void;
   busy: boolean;
   onSave: () => void;
-  onPublish: () => void;
+  onPublish?: () => void;
   error: string;
   dirty: boolean;
 }) {
@@ -55,9 +57,9 @@ export function PalaceEditor({
     <details className="panel palace-editor">
       <summary>Design my palace</summary>
       <p>
-        Create rooms, connect doorways and drag memories onto the floor plan. Keyboard and touch
-        users can select a memory and set its position below. Layout drafts are private until
-        published.
+        Create rooms, connect doorways and drag {itemLabel === 'page' ? 'pages' : 'memories'} onto
+        the floor plan. Keyboard and touch users can select a {itemLabel} and set its position
+        below. Layout drafts are private until published.
       </p>
       {error && <p role="alert">{error}</p>}
       <fieldset disabled={busy}>
@@ -233,9 +235,9 @@ export function PalaceEditor({
             ))}
         </details>
         <label>
-          Memory to place
+          {itemLabel === 'page' ? 'Page' : 'Memory'} to place
           <select value={memory} onChange={(e) => setMemory(e.target.value)}>
-            <option value="">Choose memory</option>
+            <option value="">Choose {itemLabel}</option>
             {memories.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.title}
@@ -302,7 +304,7 @@ export function PalaceEditor({
         {memory && (
           <div className="form-grid">
             <button type="button" onClick={() => place(memory, 0, 0)}>
-              Place selected memory in this room
+              Place selected {itemLabel} in this room
             </button>
             {(['x', 'z'] as const).map((axis) => (
               <label key={axis}>
@@ -359,9 +361,11 @@ export function PalaceEditor({
           >
             Save layout draft
           </button>
-          <button type="button" disabled={dirty} onClick={onPublish}>
-            Publish saved layout
-          </button>
+          {onPublish && (
+            <button type="button" disabled={dirty} onClick={onPublish}>
+              Publish saved layout
+            </button>
+          )}
         </div>
       </fieldset>
     </details>

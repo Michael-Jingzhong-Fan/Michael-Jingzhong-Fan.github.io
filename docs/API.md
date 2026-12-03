@@ -67,6 +67,16 @@ See [Document workflows](DOCUMENT-WORKFLOW.md) for the File menu, authoring stag
 
 Private whole-document copies reuse owner content export and `/api/admin/content-packages/install`. Both clone and merge prepare fresh uploaded-media/resource/record identities. Memberships, conversations, personal activity, notification subscriptions and mailing audiences are excluded. Shared document limits are 200 pages, 100 documents per workspace and 900 KB of structured definition; normal module/source limits still apply.
 
+## Spatial page organisation and annotation selectors
+
+Website definitions optionally include `pagePalace: {layout, pages}`. `layout` uses the existing room/door/UUID-placement contract; `pages` maps object UUIDs to unique existing page IDs (up to 200). Both validators reject dangling mappings and unbound placements. It is saved, previewed and published atomically with the website. Renaming retains IDs; deletion cleans mappings; merge namespaces imported spatial identities.
+
+Public website and authenticated draft-preview page routes accept `?presentation=1` to render the ordinary page-embed presentation instead of the full website shell. This does not change authorization: public routes use the published document and draft routes require the existing session. Palace previews use that renderer on demand, respecting link-only, summary, representative-component and whole-page preferences and the usual embed recursion budget.
+
+Comments accept optional `anchor: {source: body|lyrics, start, exact, prefix, suffix}` alongside `quote`. Positions/context lengths count Unicode code points. Exact text must match `quote`, be at the claimed current offset and match its adjacent context; invalid/stale selections return 400 without writing. Read models return the saved selector. Removal clears it along with the body/quote. Old comments without selectors remain valid. Client resolution preserves original quotes and reports ambiguous/removed locations.
+
+See [Spatial workflow](SPATIAL-WEBSITE-WORKFLOW.md) for UI use and remaining service boundaries. Migrations `0026` and `0027` require normal reviewed deployment/backup handling.
+
 ## Mailing lists
 
 See [Mailing lists](MAILING-LISTS.md) for setup, consent and delivery limits. All writes require the configured same-origin header. Owner operations require the existing owner session; editor sessions can read list identifiers/names for component configuration. Subscriber addresses are never in public site records or list metadata.

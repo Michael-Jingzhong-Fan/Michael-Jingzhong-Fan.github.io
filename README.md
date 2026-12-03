@@ -10,6 +10,8 @@ See [Workspace flows](docs/WORKSPACE-FLOWS.md) for the task-first Studio, contex
 
 The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design, Content, and Review & publish, with a quiet structure view and clearer task landmarks. [Document workflows](docs/DOCUMENT-WORKFLOW.md) add private notes, File → Copy/Merge, stable page links and reviewed shared page formats.
 
+[Spatial website organisation](docs/SPATIAL-WEBSITE-WORKFLOW.md) adds interchangeable hierarchy/palace views of the same page pool, shared page-embed presentation and on-demand interactive previews, application dock presets and context-anchored inline annotations.
+
 ## Run locally
 
 Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.

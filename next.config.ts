@@ -16,6 +16,14 @@ const config: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
+      ...['/sites/:path*', '/studio/sites/:site/preview/:path*'].map((source) => ({
+        source,
+        has: [{ type: 'query' as const, key: 'presentation', value: '1' }],
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      })),
     ];
   },
 };

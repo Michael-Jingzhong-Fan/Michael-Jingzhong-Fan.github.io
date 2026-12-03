@@ -1,4 +1,5 @@
 'use client';
+import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import { useState, useRef } from 'react';
 import { EditorDialog } from './editor-dialog';
 import { request } from '@/lib/api';
@@ -14,7 +15,9 @@ export function DocumentActions({
   onOpen,
   disabled = false,
   onReview,
+  quickNew = false,
 }: {
+  quickNew?: boolean;
   current?: Record;
   documents: Record[];
   onOpen: (record: Record, operation?: 'new' | 'copy' | 'merge') => void;
@@ -32,6 +35,7 @@ export function DocumentActions({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const start = (mode: typeof operation) => {
+    if (!confirmEmbeddedLeave()) return;
     if (menu.current) menu.current.open = false;
     setOperation(mode);
     setError('');
@@ -79,6 +83,11 @@ export function DocumentActions({
   }
   return (
     <>
+      {quickNew && (
+        <button className="button gold" onClick={() => start('new')}>
+          New note or document
+        </button>
+      )}
       <details className="document-file-menu" ref={menu}>
         <summary>File</summary>
         <div className="document-file-actions">
@@ -94,6 +103,7 @@ export function DocumentActions({
           {onReview && (
             <button
               onClick={() => {
+                if (!confirmEmbeddedLeave()) return;
                 if (menu.current) menu.current.open = false;
                 onReview();
               }}

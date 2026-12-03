@@ -7,6 +7,7 @@ import { palaceLayout, defaultPalace, type PalaceLayout } from '@/lib/palace-lay
 import type { Resource } from '@/lib/records';
 import { z } from 'zod';
 import { useEffect, useState } from 'react';
+import type { PalaceItem } from '@/lib/palace-items';
 import type { Memory } from '@/lib/contracts';
 import { MemoryDialog } from './content';
 const Scene = dynamic(() => import('./palace-scene'), {
@@ -14,16 +15,13 @@ const Scene = dynamic(() => import('./palace-scene'), {
   loading: () => <p className="palace-gate">Opening the palace…</p>,
 });
 
-export function Palace({
-  memories,
-  nativeLinks = true,
-  resource,
-}: {
-  memories: Memory[];
-  resource?: Resource;
-  nativeLinks?: boolean;
-}) {
-  const [layout, setLayout] = useState<PalaceLayout>(structuredClone(defaultPalace)),
+type PalaceProps = { nativeLinks?: boolean; providedLayout?: PalaceLayout } & (
+  | { memories: Memory[]; resource?: Resource; onSelectPage?: undefined }
+  | { memories: PalaceItem[]; resource?: undefined; onSelectPage: (item: PalaceItem) => void }
+);
+export function Palace(props: PalaceProps) {
+  const { memories, nativeLinks = true, resource, providedLayout, onSelectPage } = props;
+  const [storedLayout, setLayout] = useState<PalaceLayout>(structuredClone(defaultPalace)),
     [revision, setRevision] = useState(0),
     [canEdit, setCanEdit] = useState(false),
     [dirty, setDirty] = useState(false),
@@ -61,6 +59,7 @@ export function Palace({
     return () => c.abort();
   }, [path]);
   useUnsavedChanges(dirty, saving);
+  const layout = providedLayout || storedLayout;
   const rooms = layout.rooms.map((r) => r.name);
   async function saveLayout(publish = false) {
     setSaving(true);
@@ -90,6 +89,10 @@ export function Palace({
   const [reset, setReset] = useState(0);
   const [animate, setAnimate] = useState(false);
   const [selected, setSelected] = useState<Memory | null>(null);
+  function inspect(memory: PalaceItem) {
+    if (props.onSelectPage) props.onSelectPage(memory);
+    else setSelected(props.memories.find((item) => item.id === memory.id) || null);
+  }
   const arranged = memories.map((m) => ({
     ...m,
     room: layout.placements[m.id]
@@ -124,11 +127,12 @@ export function Palace({
         {inside ? (
           <>
             <Scene
+              pageCards={!!onSelectPage}
               reset={reset}
               memories={visible}
               room={room}
               animate={animate && !selected}
-              inspect={setSelected}
+              inspect={inspect}
               layout={layout}
               onRoom={change}
               walking={walking}
@@ -139,7 +143,9 @@ export function Palace({
                 ROOM {String(room + 1).padStart(3, '0')} OF {String(rooms.length).padStart(3, '0')}
               </div>
               <h2>{rooms[room]}</h2>
-              <p className="small scene-memory-count">{list.length} memories · select an object</p>
+              <p className="small scene-memory-count">
+                {list.length} {onSelectPage ? 'pages' : 'memories'} · select an object
+              </p>
             </div>
             <div className="scene-controls">
               <button aria-label="Previous room" onClick={() => change(room - 1)}>
@@ -226,51 +232,53 @@ export function Palace({
         {(inside ? visible : memories).map((m) => (
           <button
             key={m.id}
-            aria-label={`Inspect memory: ${m.title}`}
-            onClick={() => setSelected(m)}
+            aria-label={`${onSelectPage ? 'Select page' : 'Inspect memory'}: ${m.title}`}
+            onClick={() => inspect(m)}
           >
             {m.title} ↗
           </button>
         ))}
       </div>
       <MemoryDialog memory={selected} close={() => setSelected(null)} link={nativeLinks} />
-      <section className="two-columns">
-        <div className="panel">
-          <h2>
-            Not quite a place.
-            <br />
-            <em>Not just a page.</em>
-          </h2>
-          <p>
-            A first sketch of a navigable memory palace.{' '}
-            {nativeLinks
-              ? 'Memories remain ordinary accessible pages, too.'
-              : 'The same memories remain available as ordinary collection entries, too.'}{' '}
-            This gallery has three rooms, bounded object pages and photo previews; it is a
-            foundation for a bigger world.
-          </p>
-        </div>
-        <div className="panel">
-          <h2>
-            The same stories,
-            <br />
-            <em>a quieter route.</em>
-          </h2>
-          {rooms.map((name, i) => (
-            <button
-              key={name}
-              className="text-button"
-              style={{ display: 'block' }}
-              onClick={() => {
-                change(i);
-                setInside(true);
-              }}
-            >
-              {String(i + 1).padStart(2, '0')} / {name} ↗
-            </button>
-          ))}
-        </div>
-      </section>
+      {!onSelectPage && (
+        <section className="two-columns">
+          <div className="panel">
+            <h2>
+              Not quite a place.
+              <br />
+              <em>Not just a page.</em>
+            </h2>
+            <p>
+              A first sketch of a navigable memory palace.{' '}
+              {nativeLinks
+                ? 'Memories remain ordinary accessible pages, too.'
+                : 'The same memories remain available as ordinary collection entries, too.'}{' '}
+              This gallery has three rooms, bounded object pages and photo previews; it is a
+              foundation for a bigger world.
+            </p>
+          </div>
+          <div className="panel">
+            <h2>
+              The same stories,
+              <br />
+              <em>a quieter route.</em>
+            </h2>
+            {rooms.map((name, i) => (
+              <button
+                key={name}
+                className="text-button"
+                style={{ display: 'block' }}
+                onClick={() => {
+                  change(i);
+                  setInside(true);
+                }}
+              >
+                {String(i + 1).padStart(2, '0')} / {name} ↗
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

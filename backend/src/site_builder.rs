@@ -14,7 +14,15 @@ fn builder_limit(name: &str) -> usize {
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct WebsitePalace {
+    layout: palaces::Layout,
+    pages: std::collections::BTreeMap<Uuid, String>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Definition {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    page_palace: Option<WebsitePalace>,
     schema_version: u8,
     id: String,
     name: String,
@@ -222,6 +230,10 @@ struct Settings {
     record_design: Option<RecordDesign>,
     #[serde(skip_serializing_if = "Option::is_none")]
     resource_id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resource_preset: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    application_group: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mailing_list_id: Option<Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -623,7 +635,11 @@ fn settings(b: &Block) -> ApiResult<()> {
                 "chat", "inbox", "palace",
             ]
             .contains(&v)
-        }) && s.audio_url.as_deref().is_none_or(video),
+        }) && s.audio_url.as_deref().is_none_or(video)
+            && s.resource_preset.as_deref().is_none_or(content::address)
+            && s.application_group
+                .as_deref()
+                .is_none_or(|v| b.kind == "layout" && ["shop", "coding"].contains(&v)),
         "Invalid application module",
     )?;
     require(
@@ -862,6 +878,23 @@ fn validate(value: Value) -> ApiResult<Definition> {
             }),
         "Invalid footer presentation",
     )?;
+    if let Some(palace) = &d.page_palace {
+        palaces::validate(&palace.layout)?;
+        require(
+            palace.pages.len() <= 200
+                && palace.pages.values().collect::<HashSet<_>>().len() == palace.pages.len()
+                && palace
+                    .pages
+                    .values()
+                    .all(|id| d.pages.iter().any(|p| &p.id == id))
+                && palace
+                    .layout
+                    .placements
+                    .keys()
+                    .all(|id| palace.pages.contains_key(id)),
+            "Palace objects must refer to unique existing pages",
+        )?;
+    }
     for p in &d.pages {
         if let Some(nav) = &p.frame.navigation {
             require(

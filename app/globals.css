@@ -1378,6 +1378,9 @@ summary {
 .builder-fields {
   min-width: 0;
 }
+.builder-fields[hidden] {
+  display: none;
+}
 .builder-fields > label,
 .builder-row > label {
   flex: 1;
@@ -4931,4 +4934,32 @@ button.danger {
   border: 0;
   background: transparent;
   padding: 0;
+}
+.builder-page-workspace > [aria-label='Page organisation view'],
+.builder-page-workspace > [aria-label='Website memory palace'] {
+  grid-column: 1 / -1;
+}
+.lyric-annotation mark {
+  color: var(--text);
+  background: #d8b09b33;
+  border-bottom: 2px solid var(--gold);
+}
+.palace-page-card {
+  display: grid;
+  gap: 8px;
+  width: 180px;
+  padding: 12px;
+  border: 1px solid var(--gold);
+  background: #171416ed;
+  text-align: left;
+}
+.palace-page-card small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.palace-page-preview {
+  width: 100%;
+  height: min(65dvh, 650px);
+  border: 1px solid var(--line);
+  background: var(--bg);
 }

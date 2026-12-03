@@ -420,6 +420,52 @@ export const componentLibrary: LibraryItem[] = [
 export function libraryForSite(site: SiteDefinition): LibraryItem[] {
   return [
     ...componentLibrary,
+    ...[
+      ['shop', 'Shop & enquiries', 'listings'],
+      ['chat', 'Private chat', 'private-chat'],
+      ['inbox', 'Inbox', 'inbox'],
+      ['film', 'Film reviews', 'film-ranked'],
+      ['music', 'Music reviews', 'music-review'],
+      ['recipes', 'Recipes', 'recipe-blog'],
+      ['coding', 'Coding notebook', 'coding-problems'],
+    ].map(([id, name, preset]) => ({
+      type: 'application-' + id,
+      kind: id === 'shop' || id === 'coding' ? ('layout' as const) : ('records' as const),
+      name,
+      description:
+        id === 'shop'
+          ? 'Product catalogue and private enquiry desk. Configure each part once; purchasing uses hosted checkout.'
+          : id === 'coding'
+            ? 'Problem notebook and shared conventions. Configure each part once; customise their layout together.'
+            : 'Ready-made application: choose its collection and entry layout in Configure.',
+      category: 'tools',
+      symbol: '▣',
+      make: () => {
+        if (id === 'shop' || id === 'coding') {
+          const parts =
+            id === 'shop'
+              ? [
+                  ['Products', 'listings'],
+                  ['Private enquiries', 'private-chat'],
+                ]
+              : [
+                  ['Problems', 'coding-problems'],
+                  ['Conventions', 'coding-conventions'],
+                ];
+          return {
+            ...newBlock('layout'),
+            title: name,
+            settings: { columns: 1, applicationGroup: id as 'shop' | 'coding' },
+            children: parts.map(([title, resourcePreset]) => ({
+              ...newBlock('records'),
+              title,
+              settings: { resourcePreset },
+            })),
+          };
+        }
+        return { ...newBlock('records'), title: name, settings: { resourcePreset: preset } };
+      },
+    })),
     ...capabilityKinds
       .filter((kind) => !componentLibrary.some((i) => i.kind === kind) && kind !== 'instance')
       .map((kind) => ({ type: kind, kind, ...capabilities[kind], make: () => newBlock(kind) })),
@@ -457,6 +503,8 @@ export function libraryForSite(site: SiteDefinition): LibraryItem[] {
   ];
 }
 export function libraryKind(type: string): SiteBlock['kind'] {
+  if (['application-shop', 'application-coding'].includes(type)) return 'layout';
+  if (type.startsWith('application-')) return 'records';
   if (type.startsWith('linked-instance-')) return 'instance';
   if (type in capabilities) return type as SiteBlock['kind'];
   if (type.startsWith('preset-')) {

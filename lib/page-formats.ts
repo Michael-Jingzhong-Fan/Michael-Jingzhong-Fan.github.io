@@ -1,3 +1,4 @@
+import { reconcilePagePresentations } from './page-presentation';
 import builderLimits from './builder-limits.json';
 import { type SiteDefinition, type SitePage, type SiteBlock } from './site-builder';
 import { freshBlocks } from './page-design';
@@ -271,7 +272,7 @@ export function reviewFormats(
     }
   }
   for (const p of next.pages) if (!p.formatLink) visit(p);
-  return { site: next, impacts };
+  return { site: reconcilePagePresentations(next), impacts };
 }
 export function detachPage(site: SiteDefinition, id: string) {
   const next = structuredClone(site),

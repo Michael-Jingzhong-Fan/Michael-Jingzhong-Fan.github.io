@@ -13,6 +13,9 @@ const status = z.object({
 export function ReleaseControls() {
   const [state, setState] = useState<z.infer<typeof status> | null>(null);
   useEffect(() => {
+    // Embedded page content must not expose controls that change the whole browser
+    // between deployment databases or sign out its containing workspace.
+    if (window.parent !== window) return;
     const abort = new AbortController();
     fetch('/_releases/status', { cache: 'no-store', signal: abort.signal })
       .then(async (r) => {

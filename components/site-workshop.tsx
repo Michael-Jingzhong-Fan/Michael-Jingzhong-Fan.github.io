@@ -1,4 +1,5 @@
 'use client';
+import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import builderLimits from '@/lib/builder-limits.json';
 import { useCallback, useEffect, useRef, useState, useId } from 'react';
 import { z } from 'zod';
@@ -37,12 +38,16 @@ import {
 import { blogKits, buildBlogKit, templateGroup } from '@/lib/blog-kits';
 import { useUnsavedChanges, useWorkspace } from './workspace-context';
 import { useRevealEditor } from './use-reveal-editor';
+import { PagePresentationEditor } from './page-presentation-editor';
+import { reconcilePagePresentations } from '@/lib/page-presentation';
 import { PageFormatTools } from './page-format-tools';
 import { DocumentActions } from './document-actions';
 import { renamePage, movePage, removePage } from '@/lib/page-navigation';
 import { PageFormatReview } from './page-format-review';
 import { duplicatePage, reviewFormats, formatBase } from '@/lib/page-formats';
 import { BuilderStageHeading } from './builder-stage-heading';
+import { workspaceHref } from '@/lib/workspace-navigation';
+import { WebsitePalaceView } from './website-palace';
 import { WebsitePageOutline } from './website-page-outline';
 type Record = z.infer<typeof siteRecord>;
 const uuid = () => crypto.randomUUID().slice(0, 8);
@@ -60,6 +65,7 @@ export function SiteWorkshop({
   initialEditor?: string;
 } = {}) {
   const { setScope } = useWorkspace();
+  const [pageView, setPageView] = useState<'hierarchy' | 'palace'>('hierarchy');
   const addressHint = useId();
   const autoOpened = useRef(false);
   const stageHeading = useRef<HTMLDivElement>(null);
@@ -395,12 +401,16 @@ export function SiteWorkshop({
       const copy = structuredClone(current);
       copy.schemaVersion = 2;
       fn(copy);
+      reconcilePagePresentations(copy);
       return copy;
     });
     setDirty(true);
   }
   function discard() {
-    return (!dirty && !sourceDirty) || window.confirm('Discard unsaved site edits?');
+    return (
+      confirmEmbeddedLeave() &&
+      ((!dirty && !sourceDirty) || window.confirm('Discard unsaved site edits?'))
+    );
   }
   async function reviewed(definition: SiteDefinition) {
     if (!record) return definition;
@@ -537,11 +547,24 @@ export function SiteWorkshop({
     }
     if (result.preset) next.templates.push(result.preset);
     if (result.snippet) next.snippets.push(result.snippet);
-    return next;
+    return reconcilePagePresentations(next);
   }
   if (canvas && site && canvasTarget)
     return (
       <>
+        {canvas === 'page' && (
+          <BuilderStageHeading
+            eyebrow="LAYOUT SCOPE"
+            title={
+              canvasTarget.id === formatBase(site, page!).id
+                ? `Shared layout · ${site.pages.filter((p) => formatBase(site, p).id === canvasTarget.id).length} pages`
+                : 'Customising this page'
+            }
+          >
+            Editing {site.pages.find((p) => p.id === canvasTarget.id)?.title || page!.title}. Text
+            and pictures stay independent; matching-page updates are reviewed before saving.
+          </BuilderStageHeading>
+        )}
         <VisualCanvas
           key={canvas + ':' + canvasTarget.id}
           mode={canvas === 'content' ? 'content' : canvas === 'advanced' ? 'advanced' : 'design'}
@@ -565,15 +588,17 @@ export function SiteWorkshop({
           editingTemplate={canvas !== 'page' && canvas !== 'content' && canvas !== 'advanced'}
           recoveryKey={`in-between:canvas:${site.id}:${canvas}:${canvasTarget.id}`}
           frame={
-            canvas === 'page' || canvas === 'content'
-              ? page!.frame
-              : canvas === 'template'
-                ? {
-                    navigationStyle: template!.navigationStyle,
-                    composition: template!.composition,
-                    footerStyle: template!.footerStyle,
-                  }
-                : { navigationStyle: 'none', composition: 'stack' }
+            canvas === 'page'
+              ? site.pages.find((p) => p.id === canvasTarget.id)!.frame
+              : canvas === 'content' || canvas === 'advanced'
+                ? page!.frame
+                : canvas === 'template'
+                  ? {
+                      navigationStyle: template!.navigationStyle,
+                      composition: template!.composition,
+                      footerStyle: template!.footerStyle,
+                    }
+                  : { navigationStyle: 'none', composition: 'stack' }
           }
           onAdvanced={(result) => {
             setSite(canvasSite(result));
@@ -703,6 +728,7 @@ export function SiteWorkshop({
               }
               aria-label={label}
               onClick={() => {
+                if (!confirmEmbeddedLeave()) return;
                 if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
                 setSourceDirty(false);
                 setTab(id);
@@ -942,7 +968,9 @@ export function SiteWorkshop({
                   type="button"
                   className="button gold"
                   disabled={busy || sourceDirty}
-                  onClick={() => setTab('review')}
+                  onClick={() => {
+                    if (confirmEmbeddedLeave()) setTab('review');
+                  }}
                 >
                   Continue to review →
                 </button>
@@ -994,6 +1022,7 @@ export function SiteWorkshop({
                             if (!window.confirm('Discard unapplied source edits?')) return;
                             setSourceDirty(false);
                           }
+                          if (!confirmEmbeddedLeave()) return;
                           setTab(t);
                           if (t === 'source') setSource(JSON.stringify(site, null, 2));
                         }}
@@ -1060,11 +1089,16 @@ export function SiteWorkshop({
                 </li>
                 <li>
                   <h3>Publish when ready</h3>
+                  <Link href={workspaceHref('write', { siteId: site.id })}>
+                    Review entry drafts & publication ↗
+                  </Link>
                   <p>
                     {record.publishedRevision
                       ? `Visitors currently see revision ${record.publishedRevision}.`
                       : 'This website has not been published.'}{' '}
-                    Publishing includes the whole saved website.
+                    Publishing includes the saved page design, navigation, page text and palace
+                    arrangement. Entries have their own draft and publication status. Code previews
+                    are managed separately in Developer releases.
                   </p>
                   <button
                     className="button gold"
@@ -1112,60 +1146,99 @@ export function SiteWorkshop({
             }
           >
             {(tab === 'design' || tab === 'pages' || tab === 'content') && (
-              <WebsitePageOutline
-                site={site}
-                selected={pageIndex}
-                onSelect={(index) => {
-                  setPageIndex(index);
-                  setPageSelection((v) => v + 1);
-                }}
-                canEdit={role !== 'viewer'}
-                onDuplicate={(index) => {
-                  if (site.pages.length >= builderLimits.pages) {
-                    setError('This document has reached its page limit.');
-                    return;
-                  }
-                  const copy = duplicatePage(site, site.pages[index]);
-                  edit((s) => s.pages.push(copy));
-                  setPageIndex(site.pages.length);
-                }}
-                onPaste={(page) => {
-                  if (site.pages.length >= builderLimits.pages) {
-                    setError('This document has reached its page limit.');
-                    return;
-                  }
-                  const copy = duplicatePage(site, page);
-                  if (!site.pages.some((p) => p.id === page.id)) delete copy.formatLink;
-                  edit((s) => s.pages.push(copy));
-                  setPageIndex(site.pages.length);
-                }}
-                onDelete={(index) => {
-                  const selected = site.pages[index];
-                  if (
-                    selected.path === '/' ||
-                    !window.confirm(
-                      'Delete ' +
-                        selected.title +
-                        '? Direct page links will be disconnected; linked child layouts will become independent.',
-                    )
-                  )
-                    return;
-                  edit((s) => Object.assign(s, removePage(s, selected.id)));
-                  setPageIndex(0);
-                }}
-                onOptions={(index) => {
-                  setPageIndex(index);
-                  setTab('pages');
-                  setFormatOptions(site.pages[index].id);
-                  setPageSelection((v) => v + 1);
-                }}
-                managing={tab === 'pages'}
-                onManage={() => setTab(tab === 'pages' ? 'design' : 'pages')}
-              />
+              <div className="actions" aria-label="Page organisation view">
+                <button
+                  aria-pressed={pageView === 'hierarchy'}
+                  onClick={() => {
+                    if (confirmEmbeddedLeave()) setPageView('hierarchy');
+                  }}
+                >
+                  Hierarchy
+                </button>
+                <button
+                  aria-pressed={pageView === 'palace'}
+                  onClick={() => {
+                    if (confirmEmbeddedLeave()) setPageView('palace');
+                  }}
+                >
+                  Memory palace
+                </button>
+              </div>
             )}
+            {(tab === 'design' || tab === 'pages' || tab === 'content') &&
+              pageView === 'palace' && (
+                <WebsitePalaceView
+                  key={site.id}
+                  site={site}
+                  onChange={(next) => edit((s) => Object.assign(s, next))}
+                  onSelect={(index) => {
+                    setPageIndex(index);
+                    setPageView('hierarchy');
+                    setPageSelection((v) => v + 1);
+                  }}
+                  onSave={() => void perform(save)}
+                  busy={busy}
+                  dirty={dirty}
+                  canEdit={role !== 'viewer'}
+                />
+              )}
+            {(tab === 'design' || tab === 'pages' || tab === 'content') &&
+              pageView === 'hierarchy' && (
+                <WebsitePageOutline
+                  site={site}
+                  selected={pageIndex}
+                  onSelect={(index) => {
+                    setPageIndex(index);
+                    setPageSelection((v) => v + 1);
+                  }}
+                  canEdit={role !== 'viewer'}
+                  onDuplicate={(index) => {
+                    if (site.pages.length >= builderLimits.pages) {
+                      setError('This document has reached its page limit.');
+                      return;
+                    }
+                    const copy = duplicatePage(site, site.pages[index]);
+                    edit((s) => s.pages.push(copy));
+                    setPageIndex(site.pages.length);
+                  }}
+                  onPaste={(page) => {
+                    if (site.pages.length >= builderLimits.pages) {
+                      setError('This document has reached its page limit.');
+                      return;
+                    }
+                    const copy = duplicatePage(site, page);
+                    if (!site.pages.some((p) => p.id === page.id)) delete copy.formatLink;
+                    edit((s) => s.pages.push(copy));
+                    setPageIndex(site.pages.length);
+                  }}
+                  onDelete={(index) => {
+                    const selected = site.pages[index];
+                    if (
+                      selected.path === '/' ||
+                      !window.confirm(
+                        'Delete ' +
+                          selected.title +
+                          '? Direct page links will be disconnected; linked child layouts will become independent.',
+                      )
+                    )
+                      return;
+                    edit((s) => Object.assign(s, removePage(s, selected.id)));
+                    setPageIndex(0);
+                  }}
+                  onOptions={(index) => {
+                    setPageIndex(index);
+                    setTab('pages');
+                    setFormatOptions(site.pages[index].id);
+                    setPageSelection((v) => v + 1);
+                  }}
+                  managing={tab === 'pages'}
+                  onManage={() => setTab(tab === 'pages' ? 'design' : 'pages')}
+                />
+              )}
             <fieldset
               ref={pageEditor as React.RefObject<HTMLFieldSetElement>}
               className="panel form-grid builder-fields"
+              hidden={pageView === 'palace' && ['pages', 'design', 'content'].includes(tab)}
               disabled={busy || role === 'viewer'}
             >
               {tab === 'content' && (
@@ -1359,6 +1432,11 @@ export function SiteWorkshop({
                   </div>
                   {page && (
                     <>
+                      <p className="panel" role="status">
+                        Layout scope: {formatBase(site, page).title}. Changes to shared formatting
+                        are reviewed before updating matching pages. Choose “Customise this page
+                        only” for a local design.
+                      </p>
                       <details>
                         <summary>Advanced page editing</summary>
                         <button onClick={() => setCanvas('advanced')}>Open full page editor</button>
@@ -1444,69 +1522,32 @@ export function SiteWorkshop({
                       </label>
                       <details>
                         <summary>How this page appears when embedded</summary>
-                        <p>
-                          Automatic selects the main interactive content. A summary shows the title,
-                          introduction and image. Link only prevents inline rendering; it does not
-                          make a published page private.
-                        </p>
+                        <PagePresentationEditor
+                          site={site}
+                          page={page}
+                          onChange={(presentation) =>
+                            edit((s) => {
+                              s.pages[pageIndex].presentation = presentation;
+                            })
+                          }
+                        />
+                      </details>
+                      <details>
+                        <summary>Advanced reusable-template binding</summary>
                         <label>
-                          Default presentation
+                          Page template
                           <select
-                            value={page.presentation?.mode || 'auto'}
+                            value={page.templateId}
                             onChange={(e) =>
                               edit((s) => {
-                                s.pages[pageIndex].presentation = {
-                                  ...page.presentation,
-                                  mode: e.target.value as
-                                    'auto' | 'summary' | 'component' | 'page' | 'link',
-                                };
+                                s.pages[pageIndex].templateId = e.target.value;
                               })
                             }
                           >
-                            {['auto', 'summary', 'component', 'page', 'link'].map((m) => (
-                              <option key={m}>{m}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          Representative component
-                          <select
-                            value={page.presentation?.blockId || ''}
-                            onChange={(e) =>
-                              edit((s) => {
-                                s.pages[pageIndex].presentation = {
-                                  mode: page.presentation?.mode || 'auto',
-                                  ...(e.target.value ? { blockId: e.target.value } : {}),
-                                };
-                              })
-                            }
-                          >
-                            <option value="">Choose automatically</option>
-                            {walkBlocks([
-                              ...(site.templates.find((t) => t.id === page.templateId)?.blocks ||
-                                []),
-                              ...page.blocks,
-                            ]).map((b) => (
-                              <option key={b.id} value={b.id}>
-                                {b.title || b.kind}
-                              </option>
-                            ))}
+                            {templates}
                           </select>
                         </label>
                       </details>
-                      <label>
-                        Page template
-                        <select
-                          value={page.templateId}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.pages[pageIndex].templateId = e.target.value;
-                            })
-                          }
-                        >
-                          {templates}
-                        </select>
-                      </label>
                       <button
                         type="button"
                         className="button gold"

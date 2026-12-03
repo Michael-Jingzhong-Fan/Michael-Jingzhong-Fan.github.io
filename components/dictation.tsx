@@ -1,4 +1,5 @@
 'use client';
+import { useUnsavedChanges } from './workspace-context';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ export function Dictation() {
     [text, setText] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
+  useUnsavedChanges(open && (recording || !!clip || !!text), open && (recording || busy));
   const recorder = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
@@ -65,7 +67,7 @@ export function Dictation() {
     };
     const scan = (root: ParentNode) =>
       root.querySelectorAll('iframe').forEach((frame) => {
-        if (frames.has(frame)) return;
+        if (frame.hasAttribute('data-page-presentation') || frames.has(frame)) return;
         frames.add(frame);
         frame.addEventListener('load', load);
         try {

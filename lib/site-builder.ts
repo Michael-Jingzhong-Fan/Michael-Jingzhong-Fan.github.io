@@ -1,3 +1,4 @@
+import { websitePalaceSchema } from './website-palace';
 import builderLimits from './builder-limits.json';
 import { z } from 'zod';
 import { externalPageUrl, pagePresentation } from './page-presentation';
@@ -152,6 +153,7 @@ export const themePackSchema = z.strictObject({
 export const siteSchema = z
   .strictObject({
     schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    pagePalace: websitePalaceSchema.optional(),
     snippets: z.array(snippetSchema).max(30).default([]),
     id: address,
     name: text(1, 100),
@@ -189,6 +191,11 @@ export const siteSchema = z
       'page/section path',
     );
     if (!site.pages.some((p) => p.path === '/')) error('A homepage at / is required');
+    if (
+      site.pagePalace &&
+      Object.values(site.pagePalace.pages).some((id) => !site.pages.some((p) => p.id === id))
+    )
+      error('A palace object points to a missing page');
     for (const page of site.pages) {
       const seen = new Set([page.id]);
       let next = page;
@@ -255,6 +262,8 @@ export const siteSchema = z
         'block ID',
       );
       for (const b of flat) {
+        if (b.settings.applicationGroup && b.kind !== 'layout')
+          error('Application groups need a layout container');
         if (b.kind === 'split-pane' && b.children.length !== 2)
           error('Split panes need exactly two child components');
         if (b.kind === 'page-embed' && b.href && !sitePath.safeParse(b.href).success)

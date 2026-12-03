@@ -98,7 +98,24 @@ export function RecordDesignEditor({
             members.
           </p>
           {template.order.map((part, i) => (
-            <div className="actions" key={part}>
+            <div
+              className="actions"
+              key={part}
+              draggable
+              onDragStart={(e) => e.dataTransfer.setData('application/x-entry-part', part)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const source = e.dataTransfer.getData('application/x-entry-part');
+                const order = [...template.order];
+                const from = order.findIndex((p) => p === source);
+                if (from < 0 || from === i) return;
+                const [moved] = order.splice(from, 1);
+                order.splice(i, 0, moved);
+                onChange({ ...value, order });
+              }}
+            >
+              <span aria-hidden="true">⠿</span>
               <label>
                 <input
                   type="checkbox"

@@ -2103,11 +2103,15 @@ async fn community_activity_is_scoped_revision_checked_and_personal() {
         "POST",
         &(root.clone() + "/comments"),
         Some(&bob),
-        Some(json!({"body":"An answer","quote":"passage worth","parentId":null})),
+        Some(json!({"body":"An answer","quote":"passage worth","parentId":null,"anchor":{"source":"body","start":2,"exact":"passage worth","prefix":"A ","suffix":" discussing."}})),
         200,
     )
     .await;
     let cid = comment["id"].as_str().unwrap();
+    let anchored = api(&f, "GET", &read, Some(&bob), None, 200).await;
+    assert_eq!(anchored["comments"][0]["anchor"]["start"], 2);
+    api(&f,"POST",&(root.clone()+"/comments"),Some(&bob),Some(json!({"body":"Stale selection","quote":"passage worth","anchor":{"source":"body","start":0,"exact":"passage worth","prefix":"","suffix":" discussing."}})),400).await;
+
     api(
         &f,
         "POST",
@@ -4348,5 +4352,55 @@ async fn document_merge_is_additive_revision_checked_private_and_atomic() {
         400,
     )
     .await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn website_palaces_validate_page_identity_and_preserve_saved_snapshots() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let saved = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    let mut document = saved["draft"].clone();
+    let object = Uuid::new_v4().to_string();
+    document["pagePalace"] = json!({"layout":{"rooms":[{"id":"entrance","name":"Entrance","width":10,"depth":10,"style":"gallery"}],"doors":[],"placements":{object.clone():{"room":"entrance","x":1,"z":2,"yaw":0}}},"pages":{object.clone():document["pages"][0]["id"].clone()}});
+    document["pages"][0]["blocks"][0]["kind"] = json!("layout");
+    document["pages"][0]["blocks"][0]["settings"]["applicationGroup"] = json!("shop");
+    let updated = api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":saved["revision"],"definition":document})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        updated["draft"]["pagePalace"]["layout"]["placements"][&object]["x"].as_f64(),
+        Some(1.0)
+    );
+    let mut invalid = updated["draft"].clone();
+    invalid["pagePalace"]["pages"][&object] = json!("missing-page");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":updated["revision"],"definition":invalid})),
+        400,
+    )
+    .await;
+    let mut invalid_group = updated["draft"].clone();
+    invalid_group["pages"][0]["blocks"][0]["kind"] = json!("markdown");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":updated["revision"],"definition":invalid_group})),
+        400,
+    )
+    .await;
+    let current = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    assert_eq!(current["revision"], updated["revision"]);
     f.close().await;
 }

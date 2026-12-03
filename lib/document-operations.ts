@@ -165,8 +165,44 @@ export function mergeDocument(
         if (field.type === 'url' && typeof record.values[field.id] === 'string')
           record.values[field.id] = relocate(record.values[field.id] as string);
     }
+  let pagePalace = target.pagePalace && structuredClone(target.pagePalace);
+  if (source.pagePalace) {
+    const incoming = structuredClone(source.pagePalace);
+    const roomIds = new Map(
+      incoming.layout.rooms.map((r) => [r.id, 'room-' + crypto.randomUUID()]),
+    );
+    const objectIds = new Map(Object.keys(incoming.pages).map((id) => [id, crypto.randomUUID()]));
+    incoming.layout.rooms = incoming.layout.rooms.map((r) => ({ ...r, id: roomIds.get(r.id)! }));
+    incoming.layout.doors = incoming.layout.doors.map((d) => ({
+      from: roomIds.get(d.from)!,
+      to: roomIds.get(d.to)!,
+    }));
+    incoming.layout.placements = Object.fromEntries(
+      Object.entries(incoming.layout.placements).map(([id, p]) => [
+        objectIds.get(id)!,
+        { ...p, room: roomIds.get(p.room)! },
+      ]),
+    );
+    incoming.pages = Object.fromEntries(
+      Object.entries(incoming.pages).map(([id, page]) => [objectIds.get(id)!, pageIds.get(page)!]),
+    );
+    if (pagePalace) {
+      if (
+        pagePalace.layout.rooms.length + incoming.layout.rooms.length > 12 ||
+        pagePalace.layout.doors.length + incoming.layout.doors.length > 24
+      )
+        throw Error(
+          'These palaces exceed the shared room/door limit. Reduce their rooms before merging.',
+        );
+      pagePalace.layout.rooms.push(...incoming.layout.rooms);
+      pagePalace.layout.doors.push(...incoming.layout.doors);
+      Object.assign(pagePalace.layout.placements, incoming.layout.placements);
+      Object.assign(pagePalace.pages, incoming.pages);
+    } else pagePalace = incoming;
+  }
   const site = siteSchema.parse({
     ...target,
+    ...(pagePalace ? { pagePalace } : {}),
     pages: [...target.pages, ...pages],
     templates: [...target.templates, ...templates],
     collections: [...target.collections, ...collections],

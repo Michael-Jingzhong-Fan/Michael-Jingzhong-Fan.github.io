@@ -40,6 +40,12 @@ export function removePage(site: SiteDefinition, id: string): SiteDefinition {
   if (!page || page.path === '/' || site.pages.length <= 1)
     throw Error('Keep a homepage in this document');
   const next = structuredClone(site);
+  if (next.pagePalace)
+    for (const [object, pageId] of Object.entries(next.pagePalace.pages))
+      if (pageId === id) {
+        delete next.pagePalace.pages[object];
+        delete next.pagePalace.layout.placements[object];
+      }
   next.pages = next.pages.filter((p) => p.id !== id);
   for (const p of next.pages) if (p.formatLink?.parentId === id) delete p.formatLink;
   next.navigation = next.navigation.filter((n) => n.path !== page.path);
@@ -70,4 +76,28 @@ export function movePage(site: SiteDefinition, id: string, parentId: string) {
     throw Error('A page cannot contain its own parent');
   const folder = parent && parent.path !== '/' ? parent.path : '';
   return renamePage(site, id, folder + '/' + page.path.split('/').at(-1));
+}
+
+/** Removing a navigation edge must not delete the content of a linked image/section. */
+export function disconnectPageLink(
+  site: SiteDefinition,
+  pageId: string,
+  blockId: string,
+): SiteDefinition {
+  const next = structuredClone(site),
+    page = next.pages.find((p) => p.id === pageId);
+  if (!page) return next;
+  function visit(blocks: SiteDefinition['pages'][number]['blocks']): typeof blocks {
+    return blocks.flatMap((block) => {
+      if (block.id === blockId) {
+        if (block.kind === 'button' && block.children.length === 0) return [];
+        delete block.settings.pageId;
+        block.href = '';
+      }
+      block.children = visit(block.children);
+      return [block];
+    });
+  }
+  page.blocks = visit(page.blocks);
+  return next;
 }

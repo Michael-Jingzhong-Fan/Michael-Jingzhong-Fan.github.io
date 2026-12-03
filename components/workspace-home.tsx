@@ -46,6 +46,7 @@ export function WorkspaceHome() {
         <h1>What would you like to make?</h1>
         {role === 'owner' && signed && (
           <DocumentActions
+            quickNew
             documents={sites}
             onOpen={(saved) =>
               router.push('/studio/sites?site=' + saved.id + '&tool=content&editor=content')

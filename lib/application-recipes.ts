@@ -241,8 +241,8 @@ export const productCoverage = [
   [
     'Genius',
     'music-review',
-    'Lyric lookup, quoted-passage annotations, replies, votes and external Genius links',
-    'Revision-stable inline anchors, annotation approval and licensed Genius catalogue sync',
+    'Lyric lookup, context-anchored inline annotations, replies, votes and external Genius links',
+    'Immutable text-version anchoring, annotation approval and licensed Genius catalogue sync',
   ],
   [
     'Reddit',

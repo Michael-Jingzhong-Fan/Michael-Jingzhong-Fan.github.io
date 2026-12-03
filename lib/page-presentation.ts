@@ -1,8 +1,15 @@
 import { z } from 'zod';
 import { address } from './contracts';
-import type { SitePage, SiteBlock } from './site-builder';
+import type { SiteDefinition, SitePage, SiteBlock } from './site-builder';
 import { walkBlocks } from './site-library';
 export const embedModes = ['auto', 'summary', 'component', 'page'] as const;
+export const pagePresentationLabels = {
+  auto: 'Automatic',
+  summary: 'Title, introduction & image',
+  component: 'A representative part',
+  page: 'Whole page',
+  link: 'Link only',
+} as const;
 export function externalPageUrl(raw: string) {
   try {
     const u = new URL(raw);
@@ -37,6 +44,7 @@ export function presentationBlocks(
   const selected = preference?.blockId ? flat.find((b) => b.id === preference.blockId) : undefined;
   const appropriate =
     selected ||
+    flat.find((b) => b.settings.applicationGroup) ||
     flat.find((b) =>
       [
         'editor-workspace',
@@ -72,4 +80,48 @@ export function namespaceBlocks(
     if (!keepFrame && b.kind === 'navigation') b.settings.navigationEdge = 'flow';
   }
   return copy;
+}
+
+/** One presentation decision for embedded pages and spatial page objects. */
+export function pagePreview(
+  page: SitePage,
+  blocks: SiteBlock[],
+  requested: (typeof embedModes)[number] = 'auto',
+) {
+  const presentation = presentationBlocks(page, blocks, requested);
+  const flat = walkBlocks(blocks);
+  const chosen = page.presentation?.blockId
+    ? flat.find((b) => b.id === page.presentation!.blockId)
+    : undefined;
+  const candidates =
+    presentation.mode === 'link'
+      ? []
+      : presentation.mode === 'component'
+        ? walkBlocks(presentation.blocks)
+        : chosen
+          ? walkBlocks([chosen])
+          : flat;
+  return {
+    presentation,
+    title: page.title,
+    description:
+      presentation.mode === 'link'
+        ? ''
+        : page.description || candidates.find((b) => b.text)?.text || '',
+    imageUrl: candidates.find((b) => b.imageUrl)?.imageUrl || null,
+  };
+}
+
+/** Reconcile optional display references only on an already-owned mutable draft. */
+export function reconcilePagePresentations(site: SiteDefinition) {
+  for (const page of site.pages) {
+    const id = page.presentation?.blockId;
+    if (!id) continue;
+    const blocks = [
+      ...(site.templates.find((t) => t.id === page.templateId)?.blocks || []),
+      ...page.blocks,
+    ];
+    if (!walkBlocks(blocks).some((b) => b.id === id)) delete page.presentation!.blockId;
+  }
+  return site;
 }

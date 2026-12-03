@@ -1,11 +1,14 @@
 'use client';
+import { useRevealEditor } from './use-reveal-editor';
+import { AnnotatedWriting } from './annotated-writing';
+import { resolveAnchor, type TextAnchor } from '@/lib/text-anchors';
 import { timestampLabel } from './review-player';
 import { RecordPlayback } from './record-playback';
 import { selectRecordPlayback } from '@/lib/record-playback';
 import type { RecordDesign } from '@/lib/record-design';
 import { geniusLink } from '@/lib/structured-records';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { request } from '@/lib/api';
 import type { Resource, AppRecord } from '@/lib/records';
 import { activitySchema, personalState, type Activity } from '@/lib/record-activity';
@@ -53,6 +56,7 @@ function ActivityDialog({
     [draft, setDraft] = useState<Activity['personal'] | null>(null),
     [body, setBody] = useState(''),
     [quote, setQuote] = useState(''),
+    [anchor, setAnchor] = useState<TextAnchor | null>(null),
     [stamp, setStamp] = useState<number | null>(null),
     [seek, setSeek] = useState<{ ms: number; nonce: number } | null>(null),
     [reply, setReply] = useState<string | null>(null),
@@ -61,9 +65,23 @@ function ActivityDialog({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
+  const commentEditor = useRevealEditor(anchor);
   const playback = useRef(0);
   const audio = selectRecordPlayback(resource, record, design)?.url;
   const lyrics = typeof record.values.lyrics === 'string' ? record.values.lyrics : '';
+  const linkedPassages = useMemo(
+    () =>
+      new Set(
+        data?.comments
+          .filter(
+            (c) =>
+              c.anchor &&
+              resolveAnchor(c.anchor.source === 'lyrics' ? lyrics : record.body, c.anchor),
+          )
+          .map((c) => c.id),
+      ),
+    [data?.comments, lyrics, record.body],
+  );
   const genius = geniusLink(record.values.genius);
   const personalDirty = useRef(false);
   useUnsavedChanges(
@@ -157,7 +175,19 @@ function ActivityDialog({
           Close entry
         </button>
       </header>
-      <p className="activity-writing">{record.body}</p>
+      <AnnotatedWriting
+        text={record.body}
+        source="body"
+        annotations={data?.comments || []}
+        select={
+          data?.canParticipate && !data.closed && data.features.includes('annotations')
+            ? (a) => {
+                setAnchor(a);
+                setQuote(a.exact);
+              }
+            : undefined
+        }
+      />
       {audio && (
         <RecordPlayback
           resource={resource}
@@ -173,16 +203,19 @@ function ActivityDialog({
       {lyrics && (
         <details>
           <summary>Song lyrics</summary>
-          <p
-            className="activity-writing"
-            onMouseUp={() => {
-              const selection = window.getSelection();
-              const chosen = selection?.toString() || '';
-              if (chosen && chosen.length <= 2000 && lyrics.includes(chosen)) setQuote(chosen);
-            }}
-          >
-            {lyrics}
-          </p>
+          <AnnotatedWriting
+            text={lyrics}
+            source="lyrics"
+            annotations={data?.comments || []}
+            select={
+              data?.canParticipate && !data.closed && data.features.includes('annotations')
+                ? (a) => {
+                    setAnchor(a);
+                    setQuote(a.exact);
+                  }
+                : undefined
+            }
+          />
           <small>Select a lyric passage to attach it to your comment.</small>
           {record.catalog?.lyricsSource && (
             <a href={record.catalog.lyricsSource} target="_blank" rel="noreferrer">
@@ -399,7 +432,13 @@ function ActivityDialog({
                   )}
                   {c.quote && (
                     <blockquote>
-                      <small>Quoted passage (original wording)</small>
+                      <small>
+                        {c.anchor
+                          ? linkedPassages.has(c.id)
+                            ? 'Linked passage · highlighted above'
+                            : 'Passage changed or is ambiguous · original quote preserved'
+                          : 'Quoted passage (original wording)'}
+                      </small>
                       <p>{c.quote}</p>
                     </blockquote>
                   )}
@@ -513,17 +552,25 @@ function ActivityDialog({
               {data.canParticipate && !data.closed && (
                 <form
                   className="form-grid panel"
+                  ref={commentEditor as React.RefObject<HTMLFormElement>}
                   aria-label="Add comment"
                   onSubmit={(e) => {
                     e.preventDefault();
                     void mutate(
                       '/comments',
-                      { body, parentId: reply, quote: quote || null, timestampMs: stamp },
+                      {
+                        body,
+                        parentId: reply,
+                        quote: quote || null,
+                        anchor: anchor?.exact === quote ? anchor : null,
+                        timestampMs: stamp,
+                      },
                       'POST',
                     ).then((ok) => {
                       if (ok) {
                         setBody('');
                         setQuote('');
+                        setAnchor(null);
                         setStamp(null);
                         setReply(null);
                         setOffset(0);

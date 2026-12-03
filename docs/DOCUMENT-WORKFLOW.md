@@ -11,6 +11,8 @@ The workshop has four destinations, with a consistent task heading:
 3. **Content:** edit writing, images, links and media without the component dock or layout controls. A selected application component links to its own entry editor. Content mode does not allow structural deletion, dragging or component duplication.
 4. **Review & publish:** inspect the saved preview, save pending workshop changes, and explicitly publish the saved revision. A private save never publishes. Editors can save and preview; only owners can publish.
 
+Pages also offers **Hierarchy / Memory palace** views of the same saved page pool. The palace places page excerpts and pictures into rooms and can edit their real parent relationships and page links. Its presentation choices reuse ordinary page embeds, including selecting a representative component. See the [spatial website guide](SPATIAL-WEBSITE-WORKFLOW.md) for placement, saved interactive previews and publication boundaries.
+
 In Design, **Save & add content** saves the private design and opens Content. There, **Save & review** saves privately and opens the publication stage. A failed save retains the editor and its changes. New writing documents open directly in Content; designing a custom layout is optional. **More actions → Keep changes in workshop** retains the existing unsaved-draft alternative.
 
 Published pages show signed-in owners **Edit content** and **Edit layout**. Edit content opens only the simpler content editor. **More actions → Full page editor** deliberately combines structural and content controls for advanced work. Reusable template/component authoring also retains full controls. No additional tool-switching mode is needed for ordinary selection and drag handles.

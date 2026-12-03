@@ -389,7 +389,7 @@ test('community recipes compose personal progress, annotations, threaded answers
     for (const name of [
       'Personal lists, progress and ratings',
       'Event responses',
-      'Quoted-passage annotations',
+      'Inline passage annotations',
     ])
       await workshop.getByRole('checkbox', { name, exact: true }).check();
     await workshop.getByRole('button', { name: 'Save data source', exact: true }).click();

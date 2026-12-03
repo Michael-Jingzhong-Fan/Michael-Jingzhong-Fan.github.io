@@ -6,8 +6,8 @@ import type { PalaceLayout } from '@/lib/palace-layout';
 import { OrbitControls } from '@react-three/drei';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TextureLoader, SRGBColorSpace, Vector3, type Texture, type Group } from 'three';
-import type { Memory } from '@/lib/contracts';
-function Photo({ memory, inspect }: { memory: Memory; inspect: (m: Memory) => void }) {
+import type { PalaceItem } from '@/lib/palace-items';
+function Photo({ memory, inspect }: { memory: PalaceItem; inspect: (m: PalaceItem) => void }) {
   const [texture, setTexture] = useState<Texture | null>(null);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -92,16 +92,18 @@ function World({
   walking,
   move,
   reset,
+  pageCards = false,
 }: {
+  pageCards?: boolean;
   reset?: number;
   layout?: PalaceLayout;
   onRoom?: (room: number) => void;
   walking?: boolean;
   move?: { forward: number; turn: number };
-  memories: Memory[];
+  memories: PalaceItem[];
   room: number;
   animate: boolean;
-  inspect: (m: Memory) => void;
+  inspect: (m: PalaceItem) => void;
 }) {
   const orb = useRef<Group>(null);
   const design = layout?.rooms[room],
@@ -159,6 +161,14 @@ function World({
               <cylinderGeometry args={[0.2, 0.28, 1, 18]} />
               <meshStandardMaterial color="#5a4035" />
             </mesh>
+            {pageCards && (
+              <Html center position={[0, 1.5, 0]} distanceFactor={7}>
+                <button className="palace-page-card" onClick={() => inspect(m)}>
+                  <strong>{m.title}</strong>
+                  <small>{m.note.slice(0, 140)}</small>
+                </button>
+              </Html>
+            )}
             {m.imageUrl ? (
               <Photo key={m.imageUrl} memory={m} inspect={inspect} />
             ) : (
@@ -236,15 +246,16 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
   }
 }
 export default function Scene(props: {
+  pageCards?: boolean;
   layout?: PalaceLayout;
   onRoom?: (room: number) => void;
   walking?: boolean;
   move?: { forward: number; turn: number };
   reset: number;
-  memories: Memory[];
+  memories: PalaceItem[];
   room: number;
   animate: boolean;
-  inspect: (m: Memory) => void;
+  inspect: (m: PalaceItem) => void;
 }) {
   const [visible, setVisible] = useState(true);
   useEffect(() => {

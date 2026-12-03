@@ -5,13 +5,15 @@ import { backend } from '@/lib/server';
 import { publishedSite, siteBase, siteChrome } from '@/lib/site-builder';
 import { address } from '@/lib/contracts';
 import { SiteFrame } from '@/components/site-frame';
-import { RenderSite } from '@/components/site-renderer';
+import { RenderSite, RenderPagePresentation } from '@/components/site-renderer';
 export const dynamic = 'force-dynamic';
 export const metadata = { robots: { index: false, follow: false }, title: 'Private site preview' };
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ site: string; path?: string[] }>;
+  searchParams: Promise<{ presentation?: string }>;
 }) {
   const { site, path = [] } = await params;
   if (!address.safeParse(site).success) notFound();
@@ -27,6 +29,10 @@ export default async function Page({
   if (!r.ok) throw new Error('Preview unavailable');
   const record = publishedSite.parse(await r.json());
   const base = siteBase(site, true);
+  if ((await searchParams).presentation === '1')
+    return (
+      <RenderPagePresentation site={record.site} path={'/' + path.join('/')} base={base} preview />
+    );
   return (
     <>
       <PreviewNavigation

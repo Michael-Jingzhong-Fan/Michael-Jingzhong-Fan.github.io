@@ -1,8 +1,10 @@
+import { SiteFrame } from './site-frame';
+import { siteChrome } from '@/lib/site-builder';
+import { WebsitePalaceNavigator } from './website-palace-navigator';
 import { OwnerPageControls } from './owner-page-controls';
 import Link from 'next/link';
 import { SplitPane, WindowFrame, DesktopSurface } from './workspace-panels';
-import { presentationBlocks, namespaceBlocks, type embedModes } from '@/lib/page-presentation';
-import { walkBlocks } from '@/lib/site-library';
+import { pagePreview, namespaceBlocks, type embedModes } from '@/lib/page-presentation';
 import { siteBase } from '@/lib/site-links';
 import { SitePrimitive } from './site-primitives';
 import Markdown from 'react-markdown';
@@ -245,13 +247,10 @@ async function PageEmbed({
   if (!page) return fallback('This page is unavailable.');
   const blocks = resolveBlocks(document, page);
   const template = document.templates.find((t) => t.id === page.templateId);
-  const embeddedNavigation = template?.navigation.length
-    ? template.navigation
-    : document.navigation;
-  const presentation = presentationBlocks(page, blocks, mode);
-  const representative = walkBlocks(blocks).find((b) => b.imageUrl);
-  const description =
-    page.description || walkBlocks(blocks).find((b) => b.kind === 'hero')?.text || '';
+  const embeddedNavigation =
+    page.frame.navigation ??
+    (template?.navigation.length ? template.navigation : document.navigation);
+  const { presentation, description, imageUrl } = pagePreview(page, blocks, mode);
   const childContext = {
     claim: embeds.claim,
     trail: [...embeds.trail, key],
@@ -263,11 +262,11 @@ async function PageEmbed({
         <h3>
           <Link href={href}>{title || page.title} ↗</Link>
         </h3>
-        {description && <p>{description}</p>}
+        {description && (presentation.mode === 'summary' || !!page.description) && (
+          <p>{description}</p>
+        )}
       </header>
-      {presentation.mode === 'summary' && representative?.imageUrl && (
-        <img src={representative.imageUrl} alt="" loading="lazy" />
-      )}
+      {presentation.mode === 'summary' && imageUrl && <img src={imageUrl} alt="" loading="lazy" />}
       {presentation.mode === 'link' && <p>This page is available through its own link.</p>}
       {presentation.mode === 'page' && (
         <nav aria-label={page.title + ' navigation'} className="actions">
@@ -320,6 +319,7 @@ export async function RenderSite({
   if (page)
     return (
       <>
+        <WebsitePalaceNavigator site={site} base={base} />
         <PageBreadcrumbs site={site} path={path} base={base} />
         <FramedBlocks
           site={site}
@@ -503,5 +503,37 @@ function PageBreadcrumbs({
         <li aria-current="page">{site.pages.find((p) => p.path === path)?.title}</li>
       </ol>
     </nav>
+  );
+}
+
+export async function RenderPagePresentation({
+  site,
+  path,
+  base,
+  preview = false,
+}: {
+  site: SiteDefinition;
+  path: string;
+  base: string;
+  preview?: boolean;
+}) {
+  return (
+    <SiteFrame
+      site={{
+        ...siteChrome(site),
+        rules: [],
+        theme: { ...site.theme, navigationStyle: 'none', footerStyle: 'none' },
+      }}
+      base={base}
+    >
+      <PageEmbed
+        site={site}
+        path={path}
+        base={base}
+        preview={preview}
+        embeds={embedContext()}
+        prefix="page-presentation"
+      />
+    </SiteFrame>
   );
 }

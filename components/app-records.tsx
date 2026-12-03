@@ -46,7 +46,13 @@ export function ResourceSetup({
   const [entryQuery, setEntryQuery] = useState('');
   const [resources, setResources] = useState<Resource[]>([]),
     [preset, setPreset] = useState(
-      projectsOnly ? 'editor-workspace' : gamesOnly ? 'castle-strategy' : 'notes',
+      projectsOnly
+        ? 'editor-workspace'
+        : gamesOnly
+          ? 'castle-strategy'
+          : resourcePresets.some((p) => p.id === value.resourcePreset)
+            ? value.resourcePreset!
+            : 'notes',
     ),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -86,7 +92,7 @@ export function ResourceSetup({
   return (
     <div className="form-grid">
       <label>
-        Data source
+        {value.resourcePreset ? 'Entries for this application' : 'Data source'}
         <select
           value={value.resourceId || ''}
           onChange={(e) => {
@@ -177,8 +183,10 @@ export function ResourceSetup({
             />
           </>
         )}
-      <details>
-        <summary>Create a data source</summary>
+      <details open={value.resourcePreset && !value.resourceId ? true : undefined}>
+        <summary>
+          {value.resourcePreset ? 'Set up this application' : 'Create a data source'}
+        </summary>
         <label>
           Starting point
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>

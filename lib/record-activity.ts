@@ -1,3 +1,4 @@
+import { textAnchorSchema } from './text-anchors';
 import { z } from 'zod';
 import { text } from './contracts';
 import { activityFeatures } from './records';
@@ -17,6 +18,7 @@ export const commentSchema = z.object({
   author: z.string(),
   body: z.string(),
   quote: z.string().nullable(),
+  anchor: textAnchorSchema.nullable().optional(),
   timestampMs: z.number().int().min(0).max(86400000).nullable().optional(),
   depth: z.number().int().min(0).max(4),
   deleted: z.boolean(),
@@ -47,7 +49,7 @@ export const featureLabels: Record<(typeof activityFeatures)[number], string> = 
   voting: 'Voting',
   tracking: 'Personal lists, progress and ratings',
   rsvp: 'Event responses',
-  annotations: 'Quoted-passage annotations',
+  annotations: 'Inline passage annotations',
   answers: 'Accepted answers',
   ranking: 'Relative ranking and computed ratings',
   timestamps: 'Timestamped media comments',
