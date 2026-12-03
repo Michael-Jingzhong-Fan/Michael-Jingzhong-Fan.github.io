@@ -15,7 +15,7 @@ import { SiteNavigation } from './site-navigation';
 import { RecordView } from './app-records';
 import { ProviderEmbed } from './provider-embed';
 export function SitePrimitive({
-  block: b,
+  block: inputBlock,
   base = '',
   name = '',
   editing = false,
@@ -26,13 +26,16 @@ export function SitePrimitive({
 }: {
   block: SiteBlock;
   outline?: { id: string; title: string }[];
-  pages?: { path: string; title: string }[];
+  pages?: { id?: string; path: string; title: string }[];
   siteId?: string;
   base?: string;
   name?: string;
   editing?: boolean;
   navigation?: { label: string; path: string }[];
 }) {
+  const destination =
+    inputBlock.settings.pageId && pages.find((p) => p.id === inputBlock.settings.pageId);
+  const b = destination ? { ...inputBlock, href: destination.path } : inputBlock;
   if (b.kind === 'mailing-list')
     return (
       <MailingList

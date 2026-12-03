@@ -234,3 +234,20 @@ The complete Chromium regression passed **58 scenarios**. The new journeys cover
 The Firefox canvas test uses a real field click before typing, allowing Puck to finish focus-driven field replacement. It then checks both live preview text and the saved API document. A direct automation fill during that replacement targeted the outgoing field; temporary editor workarounds were removed after isolating this test race.
 
 Final verification of the completed implementation passed **all 58 Chromium scenarios and all 26 focused Firefox scenarios**. Both suites verify pointer-based mobile text editing, immediate live-preview changes, closing the inspector and saving the correct text to PostgreSQL through Rust. The final contract suite again passed all 70 tests; the production build, strict TypeScript and ESLint passed. No temporary canvas text-field replacement or diagnostic instrumentation remains.
+
+## Staged documents, shared page formats and File operations — 3 December 2026
+
+The [document workflow](DOCUMENT-WORKFLOW.md) separates Pages, Design, Content and Review & publish. File operations create private notes, duplicate authored documents and merge reviewed page pools without replacing destination content. Page copies infer shared format links; reviewed graph updates preserve each page's writing and remember component exceptions. Ordinary owner edits open Content directly, with the full editor available explicitly.
+
+Observed verification:
+
+- **90 Node contract/worker tests passed.** New coverage includes page-format graphs, deterministic descendant identities, remembered exceptions, local text-editor writing/language, stable page links, directory moves, custom menu rendering and namespaced content merges.
+- **44 Rust tests passed:** 18 unit/worker checks and 26 API scenarios against isolated local PostgreSQL databases. Merge tests check additive preservation, exact revisions, database rollback after invalid attachments and unchanged publication. Graph/link validators reject cycles, ambiguous mappings and missing destinations.
+- The complete **64-scenario Chromium regression passed**. After the final autosave-review and text-editor refinements, **11 focused scenarios passed in Chromium and the same 11 passed in Firefox**. These include actual keyboard page/component copying, deletion/undo, new notes, private copies, reviewed merges, owner-only content entry points, shared-format review, live-save review protection, collaborator conflicts and mobile editing. No new browser skips were added.
+- Next.js production build/TypeScript, ESLint, Prettier, Rustfmt, Clippy with warnings denied and Git whitespace checks passed. The production Rust Docker image built successfully as local `in-between-api:document-validation`, digest `sha256:4b54c0c5d8218245dd39802fe4983bf5e407fbf180e19c875f4519dd9a69ee99`. Its build includes both shared capability and document-limit contracts.
+
+Browser checks exposed missing Firefox copy events for non-text selections and a paste/selection race. A shared internal clipboard fallback and atomic paste selection fix those paths without taking text-field clipboard events. Live saving now pauses when linked layouts need review. Mobile screenshots were inspected; checkbox labels now stay with their controls.
+
+The document format gains optional graph, stable destination and page-menu fields. Migration `0025_document_formats.sql` marks the strict-client compatibility boundary; it does not rewrite authored content. Matching backups/review remain necessary for publication or older-image rollback after writing these fields. File copies are bounded authored-content transfers, not server backups; see the workflow guide for exclusions and limits.
+
+No live VPS deployment, code-release publication, DNS/credential change or real email delivery was performed. All publication exercises used local test documents. The existing live site remains on its selected release until the operator publishes a reviewed candidate.

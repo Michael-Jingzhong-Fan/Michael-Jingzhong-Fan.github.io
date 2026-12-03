@@ -68,6 +68,7 @@ export const moduleSettings = z
     parentPath: sitePath.optional(),
     action: z.enum(actionKinds).optional(),
     targetId: address.optional(),
+    pageId: address.optional(),
     snippetId: address.optional(),
     snippetVersion: z.number().int().min(1).max(20).optional(),
     overrides: z

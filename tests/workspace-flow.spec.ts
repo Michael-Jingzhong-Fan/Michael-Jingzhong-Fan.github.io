@@ -1,9 +1,11 @@
+import { rememberContentView } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
 import { newBlock } from '../lib/site-builder';
 import { resourcePresets } from '../lib/records';
 import { workspaceHref } from '../lib/workspace-navigation';
+test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 async function setup(page: Page) {
   expect(
@@ -60,6 +62,11 @@ test('workspace journeys preserve selected website and nested page through previ
       .getByRole('navigation', { name: 'Preview navigation' })
       .getByRole('link', { name: 'Edit this page', exact: true })
       .click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await expect(
+      page.frameLocator('iframe').getByRole('heading', { name: 'Nested note', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Website', exact: true })).toHaveValue(id);
     await expect(
       page
@@ -67,6 +74,8 @@ test('workspace journeys preserve selected website and nested page through previ
         .getByRole('button', { name: 'Nested note', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
     await page.reload();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
     await expect(
       page
         .getByRole('navigation', { name: 'Website pages' })
@@ -179,8 +188,10 @@ test('mobile canvas opens the selected component inspector in view and saves thr
   const { id } = await setup(page);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(workspaceHref('sites', { siteId: id, pagePath: '/films/notes' }));
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+    await page.goto(
+      workspaceHref('sites', { siteId: id, pagePath: '/films/notes' }, { tool: 'content' }) +
+        '&editor=content',
+    );
     await page
       .frameLocator('iframe')
       .getByRole('heading', { name: 'Nested note', exact: true })
@@ -202,7 +213,7 @@ test('mobile canvas opens the selected component inspector in view and saves thr
     await expect(inspector).toHaveCount(0);
     await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Design saved privately',
+      'saved privately',
     );
     const saved = (await (await page.request.get('/api/admin/sites/' + id)).json()).draft;
     expect(

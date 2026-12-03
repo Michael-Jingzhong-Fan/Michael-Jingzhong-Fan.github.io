@@ -1,6 +1,8 @@
+import { rememberContentView } from './support/editor';
 import { test, expect, type Locator, type Page, type APIRequestContext } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite } from '../lib/site-builder';
+test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 async function remove(request: APIRequestContext, id: string) {
   const r = await request.get('/api/admin/sites/' + id);
@@ -85,6 +87,8 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     const text = page.getByTestId('drawer-item:markdown');
     await drag(page, text, frame.locator('.module-layout [data-puck-dropzone]').first());
     await expect(frame.locator('.module-layout .builder-prose')).toHaveCount(3);
+    await page.getByText('More actions', { exact: true }).click();
+    await page.getByRole('button', { name: 'Full page editor…', exact: true }).click();
     const added = frame.locator('.module-layout .builder-prose').last();
     await added.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();

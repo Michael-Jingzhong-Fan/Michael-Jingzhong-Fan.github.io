@@ -1,3 +1,4 @@
+import builderLimits from './builder-limits.json';
 import { z } from 'zod';
 import { externalPageUrl, pagePresentation } from './page-presentation';
 import { capabilityKinds, canContain, capabilities } from './capabilities';
@@ -17,6 +18,10 @@ export const pageFrameSchema = z
     navigationStyle: z.enum(['inherit', ...navigationStyles]).default('inherit'),
     composition: z.enum(['inherit', 'stack', 'magazine', 'dashboard']).default('inherit'),
     footerStyle: z.enum(['inherit', 'standard', 'none']).optional(),
+    navigation: z
+      .array(z.strictObject({ label: text(1, 80), path: siteLink }))
+      .max(16)
+      .optional(),
   })
   .default({ navigationStyle: 'inherit', composition: 'inherit' });
 export type PageFrame = z.infer<typeof pageFrameSchema>;
@@ -65,6 +70,18 @@ export const snippetSchema = z.strictObject({
 export type Snippet = z.infer<typeof snippetSchema>;
 export type SnippetVersion = z.infer<typeof snippetVersionSchema>;
 export const pageSchema = z.strictObject({
+  formatLink: z
+    .strictObject({
+      parentId: address,
+      map: z
+        .record(address, address)
+        .refine((v) => Object.keys(v).length <= 300, 'Too many linked components'),
+      fragments: z
+        .array(z.union([address, z.literal('@frame')]))
+        .max(301)
+        .default([]),
+    })
+    .optional(),
   presentation: pagePresentation.optional(),
   frame: pageFrameSchema,
   id: address,
@@ -142,13 +159,13 @@ export const siteSchema = z
     footer: text(0, 500),
     theme: siteThemeSchema,
     navigation: z.array(z.strictObject({ label: text(1, 80), path: siteLink })).max(16),
-    pages: z.array(pageSchema).min(1).max(50),
+    pages: z.array(pageSchema).min(1).max(builderLimits.pages),
     templates: z.array(templateSchema).max(30),
     collections: z.array(collectionSchema).max(30),
   })
   .superRefine((site, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message });
-    if (new TextEncoder().encode(JSON.stringify(site)).length > 900000) {
+    if (new TextEncoder().encode(JSON.stringify(site)).length > builderLimits.documentBytes) {
       error('Site documents must be under 900 KB');
       return;
     }
@@ -172,9 +189,41 @@ export const siteSchema = z
       'page/section path',
     );
     if (!site.pages.some((p) => p.path === '/')) error('A homepage at / is required');
+    for (const page of site.pages) {
+      const seen = new Set([page.id]);
+      let next = page;
+      while (next.formatLink) {
+        const link = next.formatLink;
+        if (seen.has(link.parentId)) {
+          error('Page formats cannot contain a cycle');
+          break;
+        }
+        seen.add(link.parentId);
+        const parent = site.pages.find((p) => p.id === link.parentId);
+        if (!parent) {
+          error('A linked page format is missing its base page');
+          break;
+        }
+        if (
+          new Set(Object.values(link.map)).size !== Object.values(link.map).length ||
+          new Set(link.fragments).size !== link.fragments.length
+        )
+          error('Page format references must be unique');
+        next = parent;
+      }
+    }
     const templates = new Set(site.templates.map((t) => t.id)),
       collections = new Set(site.collections.map((c) => c.id));
     validateSnippets(site, error);
+    for (const group of [
+      ...site.pages,
+      ...site.templates,
+      ...site.snippets.flatMap((s) => s.versions.map((v) => ({ blocks: [v.root] }))),
+    ])
+      for (const b of walkPresentationBlocks(group.blocks))
+        if (b.settings.pageId && !site.pages.some((p) => p.id === b.settings.pageId))
+          error('A page link points to a missing page');
+
     const paths = [...site.pages.map((p) => p.path), ...site.collections.map((c) => c.path)];
     for (const path of paths) if (reservedPath(path)) error(`Reserved path: ${path}`);
     for (const c of site.collections)
@@ -451,7 +500,12 @@ export function siteChrome(site: SiteDefinition): SiteChrome {
           'frame' in p && p.frame.navigationStyle !== 'inherit'
             ? p.frame.navigationStyle
             : t?.navigationStyle || 'inherit',
-        navigation: t?.navigation || [],
+        navigation:
+          'frame' in p && p.frame.navigation !== undefined
+            ? p.frame.navigation
+            : t?.navigation.length
+              ? t.navigation
+              : site.navigation,
       };
     }),
   };

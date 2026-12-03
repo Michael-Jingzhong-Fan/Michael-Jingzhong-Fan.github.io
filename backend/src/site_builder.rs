@@ -3,6 +3,15 @@ use crate::*;
 use axum::extract::Path;
 use sqlx::Row;
 use std::collections::HashSet;
+fn builder_limit(name: &str) -> usize {
+    static LIMITS: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    LIMITS.get_or_init(|| {
+        serde_json::from_str(include_str!("../../lib/builder-limits.json"))
+            .expect("checked-in builder limits")
+    })[name]
+        .as_u64()
+        .expect("positive builder limit") as usize
+}
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Definition {
@@ -53,6 +62,8 @@ struct Nav {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Page {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    format_link: Option<FormatLink>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     presentation: Option<Presentation>,
     #[serde(default)]
     frame: Frame,
@@ -65,6 +76,14 @@ struct Page {
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct FormatLink {
+    parent_id: String,
+    map: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    fragments: Vec<String>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Presentation {
     mode: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -74,6 +93,8 @@ struct Presentation {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Frame {
     #[serde(skip_serializing_if = "Option::is_none")]
+    navigation: Option<Vec<Nav>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     footer_style: Option<String>,
     navigation_style: String,
     composition: String,
@@ -81,6 +102,7 @@ struct Frame {
 impl Default for Frame {
     fn default() -> Self {
         Self {
+            navigation: None,
             navigation_style: "inherit".into(),
             footer_style: None,
             composition: "inherit".into(),
@@ -216,6 +238,8 @@ struct Settings {
     action: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     target_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     snippet_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -780,7 +804,7 @@ fn validate(value: Value) -> ApiResult<Definition> {
         serde_json::to_vec(&value)
             .map_err(|_| bad("Invalid site"))?
             .len()
-            <= 900000,
+            <= builder_limit("documentBytes"),
         "Site documents must be under 900 KB",
     )?;
     let d: Definition = serde_json::from_value(value)
@@ -838,6 +862,56 @@ fn validate(value: Value) -> ApiResult<Definition> {
             }),
         "Invalid footer presentation",
     )?;
+    for p in &d.pages {
+        if let Some(nav) = &p.frame.navigation {
+            require(
+                nav.len() <= 16 && nav.iter().all(|n| text(&n.label, 1, 80) && link(&n.path)),
+                "Invalid page navigation",
+            )?;
+        }
+    }
+    let mut page_links = Vec::new();
+    for blocks in groups(&d) {
+        flatten(blocks, 0, &mut page_links)?;
+    }
+    for b in page_links {
+        if let Some(id) = &b.settings.page_id {
+            require(
+                d.pages.iter().any(|p| p.id == *id),
+                "A page link points to a missing page",
+            )?;
+        }
+    }
+    for page in &d.pages {
+        let mut seen = HashSet::from([page.id.as_str()]);
+        let mut current = page;
+        while let Some(link) = &current.format_link {
+            require(
+                seen.insert(&link.parent_id),
+                "Page formats cannot contain a cycle",
+            )?;
+            require(
+                link.map.len() <= 300
+                    && link.fragments.len() <= 301
+                    && link
+                        .map
+                        .iter()
+                        .all(|(k, v)| content::address(k) && content::address(v))
+                    && link.map.values().collect::<HashSet<_>>().len() == link.map.len()
+                    && link
+                        .fragments
+                        .iter()
+                        .all(|f| f == "@frame" || content::address(f))
+                    && link.fragments.iter().collect::<HashSet<_>>().len() == link.fragments.len(),
+                "Invalid page format references",
+            )?;
+            current = d
+                .pages
+                .iter()
+                .find(|p| p.id == link.parent_id)
+                .ok_or_else(|| bad("A linked page format is missing its base page"))?;
+        }
+    }
     validate_library(&d)?;
     for color in [
         &d.theme.background,
@@ -866,7 +940,7 @@ fn validate(value: Value) -> ApiResult<Definition> {
     )?;
     require(
         !d.pages.is_empty()
-            && d.pages.len() <= 50
+            && d.pages.len() <= builder_limit("pages")
             && d.templates.len() <= 30
             && d.collections.len() <= 30,
         "Site definition limits exceeded",
@@ -1067,6 +1141,10 @@ fn validate(value: Value) -> ApiResult<Definition> {
 }
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/api/admin/sites/{id}/merge",
+            post(merge_kit).layer(DefaultBodyLimit::max(4 * 1024 * 1024)),
+        )
         .route("/api/sites", get(public_index))
         .route("/api/sites/{id}", get(public_site))
         .route("/api/admin/sites", get(index).post(create))
@@ -1458,7 +1536,10 @@ async fn create_site(
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM site_projects")
         .fetch_one(&mut *tx)
         .await?;
-    require(count < 20, "At most 20 sites")?;
+    require(
+        count < builder_limit("documents") as i64,
+        "This workspace has reached its document limit",
+    )?;
 
     let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM site_projects WHERE id=$1)")
         .bind(&d.id)
@@ -1468,6 +1549,28 @@ async fn create_site(
         return Err(ApiError(StatusCode::CONFLICT,"A website with this ID already exists; choose it from the website list or use another ID".into()));
     }
     let row=sqlx::query("INSERT INTO site_projects(id,draft) VALUES($1,$2) RETURNING id,draft,revision,published_revision").bind(&d.id).bind(&value).fetch_one(&mut *tx).await?;
+    attach_kit(&mut tx, &d.id, &actor, resources, links, palaces).await?;
+    check_media(&mut tx, &d, &actor).await?;
+    snapshot(&mut tx, &d.id, 1, &value, actor.account_id).await?;
+    tx.commit().await?;
+    Ok(Json(record(row)))
+}
+async fn attach_kit(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    site_id: &str,
+    actor: &accounts::Actor,
+    resources: Vec<KitSource>,
+    links: Vec<KitLink>,
+    palaces: Vec<KitPalace>,
+) -> ApiResult<()> {
+    let existing: i64 = sqlx::query_scalar("SELECT count(*) FROM app_resources WHERE site_id=$1")
+        .bind(site_id)
+        .fetch_one(&mut **tx)
+        .await?;
+    require(
+        existing + resources.len() as i64 <= 30,
+        "A website can contain at most 30 data sources",
+    )?;
     require(
         resources.len() <= 30
             && resources.iter().map(|r| r.id).collect::<HashSet<_>>().len() == resources.len(),
@@ -1476,22 +1579,22 @@ async fn create_site(
     for source in resources {
         records::definition(&source.definition)?;
         if let Some(game) = &source.definition.game {
-            crate::games::attach(&mut tx, game, &d.id, &actor).await?;
+            crate::games::attach(tx, game, site_id, actor).await?;
         }
         sqlx::query("INSERT INTO app_resources(id,site_id,definition) VALUES($1,$2,$3)")
             .bind(source.id)
-            .bind(&d.id)
+            .bind(site_id)
             .bind(serde_json::to_value(&source.definition).unwrap())
-            .execute(&mut *tx)
+            .execute(&mut **tx)
             .await?;
         records::seed_records(
-            &mut tx,
-            &d.id,
+            tx,
+            site_id,
             source.id,
             &source.definition,
             source.records,
             source.record_ids,
-            &actor,
+            actor,
         )
         .await?;
     }
@@ -1504,20 +1607,20 @@ async fn create_site(
             link.from != link.to && text(&link.label, 1, 60),
             "Invalid content connection",
         )?;
-        let n:i64=sqlx::query_scalar("SELECT count(*) FROM app_records a JOIN app_resources r ON r.id=a.resource_id WHERE r.site_id=$1 AND a.id IN($2,$3)").bind(&d.id).bind(link.from).bind(link.to).fetch_one(&mut *tx).await?;
+        let n:i64=sqlx::query_scalar("SELECT count(*) FROM app_records a JOIN app_resources r ON r.id=a.resource_id WHERE r.site_id=$1 AND a.id IN($2,$3)").bind(site_id).bind(link.from).bind(link.to).fetch_one(&mut **tx).await?;
         require(
             n == 2,
             "Imported connections must join entries in the new website",
         )?;
-        sqlx::query("INSERT INTO record_links(id,from_record,to_record,label,created_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING").bind(Uuid::new_v4()).bind(link.from).bind(link.to).bind(link.label).bind(records::principal(&actor)).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO record_links(id,from_record,to_record,label,created_by) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING").bind(Uuid::new_v4()).bind(link.from).bind(link.to).bind(link.label).bind(records::principal(actor)).execute(&mut **tx).await?;
     }
     for palace in palaces {
         crate::palaces::validate(&palace.layout)?;
         let definition: Value =
             sqlx::query_scalar("SELECT definition FROM app_resources WHERE site_id=$1 AND id=$2")
-                .bind(&d.id)
+                .bind(site_id)
                 .bind(palace.resource_id)
-                .fetch_optional(&mut *tx)
+                .fetch_optional(&mut **tx)
                 .await?
                 .ok_or_else(|| bad("Palace must use a source in the new website"))?;
         for id in palace.layout.placements.keys() {
@@ -1526,12 +1629,12 @@ async fn create_site(
             )
             .bind(palace.resource_id)
             .bind(id)
-            .fetch_one(&mut *tx)
+            .fetch_one(&mut **tx)
             .await?;
             require(exists, "Palace placements must use imported entries")?;
         }
         let principal = if definition["scope"] == "own" {
-            records::principal(&actor)
+            records::principal(actor)
         } else {
             String::new()
         };
@@ -1539,11 +1642,83 @@ async fn create_site(
             .bind(palace.resource_id)
             .bind(principal)
             .bind(serde_json::to_value(palace.layout).unwrap())
-            .execute(&mut *tx)
+            .execute(&mut **tx)
             .await?;
     }
+    Ok(())
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MergeKit {
+    revision: i64,
+    kit: SiteKit,
+}
+async fn merge_kit(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(mut input): ApiJson<MergeKit>,
+) -> ApiResult<Json<Value>> {
+    origin(&s, &h)?;
+    let actor = accounts::owner(&s, &h).await?;
+    for source in &mut input.kit.resources {
+        source.definition.read = "workspace".into();
+    }
+    let d = validate(input.kit.site.clone())?;
+    require(d.id == id, "Merge destination must match the website")?;
+    let mut tx = s.pool.begin().await?;
+    let row = sqlx::query("SELECT draft,revision FROM site_projects WHERE id=$1 FOR UPDATE")
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(missing)?;
+    if row.get::<i64, _>("revision") != input.revision {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "The destination changed. Review the merge again".into(),
+        ));
+    }
+    let previous: Value = row.get("draft");
+    // Compare normalised contracts: old snapshots may omit fields with current defaults.
+    let canonical_previous = serde_json::to_value(validate(previous.clone())?).unwrap();
+    let canonical_next = serde_json::to_value(&d).unwrap();
+    for key in ["pages", "templates", "collections", "snippets"] {
+        if let Some(items) = canonical_previous[key].as_array() {
+            let next = canonical_next[key]
+                .as_array()
+                .ok_or_else(|| bad("Invalid merge document"))?;
+            require(
+                items.iter().all(|old| next.iter().any(|n| n == old)),
+                "Merges must preserve existing pages, templates and content",
+            )?;
+        }
+    }
+    for key in ["id", "name", "description", "footer", "theme"] {
+        require(
+            canonical_previous[key] == canonical_next[key],
+            "Merges must preserve the destination identity and theme",
+        )?;
+    }
+    preserve_versions(&previous, &d)?;
+    attach_kit(
+        &mut tx,
+        &id,
+        &actor,
+        input.kit.resources,
+        input.kit.links,
+        input.kit.palaces,
+    )
+    .await?;
     check_media(&mut tx, &d, &actor).await?;
-    snapshot(&mut tx, &d.id, 1, &value, actor.account_id).await?;
+    let row=sqlx::query("UPDATE site_projects SET draft=$2,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING id,draft,revision,published_revision").bind(&id).bind(&input.kit.site).fetch_one(&mut *tx).await?;
+    snapshot(
+        &mut tx,
+        &id,
+        row.get("revision"),
+        &input.kit.site,
+        actor.account_id,
+    )
+    .await?;
     tx.commit().await?;
     Ok(Json(record(row)))
 }
@@ -1792,6 +1967,31 @@ mod tests {
         d.pages[0].template_id = "updates".into();
         assert!(mailing_reachable(&d, id));
         assert!(!mailing_reachable(&d, Uuid::new_v4()));
+    }
+    #[test]
+    fn page_format_graphs_and_stable_links_validate_as_document_contracts() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/capability-sites.json"))
+                .unwrap();
+        let mut doc = cases[0]["site"].clone();
+        let base = doc["pages"][0]["id"].clone();
+        let mut copy = doc["pages"][0].clone();
+        copy["id"] = json!("second");
+        copy["path"] = json!("/second");
+        copy["formatLink"] = json!({"parentId":base,"map":{},"fragments":[]});
+        doc["pages"].as_array_mut().unwrap().push(copy);
+        assert!(validate(doc.clone()).is_ok());
+        let mut bad = doc.clone();
+        bad["pages"][0]["formatLink"] = json!({"parentId":"second","map":{},"fragments":[]});
+        assert!(validate(bad).is_err());
+        let mut bad = doc.clone();
+        bad["pages"][1]["formatLink"]["parentId"] = json!("missing");
+        assert!(validate(bad).is_err());
+        let mut linked = doc.clone();
+        linked["pages"][0]["blocks"][0]["settings"]["pageId"] = json!("second");
+        assert!(validate(linked.clone()).is_ok());
+        linked["pages"][0]["blocks"][0]["settings"]["pageId"] = json!("missing");
+        assert!(validate(linked).is_err());
     }
     #[test]
     fn capability_contract_fixtures() {

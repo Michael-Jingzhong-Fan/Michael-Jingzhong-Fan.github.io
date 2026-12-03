@@ -1,5 +1,7 @@
 # Workspace and website user-flow review
 
+The subsequent [document workflow](DOCUMENT-WORKFLOW.md) adds separate Design/Content destinations, File operations, stable page links and shared page-format graphs. Preview's Edit this page now opens the selected page's content editor directly. The review below records the earlier navigation foundation.
+
 Reviewed 2 December 2026, following the editing/navigation fixes in `55e5831`. This pass follows complete tasks, rather than adding more unrelated widgets. It changes navigation and shared interaction components; it introduces no persisted document format or database migration.
 
 ## The hierarchy

@@ -32,7 +32,13 @@ export function PreviewNavigation({
       <div className="actions">
         <Link href={base + '/'}>Website home</Link>
         <Link href="/studio/examples">All examples</Link>
-        <Link href={workspaceHref('sites', { siteId, pagePath })}>Edit this page</Link>
+        <Link
+          href={
+            workspaceHref('sites', { siteId, pagePath }, { tool: 'content' }) + '&editor=content'
+          }
+        >
+          Edit this page
+        </Link>
         <Link href={workspaceHref('write', { siteId })}>Write & publish</Link>
         <Link href="/studio">Studio</Link>
       </div>

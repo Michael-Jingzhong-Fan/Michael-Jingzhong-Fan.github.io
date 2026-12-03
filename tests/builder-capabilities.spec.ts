@@ -1,8 +1,10 @@
+import { rememberContentView } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock, siteRecord, type SiteDefinition } from '../lib/site-builder';
 import { captureSnippet, linkedInstance, nextSnippetVersion } from '../lib/site-library';
 import { exportPageTemplate } from '../lib/library-packs';
+test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 async function create(page: Page, site: SiteDefinition) {
   expect(
@@ -212,9 +214,11 @@ test('library design editing and direct canvas saves persist through Rust withou
         .getByRole('navigation', { name: 'On this page', exact: true })
         .getByRole('link', { name: 'Reusable invitation', exact: true }),
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
     await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Design saved privately',
+      'saved privately',
     );
     saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     expect(
@@ -236,9 +240,8 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
   await create(page, blankSite(id, 'Recovery authoring'));
   try {
     async function openCanvas() {
-      await page.goto('/studio/sites');
-      await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
-      await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+      await page.goto(`/studio/sites?site=${id}&tool=design&editor=advanced`);
+      await expect(page.locator('.editor-mode-advanced')).toBeVisible();
     }
     await openCanvas();
     await page.locator('.canvas-recovery summary').click();
@@ -251,7 +254,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       .click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Recovered draft content');
-    const recoveryKey = `in-between:canvas:${id}:page:home`;
+    const recoveryKey = `in-between:canvas:${id}:advanced:home`;
     await expect
       .poll(() => page.evaluate((key) => !!localStorage.getItem(key), recoveryKey))
       .toBe(true);
@@ -291,7 +294,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
     ).toBeVisible();
     await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Design saved privately',
+      'saved privately',
     );
     expect(await page.evaluate((key) => localStorage.getItem(key), recoveryKey)).toBeNull();
     await page.getByRole('button', { name: 'Design canvas', exact: true }).click();

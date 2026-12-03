@@ -15,12 +15,14 @@ export function ModuleSettingsEditor({
   siteId,
   site,
   targets = [],
+  contentOnly = false,
 }: {
   kind: SiteBlock['kind'];
   site?: SiteDefinition;
   targets?: { id: string; title: string }[];
   siteId?: string;
   value: ModuleSettings;
+  contentOnly?: boolean;
   onChange: (s: ModuleSettings) => void;
 }) {
   const [error, setError] = useState(''),
@@ -69,17 +71,19 @@ export function ModuleSettingsEditor({
               ))}
             </select>
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={value.editorReadOnly || false}
-              onChange={(e) => change({ editorReadOnly: e.target.checked })}
-            />
-            Read only
-          </label>
+          {!contentOnly && (
+            <label>
+              <input
+                type="checkbox"
+                checked={value.editorReadOnly || false}
+                onChange={(e) => change({ editorReadOnly: e.target.checked })}
+              />
+              Read only
+            </label>
+          )}
         </>
       )}
-      {['text-editor', 'editor-workspace'].includes(kind) && (
+      {!contentOnly && ['text-editor', 'editor-workspace'].includes(kind) && (
         <label>
           <input
             type="checkbox"

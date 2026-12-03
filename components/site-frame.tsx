@@ -23,7 +23,7 @@ export function SiteFrame({
   );
   const activeSite = {
     ...site,
-    navigation: rule?.navigation.length ? rule.navigation : site.navigation,
+    navigation: rule ? rule.navigation : site.navigation,
     theme: {
       ...site.theme,
       footerStyle:

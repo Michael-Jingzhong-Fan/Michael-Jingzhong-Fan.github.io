@@ -1,5 +1,7 @@
 # IDE-style text workspaces
 
+This guide concerns the embedded file/text workspace component. For the website builder's separate Design/Content stages, File operations and page-format inheritance, see [Document workflows](DOCUMENT-WORKFLOW.md).
+
 Choose **IDE-style text workspace** in the website-template picker, or place **Text workspace** and connect a project source in Configure. The filled examples include a project notebook with three editable files. This is a text-editing workspace; it does not execute programs, provide a shell, type-check code or mount the server's filesystem.
 
 The workspace provides a virtual file explorer, folders derived from file paths, open/close tabs, quick open (Ctrl/Cmd+P), file/content search, two editor groups, tab dragging/reordering and equivalent move buttons. **Arrange workspace** reveals split direction, explorer/activity visibility, line wrapping and Markdown preview. The activity panel reports file operations; it is not a terminal. Closing a tab keeps unsaved text recoverable when reopened.

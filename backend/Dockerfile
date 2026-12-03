@@ -5,6 +5,7 @@ ARG TARGETARCH
 # vfs driver. Bind mounts still participate in the build cache key.
 RUN --mount=type=bind,source=backend,target=/source/backend,readonly \
     --mount=type=bind,source=lib/capabilities.json,target=/source/lib/capabilities.json,readonly \
+    --mount=type=bind,source=lib/builder-limits.json,target=/source/lib/builder-limits.json,readonly \
     --mount=type=cache,id=in-between-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=in-between-cargo-git,target=/usr/local/cargo/git,sharing=locked \
     --mount=type=cache,id=in-between-rust-target-${TARGETARCH},target=/app/target,sharing=locked \

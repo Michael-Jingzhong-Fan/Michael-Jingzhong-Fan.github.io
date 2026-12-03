@@ -82,6 +82,16 @@ label {
   font-size: 12px;
   color: var(--muted);
 }
+label.inline {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+label.inline input[type='checkbox'] {
+  width: auto;
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+}
 textarea {
   resize: vertical;
 }
@@ -4842,4 +4852,83 @@ button.danger {
   .page-outline > ol {
     max-height: 180px;
   }
+}
+.builder-journey {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.editor-mode-content .design-workspace {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+.editor-mode-content .frame-drop:has([data-puck-dropzone-content]:empty) {
+  display: none;
+}
+.editor-mode-content .frame-drop-label {
+  display: none;
+}
+.owner-page-controls {
+  position: fixed;
+  z-index: 30;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 1px solid var(--gold);
+  box-shadow: 0 4px 20px #0008;
+}
+.document-file-menu {
+  position: relative;
+}
+.document-file-actions {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  min-width: 200px;
+}
+.document-file-actions button {
+  text-align: left;
+}
+@media (max-width: 680px) {
+  .editor-mode-content .design-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-page-controls {
+    bottom: 8px;
+    right: 8px;
+    font-size: 12px;
+  }
+}
+.document-file-actions {
+  position: absolute;
+  z-index: 45;
+  top: 100%;
+  left: 0;
+  background: var(--panel);
+  box-shadow: 0 8px 24px #0008;
+  max-width: 85vw;
+}
+.editor-mode-content .design-workspace:not(:has(.design-inspector)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.content-page .frame-drop-label {
+  display: none;
+}
+.content-page.empty-edge-left {
+  --surface-left-size: 0px !important;
+}
+.content-page.empty-edge-right {
+  --surface-right-size: 0px !important;
+}
+.content-page.empty-edge-left .frame-drop-left,
+.content-page.empty-edge-right .frame-drop-right,
+.content-page.empty-edge-top .frame-drop-top,
+.content-page.empty-edge-bottom .frame-drop-bottom {
+  display: none;
+}
+.content-page .frame-drop {
+  border: 0;
+  background: transparent;
+  padding: 0;
 }

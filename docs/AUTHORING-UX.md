@@ -6,7 +6,7 @@ This revision addresses the navigation, editing, ranking and configuration probl
 
 Studio has a consistent workspace navigation bar. A website draft preview has its own **Website home**, **All examples**, **Website builder**, **Studio** and **Go to page** controls. These preserve the current site-preview context instead of relying on browser history. Preview navigation stays compact and sticky on mobile. The header also has an explicit Home destination.
 
-The website builder groups tools into **Pages & layout**, **Content**, **Reusable designs** and **Advanced**. Preview saved draft remains available while editing; it explicitly shows the saved version, while unsaved work stays in the editor.
+The website builder's main journey is **Pages → Design canvas → Content → Review & publish**. Secondary tools group page navigation/appearance, entries/applications, reusable designs and advanced controls. Preview saved draft explicitly shows the saved version, while unsaved work stays in the editor. See [Document workflows](DOCUMENT-WORKFLOW.md) for File operations and shared page formats.
 
 The examples landing pages group tasks into personal writing, reviews/collections, work, people, and advanced tools. The website home links to these sections; it no longer mounts every live editor and application in one long page. Existing playgrounds are retained. Create a fresh copy to obtain the v3 example pages.
 

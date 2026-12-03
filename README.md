@@ -8,7 +8,7 @@ The [authoring UX guide](docs/AUTHORING-UX.md) covers the redesigned editing dia
 
 See [Workspace flows](docs/WORKSPACE-FLOWS.md) for the task-first Studio, contextual page/section navigation and mobile inspector review.
 
-The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design, and Review & publish, with a quiet structure view and clearer task landmarks.
+The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design, Content, and Review & publish, with a quiet structure view and clearer task landmarks. [Document workflows](docs/DOCUMENT-WORKFLOW.md) add private notes, File → Copy/Merge, stable page links and reviewed shared page formats.
 
 ## Run locally
 

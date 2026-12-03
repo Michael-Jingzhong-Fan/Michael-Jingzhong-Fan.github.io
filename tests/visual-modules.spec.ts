@@ -1,7 +1,9 @@
+import { rememberContentView } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
 
+test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 async function remove(request: import('@playwright/test').APIRequestContext, id: string) {
   const r = await request.get('/api/admin/sites/' + id);
@@ -33,7 +35,7 @@ test('the open-source visual canvas edits a real component and saves it through 
   try {
     await page.goto('/studio/sites');
     await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+    await page.goto(`/studio/sites?site=${id}&tool=design&editor=advanced`);
     await expect(
       page.getByRole('region', { name: 'Visual page editor', exact: true }),
     ).toBeVisible();

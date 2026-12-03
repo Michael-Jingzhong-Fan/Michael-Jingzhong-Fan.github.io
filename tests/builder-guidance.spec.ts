@@ -1,6 +1,8 @@
+import { rememberContentView, saveDesignedPage } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
+test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 test('clear landmarks, quiet structure view and save-review-publish form one reversible builder journey', async ({
   page,
@@ -60,7 +62,7 @@ test('clear landmarks, quiet structure view and save-review-publish form one rev
     ).toBeVisible();
     await page.getByRole('button', { name: 'Structure', exact: true }).click();
     await page.getByRole('button', { name: 'Next: add components →', exact: true }).click();
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveDesignedPage(page);
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
     ).toBeInViewport();

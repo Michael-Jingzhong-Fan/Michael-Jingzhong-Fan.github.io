@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { DocumentActions } from './document-actions';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { request, ApiError } from '@/lib/api';
@@ -7,6 +9,7 @@ import { siteRecord } from '@/lib/site-builder';
 import { accountProfile } from '@/lib/collaboration';
 import { workspaceHref } from '@/lib/workspace-navigation';
 export function WorkspaceHome() {
+  const router = useRouter();
   const [sites, setSites] = useState<z.infer<typeof siteRecord>[]>([]),
     [role, setRole] = useState('viewer'),
     [signed, setSigned] = useState<boolean | null>(null),
@@ -41,6 +44,14 @@ export function WorkspaceHome() {
       <div className="page-heading">
         <span className="eyebrow">YOUR WORKSPACE</span>
         <h1>What would you like to make?</h1>
+        {role === 'owner' && signed && (
+          <DocumentActions
+            documents={sites}
+            onOpen={(saved) =>
+              router.push('/studio/sites?site=' + saved.id + '&tool=content&editor=content')
+            }
+          />
+        )}
         <p>Write inside a website. Design its pages. Reuse a layout when it helps.</p>
       </div>
       {error && (

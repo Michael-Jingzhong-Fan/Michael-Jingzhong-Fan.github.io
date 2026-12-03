@@ -1,3 +1,4 @@
+import { OwnerPageControls } from './owner-page-controls';
 import Link from 'next/link';
 import { SplitPane, WindowFrame, DesktopSurface } from './workspace-panels';
 import { presentationBlocks, namespaceBlocks, type embedModes } from '@/lib/page-presentation';
@@ -330,9 +331,10 @@ export async function RenderSite({
               : site.templates.find((t) => t.id === page.templateId)?.composition
           }
           navigation={
-            site.templates.find((t) => t.id === page.templateId)?.navigation.length
+            page.frame.navigation ??
+            (site.templates.find((t) => t.id === page.templateId)?.navigation.length
               ? site.templates.find((t) => t.id === page.templateId)!.navigation
-              : site.navigation
+              : site.navigation)
           }
           base={base}
           preview={preview}
@@ -450,7 +452,14 @@ export async function RenderSite({
 export async function MainPage({ path }: { path: string }) {
   const record = await siteDefinition();
   if (!record) notFound();
-  return <RenderSite site={record.site} path={path} />;
+  return (
+    <>
+      {record.site.pages.some((p) => p.path === path) && (
+        <OwnerPageControls siteId="main" path={path} />
+      )}
+      <RenderSite site={record.site} path={path} />
+    </>
+  );
 }
 async function FramedBlocks(props: Parameters<typeof Blocks>[0]) {
   const regions = pageRegions(props.blocks);

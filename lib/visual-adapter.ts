@@ -57,6 +57,9 @@ export function fromCanvas(data: Data): SiteBlock[] {
 export function canvasFrame(data: Data) {
   return pageFrameSchema.parse({
     navigationStyle: data.root.props?.navigationStyle,
+    ...(data.root.props?.navigation !== undefined
+      ? { navigation: data.root.props.navigation }
+      : {}),
     composition: data.root.props?.composition,
     ...(data.root.props?.footerStyle ? { footerStyle: data.root.props.footerStyle } : {}),
   });

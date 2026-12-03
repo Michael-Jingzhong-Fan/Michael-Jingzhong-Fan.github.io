@@ -64,7 +64,8 @@ export function capturePagePreset(
         ? page.frame.composition
         : inherited?.composition || 'stack',
     navigation: structuredClone(
-      inherited?.navigation.length ? inherited.navigation : site.navigation,
+      page.frame.navigation ??
+        (inherited?.navigation.length ? inherited.navigation : site.navigation),
     ),
   };
 }

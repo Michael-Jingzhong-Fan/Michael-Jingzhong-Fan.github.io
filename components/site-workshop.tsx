@@ -1,4 +1,5 @@
 'use client';
+import builderLimits from '@/lib/builder-limits.json';
 import { useCallback, useEffect, useRef, useState, useId } from 'react';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
@@ -36,6 +37,11 @@ import {
 import { blogKits, buildBlogKit, templateGroup } from '@/lib/blog-kits';
 import { useUnsavedChanges, useWorkspace } from './workspace-context';
 import { useRevealEditor } from './use-reveal-editor';
+import { PageFormatTools } from './page-format-tools';
+import { DocumentActions } from './document-actions';
+import { renamePage, movePage, removePage } from '@/lib/page-navigation';
+import { PageFormatReview } from './page-format-review';
+import { duplicatePage, reviewFormats, formatBase } from '@/lib/page-formats';
 import { BuilderStageHeading } from './builder-stage-heading';
 import { WebsitePageOutline } from './website-page-outline';
 type Record = z.infer<typeof siteRecord>;
@@ -45,23 +51,35 @@ export function SiteWorkshop({
   initialPage,
   initialTool = 'design',
   initialSourceId = '',
+  initialEditor,
 }: {
   initialSiteId?: string;
   initialPage?: string;
   initialTool?: string;
   initialSourceId?: string;
+  initialEditor?: string;
 } = {}) {
   const { setScope } = useWorkspace();
   const addressHint = useId();
+  const autoOpened = useRef(false);
   const stageHeading = useRef<HTMLDivElement>(null);
   const [role, setRole] = useState<'owner' | 'editor' | 'viewer'>('owner');
   const [live, setLive] = useState(false),
     [peers, setPeers] = useState<{ name: string; role: string; label: string }[]>([]),
     [remote, setRemote] = useState(false);
   const selectedId = useRef('');
-  const [canvas, setCanvas] = useState<'page' | 'template' | 'component' | null>(null);
+  const [canvas, setCanvas] = useState<
+    'page' | 'content' | 'advanced' | 'template' | 'component' | null
+  >(null);
   const [componentId, setComponentId] = useState('');
+  const [designPageId, setDesignPageId] = useState('');
   const [pageSelection, setPageSelection] = useState(0);
+  const [formatOptions, setFormatOptions] = useState('');
+  const [formatReview, setFormatReview] = useState<{
+    before: SiteDefinition;
+    proposed: SiteDefinition;
+    finish: (value: SiteDefinition | null) => void;
+  } | null>(null);
   const [starter, setStarter] = useState('scroll');
   const [customAddress, setCustomAddress] = useState(false);
   const [blogKit, setBlogKit] = useState('');
@@ -75,6 +93,7 @@ export function SiteWorkshop({
   const [tab, setTab] = useState(
       [
         'review',
+        'content',
         'design',
         'pages',
         'templates',
@@ -161,6 +180,18 @@ export function SiteWorkshop({
   useEffect(() => {
     stageHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [tab, canvas]);
+  useEffect(() => {
+    if (
+      (initialEditor === 'content' || initialEditor === 'advanced') &&
+      site &&
+      signed &&
+      role !== 'viewer' &&
+      !autoOpened.current
+    ) {
+      autoOpened.current = true;
+      setCanvas(initialEditor === 'advanced' ? 'advanced' : 'content');
+    }
+  }, [initialEditor, site, signed, role]);
   async function load(id?: string) {
     const result = z.object({ sites: z.array(siteRecord) }).parse(await request('admin/sites'));
     setRecords(result.sites);
@@ -319,7 +350,12 @@ export function SiteWorkshop({
     const timer = setTimeout(() => {
       const parsed = siteSchema.safeParse(site);
       if (!parsed.success) return;
-      const edits = draftEdits(record.draft, parsed.data);
+      const planned = reviewFormats(record.draft, parsed.data);
+      if (planned.impacts.length) {
+        setNotice('Layout changes affect matching pages. Save site draft to review them.');
+        return;
+      }
+      const edits = draftEdits(record.draft, planned.site);
       if (!edits.length) {
         setDirty(false);
         return;
@@ -366,9 +402,21 @@ export function SiteWorkshop({
   function discard() {
     return (!dirty && !sourceDirty) || window.confirm('Discard unsaved site edits?');
   }
+  async function reviewed(definition: SiteDefinition) {
+    if (!record) return definition;
+    const plan = reviewFormats(record.draft, definition);
+    if (!plan.impacts.length) return plan.site;
+    const result = await new Promise<SiteDefinition | null>((finish) =>
+      setFormatReview({ before: record.draft, proposed: definition, finish }),
+    );
+    setFormatReview(null);
+    if (!result) throw Error('Layout update cancelled. Your design is still available.');
+    return result;
+  }
+
   async function save() {
     if (!site || !record) return;
-    const definition = siteSchema.parse(site);
+    const definition = siteSchema.parse(await reviewed(siteSchema.parse(site)));
     const saved = siteRecord.parse(
       await request('admin/sites/' + site.id, {
         method: 'PUT',
@@ -436,6 +484,11 @@ export function SiteWorkshop({
     template = site?.templates[templateIndex],
     collection = site?.collections[collectionIndex],
     item = collection?.items[itemIndex];
+  function openPageDesign(local = false) {
+    if (!site || !page) return;
+    setDesignPageId(local ? page.id : formatBase(site, page).id);
+    setCanvas('page');
+  }
   const templates = (
     <>
       <option value="">No template / default article</option>
@@ -453,7 +506,9 @@ export function SiteWorkshop({
       ? componentVersion && { blocks: [componentVersion.root], id: componentId }
       : canvas === 'template'
         ? template
-        : page;
+        : canvas === 'page' && designPageId
+          ? site?.pages.find((p) => p.id === designPageId)
+          : page;
   function canvasSite(result: CanvasResult) {
     const next = structuredClone(site!);
     next.schemaVersion = 2;
@@ -474,8 +529,11 @@ export function SiteWorkshop({
         footerStyle: result.frame.footerStyle,
       });
     } else {
-      next.pages[pageIndex].blocks = result.blocks;
-      next.pages[pageIndex].frame = result.frame;
+      const index =
+        canvas === 'page' ? next.pages.findIndex((p) => p.id === canvasTarget?.id) : pageIndex;
+      if (index < 0) throw Error('The edited page no longer exists');
+      next.pages[index].blocks = result.blocks;
+      next.pages[index].frame = result.frame;
     }
     if (result.preset) next.templates.push(result.preset);
     if (result.snippet) next.snippets.push(result.snippet);
@@ -483,64 +541,95 @@ export function SiteWorkshop({
   }
   if (canvas && site && canvasTarget)
     return (
-      <VisualCanvas
-        site={site}
-        blocks={canvasTarget.blocks}
-        title={
-          canvas === 'component'
-            ? component!.name
-            : canvas === 'template'
-              ? template!.name
-              : page!.title
-        }
-        templateId={canvas === 'page' ? page!.templateId : ''}
-        editingTemplate={canvas !== 'page'}
-        recoveryKey={`in-between:canvas:${site.id}:${canvas}:${canvasTarget.id}`}
-        frame={
-          canvas === 'page'
-            ? page!.frame
-            : canvas === 'template'
-              ? {
-                  navigationStyle: template!.navigationStyle,
-                  composition: template!.composition,
-                  footerStyle: template!.footerStyle,
-                }
-              : { navigationStyle: 'none', composition: 'stack' }
-        }
-        onClose={() => setCanvas(null)}
-        onSave={async (result) => {
-          if (!record) throw Error('Reload the saved site before saving');
-          const definition = siteSchema.parse(canvasSite(result));
-          const saved = siteRecord.parse(
-            await request('admin/sites/' + site.id, {
-              method: 'PUT',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ revision: record.revision, definition }),
-            }),
-          );
-          choose(saved);
-          setCanvas(null);
-          setTab('review');
-          setNotice('Design saved privately. Preview it, then publish when ready.');
-        }}
-        onApply={(result) => {
-          setSite(canvasSite(result));
-          setDirty(true);
-          setCanvas(null);
-          if (result.snippet || canvas === 'component') setTab('library');
-          else if (result.preset) {
-            setTemplateIndex(site.templates.length);
-            setTab('templates');
+      <>
+        <VisualCanvas
+          key={canvas + ':' + canvasTarget.id}
+          mode={canvas === 'content' ? 'content' : canvas === 'advanced' ? 'advanced' : 'design'}
+          site={site}
+          blocks={canvasTarget.blocks}
+          title={
+            canvas === 'component'
+              ? component!.name
+              : canvas === 'template'
+                ? template!.name
+                : page!.title +
+                  (canvas === 'page' && canvasTarget.id !== page!.id ? ' · shared layout' : '')
           }
-          setNotice(
-            result.preset
-              ? 'Canvas applied and reusable preset added. Save site draft to keep both.'
-              : result.snippet
-                ? 'Linked component added to your library. Save site draft to keep it.'
-                : 'Canvas applied to the local draft. Save site draft to keep it.',
-          );
-        }}
-      />
+          templateId={
+            canvas === 'page'
+              ? site.pages.find((p) => p.id === canvasTarget.id)?.templateId || ''
+              : canvas === 'content' || canvas === 'advanced'
+                ? page!.templateId
+                : ''
+          }
+          editingTemplate={canvas !== 'page' && canvas !== 'content' && canvas !== 'advanced'}
+          recoveryKey={`in-between:canvas:${site.id}:${canvas}:${canvasTarget.id}`}
+          frame={
+            canvas === 'page' || canvas === 'content'
+              ? page!.frame
+              : canvas === 'template'
+                ? {
+                    navigationStyle: template!.navigationStyle,
+                    composition: template!.composition,
+                    footerStyle: template!.footerStyle,
+                  }
+                : { navigationStyle: 'none', composition: 'stack' }
+          }
+          onAdvanced={(result) => {
+            setSite(canvasSite(result));
+            setDirty(true);
+            setCanvas('advanced');
+          }}
+          onEditLayout={(result) => {
+            setSite(canvasSite(result));
+            setDirty(true);
+            setDesignPageId(formatBase(site, page!).id);
+            setCanvas('page');
+          }}
+          onClose={() => setCanvas(null)}
+          onSave={async (result) => {
+            if (!record) throw Error('Reload the saved site before saving');
+            const definition = siteSchema.parse(
+              await reviewed(siteSchema.parse(canvasSite(result))),
+            );
+            const saved = siteRecord.parse(
+              await request('admin/sites/' + site.id, {
+                method: 'PUT',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ revision: record.revision, definition }),
+              }),
+            );
+            choose(saved);
+            setCanvas(canvas === 'page' ? 'content' : null);
+            setTab(canvas === 'page' ? 'content' : 'review');
+            setNotice(
+              canvas === 'content'
+                ? 'Content saved privately. Preview it, then publish when ready.'
+                : canvas === 'page'
+                  ? 'Design saved privately. Add content next.'
+                  : 'Page saved privately. Preview it, then publish when ready.',
+            );
+          }}
+          onApply={(result) => {
+            setSite(canvasSite(result));
+            setDirty(true);
+            setCanvas(null);
+            if (result.snippet || canvas === 'component') setTab('library');
+            else if (result.preset) {
+              setTemplateIndex(site.templates.length);
+              setTab('templates');
+            }
+            setNotice(
+              result.preset
+                ? 'Canvas applied and reusable preset added. Save site draft to keep both.'
+                : result.snippet
+                  ? 'Linked component added to your library. Save site draft to keep it.'
+                  : 'Canvas applied to the local draft. Save site draft to keep it.',
+            );
+          }}
+        />
+        {formatReview && <PageFormatReview {...formatReview} />}
+      </>
     );
   return (
     <div
@@ -548,6 +637,7 @@ export function SiteWorkshop({
         'container inner-page site-workshop' + (tab === 'review' ? ' builder-review-mode' : '')
       }
     >
+      {formatReview && <PageFormatReview {...formatReview} />}
       <div ref={stageHeading} className="page-heading builder-workshop-heading">
         <BuilderStageHeading
           level={1}
@@ -556,6 +646,7 @@ export function SiteWorkshop({
             (
               {
                 design: 'Design your pages',
+                content: 'Add and edit content',
                 pages: 'Pages & hierarchy',
                 review: 'Review & publish',
                 navigation: 'Website menus',
@@ -591,14 +682,22 @@ export function SiteWorkshop({
             [
               ['pages', '1', 'Pages', 'Organise your website'],
               ['design', '2', 'Design canvas', 'Arrange each page'],
-              ['review', '3', 'Review & publish', 'Save, check and share'],
+              ['content', '3', 'Content', 'Write and add pictures'],
+              ['review', '4', 'Review & publish', 'Save, check and share'],
             ] as const
           ).map(([id, number, label, hint]) => (
             <button
               type="button"
               key={id}
               aria-current={
-                id === (tab === 'pages' ? 'pages' : tab === 'review' ? 'review' : 'design')
+                id ===
+                (tab === 'pages'
+                  ? 'pages'
+                  : tab === 'review'
+                    ? 'review'
+                    : tab === 'content'
+                      ? 'content'
+                      : 'design')
                   ? 'step'
                   : undefined
               }
@@ -804,6 +903,25 @@ export function SiteWorkshop({
       {site && record && (
         <>
           <div className="builder-actions panel">
+            {role === 'owner' && (
+              <DocumentActions
+                current={record}
+                documents={records}
+                disabled={dirty || busy || sourceDirty}
+                onReview={() => {
+                  if (sourceDirty) {
+                    setTab('source');
+                    setError('Apply the source edits before reviewing this document.');
+                  } else setTab('review');
+                }}
+                onOpen={(saved, operation) => {
+                  setRecords((old) => [...old.filter((r) => r.id !== saved.id), saved]);
+                  choose(saved);
+                  setTab(operation === 'merge' ? 'pages' : 'content');
+                  setCanvas(operation === 'merge' ? null : 'content');
+                }}
+              />
+            )}
             <div className="builder-save-state">
               <strong>{site.name}</strong>
               <span>
@@ -903,7 +1021,7 @@ export function SiteWorkshop({
           )}
           {tab === 'review' && (
             <section className="builder-review panel" aria-label="Review website publication">
-              <BuilderStageHeading eyebrow="STEP 3 OF 3" title="Ready when you are">
+              <BuilderStageHeading eyebrow="SAVE & PUBLISH" title="Ready when you are">
                 Saving keeps your work private. Publishing updates the website visitors see.
               </BuilderStageHeading>
               <ol className="publication-checklist">
@@ -988,15 +1106,57 @@ export function SiteWorkshop({
           <div
             className={
               'workshop-workspace ' +
-              (tab === 'design' || tab === 'pages' ? 'builder-page-workspace' : '')
+              (tab === 'design' || tab === 'pages' || tab === 'content'
+                ? 'builder-page-workspace'
+                : '')
             }
           >
-            {(tab === 'design' || tab === 'pages') && (
+            {(tab === 'design' || tab === 'pages' || tab === 'content') && (
               <WebsitePageOutline
                 site={site}
                 selected={pageIndex}
                 onSelect={(index) => {
                   setPageIndex(index);
+                  setPageSelection((v) => v + 1);
+                }}
+                canEdit={role !== 'viewer'}
+                onDuplicate={(index) => {
+                  if (site.pages.length >= builderLimits.pages) {
+                    setError('This document has reached its page limit.');
+                    return;
+                  }
+                  const copy = duplicatePage(site, site.pages[index]);
+                  edit((s) => s.pages.push(copy));
+                  setPageIndex(site.pages.length);
+                }}
+                onPaste={(page) => {
+                  if (site.pages.length >= builderLimits.pages) {
+                    setError('This document has reached its page limit.');
+                    return;
+                  }
+                  const copy = duplicatePage(site, page);
+                  if (!site.pages.some((p) => p.id === page.id)) delete copy.formatLink;
+                  edit((s) => s.pages.push(copy));
+                  setPageIndex(site.pages.length);
+                }}
+                onDelete={(index) => {
+                  const selected = site.pages[index];
+                  if (
+                    selected.path === '/' ||
+                    !window.confirm(
+                      'Delete ' +
+                        selected.title +
+                        '? Direct page links will be disconnected; linked child layouts will become independent.',
+                    )
+                  )
+                    return;
+                  edit((s) => Object.assign(s, removePage(s, selected.id)));
+                  setPageIndex(0);
+                }}
+                onOptions={(index) => {
+                  setPageIndex(index);
+                  setTab('pages');
+                  setFormatOptions(site.pages[index].id);
                   setPageSelection((v) => v + 1);
                 }}
                 managing={tab === 'pages'}
@@ -1008,6 +1168,52 @@ export function SiteWorkshop({
               className="panel form-grid builder-fields"
               disabled={busy || role === 'viewer'}
             >
+              {tab === 'content' && (
+                <>
+                  <BuilderStageHeading eyebrow="CONTENT" title={page?.title || 'Choose a page'}>
+                    Write and replace pictures here. Use Design only when you want to change the
+                    layout.
+                  </BuilderStageHeading>
+                  <button className="button gold" onClick={() => setCanvas('content')}>
+                    Edit text & pictures
+                  </button>
+                  {[
+                    ...new Map(
+                      walkBlocks([
+                        ...(site.templates.find((t) => t.id === page?.templateId)?.blocks || []),
+                        ...(page?.blocks || []),
+                      ])
+                        .filter((b) => b.settings.resourceId)
+                        .map((b) => [b.settings.resourceId!, b]),
+                    ).values(),
+                  ].map((b) => (
+                    <Link
+                      key={b.settings.resourceId}
+                      className="button outline"
+                      href={
+                        '/studio/write?' +
+                        new URLSearchParams({ site: site.id, source: b.settings.resourceId! })
+                      }
+                    >
+                      Edit {b.title || 'this section'} entries ↗
+                    </Link>
+                  ))}
+                  <Link href={'/studio/write?site=' + site.id}>
+                    Edit entries, reviews and collections ↗
+                  </Link>
+                  <a
+                    href={siteBase(site.id, true) + (page?.path || '/')}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open saved page ↗
+                  </a>
+                  <details>
+                    <summary>Change the page structure</summary>
+                    <button onClick={() => setTab('design')}>Open detailed layout editor</button>
+                  </details>
+                </>
+              )}
               {tab === 'design' && (
                 <>
                   <BuilderStageHeading
@@ -1019,10 +1225,20 @@ export function SiteWorkshop({
                   <button
                     type="button"
                     className="button gold design-launch"
-                    onClick={() => setCanvas('page')}
+                    onClick={() => openPageDesign()}
                   >
                     Open visual page canvas
                   </button>
+                  {page?.formatLink && (
+                    <details>
+                      <summary>Change only this page’s layout</summary>
+                      <p>
+                        Normal layout editing updates the matching layout family after review.
+                        Choose this to customise only selected components on this page.
+                      </p>
+                      <button onClick={() => openPageDesign(true)}>Customise this page only</button>
+                    </details>
+                  )}
                   <details>
                     <summary>Replace this page with a starting layout</summary>
                     <p>
@@ -1042,6 +1258,7 @@ export function SiteWorkshop({
                           s.pages[pageIndex].blocks = p.blocks;
                           s.pages[pageIndex].frame = p.frame;
                         });
+                        setDesignPageId(page!.id);
                         setCanvas('page');
                       }}
                     />
@@ -1088,7 +1305,7 @@ export function SiteWorkshop({
                     <button
                       type="button"
                       className="button outline"
-                      disabled={site.pages.length >= 50}
+                      disabled={site.pages.length >= builderLimits.pages}
                       onClick={() => {
                         const id = 'page-' + uuid();
                         edit((s) =>
@@ -1109,7 +1326,7 @@ export function SiteWorkshop({
                     </button>
                     <button
                       type="button"
-                      disabled={!page || site.pages.length >= 50}
+                      disabled={!page || site.pages.length >= builderLimits.pages}
                       onClick={() => {
                         const id = 'page-' + uuid();
                         edit((s) =>
@@ -1130,13 +1347,9 @@ export function SiteWorkshop({
                     </button>
                     <button
                       type="button"
-                      disabled={!page || site.pages.length >= 50}
+                      disabled={!page || site.pages.length >= builderLimits.pages}
                       onClick={() => {
-                        const id = 'page-' + uuid();
-                        const copy = structuredClone(page!);
-                        copy.id = id;
-                        copy.path = (page!.path === '/' ? '/page' : page!.path) + '-copy-' + uuid();
-                        copy.title += ' copy';
+                        const copy = duplicatePage(site, page!);
                         edit((s) => s.pages.push(copy));
                         setPageIndex(site.pages.length);
                       }}
@@ -1146,6 +1359,20 @@ export function SiteWorkshop({
                   </div>
                   {page && (
                     <>
+                      <details>
+                        <summary>Advanced page editing</summary>
+                        <button onClick={() => setCanvas('advanced')}>Open full page editor</button>
+                      </details>
+                      <PageFormatTools
+                        site={site}
+                        page={page}
+                        open={formatOptions === page.id}
+                        onChange={(next) => edit((s) => Object.assign(s, next))}
+                        onEditShared={(id) => {
+                          setDesignPageId(id);
+                          setCanvas('page');
+                        }}
+                      />
                       <label>
                         Page title
                         <input
@@ -1159,17 +1386,46 @@ export function SiteWorkshop({
                         />
                       </label>
                       <label>
+                        Parent page
+                        <select
+                          disabled={page.path === '/'}
+                          value={
+                            site.pages
+                              .filter(
+                                (p) =>
+                                  p.id !== page.id &&
+                                  p.path !== '/' &&
+                                  page.path.startsWith(p.path + '/'),
+                              )
+                              .sort((a, b) => b.path.length - a.path.length)[0]?.id || ''
+                          }
+                          onChange={(e) =>
+                            edit((s) => Object.assign(s, movePage(s, page.id, e.target.value)))
+                          }
+                        >
+                          <option value="">Top level</option>
+                          {site.pages
+                            .filter(
+                              (p) =>
+                                p.id !== page.id &&
+                                p.path !== '/' &&
+                                !p.path.startsWith(page.path + '/'),
+                            )
+                            .map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.title}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <label>
                         Page path
                         <input
                           value={page.path}
                           disabled={page.id === record.draft.pages.find((p) => p.path === '/')?.id}
                           onChange={(e) =>
                             edit((s) => {
-                              const old = s.pages[pageIndex].path;
-                              s.pages[pageIndex].path = e.target.value;
-                              s.navigation.forEach((n) => {
-                                if (n.path === old) n.path = e.target.value;
-                              });
+                              Object.assign(s, renamePage(s, page.id, e.target.value));
                             })
                           }
                         />
@@ -1254,7 +1510,7 @@ export function SiteWorkshop({
                       <button
                         type="button"
                         className="button gold"
-                        onClick={() => setCanvas('page')}
+                        onClick={() => openPageDesign()}
                       >
                         Open visual page canvas
                       </button>

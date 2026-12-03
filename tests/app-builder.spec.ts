@@ -1,7 +1,9 @@
+import { rememberContentView, saveDesignedPage } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock, siteRecord } from '../lib/site-builder';
 import { resourcePresets, resourceSchema } from '../lib/records';
+test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 test.use({ actionTimeout: 15000 });
 async function setup(page: Page, id: string) {
@@ -125,9 +127,9 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
       .locator('.design-inspector')
       .getByRole('combobox', { name: 'Presentation', exact: true })
       .selectOption({ label: 'Tier rows / list' });
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveDesignedPage(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Design saved privately',
+      'saved privately',
     );
     const saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     const connected = saved.draft.pages.flatMap((p) => p.blocks).find((b) => b.kind === 'records');

@@ -1,7 +1,9 @@
+import { rememberContentView, saveDesignedPage } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
+test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 // This reads only a test-created fixture's local queue, never exposes tokens through an app API.
 function queuedLink(site: string, kind: 'confirm' | 'campaign', action: 'confirm' | 'unsubscribe') {
@@ -77,9 +79,9 @@ test('canvas mailing list, double opt-in, reviewed email and unsubscribe work th
     await expect(
       inspector.getByRole('combobox', { name: 'Mailing list', exact: true }),
     ).toHaveValue(list.id);
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveDesignedPage(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Design saved privately',
+      'saved privately',
     );
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Publish website', exact: true }).click();

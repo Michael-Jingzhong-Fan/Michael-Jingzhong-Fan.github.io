@@ -4255,3 +4255,98 @@ async fn mailing_lists_require_confirmation_keep_addresses_private_and_cancel_qu
     assert_eq!(pending, 1);
     f.close().await;
 }
+
+#[tokio::test]
+async fn document_merge_is_additive_revision_checked_private_and_atomic() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let saved = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    let mut doc = saved["draft"].clone();
+    let mut added = doc["pages"][0].clone();
+    added["id"] = json!("merged-note");
+    added["path"] = json!("/merged-note");
+    added["title"] = json!("Merged note");
+    added["blocks"] = json!([]);
+    doc["pages"].as_array_mut().unwrap().push(added);
+    let rid = Uuid::new_v4();
+    let eid = Uuid::new_v4();
+    let kit = json!({"site":doc,"resources":[{"id":rid,"definition":{"name":"Copied notes","description":"","read":"public","write":"editors","scope":"all","fields":[]},"recordIds":[eid],"records":[{"title":"Kept writing","body":"Independent content","values":{}}]}],"links":[],"palaces":[]});
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/merge",
+        None,
+        Some(json!({"revision":1,"kit":kit})),
+        401,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/merge",
+        Some(&owner),
+        Some(json!({"revision":99,"kit":kit})),
+        409,
+    )
+    .await;
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM app_resources WHERE id=$1")
+        .bind(rid)
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    let mut invalid = kit.clone();
+    invalid["links"] = json!([{"from":eid,"to":Uuid::new_v4(),"label":"Invalid"}]);
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/merge",
+        Some(&owner),
+        Some(json!({"revision":1,"kit":invalid})),
+        400,
+    )
+    .await;
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM app_records WHERE id=$1")
+        .bind(eid)
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    let merged = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/merge",
+        Some(&owner),
+        Some(json!({"revision":1,"kit":kit})),
+        200,
+    )
+    .await;
+    assert_eq!(merged["revision"], 2);
+    assert_eq!(merged["publishedRevision"], saved["publishedRevision"]);
+    assert_eq!(merged["draft"]["pages"][0], saved["draft"]["pages"][0]);
+    let read: String =
+        sqlx::query_scalar("SELECT definition->>'read' FROM app_resources WHERE id=$1")
+            .bind(rid)
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(read, "workspace");
+    let text: String = sqlx::query_scalar("SELECT document->>'body' FROM app_records WHERE id=$1")
+        .bind(eid)
+        .fetch_one(&f.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(text, "Independent content");
+    let mut overwritten = merged["draft"].clone();
+    overwritten["pages"][0]["title"] = json!("Replaced without review");
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/merge",
+        Some(&owner),
+        Some(json!({"revision":2,"kit":{"site":overwritten,"resources":[]}})),
+        400,
+    )
+    .await;
+    f.close().await;
+}

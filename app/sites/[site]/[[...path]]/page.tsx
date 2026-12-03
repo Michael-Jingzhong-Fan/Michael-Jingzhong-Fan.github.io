@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { siteDefinition } from '@/lib/server';
 import { siteBase, siteChrome } from '@/lib/site-builder';
+import { OwnerPageControls } from '@/components/owner-page-controls';
 import { SiteFrame } from '@/components/site-frame';
 import { RenderSite } from '@/components/site-renderer';
 export default async function Page({
@@ -15,6 +16,9 @@ export default async function Page({
   const base = siteBase(site);
   return (
     <SiteFrame site={siteChrome(record.site)} base={base}>
+      {record.site.pages.some((p) => p.path === '/' + path.join('/')) && (
+        <OwnerPageControls siteId={site} path={'/' + path.join('/')} />
+      )}
       <RenderSite site={record.site} path={'/' + path.join('/')} base={base} />
     </SiteFrame>
   );

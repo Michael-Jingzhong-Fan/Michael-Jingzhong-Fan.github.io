@@ -48,9 +48,38 @@ export function rewriteContentPackage(
     pack.resources.some((r) => r.records.length !== r.recordIds.length)
   )
     throw Error('Invalid entry identities');
+  const ownedIds = Object.keys(replacements).filter((k) =>
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(k),
+  );
+  const idPattern = ownedIds.length ? new RegExp(ownedIds.join('|'), 'g') : null;
+  function localLink(url: string) {
+    if (!url.startsWith('/') || url.startsWith('//')) return url;
+    const prefix = '/sites/' + pack.site.id;
+    let next =
+      url === prefix ||
+      url.startsWith(prefix + '/') ||
+      url.startsWith(prefix + '?') ||
+      url.startsWith(prefix + '#')
+        ? '/sites/' + checked + url.slice(prefix.length)
+        : url;
+    if (idPattern && !next.startsWith('/api/'))
+      next = next.replace(idPattern, (id) => replacements[id]);
+    return next;
+  }
+  const callRooms = new Map<string, string>();
   function rewrite(value: unknown, key = ''): unknown {
     if (typeof value === 'string') {
-      if (replacements[value]) return replacements[value];
+      if (key === 'callRoom') {
+        if (!callRooms.has(value)) callRooms.set(value, 'room-' + crypto.randomUUID());
+        return callRooms.get(value)!;
+      }
+      if (
+        !['title', 'text', 'body', 'summary', 'name', 'description', 'footer', 'quote'].includes(
+          key,
+        ) &&
+        Object.hasOwn(replacements, value)
+      )
+        return replacements[value];
       if (key === 'embedSite' && value === pack.site.id) return checked;
       let text = value;
       for (const [old, next] of Object.entries(replacements))
@@ -63,6 +92,8 @@ export function rewriteContentPackage(
         text.startsWith(prefix + '#')
       )
         text = '/sites/' + checked + text.slice(prefix.length);
+      if (['href', 'path', 'url'].includes(key)) text = localLink(text);
+      text = text.replace(/\]\(([^\s)]+)\)/g, (_m, url: string) => '](' + localLink(url) + ')');
       return text;
     }
     if (Array.isArray(value)) return value.map((v) => rewrite(v));
@@ -70,7 +101,7 @@ export function rewriteContentPackage(
       return Object.fromEntries(
         Object.entries(value)
           .filter(([k]) => k !== 'mailingListId')
-          .map(([k, v]) => [replacements[k] || k, rewrite(v, k)]),
+          .map(([k, v]) => [Object.hasOwn(replacements, k) ? replacements[k] : k, rewrite(v, k)]),
       );
     return value;
   }

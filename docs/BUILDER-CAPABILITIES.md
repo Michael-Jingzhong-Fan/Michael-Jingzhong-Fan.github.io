@@ -1,6 +1,6 @@
 # A general builder with a simple starting point
 
-Open **Website builder → Design canvas**. Start with a layout, place components, fill in content, then **Save & review → Open saved preview → Publish website**. Saving a page never publishes it. Live application records and generated forms are now available through [Data & apps](APPLICATION-BUILDER.md); a general workflow programming interface remains a separate extension.
+Open **Website builder → Design canvas**. Start with a layout, place components, then **Save & add content** to open the separate writing/media editor. **Save & review → Open saved preview → Publish website** completes publication. Saving a page never publishes it. [Document workflows](DOCUMENT-WORKFLOW.md) cover private notes, File → Copy/Merge and shared page formats. Live application records and generated forms are available through [Data & apps](APPLICATION-BUILDER.md); a general workflow programming interface remains a separate extension.
 
 ## Pages and content
 
