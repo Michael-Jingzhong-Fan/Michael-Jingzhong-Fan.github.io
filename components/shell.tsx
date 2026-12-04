@@ -20,6 +20,8 @@ export function Header({ site, base = '' }: { site: SiteChrome; base?: string })
   const [search, setSearch] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.altKey || document.querySelector('dialog[open]'))
+        return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         setSearch(true);

@@ -2,6 +2,8 @@
 import { useRef, useState } from 'react';
 import type { PalaceItem } from '@/lib/palace-items';
 import { palaceLayout, type PalaceLayout } from '@/lib/palace-layout';
+import { historyKey, modifierKey, nativeUndoTarget } from '@/lib/editor-shortcuts';
+import { EditHistoryControls } from './edit-history-controls';
 export function PalaceEditor({
   value,
   memories,
@@ -12,6 +14,7 @@ export function PalaceEditor({
   error,
   dirty,
   itemLabel = 'memory',
+  history,
 }: {
   itemLabel?: 'memory' | 'page';
   value: PalaceLayout;
@@ -22,6 +25,7 @@ export function PalaceEditor({
   onPublish?: () => void;
   error: string;
   dirty: boolean;
+  history?: { canUndo: boolean; canRedo: boolean; step: (direction: 'undo' | 'redo') => unknown };
 }) {
   const [room, setRoom] = useState(value.rooms[0].id),
     [memory, setMemory] = useState(memories[0]?.id || '');
@@ -53,8 +57,31 @@ export function PalaceEditor({
         ((y - bounds.top) / bounds.height - 0.5) * current.depth,
       );
   }
+  function saveDraft() {
+    if (busy || !dirty) return;
+    const parsed = palaceLayout.safeParse(value);
+    if (parsed.success) onSave();
+    else window.alert(parsed.error.issues[0].message);
+  }
   return (
-    <details className="panel palace-editor">
+    <details
+      className="panel palace-editor"
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+        if (modifierKey(event.nativeEvent, 's')) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) saveDraft();
+        }
+        const direction = historyKey(event.nativeEvent);
+        if (direction && history && !nativeUndoTarget(event.target)) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.nativeEvent.stopImmediatePropagation();
+          if (!busy && !event.repeat) history.step(direction);
+        }
+      }}
+    >
       <summary>Design my palace</summary>
       <p>
         Create rooms, connect doorways and drag {itemLabel === 'page' ? 'pages' : 'memories'} onto
@@ -350,17 +377,10 @@ export function PalaceEditor({
           </div>
         )}
         <div className="actions">
-          <button
-            type="button"
-            disabled={!dirty}
-            onClick={() => {
-              const parsed = palaceLayout.safeParse(value);
-              if (parsed.success) onSave();
-              else window.alert(parsed.error.issues[0].message);
-            }}
-          >
+          <button type="button" disabled={!dirty} onClick={saveDraft}>
             Save layout draft
           </button>
+          {history && <EditHistoryControls action="layout edit" {...history} disabled={busy} />}
           {onPublish && (
             <button type="button" disabled={dirty} onClick={onPublish}>
               Publish saved layout

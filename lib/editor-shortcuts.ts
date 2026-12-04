@@ -1,0 +1,85 @@
+type Key = {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  isComposing?: boolean;
+  repeat?: boolean;
+};
+export function modifierKey(event: Key, key: string, shift = false) {
+  return (
+    !event.isComposing &&
+    !event.altKey &&
+    (event.ctrlKey || event.metaKey) &&
+    event.shiftKey === shift &&
+    event.key.toLowerCase() === key.toLowerCase()
+  );
+}
+export function historyKey(event: Key): 'undo' | 'redo' | null {
+  if (modifierKey(event, 'z')) return 'undo';
+  if (modifierKey(event, 'z', true) || modifierKey(event, 'y')) return 'redo';
+  return null;
+}
+export function textTarget(target: EventTarget | null) {
+  return !!(target as HTMLElement | null)?.closest?.(
+    'input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]',
+  );
+}
+/** Inputs with browser-native text history; selects and toggles use form history instead. */
+export function nativeUndoTarget(target: EventTarget | null) {
+  const field = (target as HTMLElement | null)?.closest?.(
+    'input,textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]',
+  );
+  if (!field) return false;
+  return (
+    field.tagName !== 'INPUT' ||
+    ![
+      'checkbox',
+      'radio',
+      'range',
+      'color',
+      'file',
+      'button',
+      'submit',
+      'reset',
+      'hidden',
+      'date',
+      'datetime-local',
+      'time',
+      'month',
+      'week',
+    ].includes((field as HTMLInputElement).type)
+  );
+}
+export function selectedText(target: EventTarget | null) {
+  return !!(target as HTMLElement | null)?.ownerDocument?.getSelection()?.toString();
+}
+const fields = new WeakMap<Element, string>();
+let sequence = 0;
+let boundary = 0;
+/** Separate reviewed insertions and native Undo/Redo from the surrounding typing group. */
+export function breakTextGroup() {
+  boundary++;
+}
+export function activeTextGroup() {
+  const active = document.activeElement;
+  if (!active || !nativeUndoTarget(active)) return undefined;
+  if (!fields.has(active)) fields.set(active, 'field-' + ++sequence);
+  return fields.get(active) + ':' + boundary;
+}
+export function focusOutsideMenu(anchor: HTMLElement | null, backward = false) {
+  if (!anchor) return;
+  const scope = anchor.closest('dialog[open]') || anchor.ownerDocument;
+  const items = Array.from(
+    scope.querySelectorAll<HTMLElement>('button,a[href],input,textarea,select,[tabindex]'),
+  ).filter(
+    (item) =>
+      !item.closest('[role="menu"],[hidden],[inert]') &&
+      !item.matches(':disabled') &&
+      item.tabIndex >= 0 &&
+      item.getClientRects().length > 0,
+  );
+  const index = items.indexOf(anchor);
+  (items[index + (backward ? -1 : 1)] || anchor).focus();
+}

@@ -10,6 +10,8 @@ import { useEffect, useState } from 'react';
 import type { PalaceItem } from '@/lib/palace-items';
 import type { Memory } from '@/lib/contracts';
 import { MemoryDialog } from './content';
+import { useEditHistory } from './use-edit-history';
+import { sameEditedValue } from '@/lib/edit-history';
 const Scene = dynamic(() => import('./palace-scene'), {
   ssr: false,
   loading: () => <p className="palace-gate">Opening the palace…</p>,
@@ -21,15 +23,19 @@ type PalaceProps = { nativeLinks?: boolean; providedLayout?: PalaceLayout } & (
 );
 export function Palace(props: PalaceProps) {
   const { memories, nativeLinks = true, resource, providedLayout, onSelectPage } = props;
-  const [storedLayout, setLayout] = useState<PalaceLayout>(structuredClone(defaultPalace)),
-    [revision, setRevision] = useState(0),
+  const [storedLayout, setLayout, layoutEdits] = useEditHistory<PalaceLayout>(
+    structuredClone(defaultPalace),
+  );
+  const { reset: resetLayout, checkpoint: checkpointLayout } = layoutEdits;
+  const [savedLayout, setSavedLayout] = useState<PalaceLayout>(structuredClone(defaultPalace));
+  const dirty = !sameEditedValue(storedLayout, savedLayout);
+  const [revision, setRevision] = useState(0),
     [canEdit, setCanEdit] = useState(false),
-    [dirty, setDirty] = useState(false),
     [layoutError, setLayoutError] = useState(''),
     [saving, setSaving] = useState(false),
     [walking, setWalking] = useState(false),
     [move, setMove] = useState({ forward: 0, turn: 0 });
-  const [room, setRoom] = useState(0);
+  const [roomIndex, setRoom] = useState(0);
   const [page, setPage] = useState(0);
   const path = resource ? `sites/${resource.siteId}/resources/${resource.id}/palace` : '';
   useEffect(() => {
@@ -46,10 +52,11 @@ export function Palace(props: PalaceProps) {
             draft: z.boolean(),
           })
           .parse(v);
-        setLayout(data.layout || structuredClone(defaultPalace));
+        const loaded = data.layout || structuredClone(defaultPalace);
+        resetLayout(loaded);
+        setSavedLayout(loaded);
         setRevision(data.revision);
         setCanEdit(data.canEdit);
-        setDirty(false);
         setRoom(0);
         setPage(0);
       })
@@ -57,10 +64,11 @@ export function Palace(props: PalaceProps) {
         if (!c.signal.aborted) setLayoutError(e.message);
       });
     return () => c.abort();
-  }, [path]);
+  }, [path, resetLayout]);
   useUnsavedChanges(dirty, saving);
   const layout = providedLayout || storedLayout;
   const rooms = layout.rooms.map((r) => r.name);
+  const room = Math.max(0, Math.min(roomIndex, rooms.length - 1));
   async function saveLayout(publish = false) {
     setSaving(true);
     setLayoutError('');
@@ -76,8 +84,8 @@ export function Palace(props: PalaceProps) {
       else {
         const data = z.object({ revision: z.number(), layout: palaceLayout }).parse(value);
         setRevision(data.revision);
-        setLayout(data.layout);
-        setDirty(false);
+        checkpointLayout(data.layout);
+        setSavedLayout(data.layout);
       }
     } catch (e) {
       setLayoutError(e instanceof Error ? e.message : 'Layout could not save');
@@ -113,7 +121,6 @@ export function Palace(props: PalaceProps) {
           memories={memories}
           change={(v) => {
             setLayout(v);
-            setDirty(true);
             if (room >= v.rooms.length) setRoom(0);
           }}
           busy={saving}
@@ -121,6 +128,11 @@ export function Palace(props: PalaceProps) {
           onPublish={() => void saveLayout(true)}
           error={layoutError}
           dirty={dirty}
+          history={{
+            canUndo: layoutEdits.canUndo,
+            canRedo: layoutEdits.canRedo,
+            step: layoutEdits.step,
+          }}
         />
       )}
       <div className="palace-stage">

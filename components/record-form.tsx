@@ -9,6 +9,10 @@ import type { CatalogueResult } from '@/lib/catalogue';
 import { useId, useState } from 'react';
 import { EditorDialog } from './editor-dialog';
 import { useUnsavedChanges } from './workspace-context';
+import { useEditHistory } from './use-edit-history';
+import { KeyboardHelp } from './keyboard-help';
+import { EditHistoryControls } from './edit-history-controls';
+import { historyKey, modifierKey, nativeUndoTarget, breakTextGroup } from '@/lib/editor-shortcuts';
 import { validateRecord, type Resource, type RecordInput } from '@/lib/records';
 import { StructuredFieldEditor } from './structured-field-editor';
 import { uploadImage, uploadAudio, uploadVideo } from '@/lib/media-upload';
@@ -32,8 +36,8 @@ export function RecordForm({
   notice?: string;
 }) {
   const formId = useId();
-  const [draft, setDraft] = useState(initial),
-    [localError, setLocalError] = useState(''),
+  const [draft, setDraft, edits] = useEditHistory(initial);
+  const [localError, setLocalError] = useState(''),
     [uploading, setUploading] = useState(false),
     [crop, setCrop] = useState<{
       url: string;
@@ -94,6 +98,36 @@ export function RecordForm({
         id={formId}
         className="panel form-grid record-editor"
         aria-label="Record editor"
+        onKeyDownCapture={(event) => {
+          if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+          if (
+            (event.target as HTMLElement).closest('dialog') !==
+            event.currentTarget.closest('dialog')
+          )
+            return;
+          if (modifierKey(event.nativeEvent, 's') || modifierKey(event.nativeEvent, 'Enter')) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!busy && !uploading && !event.repeat) event.currentTarget.requestSubmit();
+            return;
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+          const direction = historyKey(event.nativeEvent);
+          if (!direction) return;
+          event.stopPropagation();
+          event.nativeEvent.stopImmediatePropagation();
+          if (nativeUndoTarget(event.target)) {
+            breakTextGroup();
+            return;
+          }
+          event.preventDefault();
+          if (!busy && !uploading && !event.repeat) {
+            edits.step(direction);
+            setLocalError('');
+          }
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           try {
@@ -337,6 +371,16 @@ export function RecordForm({
           <button type="button" disabled={busy || uploading} onClick={requestClose}>
             Cancel
           </button>
+          <EditHistoryControls
+            action="form edit"
+            {...edits}
+            disabled={busy || uploading}
+            step={(direction) => {
+              edits.step(direction);
+              setLocalError('');
+            }}
+          />
+          <KeyboardHelp />
         </footer>
         {crop && (
           <ImageCropper

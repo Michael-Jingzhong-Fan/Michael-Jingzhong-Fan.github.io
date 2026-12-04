@@ -106,7 +106,19 @@ test('palace 3D layout editor saves rooms and doors and supports walking on desk
       .getByRole('button', { name: 'Place selected memory in this room', exact: true })
       .click();
     await editor.getByLabel('Position x', { exact: true }).fill('2');
+    await editor.getByRole('button', { name: 'Undo layout edit', exact: true }).click();
+    await expect(editor.getByLabel('Position x', { exact: true })).toHaveValue('0');
+    await editor.getByRole('button', { name: 'Redo layout edit', exact: true }).click();
+    await expect(editor.getByLabel('Position x', { exact: true })).toHaveValue('2');
     await editor.getByRole('button', { name: 'Save layout draft', exact: true }).click();
+    await expect(
+      editor.getByRole('button', { name: 'Save layout draft', exact: true }),
+    ).toBeDisabled();
+    await editor.getByRole('button', { name: 'Undo layout edit', exact: true }).click();
+    await expect(
+      editor.getByRole('button', { name: 'Save layout draft', exact: true }),
+    ).toBeEnabled();
+    await editor.getByRole('button', { name: 'Redo layout edit', exact: true }).click();
     await expect(
       editor.getByRole('button', { name: 'Save layout draft', exact: true }),
     ).toBeDisabled();
@@ -192,6 +204,7 @@ test('opt-in profiles and builder-inside-a-page examples use the ordinary site r
 }) => {
   test.setTimeout(100000);
   const kit = await create(page, 'examples');
+  let releaseProfile = () => {};
   try {
     await page.goto(`/studio/sites/${kit.id}/preview/people`);
     await page.getByRole('button', { name: 'My profile', exact: true }).click();
@@ -203,7 +216,16 @@ test('opt-in profiles and builder-inside-a-page examples use the ordinary site r
     await expect(
       page.getByRole('button', { name: 'Save my profile', exact: true }),
     ).not.toBeVisible();
+    const profileReady = new Promise<void>((resolve) => {
+      releaseProfile = resolve;
+    });
+    await page.route(`**/api/sites/${kit.id}/resources/*/people`, async (route) => {
+      if (route.request().method() === 'GET') await profileReady;
+      await route.continue();
+    });
     await page.reload();
+    await expect(page.getByRole('button', { name: 'My profile', exact: true })).toBeDisabled();
+    releaseProfile();
     await page.getByRole('button', { name: 'My profile', exact: true }).click();
     await expect(page.getByLabel('Display name', { exact: true })).toHaveValue('A test profile');
     await page.getByRole('button', { name: 'My profile', exact: true }).click();
@@ -224,6 +246,7 @@ test('opt-in profiles and builder-inside-a-page examples use the ordinary site r
       true,
     );
   } finally {
+    releaseProfile();
     await cleanup(page, kit.id);
   }
 });

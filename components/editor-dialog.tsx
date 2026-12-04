@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { modifierKey } from '@/lib/editor-shortcuts';
 /** Native modal focus containment and restoration, shared by entry authoring surfaces. */
 export function EditorDialog({
   children,
@@ -23,6 +24,12 @@ export function EditorDialog({
       ref={dialog}
       className={'editor-dialog' + (compact ? ' compact-editor-dialog' : '')}
       aria-label={label}
+      onKeyDown={(event) => {
+        // A modal owns its shortcuts; unhandled Save must not reach an underlying editor.
+        event.stopPropagation();
+        event.nativeEvent.stopImmediatePropagation();
+        if (modifierKey(event.nativeEvent, 's')) event.preventDefault();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         close();

@@ -1,5 +1,7 @@
 'use client';
 import { embeddedWork } from '@/lib/embedded-work';
+import { clearBuilderClipboard } from '@/lib/builder-clipboard';
+import { modifierKey, textTarget, selectedText } from '@/lib/editor-shortcuts';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { WorkspaceScope } from '@/lib/workspace-navigation';
 const Scope = createContext<{ scope: WorkspaceScope; setScope: (scope: WorkspaceScope) => void }>({
@@ -14,6 +16,16 @@ export function WorkspaceContext({ children }: { children: ReactNode }) {
   useEffect(() => {
     let approved = false;
     let reset: ReturnType<typeof setTimeout> | undefined;
+    const textCopy = (event: KeyboardEvent) => {
+      if (
+        (textTarget(event.target) || selectedText(event.target)) &&
+        (modifierKey(event, 'c') || modifierKey(event, 'x'))
+      )
+        clearBuilderClipboard();
+    };
+    const nativeCopy = (event: ClipboardEvent) => {
+      if (textTarget(event.target) || selectedText(event.target)) clearBuilderClipboard();
+    };
     const query = (event: Event) => {
       const state = (event as CustomEvent<{ dirty: boolean; busy: boolean; approve?: boolean }>)
         .detail;
@@ -74,11 +86,17 @@ export function WorkspaceContext({ children }: { children: ReactNode }) {
       }
     };
     document.addEventListener('click', navigate, true);
+    document.addEventListener('keydown', textCopy, true);
+    document.addEventListener('copy', nativeCopy, true);
+    document.addEventListener('cut', nativeCopy, true);
     window.addEventListener('beforeunload', leave);
     window.addEventListener('in-between-query-work', query);
     return () => {
       clearTimeout(reset);
       document.removeEventListener('click', navigate, true);
+      document.removeEventListener('keydown', textCopy, true);
+      document.removeEventListener('copy', nativeCopy, true);
+      document.removeEventListener('cut', nativeCopy, true);
       window.removeEventListener('beforeunload', leave);
       window.removeEventListener('in-between-query-work', query);
     };

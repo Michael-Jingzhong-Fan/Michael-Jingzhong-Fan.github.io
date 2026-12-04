@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -52,13 +53,24 @@ import type { Snippet } from '@/lib/site-builder';
 import { download } from '@/lib/api';
 import { SitePrimitive } from './site-primitives';
 import { ModuleSettingsEditor, ModuleImagePicker } from './module-settings';
-import { readBuilderClipboard, rememberBuilderClipboard } from '@/lib/builder-clipboard';
-
-function textTarget(target: EventTarget | null) {
-  return !!(target as HTMLElement | null)?.closest?.(
-    'input,textarea,select,[contenteditable=true]',
-  );
-}
+import {
+  readBuilderClipboard,
+  rememberBuilderClipboard,
+  clearBuilderClipboard,
+  writeBuilderClipboard,
+} from '@/lib/builder-clipboard';
+import {
+  textTarget,
+  selectedText,
+  modifierKey,
+  historyKey,
+  focusOutsideMenu,
+  nativeUndoTarget,
+  breakTextGroup,
+} from '@/lib/editor-shortcuts';
+import { pendingEditorWork, embeddedWork } from '@/lib/embedded-work';
+import { useBuilderPaste } from './use-builder-paste';
+import { KeyboardHelp } from './keyboard-help';
 type Props = Omit<SiteBlock, 'kind' | 'children' | 'id'> & { children: Slot };
 type Components = Record<string, Props>;
 type DesignConfig = Config<{ components: Components; root: Root }>;
@@ -92,6 +104,12 @@ const CanvasViewContext = createContext<{
   setStructure: (value: boolean) => void;
 }>({ structure: false, contentEditing: false, contentOnly: false, setStructure: () => {} });
 const ContentsContext = createContext<{ id: string; title: string }[]>([]);
+type CanvasEditorEvent = KeyboardEvent | ClipboardEvent;
+const CanvasEventsContext = createContext<{
+  current: ((event: CanvasEditorEvent) => void) | null;
+}>({
+  current: null,
+});
 function CanvasFrameEvents({
   children,
   site,
@@ -102,6 +120,31 @@ function CanvasFrameEvents({
   inherited?: SiteBlock[];
 }) {
   const menu = useContext(MenuContext);
+  const keyboard = useContext(CanvasEventsContext);
+  const frameRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const doc = frameRoot.current?.ownerDocument;
+    if (!doc) return;
+    // A canvas click can leave focus on the iframe body, outside React's mounted tree.
+    // Route that empty-surface selection before Puck's unscoped document shortcuts.
+    const route = (event: Event) => {
+      // Rich text editors may consume copy/cut themselves. Invalidate stale structural copies
+      // before their handlers run, including events from the iframe's separate document.
+      if (
+        (textTarget(event.target) || selectedText(event.target)) &&
+        (event.type === 'copy' ||
+          event.type === 'cut' ||
+          (event.type === 'keydown' &&
+            (modifierKey(event as KeyboardEvent, 'c') || modifierKey(event as KeyboardEvent, 'x'))))
+      )
+        clearBuilderClipboard();
+      if (event.target === doc.body || event.target === doc.documentElement)
+        keyboard.current?.(event as CanvasEditorEvent);
+    };
+    const events = ['keydown', 'copy', 'cut', 'paste'];
+    events.forEach((type) => doc.addEventListener(type, route, true));
+    return () => events.forEach((type) => doc.removeEventListener(type, route, true));
+  }, [keyboard]);
   const { structure, contentEditing, contentOnly } = useContext(CanvasViewContext);
   const api = usePuck<DesignConfig>();
   const data = api.appState.data;
@@ -113,6 +156,15 @@ function CanvasFrameEvents({
     before: string;
   } | null>(null);
   const [writeError, setWriteError] = useState('');
+  useUnsavedChanges(!!writing && writing.value !== writing.before, false, true);
+  function closeWriting() {
+    if (
+      !writing ||
+      writing.value === writing.before ||
+      window.confirm('Discard unapplied text edits?')
+    )
+      setWriting(null);
+  }
   const root = data.root.props;
   const outline = useMemo(() => {
     try {
@@ -126,6 +178,16 @@ function CanvasFrameEvents({
   return (
     <ContentsContext.Provider value={outline}>
       <div
+        ref={frameRoot}
+        onKeyDown={(event) => {
+          if (!textTarget(event.target)) return;
+          // Native and embedded text editors own their keys, including keys they already handled.
+          // React portals can share the document with Puck's independent native listeners.
+          event.stopPropagation();
+          event.nativeEvent.stopImmediatePropagation();
+          if (!event.defaultPrevented && modifierKey(event.nativeEvent, 's'))
+            keyboard.current?.(event.nativeEvent);
+        }}
         className={`canvas-page ${contentOnly ? 'content-page' : ''} ${left ? '' : 'empty-edge-left'} ${right ? '' : 'empty-edge-right'} ${root?.top?.length ? '' : 'empty-edge-top'} ${root?.bottom?.length ? '' : 'empty-edge-bottom'}`}
         style={
           {
@@ -168,6 +230,13 @@ function CanvasFrameEvents({
           const value = String(node.props[key] || '');
           e.preventDefault();
           e.stopPropagation();
+          if (
+            writing &&
+            (writing.id !== id || writing.key !== key) &&
+            writing.value !== writing.before &&
+            !window.confirm('Discard unapplied text edits?')
+          )
+            return;
           setWriteError('');
           setWriting({ id, key, value, before: value });
         }}
@@ -209,14 +278,35 @@ function CanvasFrameEvents({
                 value={writing.value}
                 onChange={(e) => setWriting({ ...writing, value: e.target.value })}
                 onKeyDown={(e) => {
-                  e.stopPropagation();
-                  if (e.key === 'Escape') setWriting(null);
+                  if (!modifierKey(e.nativeEvent, 's')) {
+                    e.stopPropagation();
+                    e.nativeEvent.stopImmediatePropagation();
+                  }
+                  if (historyKey(e.nativeEvent)) {
+                    e.stopPropagation();
+                    e.nativeEvent.stopImmediatePropagation();
+                    return;
+                  }
+                  if (modifierKey(e.nativeEvent, 'Enter')) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.currentTarget
+                      .closest('.canvas-quick-writing')
+                      ?.querySelector<HTMLButtonElement>('[data-apply-writing]')
+                      ?.click();
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeWriting();
+                  }
                 }}
               />
             </label>
             {writeError && <p role="alert">{writeError}</p>}
             <button
               type="button"
+              data-apply-writing
               onClick={() => {
                 const current = getPuck(),
                   node = current.getItemById(writing.id),
@@ -242,7 +332,7 @@ function CanvasFrameEvents({
             >
               Apply text
             </button>
-            <button type="button" onClick={() => setWriting(null)}>
+            <button type="button" onClick={closeWriting}>
               Cancel text edit
             </button>
           </div>
@@ -477,6 +567,7 @@ export default function VisualCanvas({
   mode?: 'design' | 'content' | 'advanced';
 }) {
   const initial = useMemo(() => toCanvas(blocks, frame), [blocks, frame]);
+  const keyboard = useRef<((event: CanvasEditorEvent) => void) | null>(null);
   const library = useMemo(() => libraryForSite(site), [site]);
   const [structure, setStructureView] = useState(() => {
     try {
@@ -822,36 +913,38 @@ export default function VisualCanvas({
         }}
       >
         <MenuContext.Provider value={menuContext}>
-          {error && (
-            <p role="alert" className="design-error">
-              {error}
-            </p>
-          )}
-          <Puck
-            config={config}
-            data={initial}
-            iframe={{ enabled: true }}
-            height="auto"
-            dnd={{ behavior: 'static', enableDragHandle: true }}
-            overrides={{ componentOverlay: ContextOverlay }}
-          >
-            <Workbench
-              title={title}
-              library={library}
-              initial={initial}
-              onApply={apply}
-              onClose={onClose}
-              menu={menu}
-              closeMenu={() => setMenu(null)}
-              editingTemplate={editingTemplate}
-              onSave={onSave}
-              onEditLayout={onEditLayout}
-              onAdvanced={onAdvanced}
-              recoveryKey={recoveryKey}
-              mode={mode}
-              site={site}
-            />
-          </Puck>
+          <CanvasEventsContext.Provider value={keyboard}>
+            {error && (
+              <p role="alert" className="design-error">
+                {error}
+              </p>
+            )}
+            <Puck
+              config={config}
+              data={initial}
+              iframe={{ enabled: true }}
+              height="auto"
+              dnd={{ behavior: 'static', enableDragHandle: true }}
+              overrides={{ componentOverlay: ContextOverlay }}
+            >
+              <Workbench
+                title={title}
+                library={library}
+                initial={initial}
+                onApply={apply}
+                onClose={onClose}
+                menu={menu}
+                closeMenu={() => setMenu(null)}
+                editingTemplate={editingTemplate}
+                onSave={onSave}
+                onEditLayout={onEditLayout}
+                onAdvanced={onAdvanced}
+                recoveryKey={recoveryKey}
+                mode={mode}
+                site={site}
+              />
+            </Puck>
+          </CanvasEventsContext.Provider>
         </MenuContext.Provider>
       </CanvasViewContext.Provider>
     </section>
@@ -909,6 +1002,18 @@ function Workbench({
     [keepRecovery, setKeepRecovery] = useState(() => !!readRecovery(recoveryKey)),
     [recoveryNotice, setRecoveryNotice] = useState('');
   const workbench = useRef<HTMLDivElement>(null);
+  const savePending = useRef(false);
+  const [historyCommands, setHistoryCommands] = useState<('undo' | 'redo')[]>([]);
+  const [saveRequested, setSaveRequested] = useState(false);
+  const clipboard = useBuilderPaste(
+    (packet) => {
+      if (mode !== 'content' && packet.format === 'in-between-component') {
+        pasteComponent(packet);
+        setClipboardNotice('Pasted the last builder copy; the system clipboard was unavailable.');
+      }
+    },
+    site.id + ':' + recoveryKey,
+  );
   const viewport = useRef<HTMLDivElement>(null),
     menuElement = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -992,8 +1097,17 @@ function Workbench({
   }
   useUnsavedChanges(hasChanges(), saving);
   function close() {
-    if (!hasChanges() || window.confirm('Discard unapplied design changes?')) {
+    const pending = pendingEditorWork(workbench.current || document);
+    if (pending.busy) {
+      setSaveError('Wait for the current save, upload or recording to finish.');
+      return;
+    }
+    if (
+      (!hasChanges() && !pending.dirty) ||
+      window.confirm('Discard unapplied design and text changes?')
+    ) {
       persistRecovery(getPuck().appState.data);
+      embeddedWork(workbench.current || document, true);
       onClose();
     }
   }
@@ -1099,6 +1213,16 @@ function Workbench({
       workbench.current?.focus({ preventScroll: true });
     });
   }
+  function copyToClipboard() {
+    const payload = copyComponent();
+    if (payload)
+      void writeBuilderClipboard(payload).then((ok) => {
+        if (!ok)
+          setClipboardNotice(
+            'Copied inside this builder. Use Paste copied component from Actions.',
+          );
+      });
+  }
   function target() {
     const current = getPuck();
     const id = menu?.id || current.selectedItem?.props.id;
@@ -1122,6 +1246,8 @@ function Workbench({
         0,
       );
     }
+    if (name === 'duplicate' || name === 'delete')
+      workbench.current?.focus({ preventScroll: true });
     if (name === 'duplicate')
       api.dispatch({ type: 'duplicate', sourceZone: zone, sourceIndex: selector.index });
     if (name === 'delete') api.dispatch({ type: 'remove', zone, index: selector.index });
@@ -1191,7 +1317,231 @@ function Workbench({
   const historyReady =
     JSON.stringify(api.history.histories[api.history.index]?.state?.data) ===
     JSON.stringify(api.appState.data);
+  useEffect(() => {
+    if (!historyCommands.length || !historyReady || saving) return;
+    const frame = requestAnimationFrame(() => {
+      const current = getPuck();
+      if (historyCommands[0] === 'undo') current.history.back();
+      else current.history.forward();
+      setHistoryCommands((commands) => commands.slice(1));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [historyCommands, historyReady, saving, getPuck]);
+  const saveLatest = useEffectEvent(saveChanges);
+  // Puck.Fields is a slot: its React ancestry bypasses Workbench even though its DOM is inside
+  // the inspector. Stop the library's document hotkeys at the DOM boundary as well.
+  const inspectorKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!(event.target as HTMLElement).closest('.design-inspector') || !textTarget(event.target))
+      return;
+    if ((event.target as HTMLElement).closest('dialog')) return;
+    event.stopPropagation();
+    if (event.defaultPrevented || event.isComposing) return;
+    if (modifierKey(event, 'c') || modifierKey(event, 'x')) clearBuilderClipboard();
+    const direction = historyKey(event);
+    if (direction) {
+      if (nativeUndoTarget(event.target)) breakTextGroup();
+      else {
+        event.preventDefault();
+        clipboard.flush();
+        if (!saving && !event.repeat)
+          setHistoryCommands((commands) => [...commands, direction].slice(-10));
+      }
+    }
+    if (modifierKey(event, 's')) {
+      event.preventDefault();
+      clipboard.flush();
+      if (!event.repeat) saveChanges();
+    }
+  });
+  useEffect(() => {
+    const root = workbench.current;
+    if (!root) return;
+    const key = (event: KeyboardEvent) => inspectorKey(event);
+    root.addEventListener('keydown', key);
+    return () => root.removeEventListener('keydown', key);
+  }, []);
+  useEffect(() => {
+    if (!saveRequested || historyCommands.length || saving) return;
+    const frame = requestAnimationFrame(() => {
+      setSaveRequested(false);
+      saveLatest();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [saveRequested, historyCommands.length, saving]);
+  function saveChanges() {
+    if (savePending.current || saving) return;
+    if (historyCommands.length) {
+      setSaveRequested(true);
+      return;
+    }
+    if (!onSave) {
+      setSaveError('Apply this design to the workshop before saving the website.');
+      return;
+    }
+    savePending.current = true;
+    setSaving(true);
+    setSaveError('');
+    closeMenu();
+    // Dictation controls are portalled to the owner document's body, outside Workbench.
+    const roots: ParentNode[] = [document];
+    workbench.current?.querySelectorAll('iframe').forEach((frame) => {
+      try {
+        if (frame.contentDocument) roots.push(frame.contentDocument);
+      } catch {}
+    });
+    roots.forEach((root) =>
+      root
+        .querySelectorAll<HTMLButtonElement>('[data-apply-writing]')
+        .forEach((button) => button.click()),
+    );
+    requestAnimationFrame(() => {
+      if (
+        roots.some((root) => root.querySelector('.canvas-quick-writing,.dictation-control.is-open'))
+      ) {
+        setSaveError('Apply or resolve the open text edit, and finish dictation, before saving.');
+        setSaving(false);
+        savePending.current = false;
+        return;
+      }
+      void (async () => {
+        try {
+          await onSave({
+            blocks: fromCanvas(getPuck().appState.data),
+            frame: canvasFrame(getPuck().appState.data),
+          });
+          if (recoveryKey) {
+            try {
+              localStorage.removeItem(recoveryKey);
+            } catch {}
+          }
+        } catch (error) {
+          persistRecovery(getPuck().appState.data);
+          setSaveError(
+            error instanceof Error ? error.message : 'Saving failed; your design remains here.',
+          );
+        } finally {
+          setSaving(false);
+          savePending.current = false;
+        }
+      })();
+    });
+  }
+  function copyEvent(event: ClipboardEvent) {
+    if (textTarget(event.target) || selectedText(event.target)) {
+      clearBuilderClipboard();
+      return;
+    }
+    if (mode === 'content' || !event.clipboardData) return;
+    const payload = copyComponent();
+    if (payload) {
+      event.preventDefault();
+      event.clipboardData.setData('text/plain', payload);
+    }
+  }
+  function cutEvent(event: ClipboardEvent) {
+    if (textTarget(event.target) || selectedText(event.target)) clearBuilderClipboard();
+  }
+  function pasteEvent(event: ClipboardEvent) {
+    clipboard.cancel();
+    if (saving || mode === 'content' || textTarget(event.target) || !event.clipboardData) return;
+    const raw = event.clipboardData.getData('text/plain');
+    if (raw.length > 900000) return;
+    try {
+      const data = JSON.parse(raw);
+      if (data.format === 'in-between-component') {
+        event.preventDefault();
+        pasteComponent({ siteId: data.siteId, block: blockSchema.parse(data.block) });
+      }
+    } catch {
+      setClipboardNotice('This clipboard does not contain a valid component.');
+    }
+  }
   const selected = api.selectedItem;
+  const keyboard = useContext(CanvasEventsContext);
+  const frameEvent = useEffectEvent((event: CanvasEditorEvent) => {
+    if (event.type === 'keydown') editorKey(event as KeyboardEvent);
+    else if (event.type === 'copy') copyEvent(event as ClipboardEvent);
+    else if (event.type === 'paste') pasteEvent(event as ClipboardEvent);
+    else cutEvent(event as ClipboardEvent);
+  });
+  useEffect(() => {
+    const route = (event: CanvasEditorEvent) => frameEvent(event);
+    keyboard.current = route;
+    return () => {
+      if (keyboard.current === route) keyboard.current = null;
+    };
+  }, [keyboard]);
+  function editorKey(e: KeyboardEvent) {
+    if ((e.target as HTMLElement).closest('dialog')) return;
+    if (textTarget(e.target)) e.stopPropagation();
+    if (e.defaultPrevented || e.isComposing) return;
+    const direction = historyKey(e);
+    if (saving) {
+      if (
+        direction ||
+        modifierKey(e, 's') ||
+        modifierKey(e, 'd') ||
+        modifierKey(e, 'v') ||
+        e.key === 'Delete' ||
+        e.key === 'Backspace'
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
+    if (direction) {
+      e.stopPropagation();
+      if (nativeUndoTarget(e.target)) {
+        breakTextGroup();
+        return;
+      }
+      e.preventDefault();
+      clipboard.flush();
+      if (!saving && !e.repeat)
+        setHistoryCommands((commands) => [...commands, direction].slice(-10));
+      return;
+    }
+    if (modifierKey(e, 's')) {
+      e.preventDefault();
+      e.stopPropagation();
+      clipboard.flush();
+      if (!e.repeat) saveChanges();
+      return;
+    }
+    if (e.key === 'Escape') closeMenu();
+    if (mode !== 'content' && !textTarget(e.target)) {
+      if (modifierKey(e, 'c') && !selectedText(e.target)) copyToClipboard();
+      if (modifierKey(e, 'v')) clipboard.schedule();
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Delete' || e.key === 'Backspace')) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (selected && !e.repeat) action('delete');
+      }
+      if (modifierKey(e, 'd')) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (selected && !e.repeat) action('duplicate');
+      }
+    }
+
+    if (
+      mode !== 'content' &&
+      e.key === '/' &&
+      !(e.target as HTMLElement).closest('input,textarea,[contenteditable=true]')
+    ) {
+      e.preventDefault();
+      setPanel('components');
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLInputElement>('.design-library input[type=search]')?.focus(),
+      );
+    }
+    if (!textTarget(e.target) && e.shiftKey && e.key === 'F10' && selected) {
+      e.preventDefault();
+      document.querySelector<HTMLButtonElement>('.component-actions-trigger')?.click();
+    }
+  }
+
   const selectedKind = selected ? libraryKind(selected.type) : null;
   const selectionId = selected?.props.id;
   const inspectorVisible = inspector || (!!selectionId && selectionId !== dismissedSelection);
@@ -1221,15 +1571,7 @@ function Workbench({
         <button
           role="menuitem"
           onClick={() => {
-            const payload = copyComponent();
-            if (payload && navigator.clipboard)
-              void navigator.clipboard
-                .writeText(payload)
-                .catch(() =>
-                  setClipboardNotice(
-                    'Copied inside this builder. Use Paste copied component from Actions.',
-                  ),
-                );
+            copyToClipboard();
             closeMenu();
           }}
         >
@@ -1310,65 +1652,14 @@ function Workbench({
       tabIndex={-1}
       className={'design-workbench editor-mode-' + mode}
       aria-busy={saving}
-      onCopy={(e) => {
-        if (mode === 'content' || textTarget(e.target)) return;
-        const payload = copyComponent();
-        if (payload) {
-          e.preventDefault();
-          e.clipboardData.setData('text/plain', payload);
-        }
+      onCopy={(event) => copyEvent(event.nativeEvent)}
+      onCut={(event) => cutEvent(event.nativeEvent)}
+      onPaste={(event) => pasteEvent(event.nativeEvent)}
+      onKeyDownCapture={(event) => {
+        if (!textTarget(event.target)) editorKey(event.nativeEvent);
       }}
-      onPaste={(e) => {
-        if (mode === 'content' || textTarget(e.target)) return;
-        const raw = e.clipboardData.getData('text/plain');
-        if (raw.length > 900000) return;
-        try {
-          const data = JSON.parse(raw);
-          if (data.format === 'in-between-component') {
-            e.preventDefault();
-            pasteComponent({ siteId: data.siteId, block: blockSchema.parse(data.block) });
-          }
-        } catch {
-          setClipboardNotice('This clipboard does not contain a valid component.');
-        }
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') closeMenu();
-        if (mode !== 'content' && !textTarget(e.target)) {
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') copyComponent();
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-            const packet = readBuilderClipboard();
-            if (packet?.format === 'in-between-component') {
-              e.preventDefault();
-              pasteComponent(packet);
-            }
-          }
-          if (selected && (e.key === 'Delete' || e.key === 'Backspace')) {
-            e.preventDefault();
-            e.stopPropagation();
-            action('delete');
-          }
-          if (selected && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
-            e.preventDefault();
-            action('duplicate');
-          }
-        }
-
-        if (
-          mode !== 'content' &&
-          e.key === '/' &&
-          !(e.target as HTMLElement).closest('input,textarea,[contenteditable=true]')
-        ) {
-          e.preventDefault();
-          setPanel('components');
-          requestAnimationFrame(() =>
-            document.querySelector<HTMLInputElement>('.design-library input[type=search]')?.focus(),
-          );
-        }
-        if (e.shiftKey && e.key === 'F10' && selected) {
-          e.preventDefault();
-          document.querySelector<HTMLButtonElement>('.component-actions-trigger')?.click();
-        }
+      onKeyDown={(event) => {
+        if (textTarget(event.target)) editorKey(event.nativeEvent);
       }}
     >
       <header className="design-toolbar">
@@ -1385,14 +1676,21 @@ function Workbench({
           <h1>{title}</h1>
         </div>
         <div className="design-toolbar-actions">
+          <KeyboardHelp />
           <button
-            onClick={() => api.history.back()}
+            onClick={() => {
+              workbench.current?.focus({ preventScroll: true });
+              api.history.back();
+            }}
             disabled={saving || !api.history.hasPast || !historyReady}
           >
             ↶ Undo
           </button>
           <button
-            onClick={() => api.history.forward()}
+            onClick={() => {
+              workbench.current?.focus({ preventScroll: true });
+              api.history.forward();
+            }}
             disabled={saving || !api.history.hasFuture || !historyReady}
           >
             ↷ Redo
@@ -1403,32 +1701,8 @@ function Workbench({
           {onSave && (
             <button
               className="design-primary"
-              disabled={saving}
-              onClick={() => {
-                closeMenu();
-                setSaving(true);
-                setSaveError('');
-                void (async () => {
-                  try {
-                    await onSave({
-                      blocks: fromCanvas(getPuck().appState.data),
-                      frame: canvasFrame(getPuck().appState.data),
-                    });
-                    if (recoveryKey) {
-                      try {
-                        localStorage.removeItem(recoveryKey);
-                      } catch {}
-                    }
-                  } catch (e) {
-                    persistRecovery(getPuck().appState.data);
-                    setSaveError(
-                      e instanceof Error ? e.message : 'Saving failed; your design remains here.',
-                    );
-                  } finally {
-                    setSaving(false);
-                  }
-                })();
-              }}
+              disabled={saving || historyCommands.length > 0}
+              onClick={saveChanges}
             >
               {saving
                 ? 'Saving…'
@@ -1895,7 +2169,14 @@ function Workbench({
             onKeyDown={(e) => {
               if (e.key === 'Escape' || e.key === 'Tab') {
                 e.preventDefault();
+                e.stopPropagation();
                 closeMenu();
+                const trigger =
+                  workbench.current?.querySelector<HTMLButtonElement>(
+                    '.component-actions-trigger',
+                  ) || null;
+                if (e.key === 'Tab') focusOutsideMenu(trigger, e.shiftKey);
+                else trigger?.focus();
               }
               if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
                 e.preventDefault();

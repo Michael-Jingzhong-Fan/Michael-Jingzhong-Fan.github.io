@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { z } from 'zod';
 import { request } from '@/lib/api';
+import { breakTextGroup, modifierKey } from '@/lib/editor-shortcuts';
 type Target = { element: HTMLElement; value: string; start: number; end: number };
 export function Dictation() {
   const [target, setTarget] = useState<Target | null>(null),
@@ -13,7 +14,7 @@ export function Dictation() {
     [text, setText] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
-  useUnsavedChanges(open && (recording || !!clip || !!text), open && (recording || busy));
+  useUnsavedChanges(open && (recording || !!clip || !!text), open && (recording || busy), true);
   const recorder = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
@@ -249,18 +250,28 @@ export function Dictation() {
         return;
       }
       const win = area.ownerDocument.defaultView!;
-      Object.getOwnPropertyDescriptor(
-        (area.tagName === 'INPUT'
-          ? (win as unknown as { HTMLInputElement: typeof HTMLInputElement }).HTMLInputElement
-          : (win as unknown as { HTMLTextAreaElement: typeof HTMLTextAreaElement })
-              .HTMLTextAreaElement
-        ).prototype,
-        'value',
-      )!.set!.call(area, next);
-      area.dispatchEvent(new Event('input', { bubbles: true }));
+      breakTextGroup();
       area.focus();
+      area.setSelectionRange(from, to);
+      // Unlike assigning value, the browser edit command participates in native Undo/Redo.
+      // Keep the controlled-input fallback for browsers that do not support this command.
+      try {
+        area.ownerDocument.execCommand('insertText', false, text);
+      } catch {}
+      if (area.value !== next) {
+        Object.getOwnPropertyDescriptor(
+          (area.tagName === 'INPUT'
+            ? (win as unknown as { HTMLInputElement: typeof HTMLInputElement }).HTMLInputElement
+            : (win as unknown as { HTMLTextAreaElement: typeof HTMLTextAreaElement })
+                .HTMLTextAreaElement
+          ).prototype,
+          'value',
+        )!.set!.call(area, next);
+        area.dispatchEvent(new Event('input', { bubbles: true }));
+      }
       area.setSelectionRange(from + text.length, from + text.length);
     } else {
+      breakTextGroup();
       const detail = { text, accepted: false };
       el.dispatchEvent(new CustomEvent('in-between:dictation', { bubbles: true, detail }));
       if (!detail.accepted) {
@@ -282,6 +293,19 @@ export function Dictation() {
       data-dictation-controls
       className={'dictation-control' + (open ? ' is-open' : '')}
       aria-label="Dictation"
+      onKeyDown={(event) => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+        if (modifierKey(event.nativeEvent, 's') && open) {
+          event.preventDefault();
+          event.stopPropagation();
+          setError('Insert the transcript or close dictation before saving the editor.');
+        }
+        if (modifierKey(event.nativeEvent, 'Enter') && open) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!busy && !recording && !!text && !event.repeat) insert();
+        }
+      }}
     >
       {open ? (
         <>

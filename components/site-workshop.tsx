@@ -49,6 +49,11 @@ import { BuilderStageHeading } from './builder-stage-heading';
 import { workspaceHref } from '@/lib/workspace-navigation';
 import { WebsitePalaceView } from './website-palace';
 import { PublicationReview } from './publication-review';
+import { useEditHistory } from './use-edit-history';
+import { KeyboardHelp } from './keyboard-help';
+import { historyKey, modifierKey, nativeUndoTarget, breakTextGroup } from '@/lib/editor-shortcuts';
+import { sameEditedValue } from '@/lib/edit-history';
+import { EditHistoryControls } from './edit-history-controls';
 import { WebsitePageOutline } from './website-page-outline';
 type Record = z.infer<typeof siteRecord>;
 const uuid = () => crypto.randomUUID().slice(0, 8);
@@ -68,6 +73,7 @@ export function SiteWorkshop({
   const { setScope } = useWorkspace();
   const [pageView, setPageView] = useState<'hierarchy' | 'palace'>('hierarchy');
   const [publicationReady, setPublicationReady] = useState(false);
+  const [undoNotice, setUndoNotice] = useState('');
   const addressHint = useId();
   const autoOpened = useRef(false);
   const stageHeading = useRef<HTMLDivElement>(null);
@@ -96,8 +102,9 @@ export function SiteWorkshop({
   const [signed, setSigned] = useState<boolean | null>(null),
     [key, setKey] = useState('');
   const [records, setRecords] = useState<Record[]>([]),
-    [record, setRecord] = useState<Record | null>(null),
-    [site, setSite] = useState<SiteDefinition | null>(null);
+    [record, setRecord] = useState<Record | null>(null);
+  const [site, setSite, siteEdits] = useEditHistory<SiteDefinition | null>(null);
+  const { reset: resetSite, checkpoint: checkpointSite } = siteEdits;
   const [tab, setTab] = useState(
       [
         'review',
@@ -121,8 +128,7 @@ export function SiteWorkshop({
     [templateIndex, setTemplateIndex] = useState(0),
     [collectionIndex, setCollectionIndex] = useState(0),
     [itemIndex, setItemIndex] = useState(0);
-  const [dirty, setDirty] = useState(false),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [newId, setNewId] = useState(''),
@@ -135,13 +141,15 @@ export function SiteWorkshop({
   const themeFile = useRef<HTMLInputElement>(null);
   const pending = useRef(false),
     importFile = useRef<HTMLInputElement>(null);
+  const dirty = !!site && !!record && !sameEditedValue(site, record.draft);
   const choose = useCallback(
-    (r: Record) => {
+    (r: Record, preserveHistory = false) => {
       const first = !selectedId.current;
       setRecord(r);
+      setUndoNotice('');
       setRecords((records) => records.map((current) => (current.id === r.id ? r : current)));
-      setSite(structuredClone(r.draft));
-      setDirty(false);
+      if (preserveHistory) checkpointSite(structuredClone(r.draft));
+      else resetSite(structuredClone(r.draft));
       if (selectedId.current !== r.id) {
         setSourceId(first ? initialSourceId : '');
         setPeers([]);
@@ -167,12 +175,13 @@ export function SiteWorkshop({
       setSource(JSON.stringify(r.draft, null, 2));
       setSourceDirty(false);
     },
-    [initialPage, initialSourceId],
+    [initialPage, initialSourceId, resetSite, checkpointSite],
   );
   useUnsavedChanges(dirty || sourceDirty || !!newName || !!newId, busy);
   const selectedPath = site?.pages[pageIndex]?.path;
-  const pageEditor = useRevealEditor(pageSelection);
+  const pageEditor = useRevealEditor(pageSelection, false);
   const feedbackRef = useRevealEditor(error || notice);
+
   useEffect(() => {
     if (!record) return;
     setScope({ siteId: record.id, pagePath: selectedPath, sourceId });
@@ -369,7 +378,6 @@ export function SiteWorkshop({
       }
       const edits = draftEdits(record.draft, planned.site);
       if (!edits.length) {
-        setDirty(false);
         return;
       }
       if (edits.length > 200) {
@@ -385,7 +393,7 @@ export function SiteWorkshop({
               body: JSON.stringify({ revision: record.revision, edits }),
             }),
           );
-          choose(saved);
+          choose(saved, sameEditedValue(saved.draft, planned.site));
           setNotice('Shared draft saved. Published pages are unchanged.');
         } catch (e) {
           if (e instanceof ApiError && e.status === 409) {
@@ -410,7 +418,6 @@ export function SiteWorkshop({
       reconcilePagePresentations(copy);
       return copy;
     });
-    setDirty(true);
   }
   function discard() {
     return (
@@ -431,18 +438,50 @@ export function SiteWorkshop({
   }
 
   async function save() {
-    if (!site || !record) return;
-    const definition = siteSchema.parse(await reviewed(siteSchema.parse(site)));
+    const currentSite = siteEdits.read();
+    if (!currentSite || !record) return;
+    const definition = siteSchema.parse(await reviewed(siteSchema.parse(currentSite)));
     const saved = siteRecord.parse(
-      await request('admin/sites/' + site.id, {
+      await request('admin/sites/' + currentSite.id, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ revision: record.revision, definition }),
       }),
     );
-    choose(saved);
+    choose(saved, true);
     setRecords((rs) => rs.map((r) => (r.id === saved.id ? saved : r)));
     setNotice('Draft saved. Published pages are unchanged.');
+  }
+  function documentHistory(direction: 'undo' | 'redo', focusOutline = false) {
+    if (busy || role === 'viewer' || sourceDirty) return;
+    const selected = site?.pages[pageIndex]?.id;
+    const previous = siteEdits.read();
+    const next = siteEdits.step(direction);
+    if (!next || next === previous) {
+      setUndoNotice(
+        direction === 'undo' ? 'No document edits to undo.' : 'No document edits to redo.',
+      );
+      return;
+    }
+    const index = Math.max(
+      0,
+      next.pages.findIndex((p) => p.id === selected),
+    );
+    setPageIndex(index);
+    if (focusOutline)
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>(`[data-page-index="${index}"]`)?.focus(),
+      );
+    setTemplateIndex((i) => Math.max(0, Math.min(i, next.templates.length - 1)));
+    setCollectionIndex((i) => Math.max(0, Math.min(i, next.collections.length - 1)));
+    setItemIndex(0);
+    shared.current.dirty = !sameEditedValue(next, record?.draft);
+    setSource(JSON.stringify(next, null, 2));
+    setUndoNotice(
+      direction === 'undo'
+        ? 'Document edit undone. Save the draft to keep it.'
+        : 'Document edit redone.',
+    );
   }
   async function upload(file: File, set: (url: string) => void) {
     if (site) set(await uploadImage(file, site.id));
@@ -608,12 +647,10 @@ export function SiteWorkshop({
           }
           onAdvanced={(result) => {
             setSite(canvasSite(result));
-            setDirty(true);
             setCanvas('advanced');
           }}
           onEditLayout={(result) => {
             setSite(canvasSite(result));
-            setDirty(true);
             setDesignPageId(formatBase(site, page!).id);
             setCanvas('page');
           }}
@@ -630,7 +667,7 @@ export function SiteWorkshop({
                 body: JSON.stringify({ revision: record.revision, definition }),
               }),
             );
-            choose(saved);
+            choose(saved, true);
             setCanvas(canvas === 'page' ? 'content' : null);
             setTab(canvas === 'page' ? 'content' : 'review');
             setNotice(
@@ -643,7 +680,6 @@ export function SiteWorkshop({
           }}
           onApply={(result) => {
             setSite(canvasSite(result));
-            setDirty(true);
             setCanvas(null);
             if (result.snippet || canvas === 'component') setTab('library');
             else if (result.preset) {
@@ -664,6 +700,32 @@ export function SiteWorkshop({
     );
   return (
     <div
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          (event.target as HTMLElement).closest('dialog')
+        )
+          return;
+        if (modifierKey(event.nativeEvent, 's')) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!busy && !event.repeat && role !== 'viewer') {
+            if (sourceDirty) setUndoNotice('Apply the source edits before saving.');
+            else if (!sameEditedValue(siteEdits.read(), record?.draft)) void perform(save);
+            else setUndoNotice('This website draft is already saved.');
+          }
+          return;
+        }
+        const direction = historyKey(event.nativeEvent);
+        if (direction && nativeUndoTarget(event.target)) breakTextGroup();
+        if (direction && !nativeUndoTarget(event.target)) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.nativeEvent.stopImmediatePropagation();
+          if (!event.repeat) documentHistory(direction, true);
+        }
+      }}
       className={
         'container inner-page site-workshop' + (tab === 'review' ? ' builder-review-mode' : '')
       }
@@ -939,6 +1001,16 @@ export function SiteWorkshop({
       {site && record && (
         <>
           <div className="builder-actions panel">
+            <div className="actions" aria-label="Document undo history">
+              <EditHistoryControls
+                action="document edit"
+                {...siteEdits}
+                disabled={busy || sourceDirty || role === 'viewer'}
+                step={documentHistory}
+              />
+              <KeyboardHelp />
+              {undoNotice && <small role="status">{undoNotice}</small>}
+            </div>
             {role === 'owner' && (
               <DocumentActions
                 current={record}
@@ -1201,7 +1273,9 @@ export function SiteWorkshop({
                 <WebsitePalaceView
                   key={site.id}
                   site={site}
-                  onChange={(next) => edit((s) => Object.assign(s, next))}
+                  onChange={(next) => {
+                    if (!busy) edit((s) => Object.assign(s, next));
+                  }}
                   onSelect={(index) => {
                     setPageIndex(index);
                     setPageView('hierarchy');
@@ -1224,6 +1298,7 @@ export function SiteWorkshop({
                   }}
                   canEdit={role !== 'viewer'}
                   onDuplicate={(index) => {
+                    if (busy) return;
                     if (site.pages.length >= builderLimits.pages) {
                       setError('This document has reached its page limit.');
                       return;
@@ -1233,6 +1308,7 @@ export function SiteWorkshop({
                     setPageIndex(site.pages.length);
                   }}
                   onPaste={(page) => {
+                    if (busy) return;
                     if (site.pages.length >= builderLimits.pages) {
                       setError('This document has reached its page limit.');
                       return;
@@ -1243,6 +1319,7 @@ export function SiteWorkshop({
                     setPageIndex(site.pages.length);
                   }}
                   onDelete={(index) => {
+                    if (busy) return;
                     const selected = site.pages[index];
                     if (
                       selected.path === '/' ||
@@ -2722,7 +2799,6 @@ export function SiteWorkshop({
                             );
                           setSite(parsed);
                           setSourceDirty(false);
-                          setDirty(true);
                           setNotice('Source validated. Save the draft to persist it.');
                         })
                       }
@@ -2736,7 +2812,7 @@ export function SiteWorkshop({
                     value={source}
                     onChange={(e) => {
                       setSource(e.target.value);
-                      setSourceDirty(true);
+                      setSourceDirty(e.target.value !== JSON.stringify(site, null, 2));
                     }}
                   />
                   <input
@@ -2754,7 +2830,6 @@ export function SiteWorkshop({
                         if (definition.id === site.id) {
                           setSite(definition);
                           setSource(JSON.stringify(definition, null, 2));
-                          setDirty(true);
                         } else {
                           if (!window.confirm('Create a separate website from this source?'))
                             return;

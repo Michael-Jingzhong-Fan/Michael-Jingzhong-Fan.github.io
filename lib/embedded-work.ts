@@ -15,9 +15,13 @@ export function embeddedWork(root: ParentNode = document, approve = false) {
   }
   return result;
 }
-export function confirmEmbeddedLeave(root: ParentNode = document) {
+export function pendingEditorWork(root: ParentNode = document) {
   const state = embeddedWork(root);
   window.dispatchEvent(new CustomEvent('in-between-query-panel-work', { detail: state }));
+  return state;
+}
+export function confirmEmbeddedLeave(root: ParentNode = document) {
+  const state = pendingEditorWork(root);
   if (state.busy) {
     window.alert('Please wait for the current save or upload to finish.');
     return false;

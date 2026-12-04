@@ -92,6 +92,27 @@ test('coding lookup creates editable Python/C++ notes and shared dictation inser
     await form.getByRole('button', { name: 'Search catalogue' }).click();
     await form.getByRole('button', { name: 'Use details', exact: true }).click();
     await expect(form.getByLabel('Title', { exact: true })).toHaveValue('Two Sum');
+    await form.getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click();
+    const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts', exact: true });
+    await shortcuts.getByRole('button', { name: 'Close shortcuts' }).press('ControlOrMeta+s');
+    await expect(shortcuts).toBeVisible();
+    await expect(form).toBeVisible();
+    await shortcuts.getByRole('button', { name: 'Close shortcuts' }).press('Escape');
+    await expect(shortcuts).toHaveCount(0);
+    const difficulty = form.getByRole('combobox', { name: 'Difficulty', exact: true });
+    await difficulty.selectOption('Hard');
+    await difficulty.press('ControlOrMeta+z');
+    await expect(difficulty).toHaveValue('Easy');
+    await difficulty.press('ControlOrMeta+Shift+Z');
+    await expect(difficulty).toHaveValue('Hard');
+    await difficulty.selectOption('Easy');
+    const completed = form.getByLabel('Completed on', { exact: true });
+    await completed.fill('2026-12-04');
+    await completed.press('ControlOrMeta+z');
+    await expect(completed).toHaveValue('');
+    await completed.press('ControlOrMeta+Shift+Z');
+    await expect(completed).toHaveValue('2026-12-04');
+    await completed.fill('');
     // Plain text inputs use the same reviewed dictation path as textareas and CodeMirror.
     await form.getByRole('textbox', { name: 'Title', exact: true }).fill('');
     await page.getByRole('button', { name: 'Dictate', exact: true }).click();
@@ -99,7 +120,18 @@ test('coding lookup creates editable Python/C++ notes and shared dictation inser
     await page.getByRole('button', { name: 'Stop recording' }).click();
     await page.getByRole('button', { name: 'Transcribe recording' }).click();
     await expect(page.getByLabel('Review transcript')).toHaveValue('Dictated reflection.');
-    await page.getByRole('button', { name: 'Insert transcript' }).click();
+    await page.getByLabel('Review transcript').press('ControlOrMeta+s');
+    await expect(page.locator('[data-dictation-controls]').getByRole('alert')).toContainText(
+      'Insert the transcript or close dictation',
+    );
+    await expect(form).toBeVisible();
+    await page.getByLabel('Review transcript').press('ControlOrMeta+Enter');
+    await expect(form.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+      'Dictated reflection.',
+    );
+    await form.getByRole('textbox', { name: 'Title', exact: true }).press('ControlOrMeta+z');
+    await expect(form.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('');
+    await form.getByRole('textbox', { name: 'Title', exact: true }).press('ControlOrMeta+Shift+Z');
     await expect(form.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
       'Dictated reflection.',
     );
@@ -111,6 +143,16 @@ test('coding lookup creates editable Python/C++ notes and shared dictation inser
     await page.getByRole('button', { name: 'Transcribe recording' }).click();
     await expect(page.getByLabel('Review transcript')).toHaveValue('Dictated reflection.');
     await page.getByRole('button', { name: 'Insert transcript' }).click();
+    await expect(form.getByRole('textbox', { name: 'Writing', exact: true })).toHaveValue(
+      'My note: Dictated reflection.',
+    );
+    await form.getByRole('textbox', { name: 'Writing', exact: true }).press('ControlOrMeta+z');
+    await expect(form.getByRole('textbox', { name: 'Writing', exact: true })).toHaveValue(
+      'My note: ',
+    );
+    await form
+      .getByRole('textbox', { name: 'Writing', exact: true })
+      .press('ControlOrMeta+Shift+Z');
     await expect(form.getByRole('textbox', { name: 'Writing', exact: true })).toHaveValue(
       'My note: Dictated reflection.',
     );
@@ -134,7 +176,31 @@ test('coding lookup creates editable Python/C++ notes and shared dictation inser
     await expect(form.getByRole('textbox', { name: 'C++ solution', exact: true })).toContainText(
       'Dictated reflection.',
     );
-    await form.getByRole('button', { name: 'Save entry', exact: true }).click();
+    const cppEditor = form
+      .locator('.text-editor')
+      .filter({ has: page.getByRole('textbox', { name: 'C++ solution', exact: true }) });
+    await cppEditor.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(form.getByRole('textbox', { name: 'C++ solution', exact: true })).toBeFocused();
+    await expect(form.getByRole('textbox', { name: 'C++ solution', exact: true })).toHaveText(
+      '// My C++ solution',
+    );
+    await form
+      .getByRole('textbox', { name: 'C++ solution', exact: true })
+      .press('ControlOrMeta+Shift+Z');
+    await expect(form.getByRole('textbox', { name: 'C++ solution', exact: true })).toContainText(
+      'Dictated reflection.',
+    );
+    await form.getByRole('button', { name: 'Undo form edit', exact: true }).click();
+    await expect(form.getByRole('textbox', { name: 'C++ solution', exact: true })).toHaveText(
+      '// My C++ solution',
+    );
+    await form.getByRole('button', { name: 'Redo form edit', exact: true }).click();
+    await expect(form.getByRole('textbox', { name: 'C++ solution', exact: true })).toContainText(
+      'Dictated reflection.',
+    );
+    await form
+      .getByRole('textbox', { name: 'C++ solution', exact: true })
+      .press('ControlOrMeta+Enter');
     await expect(page.getByRole('article', { name: 'Two Sum', exact: true })).toContainText(
       'Dictated reflection.',
     );

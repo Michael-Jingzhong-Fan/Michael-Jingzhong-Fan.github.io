@@ -554,12 +554,22 @@ function ProjectWorkspace({
       aria-label={title || 'Text workspace'}
       aria-busy={busy}
       onKeyDown={(e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        if (
+          e.defaultPrevented ||
+          e.altKey ||
+          e.nativeEvent.isComposing ||
+          (e.target as HTMLElement).closest('dialog')
+        )
+          return;
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'p') {
           e.preventDefault();
-          setQuick(true);
+          e.stopPropagation();
+          if (!e.repeat) setQuick(true);
         }
         if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
           e.preventDefault();
+          e.stopPropagation();
+          if (e.repeat || busy) return;
           void perform(async () => {
             for (const f of dirty) await save(f);
           });

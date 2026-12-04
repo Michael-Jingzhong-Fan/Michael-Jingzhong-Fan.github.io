@@ -147,17 +147,30 @@ export function PeopleDirectory({ resource }: { resource: Resource }) {
         )
       : all;
   return (
-    <section className="container people-directory">
+    <section className="container people-directory" aria-busy={(!data && !error) || busy}>
       <h2>{resource.name}</h2>
       <p>
         A private directory for invited workspace members. Profiles are hidden until you choose to
         share them. Matching and pairing require a separate opt-in.
       </p>
       {error && <p role="alert">{error}</p>}
+      {!data && !error && <p role="status">Loading profiles…</p>}
+      {!data && error && (
+        <button
+          type="button"
+          onClick={() => {
+            setError('');
+            setEpoch((value) => value + 1);
+          }}
+        >
+          Retry loading profiles
+        </button>
+      )}
       {notice && <p role="status">{notice}</p>}
       <div className="actions">
         <button
           type="button"
+          disabled={busy || !data}
           onClick={() => {
             if (editing && current.current && !window.confirm('Discard unsaved profile changes?'))
               return;
@@ -200,6 +213,8 @@ export function PeopleDirectory({ resource }: { resource: Resource }) {
             void run('', draft, 'PUT').then((v) => {
               if (v !== null) {
                 current.current = false;
+                // Reopening must wait for the authoritative saved revision, including on a slow link.
+                setData(null);
                 setEditing(false);
               }
             });

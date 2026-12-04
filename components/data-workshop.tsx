@@ -23,6 +23,9 @@ import { RecordView } from './app-records';
 import { catalogueKind } from '@/lib/catalogue-kind';
 import { EditorDialog } from './editor-dialog';
 import { useUnsavedChanges } from './workspace-context';
+import { modifierKey, historyKey, nativeUndoTarget, breakTextGroup } from '@/lib/editor-shortcuts';
+import { useEditHistory } from './use-edit-history';
+import { EditHistoryControls } from './edit-history-controls';
 export function DataWorkshop({
   siteId,
   initialSourceId = '',
@@ -35,9 +38,6 @@ export function DataWorkshop({
   const [resources, setResources] = useState<Resource[]>([]),
     [selected, setSelected] = useState(initialSourceId),
     [revision, setRevision] = useState(0),
-    [draft, setDraft] = useState<ResourceDefinition>(() =>
-      structuredClone(resourcePresets.find((p) => p.id === 'notes')!.definition),
-    ),
     [editing, setEditing] = useState(false),
     [startingDefinition, setStartingDefinition] = useState(''),
     [view, setView] = useState<(typeof recordViews)[number]>('cards'),
@@ -69,6 +69,9 @@ export function DataWorkshop({
       .catch(() => {});
   }, []);
   const resource = resources.find((r) => r.id === selected);
+  const [draft, setDraft, draftEdits] = useEditHistory<ResourceDefinition>(
+    structuredClone(resourcePresets.find((p) => p.id === 'notes')!.definition),
+  );
   useEffect(() => {
     if (selected) onSelect?.(selected);
   }, [selected, onSelect]);
@@ -150,7 +153,7 @@ export function DataWorkshop({
               resourcePresets.find((p) => p.id === 'notes')!.definition,
             );
             setRevision(0);
-            setDraft(definition);
+            draftEdits.reset(definition);
             setStartingDefinition(JSON.stringify(definition));
             setError('');
             setEditing(true);
@@ -165,7 +168,7 @@ export function DataWorkshop({
               void _id;
               void _siteId;
               setRevision(revision);
-              setDraft(definition);
+              draftEdits.reset(definition);
               setStartingDefinition(JSON.stringify(definition));
               setError('');
               setEditing(true);
@@ -185,6 +188,26 @@ export function DataWorkshop({
         <EditorDialog label={revision ? 'Configure section' : 'Create section'} close={closeEditor}>
           <form
             className="panel form-grid record-editor"
+            onKeyDown={(event) => {
+              if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+              const direction = historyKey(event.nativeEvent);
+              if (direction) {
+                event.stopPropagation();
+                event.nativeEvent.stopImmediatePropagation();
+                if (nativeUndoTarget(event.target)) {
+                  breakTextGroup();
+                  return;
+                }
+                event.preventDefault();
+                if (!busy && !event.repeat) draftEdits.step(direction);
+                return;
+              }
+              if (!modifierKey(event.nativeEvent, 's') && !modifierKey(event.nativeEvent, 'Enter'))
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (!busy && !event.repeat) event.currentTarget.requestSubmit();
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               void save();
@@ -468,6 +491,7 @@ export function DataWorkshop({
               <button type="button" disabled={busy} onClick={closeEditor}>
                 Cancel
               </button>
+              <EditHistoryControls action="settings edit" {...draftEdits} disabled={busy} />
             </footer>
           </form>
         </EditorDialog>

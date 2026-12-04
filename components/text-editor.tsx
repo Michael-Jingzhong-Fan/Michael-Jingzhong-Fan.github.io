@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
+import { breakTextGroup } from '@/lib/editor-shortcuts';
 import {
   EditorView,
   keymap,
@@ -15,6 +16,7 @@ import {
   indentWithTab,
   undo,
   redo,
+  isolateHistory,
 } from '@codemirror/commands';
 import { searchKeymap, highlightSelectionMatches, openSearchPanel } from '@codemirror/search';
 import {
@@ -184,6 +186,8 @@ export function TextEditor({
           ),
           EditorView.updateListener.of((update) => {
             if (update.transactions.some((t) => t.docChanged && !t.annotation(externalValue))) {
+              if (update.transactions.some((t) => t.isUserEvent('undo') || t.isUserEvent('redo')))
+                breakTextGroup();
               const text = update.state.doc.toString(),
                 pending = synchronization.current.pending;
               pending.push(text);
@@ -217,6 +221,7 @@ export function TextEditor({
         changes: { from, to, insert: text },
         selection: { anchor: from + text.length },
         scrollIntoView: true,
+        annotations: [isolateHistory.of('full'), Transaction.userEvent.of('input.paste')],
       });
     };
     editor.dom.addEventListener('in-between:dictation', dictate);
@@ -277,14 +282,22 @@ export function TextEditor({
         <button
           type="button"
           disabled={readOnly}
-          onClick={() => view.current && undo(view.current)}
+          onClick={() => {
+            if (!view.current) return;
+            undo(view.current);
+            view.current.focus();
+          }}
         >
           Undo
         </button>
         <button
           type="button"
           disabled={readOnly}
-          onClick={() => view.current && redo(view.current)}
+          onClick={() => {
+            if (!view.current) return;
+            redo(view.current);
+            view.current.focus();
+          }}
         >
           Redo
         </button>
