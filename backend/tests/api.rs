@@ -4462,3 +4462,312 @@ async fn website_palaces_validate_page_identity_and_preserve_saved_snapshots() {
     assert_eq!(current["revision"], updated["revision"]);
     f.close().await;
 }
+
+#[tokio::test]
+async fn telemetry_is_private_revisioned_idempotent_atomic_and_portable() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (viewer, _) = collaborator(&f, &owner, "telemetry-viewer", "viewer").await;
+    let (editor, _) = collaborator(&f, &owner, "telemetry-editor", "editor").await;
+    let definition = json!({"name":"Delivery telemetry","description":"","read":"workspace","write":"editors","scope":"all","fields":[],"telemetry":true});
+    let mut public = definition.clone();
+    public["read"] = json!("public");
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/resources",
+        Some(&owner),
+        Some(public),
+        400,
+    )
+    .await;
+    let source = api(
+        &f,
+        "POST",
+        "/api/admin/sites/main/resources",
+        Some(&owner),
+        Some(definition.clone()),
+        200,
+    )
+    .await;
+    let id = source["id"].as_str().unwrap();
+    let path = format!("/api/sites/main/resources/{id}/telemetry");
+    api(&f, "GET", &path, None, None, 401).await;
+    let generic = api(
+        &f,
+        "GET",
+        &format!("/api/sites/main/resources/{id}"),
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(generic["canCreate"], false);
+    let initial = api(&f, "GET", &path, Some(&viewer), None, 200).await;
+    assert_eq!(initial["canEdit"], false);
+    assert_eq!(initial["revision"], 0);
+    let config = initial["config"].clone();
+    let update = json!({"revision":0,"config":config});
+    api(&f, "PUT", &path, Some(&viewer), Some(update.clone()), 403).await;
+    assert_eq!(
+        raw(
+            &f.app,
+            "PUT",
+            &path,
+            Some(&owner),
+            None,
+            Some(update.clone()),
+            None
+        )
+        .await
+        .0,
+        403
+    );
+    api(&f, "PUT", &path, Some(&editor), Some(update.clone()), 200).await;
+    api(&f, "PUT", &path, Some(&owner), Some(update), 409).await;
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../tests/fixtures/telemetry-contracts.json"
+    ))
+    .unwrap();
+    let mut sample = fixture["sample"].clone();
+    let timestamp = (chrono::Utc::now().timestamp() / 300 - 1) * 300;
+    sample["start"] = json!(
+        chrono::DateTime::from_timestamp(timestamp, 0)
+            .unwrap()
+            .to_rfc3339()
+    );
+    let batch = json!({"samples":[sample]});
+    let integration = format!("/api/integrations/telemetry/main/{id}");
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&viewer),
+        Some(batch.clone()),
+        403,
+    )
+    .await;
+    assert_eq!(
+        raw(
+            &f.app,
+            "POST",
+            &integration,
+            None,
+            None,
+            Some(batch.clone()),
+            Some("bad-key")
+        )
+        .await
+        .0,
+        401
+    );
+    let (status, _, body) = raw(
+        &f.app,
+        "POST",
+        &integration,
+        None,
+        None,
+        Some(batch.clone()),
+        Some(INTEGRATION),
+    )
+    .await;
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&body));
+    let result = api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&owner),
+        Some(batch.clone()),
+        200,
+    )
+    .await;
+    assert_eq!(result["written"], 0);
+    assert_eq!(result["duplicates"], 1);
+    assert_eq!(result["retained"], 1);
+    let mut changed = sample.clone();
+    changed["errors"] = json!(20);
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&editor),
+        Some(json!({"samples":[changed.clone()]})),
+        409,
+    )
+    .await;
+    changed["revision"] = json!(2);
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&editor),
+        Some(json!({"samples":[changed.clone()]})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&editor),
+        Some(batch.clone()),
+        409,
+    )
+    .await;
+    let mut moved = changed.clone();
+    moved["revision"] = json!(3);
+    moved["edgeId"] = json!("london");
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&owner),
+        Some(json!({"samples":[moved]})),
+        409,
+    )
+    .await;
+    let mut duplicate = changed.clone();
+    duplicate["id"] = json!("different-external-identity");
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&owner),
+        Some(json!({"samples":[duplicate.clone()]})),
+        409,
+    )
+    .await;
+    let mut valid_new = sample.clone();
+    valid_new["id"] = json!("new-service");
+    valid_new["serviceId"] = json!("media");
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&owner),
+        Some(json!({"samples":[valid_new.clone(),duplicate]})),
+        409,
+    )
+    .await;
+    let read = api(&f, "GET", &path, Some(&viewer), None, 200).await;
+    assert_eq!(read["samples"].as_array().unwrap().len(), 1);
+    assert_eq!(read["samples"][0]["errors"], 20);
+    assert_eq!(read["canEdit"], false);
+    assert!(read.get("integrationKey").is_none());
+    let mut future = valid_new.clone();
+    future["start"] = json!(
+        chrono::DateTime::from_timestamp(timestamp + 300, 0)
+            .unwrap()
+            .to_rfc3339()
+    );
+    api(
+        &f,
+        "POST",
+        &(path.clone() + "/samples"),
+        Some(&owner),
+        Some(json!({"samples":[future]})),
+        400,
+    )
+    .await;
+    let mut invalid_config = config.clone();
+    invalid_config["cdns"] = json!([{"id":"cdn-b","name":"B"}]);
+    api(
+        &f,
+        "PUT",
+        &path,
+        Some(&owner),
+        Some(json!({"revision":1,"config":invalid_config})),
+        400,
+    )
+    .await;
+    let mut removed = definition.clone();
+    removed["telemetry"] = json!(false);
+    api(
+        &f,
+        "PUT",
+        &format!("/api/admin/sites/main/resources/{id}"),
+        Some(&owner),
+        Some(json!({"revision":source["revision"],"definition":removed})),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        &format!("/api/admin/sites/main/resources/{id}/records"),
+        Some(&owner),
+        Some(json!({"title":"Not a measurement","body":"","values":{}})),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        &(path.clone() + "?minutes=999"),
+        Some(&owner),
+        None,
+        400,
+    )
+    .await;
+    let saved = api(&f, "GET", "/api/admin/sites/main", Some(&owner), None, 200).await;
+    let mut doc = saved["draft"].clone();
+    doc["pages"][0]["blocks"][0]["kind"] = json!("telemetry");
+    doc["pages"][0]["blocks"][0]["settings"] =
+        json!({"resourceId":id,"telemetryView":"explorer","telemetryLayout":"map-first"});
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/main",
+        Some(&owner),
+        Some(json!({"revision":saved["revision"],"definition":doc})),
+        200,
+    )
+    .await;
+    let exported = api(
+        &f,
+        "GET",
+        "/api/admin/sites/main/content-package",
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    let exported_source = exported["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == id)
+        .unwrap();
+    assert_eq!(exported_source["telemetryConfig"], config);
+    assert!(exported_source.get("samples").is_none());
+    assert_eq!(exported_source["records"], json!([]));
+    let mut imported = json!({"site":exported["site"],"resources":exported["resources"],"links":exported["links"],"palaces":exported["palaces"]});
+    let copy_id = Uuid::new_v4();
+    imported["site"]["id"] = json!("telemetry-copy");
+    imported["site"]["pages"][0]["blocks"][0]["settings"]["resourceId"] = json!(copy_id);
+    imported["resources"] = json!([{ "id":copy_id,"definition":definition,"telemetryConfig":config,"records":[],"recordIds":[]}]);
+    api(
+        &f,
+        "POST",
+        "/api/admin/content-packages/install",
+        Some(&owner),
+        Some(imported),
+        200,
+    )
+    .await;
+    let copied = api(
+        &f,
+        "GET",
+        &format!("/api/sites/telemetry-copy/resources/{copy_id}/telemetry"),
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(copied["config"], config);
+    assert_eq!(copied["samples"], json!([]));
+    // A large window fails explicitly rather than silently losing traffic in an arbitrary LIMIT.
+    sqlx::query("INSERT INTO telemetry_samples(resource_id,reporter,external_id,revision,bucket_start,document) SELECT $1,'bulk-'||i,'cell-'||i,1,$2,jsonb_set(jsonb_set($3::jsonb,'{reporter}',to_jsonb('bulk-'||i)),'{id}',to_jsonb('cell-'||i)) FROM generate_series(1,5000) AS i").bind(Uuid::parse_str(id).unwrap()).bind(chrono::DateTime::from_timestamp(timestamp,0).unwrap()).bind(sample.clone()).execute(&f.state.pool).await.unwrap();
+    api(&f, "GET", &path, Some(&owner), None, 400).await;
+    f.close().await;
+}

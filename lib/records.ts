@@ -69,6 +69,7 @@ export function toggleActivityFeature(
 }
 export const resourceDefinition = z
   .strictObject({
+    telemetry: z.boolean().optional(),
     lookup: z.enum(['none', 'film', 'music', 'image', 'problem']).optional(),
     people: z.boolean().optional(),
     conversations: z.boolean().optional(),
@@ -83,6 +84,23 @@ export const resourceDefinition = z
     features: z.array(z.enum(activityFeatures)).max(8).optional(),
   })
   .superRefine((d, c) => {
+    if (
+      d.telemetry &&
+      (d.read !== 'workspace' ||
+        d.write !== 'editors' ||
+        d.scope !== 'all' ||
+        d.fields.length ||
+        d.features?.length ||
+        d.people ||
+        d.project ||
+        d.game ||
+        d.conversations ||
+        (d.lookup && d.lookup !== 'none'))
+    )
+      c.addIssue({
+        code: 'custom',
+        message: 'Telemetry uses a private shared editor source without record fields',
+      });
     if (
       d.people &&
       (d.read !== 'workspace' ||
@@ -195,8 +213,8 @@ export const appRecord = recordInput.extend({
 export type AppRecord = z.infer<typeof appRecord>;
 export type RecordInput = z.infer<typeof recordInput>;
 export function validateRecord(resource: ResourceDefinition, raw: unknown): RecordInput {
-  if (resource.conversations || resource.people)
-    throw Error('Use participant-private conversation messages instead of source records');
+  if (resource.telemetry || resource.conversations || resource.people)
+    throw Error('This source uses its dedicated telemetry, conversation or profile editor');
   const input = recordInput.parse(raw);
   if (
     input.catalog &&
@@ -868,6 +886,7 @@ resourcePresets.push({
 });
 
 export function resourcePresetGroup(id: string) {
+  if (id === 'edge-observatory') return 'Workspaces';
   if (['castle-strategy', 'city-rpg'].includes(id)) return 'Games';
   if (
     ['editor-workspace', 'projects', 'inbox', 'coding-problems', 'coding-conventions'].includes(id)
@@ -934,3 +953,20 @@ for (const preset of resourcePresets) {
     preset.definition.lookup = 'image';
   else preset.definition.lookup = 'none';
 }
+
+resourcePresets.push({
+  id: 'edge-observatory',
+  name: 'Telemetry · regions, CDNs and customer impact',
+  view: 'table',
+  definition: {
+    name: 'Delivery telemetry',
+    description:
+      'Private five-minute aggregates for geographic service health and customer distribution.',
+    read: 'workspace',
+    write: 'editors',
+    scope: 'all',
+    fields: [],
+    telemetry: true,
+    lookup: 'none',
+  },
+});

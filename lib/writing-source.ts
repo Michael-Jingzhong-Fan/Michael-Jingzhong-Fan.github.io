@@ -33,6 +33,7 @@ export async function prepareWritingSource(
     (r) =>
       !r.project &&
       !r.game &&
+      !r.telemetry &&
       !r.people &&
       !r.conversations &&
       r.name === preset.definition.name &&

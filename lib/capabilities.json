@@ -564,5 +564,23 @@
       "text": "Occasional updates, delivered to your inbox."
     },
     "events": {}
+  },
+  "telemetry": {
+    "name": "Telemetry explorer",
+    "category": "tools",
+    "description": "World → region → CDN health, customer distribution, latency and observed issues.",
+    "symbol": "◎",
+    "fields": ["title", "settings"],
+    "container": false,
+    "version": 1,
+    "defaults": {
+      "title": "Delivery observatory",
+      "settings": {
+        "telemetryView": "explorer",
+        "telemetryLayout": "map-first",
+        "telemetryDemo": true
+      }
+    },
+    "events": {}
   }
 }

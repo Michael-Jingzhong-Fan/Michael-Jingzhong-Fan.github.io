@@ -207,6 +207,12 @@ struct RecordDesign {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    telemetry_view: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    telemetry_layout: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    telemetry_demo: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     editor_text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     editor_syntax: Option<String>,
@@ -551,6 +557,15 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 }
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
+    require(
+        s.telemetry_view
+            .as_deref()
+            .is_none_or(|v| ["explorer", "map", "metrics", "issues"].contains(&v))
+            && s.telemetry_layout
+                .as_deref()
+                .is_none_or(|v| ["map-first", "operations", "customer-impact"].contains(&v)),
+        "Choose a supported telemetry presentation",
+    )?;
     if let Some(d) = &s.record_design {
         let parts = [
             "media", "heading", "rating", "writing", "audio", "details", "source",
@@ -1367,7 +1382,7 @@ pub(crate) fn resource_reachable(value: Value, id: Uuid) -> ApiResult<bool> {
     let d: Definition = serde_json::from_value(value).map_err(|_| bad("Invalid published site"))?;
     fn contains(blocks: &[Block], id: Uuid) -> bool {
         blocks.iter().any(|b| {
-            (["records", "game", "editor-workspace"].contains(&b.kind.as_str())
+            (["records", "game", "editor-workspace", "telemetry"].contains(&b.kind.as_str())
                 && b.settings.resource_id == Some(id))
                 || contains(&b.children, id)
         })
@@ -1408,6 +1423,17 @@ async fn check_media(
             .fetch_one(&mut *tx)
             .await?;
             require(exists, "Connect a data source belonging to this website")?;
+            if b.kind == "telemetry" || b.kind == "records" {
+                let definition: Value =
+                    sqlx::query_scalar("SELECT definition FROM app_resources WHERE id=$1")
+                        .bind(id)
+                        .fetch_one(&mut *tx)
+                        .await?;
+                require(
+                    (b.kind == "telemetry") == definition["telemetry"].as_bool().unwrap_or(false),
+                    "Telemetry modules require telemetry sources; record modules require entry sources",
+                )?;
+            }
         }
     }
     let mut videos: HashSet<&str> = flat
@@ -1519,6 +1545,8 @@ async fn create(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct KitSource {
+    #[serde(default, rename = "telemetryConfig")]
+    telemetry_config: Option<crate::telemetry::Definition>,
     id: Uuid,
     definition: records::Definition,
     #[serde(default)]
@@ -1633,6 +1661,20 @@ async fn attach_kit(
             .bind(serde_json::to_value(&source.definition).unwrap())
             .execute(&mut **tx)
             .await?;
+        if let Some(config) = &source.telemetry_config {
+            require(
+                source.definition.telemetry.unwrap_or(false),
+                "Telemetry configuration needs a telemetry source",
+            )?;
+            config.validate()?;
+            sqlx::query(
+                "INSERT INTO telemetry_settings(resource_id,document,revision) VALUES($1,$2,1)",
+            )
+            .bind(source.id)
+            .bind(serde_json::to_value(config).unwrap())
+            .execute(&mut **tx)
+            .await?;
+        }
         records::seed_records(
             tx,
             site_id,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { telemetryViews, telemetryLayouts } from './telemetry';
 import { editorSyntaxes } from './project-files';
 import { gameParts } from './game';
 import { embedModes } from './page-presentation';
@@ -46,6 +47,9 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    telemetryView: z.enum(telemetryViews).optional(),
+    telemetryLayout: z.enum(telemetryLayouts).optional(),
+    telemetryDemo: z.boolean().optional(),
     editorText: text(0, 20000).optional(),
     editorSyntax: z.enum(editorSyntaxes).optional(),
     editorReadOnly: z.boolean().optional(),

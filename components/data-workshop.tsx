@@ -1,4 +1,5 @@
 'use client';
+import { TelemetryManager } from './telemetry-manager';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { request } from '@/lib/api';
@@ -273,7 +274,12 @@ export function DataWorkshop({
                   }
                 />
               )}
-              {draft.conversations || draft.people ? (
+              {draft.telemetry ? (
+                <p>
+                  Telemetry sources are private, shared editor data. Configure regions, customer
+                  counts and reporting below.
+                </p>
+              ) : draft.conversations || draft.people ? (
                 <p>
                   Rooms are private to selected participants. Entry fields and public access do not
                   apply to conversations.
@@ -498,161 +504,170 @@ export function DataWorkshop({
       )}
       {resource && (
         <>
-          {!resource.game && !resource.project && !resource.conversations && !resource.people && (
-            <>
-              <details className="panel">
-                <summary>Import records with review</summary>
-                <p>
-                  Import a CSV, including an extracted Letterboxd diary, ratings or review CSV. The
-                  first row supplies field names. Import up to 100 entries at once. Duplicate source
-                  URLs are skipped; existing records are preserved.
-                </p>
-                <label>
-                  Choose CSV
-                  <input
-                    type="file"
-                    disabled={busy}
-                    accept=".csv,text/csv"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!f) return;
-                      setError('');
-                      setImports([]);
-                      if (f.size > 900000) {
-                        setError('CSV imports must be under 900 KB');
-                        return;
-                      }
-                      setBusy(true);
-                      void f
-                        .text()
-                        .then((csv) => setImports(csvRecords(csv, resource)))
-                        .catch((e) => setError(e.message))
-                        .finally(() => setBusy(false));
-                    }}
-                  />
-                </label>
-                <p>
-                  Owners can inspect public HTML or RSS/Atom feeds on enabled source hosts. Robots
-                  policies, network limits and source refusals are respected. Images remain source
-                  links until you upload an image you can use.
-                </p>
-                <label>
-                  Public source URL
-                  <input
-                    type="url"
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="https://letterboxd.com/your-name/rss/"
-                  />
-                </label>
-                <button
-                  disabled={busy || !owner}
-                  onClick={() => {
-                    setBusy(true);
-                    setError('');
-                    setImports([]);
-                    void request('admin/sources/inspect', {
-                      method: 'POST',
-                      headers: { 'content-type': 'application/json' },
-                      body: JSON.stringify({ url }),
-                    })
-                      .then((v) =>
-                        setImports(
-                          candidateRecords(
-                            z.object({ candidates: z.array(sourceCandidate) }).parse(v).candidates,
-                            resource,
-                          ),
-                        ),
-                      )
-                      .catch((e) => setError(e.message))
-                      .finally(() => setBusy(false));
-                  }}
-                >
-                  Inspect source
-                </button>
-                {imports.length > 0 && (
-                  <div className="import-record-review">
-                    <h3>Review {imports.length} entries</h3>
-                    <p>
-                      These will be written to {resource.name}.{' '}
-                      {resource.read === 'public' ? 'This source may be visible to visitors.' : ''}
-                    </p>
-                    {imports.map((r, i) => (
-                      <article key={i}>
-                        <strong>{r.title}</strong>
-                        <p>{r.body.slice(0, 220)}</p>
-                        {r.sourceUrl && <small>{r.sourceUrl}</small>}
-                        <button
-                          onClick={() => setImports((rows) => rows.filter((_, j) => j !== i))}
-                        >
-                          Exclude {r.title}
-                        </button>
-                      </article>
-                    ))}
-                    <button
+          {!resource.telemetry &&
+            !resource.game &&
+            !resource.project &&
+            !resource.conversations &&
+            !resource.people && (
+              <>
+                <details className="panel">
+                  <summary>Import records with review</summary>
+                  <p>
+                    Import a CSV, including an extracted Letterboxd diary, ratings or review CSV.
+                    The first row supplies field names. Import up to 100 entries at once. Duplicate
+                    source URLs are skipped; existing records are preserved.
+                  </p>
+                  <label>
+                    Choose CSV
+                    <input
+                      type="file"
                       disabled={busy}
-                      onClick={() => {
-                        setBusy(true);
+                      accept=".csv,text/csv"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
                         setError('');
-                        void request(`admin/sites/${siteId}/resources/${resource.id}/import`, {
-                          method: 'POST',
-                          headers: { 'content-type': 'application/json' },
-                          body: JSON.stringify({ records: imports }),
-                        })
-                          .then((v) => {
-                            const created = z.object({ created: z.number() }).parse(v).created;
-                            setNotice(
-                              `${created} entries imported; duplicate imported entries were skipped.`,
-                            );
-                            setImports([]);
-                            setEpoch((v) => v + 1);
-                          })
+                        setImports([]);
+                        if (f.size > 900000) {
+                          setError('CSV imports must be under 900 KB');
+                          return;
+                        }
+                        setBusy(true);
+                        void f
+                          .text()
+                          .then((csv) => setImports(csvRecords(csv, resource)))
                           .catch((e) => setError(e.message))
                           .finally(() => setBusy(false));
                       }}
-                    >
-                      Import reviewed entries
-                    </button>
-                    <button disabled={busy} onClick={() => setImports([])}>
-                      Cancel import
-                    </button>
-                  </div>
-                )}
-              </details>
-              <label>
-                View data as
-                <select value={view} onChange={(e) => setView(e.target.value as typeof view)}>
-                  {recordViews.map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
-              </label>
-              {view === 'board' && (
-                <label>
-                  Board layout
-                  <select
-                    value={arrangement}
-                    onChange={(e) => setArrangement(e.target.value as 'grid' | 'list')}
+                    />
+                  </label>
+                  <p>
+                    Owners can inspect public HTML or RSS/Atom feeds on enabled source hosts. Robots
+                    policies, network limits and source refusals are respected. Images remain source
+                    links until you upload an image you can use.
+                  </p>
+                  <label>
+                    Public source URL
+                    <input
+                      type="url"
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder="https://letterboxd.com/your-name/rss/"
+                    />
+                  </label>
+                  <button
+                    disabled={busy || !owner}
+                    onClick={() => {
+                      setBusy(true);
+                      setError('');
+                      setImports([]);
+                      void request('admin/sources/inspect', {
+                        method: 'POST',
+                        headers: { 'content-type': 'application/json' },
+                        body: JSON.stringify({ url }),
+                      })
+                        .then((v) =>
+                          setImports(
+                            candidateRecords(
+                              z.object({ candidates: z.array(sourceCandidate) }).parse(v)
+                                .candidates,
+                              resource,
+                            ),
+                          ),
+                        )
+                        .catch((e) => setError(e.message))
+                        .finally(() => setBusy(false));
+                    }}
                   >
-                    <option value="grid">Columns</option>
-                    <option value="list">Tier rows</option>
+                    Inspect source
+                  </button>
+                  {imports.length > 0 && (
+                    <div className="import-record-review">
+                      <h3>Review {imports.length} entries</h3>
+                      <p>
+                        These will be written to {resource.name}.{' '}
+                        {resource.read === 'public'
+                          ? 'This source may be visible to visitors.'
+                          : ''}
+                      </p>
+                      {imports.map((r, i) => (
+                        <article key={i}>
+                          <strong>{r.title}</strong>
+                          <p>{r.body.slice(0, 220)}</p>
+                          {r.sourceUrl && <small>{r.sourceUrl}</small>}
+                          <button
+                            onClick={() => setImports((rows) => rows.filter((_, j) => j !== i))}
+                          >
+                            Exclude {r.title}
+                          </button>
+                        </article>
+                      ))}
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          setBusy(true);
+                          setError('');
+                          void request(`admin/sites/${siteId}/resources/${resource.id}/import`, {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({ records: imports }),
+                          })
+                            .then((v) => {
+                              const created = z.object({ created: z.number() }).parse(v).created;
+                              setNotice(
+                                `${created} entries imported; duplicate imported entries were skipped.`,
+                              );
+                              setImports([]);
+                              setEpoch((v) => v + 1);
+                            })
+                            .catch((e) => setError(e.message))
+                            .finally(() => setBusy(false));
+                        }}
+                      >
+                        Import reviewed entries
+                      </button>
+                      <button disabled={busy} onClick={() => setImports([])}>
+                        Cancel import
+                      </button>
+                    </div>
+                  )}
+                </details>
+                <label>
+                  View data as
+                  <select value={view} onChange={(e) => setView(e.target.value as typeof view)}>
+                    {recordViews.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
                   </select>
                 </label>
-              )}
-              {view === 'board' && resource.features?.includes('ranking') && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={automaticTiers}
-                    onChange={(e) => setAutomaticTiers(e.target.checked)}
-                  />
-                  Assign tiers from relative ratings
-                </label>
-              )}
-            </>
-          )}
-          {resource.project ? (
+                {view === 'board' && (
+                  <label>
+                    Board layout
+                    <select
+                      value={arrangement}
+                      onChange={(e) => setArrangement(e.target.value as 'grid' | 'list')}
+                    >
+                      <option value="grid">Columns</option>
+                      <option value="list">Tier rows</option>
+                    </select>
+                  </label>
+                )}
+                {view === 'board' && resource.features?.includes('ranking') && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={automaticTiers}
+                      onChange={(e) => setAutomaticTiers(e.target.checked)}
+                    />
+                    Assign tiers from relative ratings
+                  </label>
+                )}
+              </>
+            )}
+          {resource.telemetry ? (
+            <TelemetryManager siteId={siteId} resourceId={resource.id} />
+          ) : resource.project ? (
             <EditorWorkspace instanceId="data-workshop" siteId={siteId} resourceId={resource.id} />
           ) : resource.game ? (
             <GamePanel key={resource.id + epoch} siteId={siteId} resourceId={resource.id} />

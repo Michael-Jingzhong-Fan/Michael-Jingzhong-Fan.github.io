@@ -290,7 +290,8 @@ export function createGate(config) {
       if (!site) {
         // Tool ingestion remains authenticated with its separate, server-held bearer key.
         if (
-          p === '/api/integrations/events' &&
+          (p === '/api/integrations/events' ||
+            /^\/api\/integrations\/telemetry\/[a-z0-9_-]+\/[a-f0-9-]{36}$/.test(p)) &&
           req.method === 'POST' &&
           config.integrationKey &&
           equal(req.headers.authorization || '', `Bearer ${config.integrationKey}`)

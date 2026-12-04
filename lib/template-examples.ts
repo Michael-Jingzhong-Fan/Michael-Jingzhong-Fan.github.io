@@ -10,8 +10,13 @@ import {
 import { starterFiles } from './project-files';
 import { arrangeWebsite, placeUnarrangedPages } from './website-palace';
 import { walkBlocks } from './site-library';
-export const exampleMarker = 'In-Between filled examples v4';
+export const exampleMarker = 'In-Between filled examples v5';
 export const examplePages = [
+  [
+    'delivery-observatory',
+    'Delivery observatory',
+    'Interactive world → region → CDN exploration, customer distribution, missing-data states and issue evidence using clearly labelled fictional measurements.',
+  ],
   [
     'mixed-journal',
     'A mixed personal blog',
@@ -104,7 +109,10 @@ export const exampleGroups = [
       'places',
     ],
   },
-  { name: 'Work and make things', paths: ['dashboard', 'coding', 'editor', 'panels'] },
+  {
+    name: 'Work and make things',
+    paths: ['delivery-observatory', 'dashboard', 'coding', 'editor', 'panels'],
+  },
   { name: 'People and conversations', paths: ['people', 'conversations'] },
   { name: 'Games and advanced building', paths: ['castle', 'city', 'self-hosted-builder'] },
 ];
@@ -464,6 +472,13 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
           { ...newBlock('text-editor'), title: 'Left draft' },
           { ...newBlock('text-editor'), title: 'Right draft' },
         ],
+      },
+    ],
+    'delivery-observatory': [
+      {
+        ...newBlock('telemetry'),
+        title: 'Global delivery observatory',
+        settings: { telemetryDemo: true, telemetryView: 'explorer', telemetryLayout: 'map-first' },
       },
     ],
     castle: [{ ...newBlock('game'), title: 'Rosekeep', settings: { resourceId: castle.id } }],

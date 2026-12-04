@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { telemetryConfigSchema } from './telemetry';
 import { siteSchema } from './site-builder';
 import { resourceDefinition, recordInput } from './records';
 import { palaceLayout } from './palace-layout';
@@ -12,6 +13,7 @@ export const contentPackageSchema = z.strictObject({
       z.strictObject({
         id: z.uuid(),
         definition: resourceDefinition,
+        telemetryConfig: telemetryConfigSchema.optional(),
         recordIds: z.array(z.uuid()).max(100),
         records: z.array(recordInput).max(100),
       }),

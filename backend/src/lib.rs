@@ -40,6 +40,7 @@ pub mod records;
 pub mod site_builder;
 pub mod sources;
 pub mod structured;
+pub mod telemetry;
 pub mod transcription;
 pub mod workbench;
 
@@ -320,6 +321,7 @@ pub fn router(state: AppState) -> Router {
         .merge(mailing::routes())
         .merge(notifications::routes())
         .merge(integrations::routes())
+        .merge(telemetry::routes())
         .fallback(|| async { missing() })
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(tower_http::timeout::TimeoutLayer::with_status_code(

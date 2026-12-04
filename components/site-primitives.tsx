@@ -1,3 +1,4 @@
+import { TelemetryExplorer } from './telemetry-explorer';
 import { MailingList } from './mailing-list';
 import { WorkbenchWidget } from './workbench-widgets';
 import Link from 'next/link';
@@ -117,6 +118,18 @@ export function SitePrimitive({
         title={b.title}
         editing={editing}
         height={b.settings.frameHeight}
+      />
+    );
+  if (b.kind === 'telemetry')
+    return (
+      <TelemetryExplorer
+        siteId={siteId}
+        resourceId={b.settings.resourceId}
+        title={b.title}
+        view={b.settings.telemetryView}
+        layout={b.settings.telemetryLayout}
+        demo={b.settings.telemetryDemo !== false}
+        editing={editing}
       />
     );
   if (b.kind === 'game')

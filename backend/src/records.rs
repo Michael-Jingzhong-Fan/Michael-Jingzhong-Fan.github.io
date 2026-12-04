@@ -19,6 +19,8 @@ pub struct Field {
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lookup: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub people: Option<bool>,
@@ -66,6 +68,20 @@ pub fn web_link(v: &str) -> bool {
 }
 pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
     crate::projects::definition(d)?;
+    require(
+        !d.telemetry.unwrap_or(false)
+            || (d.read == "workspace"
+                && d.write == "editors"
+                && d.scope == "all"
+                && d.fields.is_empty()
+                && d.features.as_ref().is_none_or(|v| v.is_empty())
+                && !d.people.unwrap_or(false)
+                && !d.conversations.unwrap_or(false)
+                && !d.project.unwrap_or(false)
+                && d.game.is_none()
+                && d.lookup.as_deref().is_none_or(|v| v == "none")),
+        "Telemetry uses a private shared editor source without record fields",
+    )?;
     require(
         d.lookup
             .as_deref()
@@ -204,8 +220,10 @@ pub(crate) fn definition(d: &Definition) -> ApiResult<()> {
 }
 pub fn validate(d: &Definition, i: &Input) -> ApiResult<()> {
     require(
-        !d.conversations.unwrap_or(false) && !d.people.unwrap_or(false),
-        "Use participant-private conversation messages instead of source records",
+        !d.telemetry.unwrap_or(false)
+            && !d.conversations.unwrap_or(false)
+            && !d.people.unwrap_or(false),
+        "This source uses its dedicated telemetry, conversation or profile editor",
     )?;
     crate::projects::validate(d, i)?;
     if let (Some(kind), Some(catalog)) = (&d.lookup, &i.catalog) {
@@ -432,6 +450,11 @@ async fn update_resource(
     let mut tx = s.pool.begin().await?;
     let (old, revision) = load(&mut tx, &site, id).await?;
     conflict(revision, input.revision)?;
+    let telemetry: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM telemetry_settings WHERE resource_id=$1) OR EXISTS(SELECT 1 FROM telemetry_samples WHERE resource_id=$1)").bind(id).fetch_one(&mut *tx).await?;
+    require(
+        !telemetry || input.definition.telemetry == Some(true),
+        "Existing telemetry sources must retain their private telemetry mode",
+    )?;
     let playing: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM app_game_players WHERE resource_id=$1)")
             .bind(id)
@@ -475,6 +498,10 @@ async fn update_resource(
             .fetch_one(&mut *tx)
             .await?;
     if used {
+        require(
+            old.telemetry.unwrap_or(false) == input.definition.telemetry.unwrap_or(false),
+            "Existing entry sources cannot become telemetry sources",
+        )?;
         require(
             old.conversations.unwrap_or(false) == input.definition.conversations.unwrap_or(false)
                 && old.people.unwrap_or(false) == input.definition.people.unwrap_or(false),
@@ -781,7 +808,7 @@ async fn read(
         .fetch_one(&s.pool)
         .await?;
     Ok(Json(
-        json!({"resource":resource_json(id,&site,row.get("revision"),&d),"records":rows.iter().map(|r|record_json(r,&d,a.as_ref())).collect::<Vec<_>>(),"total":total,"peopleDirectories":communities,"canCreate":a.as_ref().is_some_and(|a|writable(&d,a)),"canManage":a.as_ref().is_some_and(|a|a.role=="owner")}),
+        json!({"resource":resource_json(id,&site,row.get("revision"),&d),"records":rows.iter().map(|r|record_json(r,&d,a.as_ref())).collect::<Vec<_>>(),"total":total,"peopleDirectories":communities,"canCreate":!d.telemetry.unwrap_or(false)&&a.as_ref().is_some_and(|a|writable(&d,a)),"canManage":a.as_ref().is_some_and(|a|a.role=="owner")}),
     ))
 }
 pub(crate) async fn media(

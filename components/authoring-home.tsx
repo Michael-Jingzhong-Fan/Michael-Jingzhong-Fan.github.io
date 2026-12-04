@@ -61,6 +61,7 @@ export function AuthoringHome({
                     r.id === initialSourceId &&
                     !r.project &&
                     !r.game &&
+                    !r.telemetry &&
                     !r.people &&
                     !r.conversations,
                 ) || null,
@@ -200,7 +201,9 @@ export function AuthoringHome({
             >
               <option value="">Choose section</option>
               {sources
-                .filter((s) => !s.project && !s.game && !s.conversations && !s.people)
+                .filter(
+                  (s) => !s.telemetry && !s.project && !s.game && !s.conversations && !s.people,
+                )
                 .map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}

@@ -13,6 +13,7 @@ const contentSettings = new Set<string>([
   'audioUrl',
   'recordId',
   'resourceId',
+  'telemetryDemo',
   'mailingListId',
   'overrides',
   'cells',

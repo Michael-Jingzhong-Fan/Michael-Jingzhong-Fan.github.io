@@ -14,6 +14,8 @@ The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design,
 
 [The authoring coherence review](docs/COHERENCE-REVIEW.md) connects creation, reuse, private draft conversion, visual entry regions and a combined publication review. Fresh v4 examples demonstrate split review layouts and a navigable page-palace arrangement.
 
+[Delivery telemetry](docs/TELEMETRY.md) adds a private world → region → CDN explorer, customer-distribution filters, issue evidence and revisioned aggregate ingestion. Try **Delivery observatory** in the v5 filled examples or create it from the Workspaces templates.
+
 ## Run locally
 
 Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.

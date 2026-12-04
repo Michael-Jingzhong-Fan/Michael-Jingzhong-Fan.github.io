@@ -400,6 +400,13 @@ export const componentLibrary: LibraryItem[] = [
   ),
   item('image', 'Photograph', 'Upload a photo and add a caption.', 'media', '▣'),
   item('video', 'Video player', 'Upload MP4/WebM with native playback and seeking.', 'media', '▶'),
+  item(
+    'telemetry',
+    'Telemetry explorer',
+    'World, regional and CDN health with customer distribution and issue drill-downs.',
+    'tools',
+    '◎',
+  ),
   item('spreadsheet', 'Spreadsheet', 'Editable data, formulas, filtering and CSV.', 'tools', '▦'),
   item(
     'feature',

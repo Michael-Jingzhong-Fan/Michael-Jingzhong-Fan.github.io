@@ -33,9 +33,11 @@ export function ResourceSetup({
   onChange,
   gamesOnly = false,
   projectsOnly = false,
+  telemetryOnly = false,
 }: {
   gamesOnly?: boolean;
   projectsOnly?: boolean;
+  telemetryOnly?: boolean;
   siteId: string;
   value: ModuleSettings;
   onChange: (v: ModuleSettings) => void;
@@ -46,13 +48,15 @@ export function ResourceSetup({
   const [entryQuery, setEntryQuery] = useState('');
   const [resources, setResources] = useState<Resource[]>([]),
     [preset, setPreset] = useState(
-      projectsOnly
-        ? 'editor-workspace'
-        : gamesOnly
-          ? 'castle-strategy'
-          : resourcePresets.some((p) => p.id === value.resourcePreset)
-            ? value.resourcePreset!
-            : 'notes',
+      telemetryOnly
+        ? 'edge-observatory'
+        : projectsOnly
+          ? 'editor-workspace'
+          : gamesOnly
+            ? 'castle-strategy'
+            : resourcePresets.some((p) => p.id === value.resourcePreset)
+              ? value.resourcePreset!
+              : 'notes',
     ),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -69,7 +73,7 @@ export function ResourceSetup({
     return () => c.abort();
   }, [siteId, reload]);
   useEffect(() => {
-    if (!value.resourceId || projectsOnly || gamesOnly) return;
+    if (!value.resourceId || projectsOnly || gamesOnly || telemetryOnly) return;
     const c = new AbortController();
     void request(
       `sites/${siteId}/resources/${value.resourceId}?limit=100&q=${encodeURIComponent(entryQuery)}`,
@@ -88,7 +92,7 @@ export function ResourceSetup({
         if (!c.signal.aborted) setError('Entries could not be loaded: ' + e.message);
       });
     return () => c.abort();
-  }, [value.resourceId, siteId, projectsOnly, gamesOnly, entryQuery]);
+  }, [value.resourceId, siteId, projectsOnly, gamesOnly, telemetryOnly, entryQuery]);
   return (
     <div className="form-grid">
       <label>
@@ -107,7 +111,13 @@ export function ResourceSetup({
           <option value="">Choose or create data</option>
           {resources
             .filter((r) =>
-              projectsOnly ? !!r.project : gamesOnly ? !!r.game : !r.game && !r.project,
+              telemetryOnly
+                ? !!r.telemetry
+                : projectsOnly
+                  ? !!r.project
+                  : gamesOnly
+                    ? !!r.game
+                    : !r.game && !r.project && !r.telemetry,
             )
             .map((r) => (
               <option key={r.id} value={r.id}>
@@ -116,7 +126,8 @@ export function ResourceSetup({
             ))}
         </select>
       </label>
-      {!gamesOnly &&
+      {!telemetryOnly &&
+        !gamesOnly &&
         !projectsOnly &&
         !(
           resources.find((r) => r.id === value.resourceId)?.conversations ||
@@ -192,11 +203,13 @@ export function ResourceSetup({
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>
             <SourcePresetOptions
               presets={resourcePresets.filter((p) =>
-                projectsOnly
-                  ? !!p.definition.project
-                  : gamesOnly
-                    ? !!p.definition.game
-                    : !p.definition.game && !p.definition.project,
+                telemetryOnly
+                  ? !!p.definition.telemetry
+                  : projectsOnly
+                    ? !!p.definition.project
+                    : gamesOnly
+                      ? !!p.definition.game
+                      : !p.definition.game && !p.definition.project && !p.definition.telemetry,
               )}
             />
           </select>

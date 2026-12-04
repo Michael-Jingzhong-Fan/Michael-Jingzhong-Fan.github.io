@@ -331,6 +331,37 @@ test('integration bearer exception stays on published data and failed-password a
     });
     assert.equal(valid.status, 200);
     assert.equal(f.calls.at(-1).label, 'published');
+    const telemetry = '/api/integrations/telemetry/main/12345678-1234-4321-1234-123456789abc';
+    assert.equal(
+      (
+        await f.request(telemetry, {
+          method: 'POST',
+          body: {},
+          headers: { authorization: 'Bearer bad' },
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await f.request(telemetry, {
+          method: 'GET',
+          headers: { authorization: 'Bearer test-only-integration-bearer' },
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await f.request(telemetry, {
+          method: 'POST',
+          body: { samples: [] },
+          headers: { authorization: 'Bearer test-only-integration-bearer' },
+        })
+      ).status,
+      200,
+    );
+    assert.equal(f.calls.at(-1).label, 'published');
     for (let i = 0; i < 10; i++)
       assert.equal(
         (await f.request('/_access/login', { method: 'POST', body: { password: 'wrong' } })).status,

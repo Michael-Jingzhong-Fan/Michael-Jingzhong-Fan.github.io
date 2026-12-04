@@ -47,6 +47,7 @@ export function presentationBlocks(
     flat.find((b) => b.settings.applicationGroup) ||
     flat.find((b) =>
       [
+        'telemetry',
         'editor-workspace',
         'text-editor',
         'desktop',

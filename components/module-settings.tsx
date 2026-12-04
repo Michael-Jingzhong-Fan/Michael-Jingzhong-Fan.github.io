@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { telemetryViews, telemetryLayouts } from '@/lib/telemetry';
 import { MailingListSetup } from './mailing-list';
 import { editorSyntaxes } from '@/lib/project-files';
 import { GamePartPicker } from './game-panel';
@@ -45,6 +46,71 @@ export function ModuleSettingsEditor({
         />
       )}
 
+      {kind === 'telemetry' && siteId && (
+        <>
+          <ResourceSetup telemetryOnly siteId={siteId} value={value} onChange={onChange} />
+          <label>
+            Dashboard layout
+            <select
+              value={value.telemetryLayout || 'map-first'}
+              onChange={(e) =>
+                change({ telemetryLayout: e.target.value as (typeof telemetryLayouts)[number] })
+              }
+            >
+              {telemetryLayouts.map((id) => (
+                <option key={id} value={id}>
+                  {
+                    {
+                      'map-first': 'Map first',
+                      operations: 'Operations overview',
+                      'customer-impact': 'Customer impact',
+                    }[id]
+                  }
+                </option>
+              ))}
+            </select>
+          </label>
+          <details>
+            <summary>Reuse only part of the dashboard</summary>
+            <label>
+              Visible view
+              <select
+                value={value.telemetryView || 'explorer'}
+                onChange={(e) =>
+                  change({ telemetryView: e.target.value as (typeof telemetryViews)[number] })
+                }
+              >
+                {telemetryViews.map((id) => (
+                  <option key={id} value={id}>
+                    {
+                      {
+                        explorer: 'Complete explorer',
+                        map: 'Geographic map',
+                        metrics: 'Metrics and timeline',
+                        issues: 'Observed issues',
+                      }[id]
+                    }
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              Views connected to the same telemetry source share their filters on this page. Layout
+              and appearance can follow a shared page design; source bindings remain local.
+            </p>
+          </details>
+          {!value.resourceId && (
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={value.telemetryDemo !== false}
+                onChange={(e) => change({ telemetryDemo: e.target.checked })}
+              />
+              Show clearly labelled illustrative data until a source is connected
+            </label>
+          )}
+        </>
+      )}
       {kind === 'editor-workspace' && siteId && (
         <ResourceSetup projectsOnly siteId={siteId} value={value} onChange={onChange} />
       )}

@@ -1,0 +1,191 @@
+{
+  "now": "2026-12-04T13:00:00Z",
+  "sample": {
+    "id": "edge/bucket-1",
+    "reporter": "cloud-adapter",
+    "revision": 1,
+    "start": "2026-12-04T12:00:00Z",
+    "audienceId": "london",
+    "edgeId": "germany",
+    "cdnId": "cdn-a",
+    "serviceId": "website",
+    "cohortId": "personal",
+    "requests": 100,
+    "errors": 10,
+    "cacheHits": 80,
+    "bytes": 100000,
+    "latencyMsTotal": 11000,
+    "latencyBuckets": [0, 80, 20, 0, 0, 0, 0, 0, 0],
+    "issues": [
+      {
+        "code": "origin-timeout",
+        "title": "Origin timed out",
+        "count": 8,
+        "severity": "critical",
+        "url": "https://example.com/issues/1"
+      }
+    ],
+    "synthetic": false
+  },
+  "cases": [
+    {
+      "name": "valid complete counters",
+      "patch": {},
+      "valid": true
+    },
+    {
+      "name": "unknown property",
+      "patch": {
+        "secret": "ignored?"
+      },
+      "valid": false
+    },
+    {
+      "name": "bad reporter identity",
+      "patch": {
+        "reporter": "Cloud Adapter"
+      },
+      "valid": false
+    },
+    {
+      "name": "unaligned interval",
+      "patch": {
+        "start": "2026-12-04T12:01:00Z"
+      },
+      "valid": false
+    },
+    {
+      "name": "fractional interval",
+      "patch": {
+        "start": "2026-12-04T12:00:00.0001Z"
+      },
+      "valid": false
+    },
+    {
+      "name": "too many errors",
+      "patch": {
+        "errors": 101
+      },
+      "valid": false
+    },
+    {
+      "name": "too many cache hits",
+      "patch": {
+        "cacheHits": 101
+      },
+      "valid": false
+    },
+    {
+      "name": "negative counter",
+      "patch": {
+        "requests": -1
+      },
+      "valid": false
+    },
+    {
+      "name": "fractional counter",
+      "patch": {
+        "errors": 1.5
+      },
+      "valid": false
+    },
+    {
+      "name": "bounded bytes",
+      "patch": {
+        "bytes": 1000000000001
+      },
+      "valid": false
+    },
+    {
+      "name": "wrong histogram shape",
+      "patch": {
+        "latencyBuckets": [100]
+      },
+      "valid": false
+    },
+    {
+      "name": "histogram exceeds traffic",
+      "patch": {
+        "latencyBuckets": [0, 101, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "valid": false
+    },
+    {
+      "name": "duration without observations",
+      "patch": {
+        "latencyBuckets": [0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "valid": false
+    },
+    {
+      "name": "classified counts exceed errors",
+      "patch": {
+        "errors": 1
+      },
+      "valid": false
+    },
+    {
+      "name": "unsafe evidence link",
+      "patch": {
+        "issues": [
+          {
+            "code": "x",
+            "title": "Bad link",
+            "count": 1,
+            "severity": "warning",
+            "url": "javascript:alert(1)"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "duplicate issue code",
+      "patch": {
+        "issues": [
+          {
+            "code": "x",
+            "title": "A",
+            "count": 1,
+            "severity": "warning"
+          },
+          {
+            "code": "x",
+            "title": "B",
+            "count": 1,
+            "severity": "warning"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "zero traffic report",
+      "patch": {
+        "requests": 0,
+        "errors": 0,
+        "cacheHits": 0,
+        "bytes": 0,
+        "latencyMsTotal": 0,
+        "latencyBuckets": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "issues": []
+      },
+      "valid": true
+    },
+    {
+      "name": "malformed evidence URL",
+      "patch": {
+        "issues": [
+          {
+            "code": "x",
+            "title": "Malformed evidence",
+            "count": 1,
+            "severity": "warning",
+            "url": "not a URL"
+          }
+        ]
+      },
+      "valid": false
+    }
+  ]
+}

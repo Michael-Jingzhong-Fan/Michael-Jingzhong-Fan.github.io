@@ -57,11 +57,7 @@ pub fn routes() -> Router<AppState> {
             axum::routing::delete(delete),
         )
 }
-async fn ingest(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    ApiJson(mut input): ApiJson<Event>,
-) -> ApiResult<(StatusCode, Json<Value>)> {
+pub(crate) fn credential(s: &AppState, h: &HeaderMap) -> ApiResult<()> {
     let key = s.config.integration_key.as_deref().ok_or_else(|| {
         ApiError(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -85,6 +81,14 @@ async fn ingest(
             "Invalid integration credential".into(),
         ));
     }
+    Ok(())
+}
+async fn ingest(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(mut input): ApiJson<Event>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    credential(&s, &h)?;
     input.validate()?;
     let mut tx = s.pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(783129)")

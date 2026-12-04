@@ -84,7 +84,17 @@ async fn export(
         for id in &ids {
             imported.insert(*id);
         }
-        resources.push(json!({"id":id,"definition":definition,"recordIds":ids,"records":rows.iter().map(|r|r.get::<Value,_>("document")).collect::<Vec<_>>()}));
+        let mut source = json!({"id":id,"definition":definition,"recordIds":ids,"records":rows.iter().map(|r|r.get::<Value,_>("document")).collect::<Vec<_>>()});
+        if definition["telemetry"] == true {
+            let config: Option<Value> =
+                sqlx::query_scalar("SELECT document FROM telemetry_settings WHERE resource_id=$1")
+                    .bind(id)
+                    .fetch_optional(&s.pool)
+                    .await?;
+            source["telemetryConfig"] = config
+                .unwrap_or_else(|| serde_json::to_value(crate::telemetry::defaults()).unwrap());
+        }
+        resources.push(source);
         let key = if definition["scope"] == "own" {
             records::principal(&actor)
         } else {

@@ -3,6 +3,7 @@ import { applicationRecipes } from './application-recipes';
 import { resourcePresets } from './records';
 export const blogKits = [
   ...applicationRecipes.map((r) => ({ id: r.id, name: r.name })),
+  { id: 'edge-observatory', name: 'Delivery observatory · world, CDNs and customer impact' },
   { id: 'personal-space', name: 'Personal home · journal, keepsakes and palace' },
   { id: 'journal-blog', name: 'Journal · thoughts and long-form writing' },
   { id: 'keepsake-cabinet', name: 'Keepsake cabinet' },
@@ -76,6 +77,7 @@ export function buildBlogKit(id: string, name: string, kit: string) {
     if (
       source.definition.scope !== 'own' &&
       !source.definition.project &&
+      !source.definition.telemetry &&
       !source.definition.conversations &&
       !recipe &&
       kit !== 'personal-dashboard'
@@ -94,11 +96,13 @@ export function buildBlogKit(id: string, name: string, kit: string) {
       { ...newBlock('hero'), title, text: resources[i].definition.description, layout: 'list' },
       {
         ...newBlock(
-          resources[i].definition.project
-            ? 'editor-workspace'
-            : resources[i].definition.game
-              ? 'game'
-              : 'records',
+          resources[i].definition.telemetry
+            ? 'telemetry'
+            : resources[i].definition.project
+              ? 'editor-workspace'
+              : resources[i].definition.game
+                ? 'game'
+                : 'records',
         ),
         title,
         layout: preset === 'ranked-tiers' ? 'list' : 'grid',
@@ -171,7 +175,9 @@ export function buildBlogKit(id: string, name: string, kit: string) {
 export function templateGroup(id: string) {
   const recipe = applicationRecipes.find((r) => r.id === id);
   if (recipe) return recipe.group;
-  return ['coding-notebook', 'editor-workspace', 'personal-dashboard'].includes(id)
+  return ['edge-observatory', 'coding-notebook', 'editor-workspace', 'personal-dashboard'].includes(
+    id,
+  )
     ? 'Workspaces'
     : ['castle-strategy', 'city-rpg'].includes(id)
       ? 'Experiments'
