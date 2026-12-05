@@ -1,3 +1,4 @@
+import { openBuilderTools } from './support/editor';
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite } from '../lib/site-builder';
@@ -42,7 +43,9 @@ async function invited(owner: APIRequestContext, browser: Browser, username: str
 async function select(page: Page, id: string) {
   await page.goto('/studio/sites');
   await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
+  await openBuilderTools(page);
   await page.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await openBuilderTools(page);
   await page.getByText('Sharing & collaboration', { exact: true }).click();
 }
 test('invited accounts co-edit separate fields live, retain overlapping edits, and viewers cannot publish', async ({
@@ -73,7 +76,8 @@ test('invited accounts co-edit separate fields live, retain overlapping edits, a
     await expect(
       editor.page.getByRole('button', { name: 'Publish website', exact: true }),
     ).toBeDisabled();
-    await editor.page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await editor.page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await openBuilderTools(editor.page);
     await editor.page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Live shared drafts', { exact: true }).check();
     await page.getByLabel('Website name', { exact: true }).fill('Owner live edit');
@@ -126,7 +130,11 @@ test('invited accounts co-edit separate fields live, retain overlapping edits, a
     await expect(
       viewer.page.getByRole('button', { name: 'Publish website', exact: true }),
     ).toBeDisabled();
-    await viewer.page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await viewer.page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await expect(
+      viewer.page.getByRole('button', { name: 'Edit page layout →', exact: true }),
+    ).toBeDisabled();
+    await openBuilderTools(viewer.page);
     await viewer.page.getByRole('button', { name: 'Appearance', exact: true }).click();
     const privateInbox = await editor.page.request.get('/api/admin/integrations/events');
     expect(privateInbox.status()).toBe(403);

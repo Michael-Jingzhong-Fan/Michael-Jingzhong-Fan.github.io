@@ -16,6 +16,8 @@ The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design,
 
 [Delivery telemetry](docs/TELEMETRY.md) adds a private world → region → CDN explorer, customer-distribution filters, issue evidence and revisioned aggregate ingestion. Try **Delivery observatory** in the v5 filled examples or create it from the Workspaces templates.
 
+The [editor workspace review](docs/EDITOR-WORKSPACE-UX.md) documents persistent commands, contextual properties, direct page-text editing, drag-only navigation guides and the Pages → Layout → Content → Review workflow.
+
 ## Run locally
 
 Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.

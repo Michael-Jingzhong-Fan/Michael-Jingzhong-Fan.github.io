@@ -67,86 +67,95 @@ export function PublicationReview({
               </button>
             </div>
           )}
-          {review.sections.map((section) => (
-            <article className="panel" key={section.resource.id}>
-              <h4>{section.resource.name}</h4>
-              <p>
-                {section.liveEntries} saved entries · {section.pendingDrafts} unpublished drafts you
-                can edit
-              </p>
-              <p>{sectionVisibility(section)}</p>
-              <div className="actions">
-                <button
-                  type="button"
-                  disabled={!section.pendingDrafts}
-                  onClick={() => setSelected(section.resource.id)}
-                >
-                  Review drafts in {section.resource.name}
-                </button>
-                <Link
-                  href={
-                    '/studio/write?' +
-                    new URLSearchParams({ site: siteId, source: section.resource.id })
-                  }
-                >
-                  Write in {section.resource.name} ↗
-                </Link>
-                <Link
-                  href={
-                    '/studio/sites?' +
-                    new URLSearchParams({ site: siteId, source: section.resource.id, tool: 'data' })
-                  }
-                >
-                  Section visibility & settings ↗
-                </Link>
-              </div>
-              {section.palace && (
-                <div className="form-grid">
+          {!!review.sections.length && (
+            <details>
+              <summary>Content visibility and separate drafts</summary>
+              {review.sections.map((section) => (
+                <article className="panel" key={section.resource.id}>
+                  <h4>{section.resource.name}</h4>
                   <p>
-                    Memory layout:{' '}
-                    {section.palace.changed
-                      ? 'saved changes are not yet published'
-                      : 'saved and published layouts match'}
-                    . Publishing the website does not publish this separate layout.
+                    {section.liveEntries} saved entries · {section.pendingDrafts} unpublished drafts
+                    you can edit
                   </p>
-                  <button
-                    type="button"
-                    disabled={busy || !section.palace.changed || !section.palace.canPublish}
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          `Publish the saved memory layout for ${section.resource.name}? Entry permissions stay unchanged.`,
-                        )
-                      )
-                        return;
-                      setBusy(true);
-                      onReady(false);
-                      setError('');
-                      void request(
-                        `sites/${siteId}/resources/${section.resource.id}/palace/publish`,
-                        {
-                          method: 'POST',
-                          headers: { 'content-type': 'application/json' },
-                          body: JSON.stringify({ revision: section.palace!.revision }),
-                        },
-                      )
-                        .then(() => setTick((t) => t + 1))
-                        .catch((e) => setError(e.message))
-                        .finally(() => setBusy(false));
-                    }}
-                  >
-                    Publish saved memory layout
-                  </button>
-                </div>
-              )}
-              {selected === section.resource.id && (
-                <EntryDrafts
-                  resource={section.resource}
-                  onPublished={() => setTick((t) => t + 1)}
-                />
-              )}
-            </article>
-          ))}
+                  <p>{sectionVisibility(section)}</p>
+                  <div className="actions">
+                    <button
+                      type="button"
+                      disabled={!section.pendingDrafts}
+                      onClick={() => setSelected(section.resource.id)}
+                    >
+                      Review drafts in {section.resource.name}
+                    </button>
+                    <Link
+                      href={
+                        '/studio/write?' +
+                        new URLSearchParams({ site: siteId, source: section.resource.id })
+                      }
+                    >
+                      Write in {section.resource.name} ↗
+                    </Link>
+                    <Link
+                      href={
+                        '/studio/sites?' +
+                        new URLSearchParams({
+                          site: siteId,
+                          source: section.resource.id,
+                          tool: 'data',
+                        })
+                      }
+                    >
+                      Section visibility & settings ↗
+                    </Link>
+                  </div>
+                  {section.palace && (
+                    <div className="form-grid">
+                      <p>
+                        Memory layout:{' '}
+                        {section.palace.changed
+                          ? 'saved changes are not yet published'
+                          : 'saved and published layouts match'}
+                        . Publishing the website does not publish this separate layout.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={busy || !section.palace.changed || !section.palace.canPublish}
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              `Publish the saved memory layout for ${section.resource.name}? Entry permissions stay unchanged.`,
+                            )
+                          )
+                            return;
+                          setBusy(true);
+                          onReady(false);
+                          setError('');
+                          void request(
+                            `sites/${siteId}/resources/${section.resource.id}/palace/publish`,
+                            {
+                              method: 'POST',
+                              headers: { 'content-type': 'application/json' },
+                              body: JSON.stringify({ revision: section.palace!.revision }),
+                            },
+                          )
+                            .then(() => setTick((t) => t + 1))
+                            .catch((e) => setError(e.message))
+                            .finally(() => setBusy(false));
+                        }}
+                      >
+                        Publish saved memory layout
+                      </button>
+                    </div>
+                  )}
+                  {selected === section.resource.id && (
+                    <EntryDrafts
+                      resource={section.resource}
+                      onPublished={() => setTick((t) => t + 1)}
+                    />
+                  )}
+                </article>
+              ))}
+            </details>
+          )}
           {!review.sections.length && (
             <p>
               This website has page content only. Its saved text and images are included with its

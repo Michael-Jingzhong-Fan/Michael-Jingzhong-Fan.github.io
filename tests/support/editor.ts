@@ -15,3 +15,11 @@ export async function saveDesignedPage(page: Page) {
   await expect(page.locator('.editor-mode-content')).toBeVisible();
   await page.getByRole('button', { name: 'Save & review', exact: true }).click();
 }
+
+/** Advanced tools are intentionally disclosed only when needed. */
+export async function openBuilderTools(page: Page) {
+  const tools = page.locator('.builder-utility-menu');
+  await expect(tools).toBeVisible();
+  if (!(await tools.evaluate((el) => (el as HTMLDetailsElement).open)))
+    await tools.locator(':scope > summary').click();
+}

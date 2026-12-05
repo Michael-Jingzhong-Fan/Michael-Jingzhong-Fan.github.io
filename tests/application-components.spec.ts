@@ -15,7 +15,7 @@ test('a shop prefab composes real product and private-enquiry applications witho
   try {
     await page.goto('/studio/sites?site=' + id + '&tool=pages');
     await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
-    await page.getByRole('tab', { name: '2 · Add', exact: true }).click();
+    await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Data & applications', exact: true }).click();
     await page.getByRole('button', { name: 'Add Shop & enquiries', exact: true }).click();
     const frame = page.frameLocator('iframe');

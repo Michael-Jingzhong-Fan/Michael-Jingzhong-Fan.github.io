@@ -1,3 +1,4 @@
+import { openBuilderTools } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { ownerKey } from './support/config';
 
@@ -14,6 +15,7 @@ test('create an independent website, section and template in the UI; preview, pu
   });
   try {
     await page.goto('/studio/sites');
+    await openBuilderTools(page);
     await page.getByText('Create a separate website', { exact: true }).click();
     await page.getByLabel('New website ID', { exact: true }).fill(id);
     await page.getByLabel('New website name', { exact: true }).fill('A separate reading room');
@@ -25,14 +27,17 @@ test('create an independent website, section and template in the UI; preview, pu
     const other = await anon.newPage();
     await other.goto('/sites/' + id);
     await expect(other.getByRole('heading', { name: 'A little off the map.' })).toBeVisible();
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Navigation layout', exact: true })
       .selectOption('sidebar');
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
     await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await page.getByLabel('Template name', { exact: true }).fill('Reusable review');
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Page collections', exact: true }).click();
     await page.getByRole('button', { name: 'Add content section', exact: true }).click();
     await page.getByLabel('Section name', { exact: true }).fill('Book reviews');
@@ -76,7 +81,8 @@ test('create an independent website, section and template in the UI; preview, pu
     ).toBeVisible();
     await expect(other.locator('.brand')).toContainText('A SEPARATE READING ROOM');
     await expect(other.locator('.site-frame.layout-sidebar')).toBeVisible();
-    await page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Website name', { exact: true }).fill('An unpublished identity');
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
@@ -84,6 +90,7 @@ test('create an independent website, section and template in the UI; preview, pu
     revision = 3;
     await other.reload();
     await expect(other.locator('.brand')).toContainText('A SEPARATE READING ROOM');
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'History', exact: true }).click();
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Restore revision 2', exact: true }).click();
@@ -92,6 +99,7 @@ test('create an independent website, section and template in the UI; preview, pu
     );
     revision = 4;
     await page.setViewportSize({ width: 390, height: 844 });
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await expect(page.getByLabel('Website name', { exact: true })).toHaveValue(
       'A separate reading room',

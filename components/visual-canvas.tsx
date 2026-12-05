@@ -11,8 +11,22 @@ import {
   type ReactNode,
   type CSSProperties,
 } from 'react';
-import { Puck, Drawer, useGetPuck, usePuck, type Config, type Slot } from '@puckeditor/core';
+import {
+  Puck,
+  Drawer,
+  DropZone,
+  useGetPuck,
+  usePuck,
+  type Config,
+  type Slot,
+} from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
+import {
+  CanvasInlineField,
+  InlineEditingContext,
+  CanvasFieldTargetContext,
+  type CanvasFieldTarget,
+} from './canvas-inline-field';
 import { SiteFrame } from './site-frame';
 import { SiteLinkPicker } from './site-link-picker';
 import { BuilderStageHeading } from './builder-stage-heading';
@@ -22,6 +36,7 @@ import {
   siteChrome,
   siteBase,
   blockSchema,
+  newBlock,
   type SiteBlock,
   type SiteDefinition,
   type PageFrame,
@@ -46,8 +61,14 @@ import {
   encodeCanvasBlocks,
   type CanvasData as Data,
 } from '@/lib/visual-adapter';
-import { capabilities, canContain } from '@/lib/capabilities';
-import { captureSnippet, expandSnippets, detachInstance, walkBlocks } from '@/lib/site-library';
+import { capabilities, capabilityKinds, canContain } from '@/lib/capabilities';
+import {
+  captureSnippet,
+  expandSnippets,
+  findSnippet,
+  detachInstance,
+  walkBlocks,
+} from '@/lib/site-library';
 import { blockClass } from '@/lib/site-presentation';
 import type { Snippet } from '@/lib/site-builder';
 import { download } from '@/lib/api';
@@ -71,6 +92,7 @@ import {
 import { pendingEditorWork, embeddedWork } from '@/lib/embedded-work';
 import { useBuilderPaste } from './use-builder-paste';
 import { KeyboardHelp } from './keyboard-help';
+import { useDismissibleMenus } from './use-dismissible-menus';
 type Props = Omit<SiteBlock, 'kind' | 'children' | 'id'> & { children: Slot };
 type Components = Record<string, Props>;
 type DesignConfig = Config<{ components: Components; root: Root }>;
@@ -99,10 +121,19 @@ const MenuContext = createContext({
 });
 const CanvasViewContext = createContext<{
   structure: boolean;
-  contentEditing: boolean;
+
   contentOnly: boolean;
   setStructure: (value: boolean) => void;
-}>({ structure: false, contentEditing: false, contentOnly: false, setStructure: () => {} });
+  navigationIntent: boolean;
+  setNavigationIntent: (value: boolean) => void;
+}>({
+  structure: false,
+
+  contentOnly: false,
+  setStructure: () => {},
+  navigationIntent: false,
+  setNavigationIntent: () => {},
+});
 const ContentsContext = createContext<{ id: string; title: string }[]>([]);
 type CanvasEditorEvent = KeyboardEvent | ClipboardEvent;
 const CanvasEventsContext = createContext<{
@@ -128,6 +159,15 @@ function CanvasFrameEvents({
     // A canvas click can leave focus on the iframe body, outside React's mounted tree.
     // Route that empty-surface selection before Puck's unscoped document shortcuts.
     const route = (event: Event) => {
+      if (
+        event.type === 'keydown' &&
+        historyKey(event as KeyboardEvent) &&
+        nativeUndoTarget(event.target)
+      ) {
+        event.stopImmediatePropagation();
+        return;
+      }
+
       // Rich text editors may consume copy/cut themselves. Invalidate stale structural copies
       // before their handlers run, including events from the iframe's separate document.
       if (
@@ -145,26 +185,10 @@ function CanvasFrameEvents({
     events.forEach((type) => doc.addEventListener(type, route, true));
     return () => events.forEach((type) => doc.removeEventListener(type, route, true));
   }, [keyboard]);
-  const { structure, contentEditing, contentOnly } = useContext(CanvasViewContext);
+  const { contentOnly, navigationIntent, setNavigationIntent } = useContext(CanvasViewContext);
   const api = usePuck<DesignConfig>();
   const data = api.appState.data;
   const getPuck = useGetPuck();
-  const [writing, setWriting] = useState<{
-    id: string;
-    key: 'title' | 'text';
-    value: string;
-    before: string;
-  } | null>(null);
-  const [writeError, setWriteError] = useState('');
-  useUnsavedChanges(!!writing && writing.value !== writing.before, false, true);
-  function closeWriting() {
-    if (
-      !writing ||
-      writing.value === writing.before ||
-      window.confirm('Discard unapplied text edits?')
-    )
-      setWriting(null);
-  }
   const root = data.root.props;
   const outline = useMemo(() => {
     try {
@@ -188,7 +212,13 @@ function CanvasFrameEvents({
           if (!event.defaultPrevented && modifierKey(event.nativeEvent, 's'))
             keyboard.current?.(event.nativeEvent);
         }}
-        className={`canvas-page ${contentOnly ? 'content-page' : ''} ${left ? '' : 'empty-edge-left'} ${right ? '' : 'empty-edge-right'} ${root?.top?.length ? '' : 'empty-edge-top'} ${root?.bottom?.length ? '' : 'empty-edge-bottom'}`}
+        onPointerDownCapture={(event) => {
+          const id = (event.target as HTMLElement)
+            .closest('[data-canvas-component]')
+            ?.getAttribute('data-canvas-component');
+          if (id) setNavigationIntent(getPuck().getItemById(id)?.type === 'navigation');
+        }}
+        className={`canvas-page ${(navigationIntent || (!!api.selectedItem && libraryKind(api.selectedItem.type) === 'navigation')) && api.appState.ui.isDragging ? 'navigation-drag-active' : ''} ${contentOnly ? 'content-page' : ''} ${left ? '' : 'empty-edge-left'} ${right ? '' : 'empty-edge-right'} ${root?.top?.length ? '' : 'empty-edge-top'} ${root?.bottom?.length ? '' : 'empty-edge-bottom'}`}
         style={
           {
             '--surface-left-size': left ? '220px' : '42px',
@@ -197,48 +227,6 @@ function CanvasFrameEvents({
         }
         onClickCapture={(e) => {
           if ((e.target as HTMLElement).closest('a')) e.preventDefault();
-        }}
-        onDoubleClickCapture={(e) => {
-          if (structure || !contentEditing) return;
-          const target = e.target as HTMLElement;
-          if (target.closest('input,textarea,button,select,[contenteditable=true]')) return;
-          const component = target.closest('[data-canvas-component], [data-puck-component]');
-          const id =
-            component?.getAttribute('data-canvas-component') ||
-            component?.getAttribute('data-puck-component');
-          if (!id) return;
-          const node = getPuck().getItemById(id);
-          if (
-            !node ||
-            !['hero', 'heading', 'markdown', 'quote', 'callout'].includes(libraryKind(node.type))
-          )
-            return;
-          // Puck's selection overlay receives pointer events above the rendered text.
-          // Hit-test the actual heading as well as the event target.
-          const rendered =
-            e.currentTarget.querySelector(`[data-canvas-component="${CSS.escape(id)}"]`) ||
-            component;
-          const heading = rendered?.querySelector('h1,h2,h3,h4');
-          const box = heading?.getBoundingClientRect();
-          const headingHit =
-            !!box &&
-            e.clientX >= box.left &&
-            e.clientX <= box.right &&
-            e.clientY >= box.top &&
-            e.clientY <= box.bottom;
-          const key = target.closest('h1,h2,h3,h4') || headingHit ? 'title' : 'text';
-          const value = String(node.props[key] || '');
-          e.preventDefault();
-          e.stopPropagation();
-          if (
-            writing &&
-            (writing.id !== id || writing.key !== key) &&
-            writing.value !== writing.before &&
-            !window.confirm('Discard unapplied text edits?')
-          )
-            return;
-          setWriteError('');
-          setWriting({ id, key, value, before: value });
         }}
         onContextMenuCapture={(e) => {
           const component = (e.target as HTMLElement).closest(
@@ -262,81 +250,6 @@ function CanvasFrameEvents({
         }}
       >
         {children}
-        {writing && (
-          <div
-            className="canvas-quick-writing panel"
-            role="dialog"
-            aria-label="Edit component text"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <label>
-              {writing.key === 'title' ? 'Heading' : 'Text / Markdown'}
-              <textarea
-                autoFocus
-                rows={writing.key === 'title' ? 2 : 6}
-                maxLength={writing.key === 'title' ? 180 : 20000}
-                value={writing.value}
-                onChange={(e) => setWriting({ ...writing, value: e.target.value })}
-                onKeyDown={(e) => {
-                  if (!modifierKey(e.nativeEvent, 's')) {
-                    e.stopPropagation();
-                    e.nativeEvent.stopImmediatePropagation();
-                  }
-                  if (historyKey(e.nativeEvent)) {
-                    e.stopPropagation();
-                    e.nativeEvent.stopImmediatePropagation();
-                    return;
-                  }
-                  if (modifierKey(e.nativeEvent, 'Enter')) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.currentTarget
-                      .closest('.canvas-quick-writing')
-                      ?.querySelector<HTMLButtonElement>('[data-apply-writing]')
-                      ?.click();
-                  }
-                  if (e.key === 'Escape') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    closeWriting();
-                  }
-                }}
-              />
-            </label>
-            {writeError && <p role="alert">{writeError}</p>}
-            <button
-              type="button"
-              data-apply-writing
-              onClick={() => {
-                const current = getPuck(),
-                  node = current.getItemById(writing.id),
-                  selector = current.getSelectorForId(writing.id);
-                if (!node || !selector) {
-                  setWriteError('This component was removed. Copy your writing before closing.');
-                  return;
-                }
-                if (String(node.props[writing.key] || '') !== writing.before) {
-                  setWriteError(
-                    'This text changed elsewhere. Copy your writing and reopen the component.',
-                  );
-                  return;
-                }
-                current.dispatch({
-                  type: 'replace',
-                  destinationZone: selector.zone || 'root:default-zone',
-                  destinationIndex: selector.index,
-                  data: { ...node, props: { ...node.props, [writing.key]: writing.value } },
-                });
-                setWriting(null);
-              }}
-            >
-              Apply text
-            </button>
-            <button type="button" onClick={closeWriting}>
-              Cancel text edit
-            </button>
-          </div>
-        )}
       </div>
     </ContentsContext.Provider>
   );
@@ -378,6 +291,7 @@ function ModuleContent({
   navigation: SiteDefinition['navigation'];
 }) {
   const outline = useContext(ContentsContext);
+  const resolveField = useContext(CanvasFieldTargetContext);
   const { structure } = useContext(CanvasViewContext);
   if (structure)
     return (
@@ -398,6 +312,19 @@ function ModuleContent({
       </section>
     );
   if (block.kind === 'instance') {
+    const version = findSnippet(site, block);
+    const canEdit = resolveField(block.id, 'title')?.id === block.id;
+    const fields: CanvasFieldTarget = (id, field) => {
+      const input =
+        canEdit &&
+        version?.inputs.find(
+          (input) =>
+            input.property === field &&
+            id ===
+              (input.targetId === version.root.id ? block.id : `${block.id}::${input.targetId}`),
+        );
+      return input ? { id: block.id, input: input.id } : null;
+    };
     let expanded: SiteBlock[];
     try {
       expanded = expandSnippets(site, [block]);
@@ -410,7 +337,7 @@ function ModuleContent({
           ⟲ {site.snippets.find((s) => s.id === block.settings.snippetId)?.name} · v
           {block.settings.snippetVersion}
         </small>
-        <InheritedContent blocks={expanded} site={site} navigation={navigation} />
+        <InheritedContent blocks={expanded} site={site} navigation={navigation} fields={fields} />
       </div>
     ) : (
       <p>Choose a linked component in Configure.</p>
@@ -419,14 +346,22 @@ function ModuleContent({
   if (block.kind === 'toggle')
     return (
       <details className="container structured-toggle" open>
-        <summary>{block.title || 'More details'}</summary>
+        <summary>
+          <CanvasInlineField id={block.id} field="title" value={block.title}>
+            {block.title}
+          </CanvasInlineField>
+        </summary>
         {children}
       </details>
     );
   if (['split-pane', 'window', 'desktop'].includes(block.kind))
     return (
       <section className="panel canvas-window-group">
-        <h2>{block.title || capabilities[block.kind].name}</h2>
+        <h2 aria-label={block.title}>
+          <CanvasInlineField id={block.id} field="title" value={block.title}>
+            {block.title}
+          </CanvasInlineField>
+        </h2>
         <small>Place components inside. Resize and move panels in the saved preview.</small>
         {children}
       </section>
@@ -434,7 +369,11 @@ function ModuleContent({
   if (block.kind === 'tabs')
     return (
       <section className="container structured-tabs canvas-tabs">
-        <h2>{block.title || 'Tabbed section'}</h2>
+        <h2 aria-label={block.title}>
+          <CanvasInlineField id={block.id} field="title" value={block.title}>
+            {block.title}
+          </CanvasInlineField>
+        </h2>
         <small>
           Each child is a tab. All views are shown while designing; switch tabs in the saved
           preview.
@@ -467,6 +406,15 @@ function ModuleContent({
     <SitePrimitive
       siteId={site.id}
       block={block}
+      renderField={
+        structure
+          ? undefined
+          : (field, value, display) => (
+              <CanvasInlineField id={block.id} field={field} value={value}>
+                {display}
+              </CanvasInlineField>
+            )
+      }
       name={site.name}
       base={siteBase(site.id, true)}
       navigation={navigation}
@@ -520,27 +468,40 @@ function InheritedContent({
   blocks,
   site,
   navigation,
+  fields = noInlineFields,
 }: {
   blocks: SiteBlock[];
   site: SiteDefinition;
   navigation: SiteDefinition['navigation'];
+  fields?: CanvasFieldTarget;
 }) {
   return (
-    <>
+    <CanvasFieldTargetContext.Provider value={fields}>
       {blocks.map((b) => (
         <ModuleContent key={b.id} block={b} site={site} navigation={navigation}>
           <div className="site-composition composition-nested">
-            <InheritedContent blocks={b.children} site={site} navigation={navigation} />
+            <InheritedContent
+              blocks={b.children}
+              site={site}
+              navigation={navigation}
+              fields={fields}
+            />
           </div>
         </ModuleContent>
       ))}
-    </>
+    </CanvasFieldTargetContext.Provider>
   );
 }
+const noInlineFields: CanvasFieldTarget = () => null;
 export default function VisualCanvas({
   site,
   blocks,
   title,
+  scopeNotice,
+  onStep,
+  pageId,
+  onPageChange,
+  documentDirty = false,
   onApply,
   onClose,
   onSave,
@@ -555,6 +516,11 @@ export default function VisualCanvas({
   site: SiteDefinition;
   blocks: SiteBlock[];
   title: string;
+  scopeNotice?: string;
+  onStep?: (step: 'pages' | 'design' | 'content' | 'review', result: CanvasResult) => void;
+  pageId?: string;
+  onPageChange?: (pageId: string, result: CanvasResult) => void;
+  documentDirty?: boolean;
   onApply: (result: CanvasResult) => void;
   onClose: () => void;
   onSave?: (result: CanvasResult) => Promise<void>;
@@ -566,6 +532,14 @@ export default function VisualCanvas({
   editingTemplate?: boolean;
   mode?: 'design' | 'content' | 'advanced';
 }) {
+  useEffect(() => {
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.querySelector<HTMLElement>('.design-toolbar h1')?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = before;
+    };
+  }, []);
   const initial = useMemo(() => toCanvas(blocks, frame), [blocks, frame]);
   const keyboard = useRef<((event: CanvasEditorEvent) => void) | null>(null);
   const library = useMemo(() => libraryForSite(site), [site]);
@@ -586,6 +560,7 @@ export default function VisualCanvas({
       localStorage.setItem('in-between:canvas-structure', String(value));
     } catch {}
   }, []);
+  const [navigationIntent, setNavigationIntent] = useState(false);
   const [menu, setMenu] = useState<MenuState | null>(null),
     [error, setError] = useState('');
   const menuContext = useMemo(() => ({ open: setMenu, close: () => setMenu(null) }), []);
@@ -593,8 +568,17 @@ export default function VisualCanvas({
   const navigation =
     frame.navigation ?? (inherited?.navigation.length ? inherited.navigation : site.navigation);
   const config = useMemo<DesignConfig>(() => {
+    // Saved documents use canonical kinds; palette presets are insertion aliases.
+    const definitions = [
+      ...library,
+      ...capabilityKinds
+        .filter((kind) => !library.some((entry) => entry.type === kind))
+        .map((kind) => ({ type: kind, kind, ...capabilities[kind], make: () => newBlock(kind) })),
+    ];
+    const navigationTypes = definitions.filter((i) => i.kind === 'navigation').map((i) => i.type);
+    const contentTypes = definitions.filter((i) => i.kind !== 'navigation').map((i) => i.type);
     const components: DesignConfig['components'] = {};
-    for (const entry of library) {
+    for (const entry of definitions) {
       const { id: _id, kind: _kind, ...defaults } = entry.make();
       void _id;
       void _kind;
@@ -711,18 +695,25 @@ export default function VisualCanvas({
                   ? key === 'settings' || (metadata.fields as readonly string[]).includes(key)
                   : mode === 'content'
                     ? (key === 'settings' &&
-                        ['audio', 'video', 'spreadsheet', 'product', 'text-editor'].includes(
-                          kind,
-                        )) ||
+                        [
+                          'audio',
+                          'video',
+                          'spreadsheet',
+                          'product',
+                          'text-editor',
+                          'instance',
+                        ].includes(kind)) ||
                       (['title', 'text', 'href', 'imageUrl'].includes(key) &&
                         (metadata.fields as readonly string[]).includes(key))
-                    : !['title', 'text', 'imageUrl'].includes(key) &&
+                    : (!structure || !['title', 'text', 'imageUrl'].includes(key)) &&
                       (key === 'settings' || (metadata.fields as readonly string[]).includes(key))),
             ),
           ) as typeof fields,
         render: ({ children: Children, ...props }) => (
           <CanvasModule {...props} kind={kind} site={site} navigation={navigation}>
-            {canContain(kind) && <Children className="site-composition composition-nested" />}
+            {canContain(kind) && (
+              <Children allow={contentTypes} className="site-composition composition-nested" />
+            )}
           </CanvasModule>
         ),
         resolveData: (data, { trigger }) => {
@@ -784,7 +775,6 @@ export default function VisualCanvas({
           navigationStyle,
           composition,
           footerStyle,
-          children,
         }) => {
           const effective = {
             ...site,
@@ -809,7 +799,7 @@ export default function VisualCanvas({
             <div className={`frame-drop frame-drop-${position}`}>
               <span className="frame-drop-label">{position} navigation · snap here</span>
               <Content
-                allow={library.filter((i) => i.kind === 'navigation').map((i) => i.type)}
+                allow={navigationTypes}
                 minEmptyHeight={position === 'left' || position === 'right' ? 180 : 44}
                 data-frame-edge={position}
                 aria-label={`Drop ${position} navigation`}
@@ -842,7 +832,7 @@ export default function VisualCanvas({
                   <div
                     className={`canvas-composition composition-${composition === 'inherit' ? inherited?.composition || 'stack' : composition}`}
                   >
-                    {children}
+                    <DropZone zone="default-zone" disallow={navigationTypes} />
                   </div>
                 </PageSurface>
               </SiteFrame>
@@ -861,6 +851,7 @@ export default function VisualCanvas({
     frame.footerStyle,
     frame.navigation,
     mode,
+    structure,
     editingTemplate,
   ]);
   function apply(
@@ -907,7 +898,9 @@ export default function VisualCanvas({
       <CanvasViewContext.Provider
         value={{
           structure,
-          contentEditing: mode !== 'design' || editingTemplate,
+
+          navigationIntent,
+          setNavigationIntent,
           contentOnly: mode === 'content',
           setStructure,
         }}
@@ -923,12 +916,17 @@ export default function VisualCanvas({
               config={config}
               data={initial}
               iframe={{ enabled: true }}
-              height="auto"
+              height="100%"
               dnd={{ behavior: 'static', enableDragHandle: true }}
               overrides={{ componentOverlay: ContextOverlay }}
             >
               <Workbench
                 title={title}
+                scopeNotice={scopeNotice}
+                onStep={onStep}
+                pageId={pageId}
+                onPageChange={onPageChange}
+                documentDirty={documentDirty}
                 library={library}
                 initial={initial}
                 onApply={apply}
@@ -953,6 +951,11 @@ export default function VisualCanvas({
 
 function Workbench({
   title,
+  scopeNotice,
+  onStep,
+  pageId,
+  onPageChange,
+  documentDirty,
   library,
   initial,
   onApply,
@@ -968,6 +971,11 @@ function Workbench({
   mode,
 }: {
   title: string;
+  scopeNotice?: string;
+  onStep?: (step: 'pages' | 'design' | 'content' | 'review', result: CanvasResult) => void;
+  pageId?: string;
+  onPageChange?: (pageId: string, result: CanvasResult) => void;
+  documentDirty: boolean;
   library: LibraryItem[];
   initial: Data;
   onApply: (d: Data, preset?: SiteBlock[], scope?: 'page' | 'section' | 'linked') => void;
@@ -985,14 +993,15 @@ function Workbench({
   const api = usePuck<DesignConfig>(),
     getPuck = useGetPuck();
   const menuContext = useContext(MenuContext);
-  const { structure, setStructure } = useContext(CanvasViewContext);
+  const { structure, setStructure, setNavigationIntent } = useContext(CanvasViewContext);
   const [panel, setPanel] = useState('layouts'),
     [category, setCategory] = useState('structure'),
     [query, setQuery] = useState(''),
     [dismissedSelection, setDismissedSelection] = useState<string | undefined>(undefined),
-    [inspector, setInspector] = useState(() => window.innerWidth >= 680),
+    [inspector, setInspector] = useState(false),
     [device, setDevice] = useState(() => (window.innerWidth < 680 ? 390 : 1120)),
     [available, setAvailable] = useState(700),
+    [viewportHeight, setViewportHeight] = useState(700),
     [saving, setSaving] = useState(false),
     [saveError, setSaveError] = useState(''),
     [clipboardNotice, setClipboardNotice] = useState(''),
@@ -1002,6 +1011,7 @@ function Workbench({
     [keepRecovery, setKeepRecovery] = useState(() => !!readRecovery(recoveryKey)),
     [recoveryNotice, setRecoveryNotice] = useState('');
   const workbench = useRef<HTMLDivElement>(null);
+  useDismissibleMenus(workbench, '.design-more-actions');
   const savePending = useRef(false);
   const [historyCommands, setHistoryCommands] = useState<('undo' | 'redo')[]>([]);
   const [saveRequested, setSaveRequested] = useState(false);
@@ -1048,9 +1058,10 @@ function Workbench({
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const observer = new ResizeObserver((entries) =>
-      setAvailable(Math.max(250, entries[0].contentRect.width - 32)),
-    );
+    const observer = new ResizeObserver((entries) => {
+      setAvailable(Math.max(250, entries[0].contentRect.width - 32));
+      setViewportHeight(entries[0].contentRect.height);
+    });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -1058,7 +1069,8 @@ function Workbench({
     if (!menu) return;
     const current = getPuck(),
       selector = current.getSelectorForId(menu.id);
-    if (selector) current.dispatch({ type: 'setUi', ui: { itemSelector: selector } });
+    if (selector)
+      current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
     menuElement.current?.querySelector<HTMLButtonElement>('button')?.focus();
   }, [menu, getPuck]);
   useEffect(() => {
@@ -1096,6 +1108,25 @@ function Workbench({
     }
   }
   useUnsavedChanges(hasChanges(), saving);
+  function snapshot(): CanvasResult {
+    return {
+      blocks: fromCanvas(getPuck().appState.data),
+      frame: canvasFrame(getPuck().appState.data),
+    };
+  }
+  function panelReady() {
+    const pending = pendingEditorWork(workbench.current || document);
+    if (pending.busy) {
+      setSaveError('Wait for the current save, upload or recording to finish.');
+      return false;
+    }
+    if (pending.dirty) {
+      setSaveError('Save or cancel changes in the open editor before continuing.');
+      return false;
+    }
+    setSaveError('');
+    return true;
+  }
   function close() {
     const pending = pendingEditorWork(workbench.current || document);
     if (pending.busy) {
@@ -1140,13 +1171,17 @@ function Workbench({
     const current = getPuck();
     const selected = current.selectedItem;
     const zone =
-      selected && canContain(libraryKind(selected.type))
-        ? selected.props.id + ':children'
-        : 'root:default-zone';
+      entry.kind === 'navigation'
+        ? 'root:top'
+        : selected && canContain(libraryKind(selected.type))
+          ? selected.props.id + ':children'
+          : 'root:default-zone';
     const count =
-      zone === 'root:default-zone'
-        ? current.appState.data.content.length
-        : selected?.props.children?.length || 0;
+      zone === 'root:top'
+        ? current.appState.data.root.props?.top?.length || 0
+        : zone === 'root:default-zone'
+          ? current.appState.data.content.length
+          : selected?.props.children?.length || 0;
     const id = 'part-' + crypto.randomUUID();
     api.dispatch({
       type: 'insert',
@@ -1156,6 +1191,11 @@ function Workbench({
       destinationIndex: count,
     });
     api.resolveDataById(id, 'insert');
+    requestAnimationFrame(() => {
+      const selector = getPuck().getSelectorForId(id);
+      if (selector)
+        api.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
+    });
   }
   function copyComponent() {
     const item = getPuck().selectedItem;
@@ -1378,6 +1418,7 @@ function Workbench({
       setSaveError('Apply this design to the workshop before saving the website.');
       return;
     }
+    if (!panelReady()) return;
     savePending.current = true;
     setSaving(true);
     setSaveError('');
@@ -1389,16 +1430,9 @@ function Workbench({
         if (frame.contentDocument) roots.push(frame.contentDocument);
       } catch {}
     });
-    roots.forEach((root) =>
-      root
-        .querySelectorAll<HTMLButtonElement>('[data-apply-writing]')
-        .forEach((button) => button.click()),
-    );
     requestAnimationFrame(() => {
-      if (
-        roots.some((root) => root.querySelector('.canvas-quick-writing,.dictation-control.is-open'))
-      ) {
-        setSaveError('Apply or resolve the open text edit, and finish dictation, before saving.');
+      if (roots.some((root) => root.querySelector('.dictation-control.is-open'))) {
+        setSaveError('Finish or close dictation before saving.');
         setSaving(false);
         savePending.current = false;
         return;
@@ -1473,6 +1507,8 @@ function Workbench({
   }, [keyboard]);
   function editorKey(e: KeyboardEvent) {
     if ((e.target as HTMLElement).closest('dialog')) return;
+    // The menu owns dismissal and focus restoration before the canvas changes selection.
+    if (e.key === 'Escape' && (e.target as HTMLElement).closest('[role="menu"]')) return;
     if (textTarget(e.target)) e.stopPropagation();
     if (e.defaultPrevented || e.isComposing) return;
     const direction = historyKey(e);
@@ -1536,20 +1572,46 @@ function Workbench({
         document.querySelector<HTMLInputElement>('.design-library input[type=search]')?.focus(),
       );
     }
-    if (!textTarget(e.target) && e.shiftKey && e.key === 'F10' && selected) {
+    if (
+      !textTarget(e.target) &&
+      ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') &&
+      selected
+    ) {
       e.preventDefault();
-      document.querySelector<HTMLButtonElement>('.component-actions-trigger')?.click();
+      const trigger = workbench.current?.querySelector<HTMLButtonElement>(
+        '.component-actions-trigger',
+      );
+      if (trigger) trigger.click();
+      else {
+        const bounds = viewport.current?.getBoundingClientRect();
+        menuContextOpen({
+          id: selected.props.id,
+          x: (bounds?.left || 0) + 16,
+          y: (bounds?.top || 0) + 16,
+        });
+      }
     }
   }
 
   const selectedKind = selected ? libraryKind(selected.type) : null;
   const selectionId = selected?.props.id;
+  const containingId = selectionId && api.getSelectorForId(selectionId)?.zone?.split(':')[0];
   const inspectorVisible = inspector || (!!selectionId && selectionId !== dismissedSelection);
+  useEffect(() => {
+    workbench.current
+      ?.querySelector('.design-inspector')
+      ?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [selectionId]);
+  useEffect(() => {
+    workbench.current?.querySelector('.design-library')?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [panel, category, query]);
   function closeInspector() {
     setInspector(false);
     setDismissedSelection(selectionId);
+    requestAnimationFrame(() => workbench.current?.focus({ preventScroll: true }));
   }
   const scale = Math.min(1, available / device);
+  const frameHeight = Math.max(300, (viewportHeight - 32) / scale);
   const root = api.appState.data.root.props;
   const shown = library.filter(
     (i) =>
@@ -1568,6 +1630,27 @@ function Workbench({
         <button role="menuitem" onClick={() => action('configure')}>
           Configure component
         </button>
+        {containingId && containingId !== 'root' && (
+          <button
+            role="menuitem"
+            onClick={() => {
+              const current = getPuck(),
+                selector = current.getSelectorForId(containingId);
+              if (selector) {
+                current.dispatch({
+                  type: 'setUi',
+                  ui: { itemSelector: selector },
+                  recordHistory: false,
+                });
+                setInspector(true);
+                requestAnimationFrame(() => workbench.current?.focus({ preventScroll: true }));
+              }
+              closeMenu();
+            }}
+          >
+            Select containing section
+          </button>
+        )}
         <button
           role="menuitem"
           onClick={() => {
@@ -1647,558 +1730,663 @@ function Workbench({
       </>
     );
   return (
-    <div
-      ref={workbench}
-      tabIndex={-1}
-      className={'design-workbench editor-mode-' + mode}
-      aria-busy={saving}
-      onCopy={(event) => copyEvent(event.nativeEvent)}
-      onCut={(event) => cutEvent(event.nativeEvent)}
-      onPaste={(event) => pasteEvent(event.nativeEvent)}
-      onKeyDownCapture={(event) => {
-        if (!textTarget(event.target)) editorKey(event.nativeEvent);
-      }}
-      onKeyDown={(event) => {
-        if (textTarget(event.target)) editorKey(event.nativeEvent);
+    <InlineEditingContext.Provider
+      value={(id) => {
+        if (window.innerWidth < 1000) {
+          setInspector(false);
+          setDismissedSelection(id);
+        }
       }}
     >
-      <header className="design-toolbar">
-        <div>
-          <span className="eyebrow">
-            {mode === 'content'
-              ? 'CONTENT EDITOR'
-              : mode === 'advanced'
-                ? 'FULL PAGE EDITOR'
-                : editingTemplate
-                  ? 'TEMPLATE DESIGNER'
-                  : 'PAGE DESIGNER'}
-          </span>
-          <h1>{title}</h1>
-        </div>
-        <div className="design-toolbar-actions">
-          <KeyboardHelp />
-          <button
-            onClick={() => {
-              workbench.current?.focus({ preventScroll: true });
-              api.history.back();
-            }}
-            disabled={saving || !api.history.hasPast || !historyReady}
-          >
-            ↶ Undo
-          </button>
-          <button
-            onClick={() => {
-              workbench.current?.focus({ preventScroll: true });
-              api.history.forward();
-            }}
-            disabled={saving || !api.history.hasFuture || !historyReady}
-          >
-            ↷ Redo
-          </button>
-          <button disabled={saving} onClick={close}>
-            Return to workshop
-          </button>
-          {onSave && (
-            <button
-              className="design-primary"
-              disabled={saving || historyCommands.length > 0}
-              onClick={saveChanges}
-            >
+      <div
+        ref={workbench}
+        tabIndex={-1}
+        className={'design-workbench editor-mode-' + mode}
+        aria-busy={saving}
+        onCopy={(event) => copyEvent(event.nativeEvent)}
+        onCut={(event) => cutEvent(event.nativeEvent)}
+        onPaste={(event) => pasteEvent(event.nativeEvent)}
+        onKeyDownCapture={(event) => {
+          if (!textTarget(event.target)) editorKey(event.nativeEvent);
+        }}
+        onKeyDown={(event) => {
+          if (textTarget(event.target)) editorKey(event.nativeEvent);
+        }}
+      >
+        <header className="design-toolbar">
+          <div>
+            <span className="eyebrow">
+              {mode === 'content'
+                ? 'STEP 3 · CONTENT'
+                : mode === 'advanced'
+                  ? 'FULL PAGE EDITOR'
+                  : editingTemplate
+                    ? 'TEMPLATE DESIGNER'
+                    : 'STEP 2 · LAYOUT'}
+            </span>
+            {site.name !== title && <small className="canvas-location">{site.name}</small>}
+            <h1 tabIndex={-1} className={onPageChange ? 'sr-only' : undefined}>
+              {title}
+            </h1>
+            {onPageChange && (
+              <label className="canvas-page-picker">
+                <span className="sr-only">Current page</span>
+                <select
+                  value={pageId}
+                  disabled={saving}
+                  onChange={(e) => {
+                    if (panelReady()) onPageChange(e.target.value, snapshot());
+                  }}
+                >
+                  {site.pages.map((page) => (
+                    <option key={page.id} value={page.id}>
+                      {page.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <small className="canvas-save-state">
               {saving
                 ? 'Saving…'
-                : mode === 'design' && !editingTemplate
-                  ? 'Save & add content'
-                  : 'Save & review'}
-            </button>
-          )}
-          <details className="design-more-actions">
-            <summary>More actions</summary>
-            {mode !== 'advanced' && onAdvanced && (
-              <button
-                disabled={saving}
-                onClick={() =>
-                  onAdvanced({
-                    blocks: fromCanvas(getPuck().appState.data),
-                    frame: canvasFrame(getPuck().appState.data),
-                  })
-                }
-              >
-                Full page editor…
-              </button>
-            )}
-
+                : hasChanges() || documentDirty
+                  ? 'Unsaved changes'
+                  : 'Saved private draft'}
+            </small>
+            {scopeNotice && <small className="canvas-scope">{scopeNotice}</small>}
+          </div>
+          <div className="design-toolbar-actions">
+            <KeyboardHelp compact />
             {mode === 'content' && onEditLayout && (
               <button
                 disabled={saving}
-                onClick={() =>
-                  onEditLayout({
-                    blocks: fromCanvas(getPuck().appState.data),
-                    frame: canvasFrame(getPuck().appState.data),
-                  })
-                }
+                onClick={() => {
+                  if (panelReady()) onEditLayout(snapshot());
+                }}
               >
-                Edit detailed layout…
+                Edit layout
               </button>
             )}
-
-            <button disabled={saving} onClick={() => onApply(getPuck().appState.data)}>
-              Keep changes in workshop
+            <button
+              aria-label="↶ Undo"
+              title="Undo canvas edit"
+              onClick={() => {
+                workbench.current?.focus({ preventScroll: true });
+                api.history.back();
+              }}
+              disabled={saving || !api.history.hasPast || !historyReady}
+            >
+              ↶ <span className="canvas-history-word">Undo</span>
             </button>
-            <small>Returns to the unsaved site draft.</small>
-          </details>
-        </div>
-      </header>
-      <div className="design-help">
-        {mode === 'content'
-          ? 'Click text or a picture to edit. Layout tools are kept in Design.'
-          : panel === 'layouts'
-            ? 'Choose the page shape. Next, add components.'
-            : 'Drag components into the frame. Select or right-click to configure.'}
-      </div>
-      {clipboardNotice && (
-        <p role="status" className="design-help">
-          {clipboardNotice}
-        </p>
-      )}
-      {saveError && (
-        <div role="alert" className="design-error">
-          {saveError}{' '}
-          <button
-            onClick={() =>
-              download('unsaved-page.json', {
-                format: 'in-between-canvas-recovery',
-                schemaVersion: 1,
-                data: getPuck().appState.data,
-              })
-            }
-          >
-            Download unsaved design
-          </button>
-        </div>
-      )}
-      <details className="canvas-recovery">
-        <summary>Browser recovery {recoveryNotice && '· ' + recoveryNotice}</summary>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={keepRecovery}
-            onChange={(e) => {
-              setKeepRecovery(e.target.checked);
-              if (!e.target.checked && recoveryKey) {
-                localStorage.removeItem(recoveryKey);
-                setRecover(null);
-              }
-            }}
-          />
-          Keep a private recovery copy on this browser for up to seven days
-        </label>
-        <p>
-          Use on a trusted device. Copies include page content and are separate from saved server
-          drafts.
-        </p>
-      </details>
-      {recover && (
-        <div className="notice">
-          <p>
-            A recoverable design exists.{' '}
-            {recover.base !== JSON.stringify(initial)
-              ? 'The saved design has changed; download the copy to reconcile it.'
-              : 'Restore it only if you want to replace the current canvas.'}
-          </p>
-          <button
-            disabled={recover.base !== JSON.stringify(initial)}
-            onClick={() => {
-              api.dispatch({ type: 'setData', data: recover.data, recordHistory: true });
-              setRecover(null);
-            }}
-          >
-            Restore browser copy
-          </button>
-          <button onClick={() => download('recovered-page.json', recover.data)}>
-            Download recovery copy
-          </button>
-          <button
-            onClick={() => {
-              if (recoveryKey) localStorage.removeItem(recoveryKey);
-              setRecover(null);
-            }}
-          >
-            Discard recovery copy
-          </button>
-        </div>
-      )}
-      <div className="design-workspace" inert={saving}>
-        {mode !== 'content' && (
-          <aside className="design-library" aria-label="Component dock">
-            <div className="design-steps" role="tablist" aria-label="Design workflow">
-              {[
-                ['layouts', '1 · Layout'],
-                ['components', '2 · Add'],
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  role="tab"
-                  aria-selected={panel === id || (id === 'components' && panel === 'saved')}
-                  onClick={() => setPanel(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <BuilderStageHeading
-              eyebrow={panel === 'layouts' ? 'LAYOUT' : 'COMPONENTS'}
-              title={
-                panel === 'layouts'
-                  ? 'Choose the layout'
-                  : panel === 'saved'
-                    ? 'Reuse a design'
-                    : 'Add components'
-              }
-            />
-            {panel === 'layouts' ? (
-              <>
-                <h3>Start with the shape</h3>
-                <p>Pick a frame. Change its menus and boxes afterward.</p>
-                <div className="layout-gallery">
-                  {layoutPresets.map((p) => (
-                    <button key={p.id} className="layout-preset" onClick={() => chooseLayout(p.id)}>
-                      <span className={'layout-diagram diagram-' + p.diagram} aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                      <strong>{p.name}</strong>
-                      <small>{p.description}</small>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="actions">
+            <button
+              aria-label="↷ Redo"
+              title="Redo canvas edit"
+              onClick={() => {
+                workbench.current?.focus({ preventScroll: true });
+                api.history.forward();
+              }}
+              disabled={saving || !api.history.hasFuture || !historyReady}
+            >
+              ↷ <span className="canvas-history-word">Redo</span>
+            </button>
+            <button
+              disabled={saving}
+              onClick={() => {
+                if (panelReady()) {
+                  if (hasChanges()) onApply(getPuck().appState.data);
+                  else onClose();
+                }
+              }}
+            >
+              Return to workshop
+            </button>
+            {onSave && (
+              <button
+                className="design-primary"
+                disabled={saving || historyCommands.length > 0}
+                onClick={saveChanges}
+              >
+                {saving
+                  ? 'Saving…'
+                  : mode === 'design' && !editingTemplate
+                    ? 'Save & add content'
+                    : 'Save & review'}
+              </button>
+            )}
+            <details className="design-more-actions">
+              <summary>More actions</summary>
+              <div className="design-menu-panel">
+                {mode !== 'advanced' && onAdvanced && (
                   <button
-                    aria-pressed={panel === 'components'}
-                    onClick={() => setPanel('components')}
+                    disabled={saving}
+                    onClick={() => {
+                      if (panelReady()) onAdvanced(snapshot());
+                    }}
                   >
-                    Components
+                    Full page editor…
                   </button>
-                  <button aria-pressed={panel === 'saved'} onClick={() => setPanel('saved')}>
-                    Reuse sections
+                )}
+                {mode === 'content' && onEditLayout && (
+                  <button
+                    disabled={saving}
+                    onClick={() => {
+                      if (panelReady()) onEditLayout(snapshot());
+                    }}
+                  >
+                    Edit detailed layout…
                   </button>
-                </div>
-                <label className="design-search">
-                  Search components
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Text, navigation, video…"
-                  />
-                </label>
-                {panel !== 'saved' && (
-                  <div className="dock-categories">
-                    {dockCategories.map((c) => (
+                )}
+                <button disabled={saving} onClick={close}>
+                  Discard canvas changes…
+                </button>
+                <small>Returning normally keeps changes in your private document draft.</small>
+                <details className="canvas-recovery">
+                  <summary>Browser recovery {recoveryNotice && '· ' + recoveryNotice}</summary>
+                  <label className="inline">
+                    <input
+                      type="checkbox"
+                      checked={keepRecovery}
+                      onChange={(e) => {
+                        setKeepRecovery(e.target.checked);
+                        if (!e.target.checked && recoveryKey) {
+                          localStorage.removeItem(recoveryKey);
+                          setRecover(null);
+                        }
+                      }}
+                    />
+                    Keep a private recovery copy on this browser for up to seven days
+                  </label>
+                  <p>
+                    Use on a trusted device. Copies include page content and are separate from saved
+                    server drafts.
+                  </p>
+                </details>
+              </div>
+            </details>
+          </div>
+        </header>
+        {onStep && !editingTemplate && (
+          <nav className="canvas-stage-nav" aria-label="Website workflow">
+            {(
+              [
+                ['pages', '1 · Pages'],
+                ['design', '2 · Layout'],
+                ['content', '3 · Content'],
+                ['review', '4 · Review & publish'],
+              ] as const
+            ).map(([step, label]) => (
+              <button
+                key={step}
+                aria-current={
+                  step === (mode === 'content' ? 'content' : 'design') ? 'step' : undefined
+                }
+                disabled={saving}
+                onClick={() => {
+                  if (panelReady()) onStep(step, snapshot());
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
+        <div className="design-help">
+          {mode === 'content'
+            ? 'Click text to type directly. Select a picture or component for its properties.'
+            : panel === 'layouts'
+              ? 'Choose the page shape. Next, add components.'
+              : 'Drag components into the frame. Content view lets you edit words directly; right-click for more actions.'}
+        </div>
+        {clipboardNotice && (
+          <p role="status" className="design-help">
+            {clipboardNotice}
+          </p>
+        )}
+        {saveError && (
+          <div role="alert" className="design-error">
+            {saveError}{' '}
+            <button
+              onClick={() =>
+                download('unsaved-page.json', {
+                  format: 'in-between-canvas-recovery',
+                  schemaVersion: 1,
+                  data: getPuck().appState.data,
+                })
+              }
+            >
+              Download unsaved design
+            </button>
+          </div>
+        )}
+
+        {recover && (
+          <div className="notice">
+            <p>
+              A recoverable design exists.{' '}
+              {recover.base !== JSON.stringify(initial)
+                ? 'The saved design has changed; download the copy to reconcile it.'
+                : 'Restore it only if you want to replace the current canvas.'}
+            </p>
+            <button
+              disabled={recover.base !== JSON.stringify(initial)}
+              onClick={() => {
+                api.dispatch({ type: 'setData', data: recover.data, recordHistory: true });
+                setRecover(null);
+              }}
+            >
+              Restore browser copy
+            </button>
+            <button onClick={() => download('recovered-page.json', recover.data)}>
+              Download recovery copy
+            </button>
+            <button
+              onClick={() => {
+                if (recoveryKey) localStorage.removeItem(recoveryKey);
+                setRecover(null);
+              }}
+            >
+              Discard recovery copy
+            </button>
+          </div>
+        )}
+        <div className="design-workspace" inert={saving}>
+          {mode !== 'content' && (
+            <aside className="design-library" aria-label="Component dock">
+              <div className="design-steps" role="tablist" aria-label="Design workflow">
+                {[
+                  ['layouts', 'Page shape'],
+                  ['components', 'Components'],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    role="tab"
+                    aria-selected={panel === id || (id === 'components' && panel === 'saved')}
+                    onClick={() => setPanel(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <BuilderStageHeading
+                eyebrow={panel === 'layouts' ? 'LAYOUT' : 'COMPONENTS'}
+                title={
+                  panel === 'layouts'
+                    ? 'Start with the shape'
+                    : panel === 'saved'
+                      ? 'Reuse a design'
+                      : 'Add components'
+                }
+              />
+              {panel === 'layouts' ? (
+                <>
+                  <p>Pick a frame. Change its menus and boxes afterward.</p>
+                  <div className="layout-gallery">
+                    {layoutPresets.map((p) => (
                       <button
-                        key={c.id}
-                        aria-pressed={category === c.id}
-                        onClick={() => setCategory(c.id)}
+                        key={p.id}
+                        className="layout-preset"
+                        onClick={() => chooseLayout(p.id)}
                       >
-                        {c.name}
+                        <span className={'layout-diagram diagram-' + p.diagram} aria-hidden="true">
+                          <i />
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                        <strong>{p.name}</strong>
+                        <small>{p.description}</small>
                       </button>
                     ))}
                   </div>
-                )}
-                <p>
-                  {panel === 'saved'
-                    ? 'Build a design, then save it as a reusable template or section.'
-                    : dockCategories.find((c) => c.id === category)?.hint}
-                </p>
-                <Drawer>
-                  {shown.map((entry, i) => (
-                    <div className="dock-component" key={entry.type}>
-                      <Drawer.Item name={entry.type} index={i} label={entry.name}>
-                        {() => (
-                          <div className="dock-drag-card">
-                            <span aria-hidden="true">{entry.symbol}</span>
-                            <div>
-                              <strong>{entry.name}</strong>
-                              <small>{entry.description}</small>
-                            </div>
-                            <span aria-hidden="true">⠿</span>
-                          </div>
-                        )}
-                      </Drawer.Item>
-                      <button
-                        type="button"
-                        className="dock-add"
-                        aria-label={'Add ' + entry.name}
-                        title="Add to selected section, or end of page"
-                        onClick={() => insert(entry)}
-                      >
-                        +
-                      </button>
+                </>
+              ) : (
+                <>
+                  <div className="actions">
+                    <button
+                      aria-pressed={panel === 'components'}
+                      onClick={() => setPanel('components')}
+                    >
+                      Components
+                    </button>
+                    <button aria-pressed={panel === 'saved'} onClick={() => setPanel('saved')}>
+                      Reuse sections
+                    </button>
+                  </div>
+                  <label className="design-search">
+                    Search components
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Text, navigation, video…"
+                    />
+                  </label>
+                  {panel !== 'saved' && (
+                    <div className="dock-categories">
+                      {dockCategories.map((c) => (
+                        <button
+                          key={c.id}
+                          aria-pressed={category === c.id}
+                          onClick={() => setCategory(c.id)}
+                        >
+                          {c.name}
+                        </button>
+                      ))}
                     </div>
-                  ))}
-                </Drawer>
-                {!shown.length && (
-                  <p>No matching components. Save a section as a template to reuse it here.</p>
-                )}
-              </>
-            )}
-            {panel === 'layouts' && (
-              <button className="design-next" onClick={() => setPanel('components')}>
-                Next: add components →
-              </button>
-            )}
-            <details className="design-outline">
-              <summary>Page outline · reorder regions</summary>
-              <Puck.Outline />
-            </details>
-          </aside>
-        )}
-        <div className="design-canvas-column">
-          <div className="device-toolbar">
-            {mode !== 'content' ? (
-              <div className="canvas-view-toggle" role="group" aria-label="Page display">
-                <button aria-pressed={structure} onClick={() => setStructure(true)}>
-                  Structure
+                  )}
+                  <p>
+                    {panel === 'saved'
+                      ? 'Build a design, then save it as a reusable template or section.'
+                      : dockCategories.find((c) => c.id === category)?.hint}
+                  </p>
+                  <Drawer>
+                    {shown.map((entry, i) => (
+                      <div
+                        className="dock-component"
+                        data-navigation-palette={entry.kind === 'navigation' ? 'true' : undefined}
+                        onPointerDownCapture={() =>
+                          setNavigationIntent(entry.kind === 'navigation')
+                        }
+                        key={entry.type}
+                      >
+                        <Drawer.Item name={entry.type} index={i} label={entry.name}>
+                          {() => (
+                            <div className="dock-drag-card">
+                              <span aria-hidden="true">{entry.symbol}</span>
+                              <div>
+                                <strong>{entry.name}</strong>
+                                <small>{entry.description}</small>
+                              </div>
+                              <span aria-hidden="true">⠿</span>
+                            </div>
+                          )}
+                        </Drawer.Item>
+                        <button
+                          type="button"
+                          className="dock-add"
+                          aria-label={'Add ' + entry.name}
+                          title="Add to selected section, or end of page"
+                          onClick={() => insert(entry)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    ))}
+                  </Drawer>
+                  {!shown.length && (
+                    <p>No matching components. Save a section as a template to reuse it here.</p>
+                  )}
+                </>
+              )}
+              {panel === 'layouts' && (
+                <button className="design-next" onClick={() => setPanel('components')}>
+                  Next: add components →
                 </button>
-                <button aria-pressed={!structure} onClick={() => setStructure(false)}>
-                  Content
-                </button>
-              </div>
-            ) : (
-              <strong>Click text or an image to edit</strong>
-            )}
-            <div aria-label="Canvas viewport">
-              {[
-                [1120, 'Desktop'],
-                [768, 'Tablet'],
-                [390, 'Mobile'],
-              ].map(([width, label]) => (
-                <button
-                  key={width}
-                  aria-pressed={device === width}
-                  onClick={() => setDevice(Number(width))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={() => {
-                if (inspectorVisible) closeInspector();
-                else setInspector(true);
-              }}
-              aria-expanded={inspectorVisible}
-            >
-              Inspector
-            </button>
-          </div>
-          <div className="design-viewport" ref={viewport}>
-            <div
-              className="browser-frame-size"
-              style={{ width: device * scale, height: 880 * scale }}
-            >
-              <div
-                className="browser-frame"
-                style={{ width: device, height: 880, transform: `scale(${scale})` }}
-              >
-                <div className="browser-address">
-                  <span>● ● ●</span>
-                  <span>
-                    {structure ? 'Structure · content hidden' : title + ' · responsive preview'}
-                  </span>
-                </div>
-                <Puck.Preview />
-              </div>
-            </div>
-          </div>
-          <div className="canvas-bottom-help">
-            Menus snap to labelled frame edges. Content snaps between components or inside a
-            section. Use + or Actions for keyboard/touch placement.
-          </div>
-        </div>
-        {inspectorVisible && (
-          <aside className="design-inspector" aria-label="Design inspector">
-            <header className="inspector-header">
-              <h2>
-                {mode === 'content'
-                  ? 'Edit content'
-                  : selected
-                    ? 'Configure component'
-                    : 'Page frame'}
-              </h2>
-              <button type="button" onClick={closeInspector}>
-                Close inspector
-              </button>
-            </header>
-            {selected ? (
-              <>
-                <div className="inspector-selection">
-                  <strong>
-                    {library.find((i) => i.type === selected.type)?.name || selected.type}
-                  </strong>
-                  <button
-                    className="component-actions-trigger"
-                    aria-haspopup="menu"
-                    onClick={(e) => {
-                      const b = e.currentTarget.getBoundingClientRect();
-                      menuContextOpen({ id: selected.props.id, x: b.left, y: b.bottom });
-                    }}
-                  >
-                    Actions ⋯
+              )}
+              <details className="design-outline">
+                <summary>Page outline · reorder regions</summary>
+                <Puck.Outline />
+              </details>
+            </aside>
+          )}
+          <div className="design-canvas-column">
+            <div className="device-toolbar">
+              {mode !== 'content' ? (
+                <div className="canvas-view-toggle" role="group" aria-label="Page display">
+                  <span>View:</span>
+                  <button aria-pressed={structure} onClick={() => setStructure(true)}>
+                    Structure
+                  </button>
+                  <button aria-pressed={!structure} onClick={() => setStructure(false)}>
+                    Content
                   </button>
                 </div>
-                {mode === 'content' && selected.props.settings?.resourceId && (
-                  <a
-                    className="button outline"
-                    target="_blank"
-                    rel="noreferrer"
-                    href={
-                      '/studio/write?' +
-                      new URLSearchParams({
-                        site: site.id,
-                        source: selected.props.settings.resourceId,
-                      })
-                    }
+              ) : (
+                <strong>Click text or an image to edit</strong>
+              )}
+              <div aria-label="Canvas viewport">
+                {[
+                  [1120, 'Desktop'],
+                  [768, 'Tablet'],
+                  [390, 'Mobile'],
+                ].map(([width, label]) => (
+                  <button
+                    key={width}
+                    aria-pressed={device === width}
+                    onClick={() => setDevice(Number(width))}
                   >
-                    Open this section’s entry editor ↗
-                  </a>
-                )}
-                <Puck.Fields />
-                <p className="inspector-note">
-                  You can also right-click the component in the frame. Shift+F10 opens Actions.
-                </p>
-              </>
-            ) : mode === 'content' ? (
-              <p>
-                Select text or an image in the page. Layout and component placement are protected in
-                this editor.
-              </p>
-            ) : (
-              <>
-                <p>
-                  Start with a layout, then drag in menus and content. Click a component to select
-                  it; right-click for actions.
-                </p>
-                <label>
-                  Website menu
-                  <select
-                    value={String(root?.navigationStyle || 'inherit')}
-                    onChange={(e) =>
-                      rootChange({
-                        navigationStyle: e.target.value as PageFrame['navigationStyle'],
-                      })
-                    }
-                  >
-                    {['inherit', ...navigationStyles].map((v) => (
-                      <option key={v} value={v}>
-                        {
-                          {
-                            inherit: 'Use template / website menu',
-                            none: 'No global menu — use docked menus',
-                            top: 'Top navigation',
-                            sidebar: 'Left sidebar',
-                            'sidebar-right': 'Right sidebar',
-                            bottom: 'Bottom navigation',
-                            minimal: 'Collapsible global menu',
-                          }[v]
-                        }
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Page footer
-                  <select
-                    value={String(root?.footerStyle || 'inherit')}
-                    onChange={(e) =>
-                      rootChange({ footerStyle: e.target.value as PageFrame['footerStyle'] })
-                    }
-                  >
-                    <option value="inherit">Use template / website footer</option>
-                    <option value="standard">Standard footer</option>
-                    <option value="none">No footer — design your own</option>
-                  </select>
-                </label>
-                <label>
-                  Content arrangement
-                  <select
-                    value={String(root?.composition || 'inherit')}
-                    onChange={(e) =>
-                      rootChange({ composition: e.target.value as PageFrame['composition'] })
-                    }
-                  >
-                    <option value="inherit">Use template arrangement</option>
-                    <option value="stack">Vertical scrolling</option>
-                    <option value="magazine">Magazine</option>
-                    <option value="dashboard">Dashboard grid</option>
-                  </select>
-                </label>
-                <button onClick={() => setPanel('layouts')}>Choose a layout preset</button>
-                <button
-                  onClick={() =>
-                    onApply(getPuck().appState.data, fromCanvas(getPuck().appState.data), 'page')
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={() => {
+                  if (inspectorVisible) closeInspector();
+                  else setInspector(true);
+                }}
+                aria-expanded={inspectorVisible}
+              >
+                Properties
+              </button>
+            </div>
+            <div className="design-viewport" ref={viewport}>
+              <div
+                className="browser-frame-size"
+                style={{ width: device * scale, height: frameHeight * scale }}
+              >
+                <div
+                  className="browser-frame"
+                  style={
+                    {
+                      width: device,
+                      height: frameHeight,
+                      '--canvas-frame-height': frameHeight + 'px',
+                      transform: `scale(${scale})`,
+                    } as CSSProperties
                   }
                 >
-                  Save page as reusable template
+                  <div className="browser-address">
+                    <span>● ● ●</span>
+                    <span>
+                      {structure ? 'Structure · content hidden' : title + ' · responsive preview'}
+                    </span>
+                  </div>
+                  <Puck.Preview />
+                </div>
+              </div>
+            </div>
+            <div className="canvas-bottom-help">
+              Menus snap to labelled frame edges. Content snaps between components or inside a
+              section. Use + or Actions for keyboard/touch placement.
+            </div>
+          </div>
+          {inspectorVisible && (
+            <aside className="design-inspector" aria-label="Design inspector">
+              <header className="inspector-header">
+                <h2>
+                  {mode === 'content'
+                    ? 'Edit content'
+                    : selected
+                      ? 'Configure component'
+                      : 'Page frame'}
+                </h2>
+                <button type="button" onClick={closeInspector}>
+                  Close inspector
                 </button>
-              </>
-            )}
-          </aside>
+              </header>
+              {selected ? (
+                <>
+                  <div className="inspector-selection">
+                    <strong>
+                      {library.find((i) => i.type === selected.type)?.name ||
+                        (selectedKind ? capabilities[selectedKind].name : selected.type)}
+                    </strong>
+                    <button
+                      className="component-actions-trigger"
+                      aria-haspopup="menu"
+                      onClick={(e) => {
+                        const b = e.currentTarget.getBoundingClientRect();
+                        menuContextOpen({ id: selected.props.id, x: b.left, y: b.bottom });
+                      }}
+                    >
+                      Actions ⋯
+                    </button>
+                  </div>
+                  {!structure && selected.props.settings?.resourceId && (
+                    <a
+                      className="button outline"
+                      target="_blank"
+                      rel="noreferrer"
+                      href={
+                        '/studio/write?' +
+                        new URLSearchParams({
+                          site: site.id,
+                          source: selected.props.settings.resourceId,
+                        })
+                      }
+                    >
+                      Open this section’s entry editor ↗
+                    </a>
+                  )}
+                  <Puck.Fields />
+                  <p className="inspector-note">
+                    You can also right-click the component in the frame. Shift+F10 opens Actions.
+                  </p>
+                </>
+              ) : mode === 'content' ? (
+                <p>
+                  Select text or an image in the page. Layout and component placement are protected
+                  in this editor.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    Start with a layout, then drag in menus and content. Click a component to select
+                    it; right-click for actions.
+                  </p>
+                  <label>
+                    Website menu
+                    <select
+                      value={String(root?.navigationStyle || 'inherit')}
+                      onChange={(e) =>
+                        rootChange({
+                          navigationStyle: e.target.value as PageFrame['navigationStyle'],
+                        })
+                      }
+                    >
+                      {['inherit', ...navigationStyles].map((v) => (
+                        <option key={v} value={v}>
+                          {
+                            {
+                              inherit: 'Use template / website menu',
+                              none: 'No global menu — use docked menus',
+                              top: 'Top navigation',
+                              sidebar: 'Left sidebar',
+                              'sidebar-right': 'Right sidebar',
+                              bottom: 'Bottom navigation',
+                              minimal: 'Collapsible global menu',
+                            }[v]
+                          }
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Page footer
+                    <select
+                      value={String(root?.footerStyle || 'inherit')}
+                      onChange={(e) =>
+                        rootChange({ footerStyle: e.target.value as PageFrame['footerStyle'] })
+                      }
+                    >
+                      <option value="inherit">Use template / website footer</option>
+                      <option value="standard">Standard footer</option>
+                      <option value="none">No footer — design your own</option>
+                    </select>
+                  </label>
+                  <label>
+                    Content arrangement
+                    <select
+                      value={String(root?.composition || 'inherit')}
+                      onChange={(e) =>
+                        rootChange({ composition: e.target.value as PageFrame['composition'] })
+                      }
+                    >
+                      <option value="inherit">Use template arrangement</option>
+                      <option value="stack">Vertical scrolling</option>
+                      <option value="magazine">Magazine</option>
+                      <option value="dashboard">Dashboard grid</option>
+                    </select>
+                  </label>
+                  <button onClick={() => setPanel('layouts')}>Choose a layout preset</button>
+                  <button
+                    onClick={() => {
+                      if (panelReady())
+                        onApply(
+                          getPuck().appState.data,
+                          fromCanvas(getPuck().appState.data),
+                          'page',
+                        );
+                    }}
+                  >
+                    Save page as reusable template
+                  </button>
+                </>
+              )}
+            </aside>
+          )}
+        </div>
+        {menu && !saving && (
+          <>
+            <div className="design-menu-dismiss" onPointerDown={closeMenu} />
+            <div
+              ref={menuElement}
+              role="menu"
+              aria-label="Component actions"
+              className="design-context-menu"
+              style={{
+                left: Math.max(8, Math.min(menu.x, window.innerWidth - 264)),
+                top: Math.max(
+                  8,
+                  Math.min(menu.y, window.innerHeight - Math.min(500, window.innerHeight - 16)),
+                ),
+                maxHeight: Math.min(500, window.innerHeight - 16),
+                overflowY: 'auto',
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' || e.key === 'Tab') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  closeMenu();
+                  const trigger =
+                    workbench.current?.querySelector<HTMLButtonElement>(
+                      '.component-actions-trigger',
+                    ) || null;
+                  if (e.key === 'Tab') focusOutsideMenu(trigger, e.shiftKey);
+                  else (trigger || workbench.current)?.focus({ preventScroll: true });
+                }
+                if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+                  e.preventDefault();
+                  const buttons = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+                  );
+                  const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                  buttons[
+                    e.key === 'Home'
+                      ? 0
+                      : e.key === 'End'
+                        ? buttons.length - 1
+                        : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) %
+                          buttons.length
+                  ]?.focus();
+                }
+              }}
+            >
+              {menuButtons}
+            </div>
+          </>
         )}
       </div>
-      {menu && !saving && (
-        <>
-          <div className="design-menu-dismiss" onPointerDown={closeMenu} />
-          <div
-            ref={menuElement}
-            role="menu"
-            aria-label="Component actions"
-            className="design-context-menu"
-            style={{
-              left: Math.max(8, Math.min(menu.x, window.innerWidth - 264)),
-              top: Math.max(
-                8,
-                Math.min(menu.y, window.innerHeight - Math.min(500, window.innerHeight - 16)),
-              ),
-              maxHeight: Math.min(500, window.innerHeight - 16),
-              overflowY: 'auto',
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' || e.key === 'Tab') {
-                e.preventDefault();
-                e.stopPropagation();
-                closeMenu();
-                const trigger =
-                  workbench.current?.querySelector<HTMLButtonElement>(
-                    '.component-actions-trigger',
-                  ) || null;
-                if (e.key === 'Tab') focusOutsideMenu(trigger, e.shiftKey);
-                else trigger?.focus();
-              }
-              if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
-                e.preventDefault();
-                const buttons = Array.from(
-                  e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
-                );
-                const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-                buttons[
-                  e.key === 'Home'
-                    ? 0
-                    : e.key === 'End'
-                      ? buttons.length - 1
-                      : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
-                ]?.focus();
-              }
-            }}
-          >
-            {menuButtons}
-          </div>
-        </>
-      )}
-    </div>
+    </InlineEditingContext.Provider>
   );
   function menuContextOpen(value: MenuState) {
     menuContext.open(value);

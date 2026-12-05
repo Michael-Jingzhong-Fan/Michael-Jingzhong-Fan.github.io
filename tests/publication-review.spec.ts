@@ -54,6 +54,7 @@ test('one publication review exposes section visibility and edits entry drafts w
       ).ok(),
     ).toBe(true);
     await page.goto('/studio/sites?' + new URLSearchParams({ site: id, tool: 'review' }));
+    await page.getByText('Content visibility and separate drafts', { exact: true }).click();
     const review = page.getByRole('region', { name: 'What visitors will see' });
     await expect(
       review.getByText('1 unpublished drafts you can edit', { exact: false }),

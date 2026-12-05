@@ -1,9 +1,11 @@
+import { openBuilderTools } from './support/editor';
 import { rememberContentView } from './support/editor';
 import { test, expect, type Locator, type Page, type APIRequestContext } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite } from '../lib/site-builder';
 test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
+test.use({ actionTimeout: 15000 });
 async function remove(request: APIRequestContext, id: string) {
   const r = await request.get('/api/admin/sites/' + id);
   if (r.ok()) {
@@ -23,7 +25,7 @@ async function open(page: Page, id: string) {
   ).toBe(true);
   await page.goto('/studio/sites');
   await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
-  await expect(page.getByRole('button', { name: 'Design canvas', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Layout', exact: true })).toHaveAttribute(
     'aria-current',
     'step',
   );
@@ -35,17 +37,17 @@ async function open(page: Page, id: string) {
 }
 async function drag(page: Page, source: Locator, target: Locator) {
   await source.scrollIntoViewIfNeeded();
-  await target.scrollIntoViewIfNeeded();
-  const start = await source.boundingBox(),
-    end = await target.boundingBox();
+  const start = await source.boundingBox();
   expect(start).toBeTruthy();
-  expect(end).toBeTruthy();
   await page.mouse.move(start!.x + start!.width / 2, start!.y + start!.height / 2);
   await page.mouse.down();
   await page.mouse.move(start!.x + start!.width / 2 + 12, start!.y + start!.height / 2 + 8, {
     steps: 5,
   });
   await page.waitForTimeout(180);
+  await target.scrollIntoViewIfNeeded();
+  const end = await target.boundingBox();
+  expect(end).toBeTruthy();
   await page.mouse.move(end!.x + end!.width / 2, end!.y + end!.height / 2, { steps: 30 });
   await page.waitForTimeout(180);
   await page.mouse.up();
@@ -111,12 +113,12 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     ).toHaveCount(1);
     await frame
       .getByRole('heading', { name: 'Dragged into a real section', exact: true })
-      .dblclick();
-    const quick = frame.getByRole('dialog', { name: 'Edit component text' });
-    await expect(quick).toBeVisible();
-    await quick.getByRole('textbox').fill('Edited directly in the frame');
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .click();
+    const quick = frame.getByRole('textbox', { name: 'Edit heading directly' });
+    await quick.fill('Edited directly in the frame');
     await expect(frame.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
-    await quick.getByRole('button', { name: 'Apply text', exact: true }).click();
+    await quick.press('ControlOrMeta+Enter');
     await expect(
       frame.getByRole('heading', { name: 'Edited directly in the frame', exact: true }),
     ).toBeVisible();
@@ -124,8 +126,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await expect(
       frame.getByRole('heading', { name: 'Dragged into a real section', exact: true }),
     ).toHaveCount(1);
-    await page.getByText('More actions', { exact: true }).click();
-    await page.getByRole('button', { name: 'Keep changes in workshop', exact: true }).click();
+    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
@@ -179,7 +180,7 @@ test('templates have a visual editor and touch-friendly insertion can create reu
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Mobile', exact: true }).click();
-    await page.getByRole('tab', { name: '2 · Add', exact: true }).click();
+    await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Sections & boxes', exact: true }).click();
     await page.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
     const frame = page.frameLocator('iframe');
@@ -196,13 +197,14 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'reusable preset',
     );
+    await openBuilderTools(page);
     await expect(page.getByRole('button', { name: 'Templates', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     await page.getByRole('button', { name: 'Open visual template canvas', exact: true }).click();
     await expect(page.getByText('TEMPLATE DESIGNER', { exact: true })).toBeVisible();
-    await page.getByRole('tab', { name: '2 · Add', exact: true }).click();
+    await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await expect(
       page
@@ -212,8 +214,7 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
     );
-    await page.getByText('More actions', { exact: true }).click();
-    await page.getByRole('button', { name: 'Keep changes in workshop', exact: true }).click();
+    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
@@ -232,6 +233,7 @@ test('portable themes export appearance alone and import into a saved private dr
   await open(page, id);
   try {
     await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export reusable theme', exact: true }).click();

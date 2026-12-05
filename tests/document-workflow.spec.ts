@@ -1,3 +1,4 @@
+import { openBuilderTools } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
@@ -28,6 +29,7 @@ async function cleanup(page: Page, ids: string[]) {
 async function openLayout(page: Page, id: string, path = '/') {
   await page.goto(`/studio/sites?site=${id}&page=${encodeURIComponent(path)}&tool=design`);
   await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+  await page.getByRole('button', { name: 'Properties', exact: true }).click();
 }
 async function reviewAndSaveContent(page: Page) {
   await page.getByRole('button', { name: 'Save & review', exact: true }).click();
@@ -252,8 +254,10 @@ test('the optional full editor copies nested components with content and fresh i
     await page.goto(`/studio/sites?site=${id}&tool=design&editor=advanced`);
     await expect(page.locator('.editor-mode-advanced')).toBeVisible();
     const frame = page.frameLocator('iframe');
-    const selected = frame.locator('.module-layout').first();
-    await selected.click({ force: true });
+    await frame
+      .getByRole('heading', { name: 'Keep this writing', exact: true })
+      .click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Select containing section', exact: true }).click();
     await page.keyboard.press('ControlOrMeta+c');
     await page.keyboard.press('ControlOrMeta+v');
     await expect(
@@ -297,12 +301,14 @@ test('live shared saving waits for an explicit layout review before changing a p
   const initial = await created.json();
   try {
     await page.goto(`/studio/sites?site=${id}&tool=pages`);
+    await openBuilderTools(page);
     await page.getByText('Sharing & collaboration', { exact: true }).click();
     await page.getByRole('checkbox', { name: 'Live shared drafts', exact: true }).check();
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Next: design pages →', exact: true }).click();
+    await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await page.getByRole('combobox', { name: 'Website menu', exact: true }).selectOption('none');
-    await page.getByText('More actions', { exact: true }).click();
-    await page.getByRole('button', { name: 'Keep changes in workshop', exact: true }).click();
+    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Save site draft to review them',
     );

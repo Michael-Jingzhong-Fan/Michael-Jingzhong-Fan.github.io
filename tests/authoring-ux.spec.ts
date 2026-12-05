@@ -1,3 +1,4 @@
+import { openBuilderTools } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
@@ -118,12 +119,14 @@ test('section settings keep save, cancel and close visible and preview remains a
   try {
     await page.goto('/studio/sites');
     await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(kit.id);
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Website name', { exact: true }).fill('My unsaved website name');
     await page.getByText('Draft options', { exact: true }).click();
     await expect(
       page.getByRole('link', { name: 'Preview saved draft ↗', exact: true }),
     ).toBeVisible();
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
     await page.getByRole('button', { name: 'Configure data source', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Configure section', exact: true });

@@ -1,3 +1,4 @@
+import { openBuilderTools } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
@@ -64,6 +65,7 @@ test('mixed personal blog is provisioned from the website UI with connected spec
   await login(page);
   try {
     await page.goto('/studio/sites');
+    await openBuilderTools(page);
     await page.getByText('Create a separate website', { exact: true }).click();
     await page.getByLabel('New website ID', { exact: true }).fill(id);
     await page.getByLabel('New website name', { exact: true }).fill('My mixed blog');

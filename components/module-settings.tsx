@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { useUnsavedChanges } from './workspace-context';
 import { telemetryViews, telemetryLayouts } from '@/lib/telemetry';
 import { MailingListSetup } from './mailing-list';
 import { editorSyntaxes } from '@/lib/project-files';
@@ -28,6 +29,7 @@ export function ModuleSettingsEditor({
 }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  useUnsavedChanges(false, busy, true);
   function change(patch: Partial<ModuleSettings>) {
     onChange({ ...value, ...patch });
   }
@@ -351,28 +353,30 @@ export function ModuleSettingsEditor({
       )}
       {kind === 'instance' && site && (
         <>
-          <label>
-            Reusable component
-            <select
-              value={value.snippetId || ''}
-              onChange={(e) => {
-                const s = site.snippets.find((s) => s.id === e.target.value);
-                if (s)
-                  change({
-                    snippetId: s.id,
-                    snippetVersion: s.versions.at(-1)!.version,
-                    overrides: {},
-                  });
-              }}
-            >
-              <option value="">Choose a component</option>
-              {site.snippets.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!contentOnly && (
+            <label>
+              Reusable component
+              <select
+                value={value.snippetId || ''}
+                onChange={(e) => {
+                  const s = site.snippets.find((s) => s.id === e.target.value);
+                  if (s)
+                    change({
+                      snippetId: s.id,
+                      snippetVersion: s.versions.at(-1)!.version,
+                      overrides: {},
+                    });
+                }}
+              >
+                <option value="">Choose a component</option>
+                {site.snippets.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {site.snippets
             .filter((s) => s.id === value.snippetId)
             .map((s) => (
@@ -381,41 +385,44 @@ export function ModuleSettingsEditor({
                   {s.description ||
                     'Linked design. Change its content here; edit the shared design in the Library.'}
                 </p>
-                <label>
-                  Pinned version
-                  <select
-                    value={value.snippetVersion || 1}
-                    onChange={(e) => {
-                      const v = s.versions.find((v) => v.version === Number(e.target.value))!;
-                      if (
-                        window.confirm(
-                          `Use version ${v.version} of ${s.name}? Layout changes will apply here. Matching content inputs are preserved; removed inputs are dropped. Review the canvas before saving.`,
+                {!contentOnly && (
+                  <label>
+                    Pinned version
+                    <select
+                      value={value.snippetVersion || 1}
+                      onChange={(e) => {
+                        const v = s.versions.find((v) => v.version === Number(e.target.value))!;
+                        if (
+                          window.confirm(
+                            `Use version ${v.version} of ${s.name}? Layout changes will apply here. Matching content inputs are preserved; removed inputs are dropped. Review the canvas before saving.`,
+                          )
                         )
-                      )
-                        change({
-                          snippetVersion: v.version,
-                          overrides: Object.fromEntries(
-                            Object.entries(value.overrides || {}).filter(([key]) =>
-                              v.inputs.some((i) => i.id === key),
+                          change({
+                            snippetVersion: v.version,
+                            overrides: Object.fromEntries(
+                              Object.entries(value.overrides || {}).filter(([key]) =>
+                                v.inputs.some((i) => i.id === key),
+                              ),
                             ),
-                          ),
-                        });
-                    }}
-                  >
-                    {s.versions.map((v) => (
-                      <option key={v.version} value={v.version}>
-                        Version {v.version}
-                        {v.version === s.versions.at(-1)!.version ? ' · latest' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                          });
+                      }}
+                    >
+                      {s.versions.map((v) => (
+                        <option key={v.version} value={v.version}>
+                          Version {v.version}
+                          {v.version === s.versions.at(-1)!.version ? ' · latest' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {s.versions
                   .find((v) => v.version === value.snippetVersion)
                   ?.inputs.map((input) => (
                     <label key={input.id}>
                       {input.label}
                       <textarea
+                        aria-label={input.label}
                         value={value.overrides?.[input.id] ?? ''}
                         placeholder="Use shared default"
                         onChange={(e) => {
@@ -863,6 +870,7 @@ export function ModuleImagePicker({
 }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  useUnsavedChanges(false, busy, true);
   return (
     <div className="module-settings">
       <label>

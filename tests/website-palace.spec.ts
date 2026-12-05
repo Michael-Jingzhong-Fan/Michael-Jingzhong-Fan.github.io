@@ -174,7 +174,7 @@ test('embedded editors retain unsaved work when closing or switching palace view
     await expect(palace.locator('iframe')).toHaveAttribute('src', previewUrl!);
     await expect(editor).toContainText('Unsaved work');
     page.once('dialog', (dialog) => dialog.dismiss());
-    await page.getByRole('button', { name: 'Continue to review →', exact: true }).click();
+    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
     await expect(editor).toContainText('Unsaved work');
     await page.getByText('File', { exact: true }).click();
     page.once('dialog', (dialog) => dialog.dismiss());

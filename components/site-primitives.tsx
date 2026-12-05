@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { TelemetryExplorer } from './telemetry-explorer';
 import { MailingList } from './mailing-list';
 import { WorkbenchWidget } from './workbench-widgets';
@@ -24,8 +25,10 @@ export function SitePrimitive({
   outline = [],
   pages = [],
   siteId = 'main',
+  renderField,
 }: {
   block: SiteBlock;
+  renderField?: (field: 'title' | 'text', value: string, display: ReactNode) => ReactNode;
   outline?: { id: string; title: string }[];
   pages?: { id?: string; path: string; title: string }[];
   siteId?: string;
@@ -37,6 +40,13 @@ export function SitePrimitive({
   const destination =
     inputBlock.settings.pageId && pages.find((p) => p.id === inputBlock.settings.pageId);
   const b = destination ? { ...inputBlock, href: destination.path } : inputBlock;
+  const title = renderField ? renderField('title', b.title, b.title) : b.title;
+  const text = renderField ? renderField('text', b.text, b.text) : b.text;
+  const markdown = renderField ? (
+    renderField('text', b.text, <Markdown>{b.text}</Markdown>)
+  ) : (
+    <Markdown>{b.text}</Markdown>
+  );
   if (b.kind === 'mailing-list')
     return (
       <MailingList
@@ -55,7 +65,7 @@ export function SitePrimitive({
   )
     return (
       <section className="container panel">
-        <h2>{b.title}</h2>
+        <h2 aria-label={renderField ? b.title : undefined}>{title}</h2>
         {editing ? (
           <p>
             {b.text ||
@@ -183,16 +193,14 @@ export function SitePrimitive({
   if (b.kind === 'heading')
     return (
       <header className="container section-heading">
-        <h2>{b.title}</h2>
+        <h2 aria-label={renderField ? b.title : undefined}>{title}</h2>
       </header>
     );
   if (b.kind === 'quote')
     return (
       <figure className="container section-quote">
-        <blockquote>
-          <Markdown>{b.text}</Markdown>
-        </blockquote>
-        {b.title && <figcaption>— {b.title}</figcaption>}
+        <blockquote>{markdown}</blockquote>
+        {b.title && <figcaption>— {title}</figcaption>}
       </figure>
     );
   if (b.kind === 'callout')
@@ -200,8 +208,10 @@ export function SitePrimitive({
       <aside className="container section-callout">
         <span aria-hidden="true">✦</span>
         <div>
-          {b.title && <h2>{b.title}</h2>}
-          <Markdown>{b.text}</Markdown>
+          {(b.title || renderField) && (
+            <h2 aria-label={renderField ? b.title : undefined}>{title}</h2>
+          )}
+          {markdown}
         </div>
       </aside>
     );
@@ -263,8 +273,8 @@ export function SitePrimitive({
         <div className={b.layout === 'grid' ? 'hero' : 'builder-intro'}>
           <div>
             <div className="eyebrow">{name}</div>
-            <h1>{b.title}</h1>
-            <p>{b.text}</p>
+            <h1 aria-label={renderField ? b.title : undefined}>{title}</h1>
+            <p>{text}</p>
             {b.href && (
               <Link className="button gold" href={siteHref(base, b.href)}>
                 Explore ↗
@@ -282,8 +292,10 @@ export function SitePrimitive({
   if (b.kind === 'markdown')
     return (
       <section className="container builder-prose article-content">
-        {b.title && <h2>{b.title}</h2>}
-        <Markdown>{b.text}</Markdown>
+        {(b.title || renderField) && (
+          <h2 aria-label={renderField ? b.title : undefined}>{title}</h2>
+        )}
+        {markdown}
       </section>
     );
   if (b.kind === 'image')
@@ -292,17 +304,17 @@ export function SitePrimitive({
         {!b.imageUrl && editing && (
           <div className="canvas-media-placeholder">
             <strong>Photograph</strong>
-            <p>Right-click → Configure to upload an image and caption.</p>
+            <p>Select this picture to upload an image and edit its caption.</p>
           </div>
         )}
         {b.imageUrl && <img src={b.imageUrl} alt={b.title} loading="lazy" />}
-        {b.text && <figcaption>{b.text}</figcaption>}
+        {(b.text || renderField) && <figcaption>{text}</figcaption>}
       </figure>
     );
   return (
     <section className="container panel">
-      <h2>{b.title}</h2>
-      <p>{b.text}</p>
+      <h2 aria-label={renderField ? b.title : undefined}>{title}</h2>
+      <p>{text}</p>
       {b.href && (
         <Link className="button outline" href={siteHref(base, b.href)}>
           Open ↗

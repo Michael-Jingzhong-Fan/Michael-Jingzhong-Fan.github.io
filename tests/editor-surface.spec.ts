@@ -1,0 +1,367 @@
+import { test, expect, type Page } from '@playwright/test';
+import { ownerKey } from './support/config';
+import { blankSite, newBlock, type SiteDefinition } from '../lib/site-builder';
+import { rememberContentView } from './support/editor';
+import { captureSnippet, linkedInstance } from '../lib/site-library';
+const origin = 'http://127.0.0.1:3000';
+async function make(page: Page, prepare?: (site: SiteDefinition) => void) {
+  page.setDefaultTimeout(12000);
+  await rememberContentView(page);
+  expect(
+    (
+      await page.request.post('/api/auth/login', { headers: { origin }, data: { key: ownerKey } })
+    ).ok(),
+  ).toBe(true);
+  const site = blankSite('surface-' + crypto.randomUUID().slice(0, 8), 'Surface tests');
+  site.pages[0].blocks = [
+    { ...newBlock('hero'), title: 'Editable heading', text: 'An introduction.' },
+    ...Array.from({ length: 8 }, (_, i) => ({
+      ...newBlock('markdown'),
+      title: 'Section ' + i,
+      text: Array(10).fill('Some longer writing to scroll through.').join('\n\n'),
+    })),
+  ];
+  site.pages.push({
+    ...structuredClone(site.pages[0]),
+    id: 'notes',
+    path: '/notes',
+    title: 'Notes',
+    blocks: [{ ...newBlock('hero'), title: 'Notes heading', text: 'Notes writing.' }],
+  });
+  prepare?.(site);
+  expect(
+    (await page.request.post('/api/admin/sites', { headers: { origin }, data: site })).ok(),
+  ).toBe(true);
+  return site;
+}
+async function cleanup(page: Page, site: SiteDefinition) {
+  const saved = await page.request.get('/api/admin/sites/' + site.id);
+  if (saved.ok())
+    await page.request.delete(
+      `/api/admin/sites/${site.id}?revision=${(await saved.json()).revision}`,
+      { headers: { origin } },
+    );
+}
+async function open(page: Page, site: SiteDefinition) {
+  await page.goto(`/studio/sites?site=${site.id}&tool=design`);
+  await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+  await expect(page.locator('.design-workbench')).toBeVisible();
+}
+
+test('selection tracks page scrolling; tools remain visible; text edits directly with native undo and saved stages', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const site = await make(page);
+  try {
+    await open(page, site);
+    const frame = page.frameLocator('iframe');
+    await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
+    const title = frame.getByRole('textbox', { name: 'Edit heading directly' });
+    await title.press('ControlOrMeta+End');
+    await title.pressSequentially(' changed');
+    await expect(title).toHaveValue('Editable heading changed');
+    await title.press('ControlOrMeta+z');
+    // Browsers choose their own typing-history grouping (a character or a word).
+    await expect(title).not.toHaveValue('Editable heading changed');
+    await expect(frame.locator('[data-puck-component]')).toHaveCount(site.pages[0].blocks.length);
+    await title.press('ControlOrMeta+Shift+z');
+    await expect(title).toHaveValue('Editable heading changed');
+    await title.press('ControlOrMeta+Enter');
+    const component = frame
+      .locator(`[data-canvas-component="${site.pages[0].blocks[1].id}"]`)
+      .first();
+    const toolbar = page.locator('.design-toolbar');
+    const toolbarHeight = (await toolbar.boundingBox())!.height;
+    await page.getByText('More actions', { exact: true }).click();
+    expect(Math.abs((await toolbar.boundingBox())!.height - toolbarHeight)).toBeLessThan(2);
+    // Drive a physical click in the scaled iframe. Firefox's locator auto-scrolling can
+    // calculate an off-frame point for content that starts below its initial viewport.
+    await component.evaluate((element) =>
+      element.scrollIntoView({ block: 'start', behavior: 'instant' }),
+    );
+    const point = await component.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x + 10, y: rect.y + 10, width: window.innerWidth };
+    });
+    const bounds = (await page.locator('iframe').boundingBox())!;
+    const zoom = bounds.width / point.width;
+    await page.mouse.click(bounds.x + point.x * zoom, bounds.y + point.y * zoom);
+    await expect(page.locator('.design-more-actions')).toHaveJSProperty('open', false);
+    const overlay = frame.locator('[data-puck-overlay][class*="isSelected"]');
+    await expect(overlay).toHaveCount(1);
+    await expect(
+      overlay.locator(`[data-canvas-component="${site.pages[0].blocks[1].id}"]`),
+    ).toHaveCount(1);
+    const before = await component.boundingBox();
+    const frameBox = (await page.locator('iframe').boundingBox())!;
+    await page.mouse.move(frameBox.x + frameBox.width / 2, frameBox.y + frameBox.height / 2);
+    await page.mouse.wheel(0, 160);
+    await expect
+      .poll(async () => before!.y - (await component.boundingBox())!.y)
+      .toBeGreaterThan(50);
+    await expect
+      .poll(async () => {
+        const a = await component.boundingBox(),
+          b = await overlay.boundingBox();
+        return a && b ? Math.abs(a.y - b.y) : Number.POSITIVE_INFINITY;
+      })
+      .toBeLessThan(3);
+    expect((await component.boundingBox())!.y).toBeLessThan(before!.y - 50);
+    await expect(
+      page.getByRole('button', { name: 'Save & add content', exact: true }),
+    ).toBeInViewport();
+    await expect(page.locator('.design-library')).toBeInViewport();
+    await expect(page.locator('.design-inspector')).toBeInViewport();
+    for (const width of [1100, 980, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect(
+        page.getByRole('button', { name: 'Close inspector', exact: true }),
+      ).toBeInViewport();
+      await expect(
+        page.getByRole('button', { name: 'Save & add content', exact: true }),
+      ).toBeInViewport();
+    }
+    await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
+    await page.keyboard.press('Shift+F10');
+    await expect(page.getByRole('menu', { name: 'Component actions', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.design-workbench')).toBeFocused();
+    await page.getByRole('button', { name: 'Properties', exact: true }).click();
+    await page.screenshot({ path: info.outputPath('layout-desktop.png') });
+    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save & review', exact: true })).toBeInViewport();
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+    ).toBeInViewport();
+    await expect(
+      page.getByRole('button', { name: 'Publish website', exact: true }),
+    ).toBeInViewport();
+    const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    expect(saved.draft.pages[0].blocks[0].title).toBe('Editable heading changed');
+    expect(saved.publishedRevision).toBeNull();
+    await page.screenshot({ path: info.outputPath('review-desktop.png') });
+  } finally {
+    await cleanup(page, site);
+  }
+});
+
+test('switching pages retains writing and draft status; saved review survives reload without reopening an editor', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const site = await make(page);
+  try {
+    await page.goto(`/studio/sites?site=${site.id}&tool=content&editor=content`);
+    const frame = page.frameLocator('iframe');
+    await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
+    await frame.getByRole('textbox', { name: 'Edit heading directly' }).fill('Changed at home');
+    await page.getByRole('combobox', { name: 'Current page', exact: true }).selectOption('notes');
+    await expect(page.locator('.canvas-save-state')).toHaveText('Unsaved changes');
+    await expect(page).toHaveURL(/page=%2Fnotes/);
+    await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
+    await frame.getByRole('textbox', { name: 'Edit heading directly' }).fill('Changed in notes');
+    await page
+      .getByRole('combobox', { name: 'Current page', exact: true })
+      .selectOption(site.pages[0].id);
+    await expect(
+      frame.getByRole('heading', { name: 'Changed at home', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await expect(page).not.toHaveURL(/editor=/);
+    await page.getByRole('button', { name: 'Edit page content →', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Unsaved changes');
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await expect(page).not.toHaveURL(/editor=/);
+    await expect(
+      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+    ).toBeInViewport();
+    const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    expect(
+      saved.draft.pages.map((p: { blocks: { title: string }[] }) => p.blocks[0].title),
+    ).toEqual(['Changed at home', 'Changed in notes']);
+    expect(saved.publishedRevision).toBeNull();
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+    ).toBeInViewport();
+    await expect(page.locator('.design-workbench')).toHaveCount(0);
+  } finally {
+    await cleanup(page, site);
+  }
+});
+
+test('page and stage changes wait for media uploads and explain why they stayed in the editor', async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const site = await make(page);
+  let releaseUpload = () => {};
+  const uploadReady = new Promise<void>((resolve) => {
+    releaseUpload = resolve;
+  });
+  try {
+    await page.route('**/api/admin/media?**', async (route) => {
+      await uploadReady;
+      await route.fulfill({ status: 503, json: { error: 'Test upload unavailable' } });
+    });
+    await page.goto(`/studio/sites?site=${site.id}&tool=content&editor=content`);
+    await page
+      .frameLocator('iframe')
+      .getByRole('button', { name: 'Edit heading directly' })
+      .first()
+      .click();
+    await page.getByLabel('Upload photograph', { exact: true }).setInputFiles({
+      name: 'test.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('test image'),
+    });
+    await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: '4 · Review & publish', exact: true }).click();
+    await expect(page.locator('.design-error[role=alert]')).toContainText(
+      'Wait for the current save, upload or recording',
+    );
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await page.getByRole('combobox', { name: 'Current page', exact: true }).selectOption('notes');
+    await expect(page.getByRole('combobox', { name: 'Current page', exact: true })).toHaveValue(
+      site.pages[0].id,
+    );
+    releaseUpload();
+    await expect(page.getByLabel('Upload photograph', { exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: '4 · Review & publish', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+    ).toBeInViewport();
+  } finally {
+    releaseUpload();
+    await cleanup(page, site);
+  }
+});
+
+test('reusable text edits its exposed values while inherited designs have no ineffective editing controls', async ({
+  page,
+}) => {
+  const site = await make(page, (site) => {
+    const snippet = captureSnippet(
+      { ...newBlock('markdown'), title: 'Shared heading', text: 'Shared writing' },
+      'Reusable writing',
+    );
+    site.snippets.push(snippet);
+    site.pages[0].blocks = [linkedInstance(snippet)];
+    site.pages[0].templateId = 'article';
+    site.templates[0].blocks = [{ ...newBlock('heading'), title: 'Template heading' }];
+  });
+  try {
+    await page.goto(`/studio/sites?site=${site.id}&tool=content&editor=content`);
+    const frame = page.frameLocator('iframe');
+    const inherited = frame.getByRole('heading', { name: 'Template heading', exact: true });
+    await expect(inherited).toBeVisible();
+    await expect(inherited.getByRole('button')).toHaveCount(0);
+    await frame
+      .getByRole('heading', { name: 'Shared heading', exact: true })
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .click();
+    await frame
+      .getByRole('textbox', { name: 'Edit heading directly', exact: true })
+      .fill('My own heading');
+    await frame
+      .getByRole('textbox', { name: 'Edit heading directly', exact: true })
+      .press('ControlOrMeta+Enter');
+    const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
+    await expect(inspector.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+      'My own heading',
+    );
+    await expect(
+      inspector.getByRole('combobox', { name: 'Pinned version', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      inspector.getByRole('combobox', { name: 'Reusable component', exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+    ).toBeVisible();
+    const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    expect(saved.draft.pages[0].blocks[0].settings.overrides.title).toBe('My own heading');
+    expect(saved.draft.snippets[0].versions).toHaveLength(1);
+    expect(saved.draft.snippets[0].versions[0].root.title).toBe('Shared heading');
+    expect(saved.publishedRevision).toBeNull();
+  } finally {
+    await cleanup(page, site);
+  }
+});
+
+test('navigation rails appear only while dragging navigation, + docks to top, and edge drops stay out of content', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const site = await make(page);
+  try {
+    await open(page, site);
+    const frame = page.frameLocator('iframe');
+    await expect(frame.locator('.frame-drop-label').first()).not.toBeVisible();
+    await page.getByRole('button', { name: 'Next: add components →', exact: true }).click();
+    await page.getByRole('button', { name: 'Navigation', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Navigation dock', exact: true }).click();
+    await expect(frame.locator('.navigation-dock[data-edge="top"]')).toHaveCount(1);
+    await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
+    const card = page.getByTestId('drawer-item:navigation');
+    await card.scrollIntoViewIfNeeded();
+    const rect = (await card.boundingBox())!;
+    await page.mouse.move(rect.x + 30, rect.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + 45, rect.y + 30, { steps: 6 });
+    await expect(frame.locator('.canvas-page')).toHaveClass(/navigation-drag-active/);
+    const rail = frame.locator('[data-frame-edge="right"]');
+    await expect(rail).toBeVisible();
+    const target = (await rail.boundingBox())!;
+    await page.mouse.move(target.x + target.width / 2, target.y + Math.min(80, target.height / 2), {
+      steps: 30,
+    });
+    await page.waitForTimeout(250);
+    await page.mouse.up();
+    await expect(frame.locator('.navigation-dock[data-edge="right"]')).toHaveCount(1);
+    await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
+    await expect(frame.locator('.frame-drop-label').first()).not.toBeVisible();
+    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+  } finally {
+    await cleanup(page, site);
+  }
+});
+
+test('document stage changes reveal their task and clipboard commands are contextual on mobile', async ({
+  page,
+}, info) => {
+  test.setTimeout(60000);
+  const site = await make(page);
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/studio/sites?site=${site.id}&tool=pages`);
+    const outline = page.getByRole('navigation', { name: 'Website pages', exact: true });
+    await expect(outline.getByRole('button', { name: 'Copy page', exact: true })).toHaveCount(0);
+    await outline.getByRole('button', { name: 'Page actions ⋯', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'Copy page', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByText('Draft options', { exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.builder-draft-options')).toHaveJSProperty('open', false);
+    await page.locator('.site-workshop').evaluate((el) => el.scrollTo(0, 900));
+    await expect(
+      page.getByRole('button', { name: 'Next: design pages →', exact: true }),
+    ).toBeInViewport();
+    await page.getByRole('button', { name: 'Next: design pages →', exact: true }).click();
+    await expect(page.locator('.design-toolbar')).toBeInViewport();
+    await expect(
+      page.getByRole('button', { name: 'Save & add content', exact: true }),
+    ).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: info.outputPath('layout-mobile.png') });
+  } finally {
+    await cleanup(page, site);
+  }
+});

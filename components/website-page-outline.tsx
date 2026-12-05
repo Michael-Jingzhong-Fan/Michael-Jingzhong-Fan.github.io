@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { BuilderStageHeading } from './builder-stage-heading';
 import { siteBase, pageSchema, type SiteDefinition, type SitePage } from '@/lib/site-builder';
-import { pageOutline, workspaceHref } from '@/lib/workspace-navigation';
+import { pageOutline } from '@/lib/workspace-navigation';
 import {
   readBuilderClipboard,
   rememberBuilderClipboard,
@@ -342,6 +342,16 @@ export function WebsitePageOutline({
           >
             Delete page
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setContext(null);
+              onManage();
+            }}
+          >
+            {managing ? 'Design selected page' : 'Page settings & new pages'}
+          </button>
           <button role="menuitem" onClick={() => setContext(null)}>
             Close page menu
           </button>
@@ -349,34 +359,20 @@ export function WebsitePageOutline({
       )}
       <div className="actions">
         {canEdit && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                copyToClipboard();
-              }}
-            >
-              Copy page
-            </button>
-            <button
-              type="button"
-              disabled={!onPaste || readBuilderClipboard()?.format !== 'in-between-page'}
-              onClick={() => {
-                const packet = readBuilderClipboard();
-                if (packet?.format === 'in-between-page') pastePage(packet);
-              }}
-            >
-              Paste copied page
-            </button>
-          </>
+          <button
+            type="button"
+            aria-haspopup="menu"
+            onClick={(e) => {
+              const bounds = e.currentTarget.getBoundingClientRect();
+              setContext({ index: selected, x: bounds.left, y: bounds.top });
+            }}
+          >
+            Page actions ⋯
+          </button>
         )}
-        <button type="button" onClick={onManage}>
-          {managing ? 'Design selected page' : 'Page settings & new pages'}
-        </button>
         <Link href={siteBase(site.id, true) + (site.pages[selected]?.path || '/')}>
           Preview selected page ↗
         </Link>
-        <Link href={workspaceHref('write', { siteId: site.id })}>Write entries ↗</Link>
       </div>
     </nav>
   );

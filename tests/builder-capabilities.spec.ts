@@ -1,3 +1,4 @@
+import { openBuilderTools } from './support/editor';
 import { rememberContentView } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
@@ -172,6 +173,7 @@ test('library design editing and direct canvas saves persist through Rust withou
   try {
     await page.goto('/studio/sites');
     await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
     await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
     await page.getByRole('button', { name: 'Library', exact: true }).click();
@@ -194,21 +196,21 @@ test('library design editing and direct canvas saves persist through Rust withou
       .fill('Welcome to this space.');
     await page.getByRole('button', { name: 'Save & review', exact: true }).click();
     await expect(
-      page.getByRole('heading', { name: 'Ready when you are', exact: true }),
+      page.getByRole('heading', { name: 'Publish this website', exact: true }),
     ).toBeVisible();
     let saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     expect(saved.publishedRevision).toBeNull();
     expect(saved.draft.snippets[0].versions).toHaveLength(2);
     expect(saved.draft.snippets[0].versions[1].root.title).toBe('Reusable invitation');
-    await page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
-    await page.getByRole('tab', { name: '2 · Add', exact: true }).click();
+    await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await page.getByRole('button', { name: 'Add New component', exact: true }).click();
     await expect(
       frame.getByRole('heading', { name: 'Reusable invitation', exact: true }),
     ).toBeVisible();
-    await page.getByRole('tab', { name: '2 · Add', exact: true }).click();
+    await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Navigation', exact: true }).click();
     await page.getByRole('button', { name: 'Add Table of contents', exact: true }).click();
     await expect(
@@ -246,6 +248,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       await expect(page.locator('.editor-mode-advanced')).toBeVisible();
     }
     await openCanvas();
+    await page.getByText('More actions', { exact: true }).click();
     await page.locator('.canvas-recovery summary').click();
     await page
       .getByLabel('Keep a private recovery copy on this browser for up to seven days')
@@ -299,7 +302,8 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       'saved privately',
     );
     expect(await page.evaluate((key) => localStorage.getItem(key), recoveryKey)).toBeNull();
-    await page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
     await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
     await page.getByRole('button', { name: 'Library', exact: true }).click();

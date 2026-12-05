@@ -74,8 +74,7 @@ test('workspace journeys preserve selected website and nested page through previ
         .getByRole('button', { name: 'Nested note', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
     await page.reload();
-    await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await expect(page.locator('.editor-mode-content')).toHaveCount(0);
     await expect(
       page
         .getByRole('navigation', { name: 'Website pages' })
@@ -132,10 +131,7 @@ test('writing uses the selected section and its configuration link opens that sa
     await expect(
       page.locator('.data-workshop').getByRole('combobox', { name: 'Data source', exact: true }),
     ).toHaveValue(source.id);
-    await page
-      .getByRole('navigation', { name: 'Workspace navigation' })
-      .getByRole('link', { name: 'Write & publish', exact: true })
-      .click();
+    await page.getByRole('link', { name: 'Write & publish', exact: true }).click();
     await expect(page.getByRole('heading', { name: source.name, exact: true })).toBeVisible();
   } finally {
     await cleanup(page, id);
@@ -148,9 +144,7 @@ test('workspace navigation protects unsaved site edits and cancelling a leave ke
   try {
     await page.goto(workspaceHref('sites', { siteId: id }, { tool: 'appearance' }));
     await page.getByLabel('Website name', { exact: true }).fill('Unsaved title');
-    const home = page
-      .getByRole('navigation', { name: 'Workspace navigation' })
-      .getByRole('link', { name: 'Workspace', exact: true });
+    const home = page.getByRole('link', { name: '← Content Studio', exact: true });
     page.once('dialog', (d) => d.dismiss());
     await home.click();
     await expect(page.getByLabel('Website name', { exact: true })).toHaveValue('Unsaved title');
@@ -166,7 +160,7 @@ test('workspace navigation protects unsaved site edits and cancelling a leave ke
       const a = document.createElement('a');
       a.href = '/studio/legacy';
       a.textContent = 'Raw navigation fixture';
-      document.body.append(a);
+      document.querySelector('.site-workshop')!.append(a);
     });
     let confirmations = 0;
     const accept = (d: import('@playwright/test').Dialog) => {
@@ -194,8 +188,10 @@ test('mobile canvas opens the selected component inspector in view and saves thr
     );
     await page
       .frameLocator('iframe')
-      .getByRole('heading', { name: 'Nested note', exact: true })
-      .click({ force: true });
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Properties', exact: true }).click();
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
     await expect(inspector).toBeInViewport();
     await expect(

@@ -48,7 +48,7 @@ test('clear landmarks, quiet structure view and save-review-publish form one rev
     await outline.getByRole('checkbox', { name: 'Show page details' }).check();
     await expect(outline.getByText('/notes', { exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('pages-desktop.png') });
-    await page.getByRole('button', { name: 'Design canvas', exact: true }).click();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
     const frame = page.frameLocator('iframe');
     await page.getByRole('button', { name: 'Structure', exact: true }).click();
@@ -73,7 +73,8 @@ test('clear landmarks, quiet structure view and save-review-publish form one rev
     expect(
       (await (await page.request.get(`/api/admin/sites/${id}`)).json()).publishedRevision,
     ).toBeNull();
-    const previewLink = review.getByRole('link', { name: 'Open saved preview ↗' });
+    const previewLink = page.getByRole('link', { name: 'Open saved preview ↗' });
+    await expect(previewLink).toBeInViewport();
     const preview = await page.context().newPage();
     await preview.goto((await previewLink.getAttribute('href'))!);
     await expect(
@@ -90,7 +91,7 @@ test('clear landmarks, quiet structure view and save-review-publish form one rev
       .scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath('review-mobile.png'), fullPage: true });
     page.once('dialog', (d) => d.accept());
-    await review.getByRole('button', { name: 'Publish website', exact: true }).click();
+    await page.getByRole('button', { name: 'Publish website', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Site published',
     );

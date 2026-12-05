@@ -2,12 +2,17 @@
 import { useState } from 'react';
 import { EditorDialog } from './editor-dialog';
 import { historyKey, modifierKey } from '@/lib/editor-shortcuts';
-export function KeyboardHelp() {
+export function KeyboardHelp({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}>
-        Keyboard shortcuts
+      <button
+        type="button"
+        aria-label="Keyboard shortcuts"
+        title="Keyboard shortcuts"
+        onClick={() => setOpen(true)}
+      >
+        {compact ? '?' : 'Keyboard shortcuts'}
       </button>
       {open && (
         <EditorDialog compact label="Keyboard shortcuts" close={() => setOpen(false)}>

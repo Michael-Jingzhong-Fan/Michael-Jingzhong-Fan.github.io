@@ -228,16 +228,18 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
     await embedded.evaluate((field) => field.remove());
     await frame
       .getByRole('heading', { name: 'Initial heading edited', exact: true })
-      .dblclick({ force: true });
-    const writing = frame.locator('.canvas-quick-writing textarea');
-    await expect(writing).toBeVisible();
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .click();
+    const writing = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
     await writing.fill('Saved inline writing');
-    page.once('dialog', (dialog) => dialog.dismiss());
     await writing.press('Escape');
-    await expect(writing).toHaveValue('Saved inline writing');
-    page.once('dialog', (dialog) => dialog.dismiss());
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
-    await expect(writing).toHaveValue('Saved inline writing');
+    await expect(
+      frame.getByRole('heading', { name: 'Saved inline writing', exact: true }),
+    ).toBeVisible();
+    await frame
+      .getByRole('heading', { name: 'Saved inline writing', exact: true })
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .click();
     await writing.press('ControlOrMeta+s');
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
@@ -264,14 +266,20 @@ test('canvas undo queues rapid structural edits and redo without running library
       .getByRole('group', { name: 'Page display' })
       .getByRole('button', { name: 'Content', exact: true })
       .click();
-    await heading.click({ force: true });
+    await frame
+      .locator('[data-puck-component]')
+      .first()
+      .click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('ControlOrMeta+d');
     await page.keyboard.press('ControlOrMeta+z');
     await expect(heading).toHaveCount(1);
     await expect(page.getByRole('button', { name: '↷ Redo', exact: true })).toBeEnabled();
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(heading).toHaveCount(2);
-    await heading.last().click({ force: true });
+    await frame
+      .locator('[data-puck-component]')
+      .last()
+      .click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('ControlOrMeta+c');
     const replacement = { ...newBlock('hero'), title: 'Current external clipboard' };
     // Puck sometimes focuses the iframe body rather than a React node after selection.
@@ -288,7 +296,10 @@ test('canvas undo queues rapid structural edits and redo without running library
     await expect(
       frame.getByRole('heading', { name: 'Current external clipboard', exact: true }),
     ).toHaveCount(0);
-    await heading.last().click({ force: true });
+    await frame
+      .locator('[data-puck-component]')
+      .last()
+      .click({ position: { x: 5, y: 5 } });
     await frame.locator('body').evaluate((body) =>
       body.dispatchEvent(
         new KeyboardEvent('keydown', {
@@ -313,7 +324,10 @@ test('canvas undo queues rapid structural edits and redo without running library
       .getByRole('group', { name: 'Page display' })
       .getByRole('button', { name: 'Content', exact: true })
       .click();
-    await heading.last().click({ force: true });
+    await frame
+      .locator('[data-puck-component]')
+      .last()
+      .click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('Delete');
     await expect(heading).toHaveCount(1);
     await page.keyboard.press('ControlOrMeta+z');

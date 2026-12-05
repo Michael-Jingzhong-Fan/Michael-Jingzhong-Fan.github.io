@@ -1,3 +1,4 @@
+import { openBuilderTools } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
@@ -283,6 +284,7 @@ test('a game world is created and its rules customised through the normal worksh
   const id = 'game-workshop-' + Date.now();
   try {
     await page.goto('/studio/sites');
+    await openBuilderTools(page);
     await page.getByText('Create a separate website', { exact: true }).click();
     await page.getByLabel('New website ID', { exact: true }).fill(id);
     await page.getByLabel('New website name', { exact: true }).fill('My castle');
@@ -293,6 +295,7 @@ test('a game world is created and its rules customised through the normal worksh
     await expect(page.getByRole('status', { name: 'Site operation' })).toHaveText(
       'New private website created.',
     );
+    await openBuilderTools(page);
     await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
     await page.getByRole('button', { name: 'Configure data source', exact: true }).click();
     await page.getByText('Game rules and world design', { exact: true }).click();
