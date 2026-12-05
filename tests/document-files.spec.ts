@@ -1,3 +1,4 @@
+import { createLibraryDocument, saveContentAndReview } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 const origin = 'http://127.0.0.1:3000';
@@ -13,7 +14,7 @@ async function nameDocument(page: Page, id: string, name: string) {
 }
 async function saveContent(page: Page) {
   await expect(page.locator('.editor-mode-content')).toBeVisible();
-  await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+  await saveContentAndReview(page);
   await expect(page.getByRole('heading', { name: 'Review & publish', exact: true })).toBeVisible();
 }
 test('File creates notes, makes private copies, merges page pools and supports keyboard page copy/paste/delete', async ({
@@ -25,15 +26,12 @@ test('File creates notes, makes private copies, merges page pools and supports k
       await page.request.post('/api/auth/login', { headers: { origin }, data: { key: ownerKey } })
     ).ok(),
   ).toBe(true);
+  let source = '';
   const suffix = crypto.randomUUID().slice(0, 8),
-    source = 'file-source-' + suffix,
     copy = 'file-copy-' + suffix,
     target = 'file-target-' + suffix;
   try {
-    await page.goto('/studio');
-    await file(page, 'New document');
-    await nameDocument(page, source, 'Source note');
-    await page.getByRole('button', { name: 'Create document', exact: true }).click();
+    source = await createLibraryDocument(page, 'Source note', '', false);
     await saveContent(page);
     const original = await (await page.request.get(`/api/admin/sites/${source}`)).json();
     await file(page, 'Make a copy');
@@ -52,6 +50,7 @@ test('File creates notes, makes private copies, merges page pools and supports k
     await merge
       .getByRole('combobox', { name: 'Document to add', exact: true })
       .selectOption(source);
+    await merge.getByText('Page addresses', { exact: true }).click();
     await merge
       .getByRole('textbox', { name: 'Place these pages under', exact: true })
       .fill('collected');

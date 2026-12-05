@@ -1,4 +1,10 @@
-import { openBuilderTools } from './support/editor';
+import {
+  closePageEditor,
+  openBuilderTools,
+  openPageCanvas,
+  saveContentAndReview,
+  saveLayoutAndContinue,
+} from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
@@ -28,11 +34,11 @@ async function cleanup(page: Page, ids: string[]) {
 }
 async function openLayout(page: Page, id: string, path = '/') {
   await page.goto(`/studio/sites?site=${id}&page=${encodeURIComponent(path)}&tool=design`);
-  await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+  await openPageCanvas(page);
   await page.getByRole('button', { name: 'Properties', exact: true }).click();
 }
 async function reviewAndSaveContent(page: Page) {
-  await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+  await saveContentAndReview(page);
   await expect(page.getByRole('heading', { name: 'Review & publish', exact: true })).toBeVisible();
 }
 
@@ -67,7 +73,7 @@ test('design and content are separate, content cannot remove layout, and publish
     await frame.locator('[data-structure-component=hero]').click({ button: 'right', force: true });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
+    await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
     await frame
@@ -163,7 +169,7 @@ test('shared-format review preserves copy, remembers component exceptions, and c
   try {
     await openLayout(page, id);
     await page.getByRole('combobox', { name: 'Website menu', exact: true }).selectOption('none');
-    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Review shared layout changes' });
     await expect(dialog).toBeVisible();
     const second = dialog
@@ -173,15 +179,17 @@ test('shared-format review preserves copy, remembers component exceptions, and c
     await dialog
       .getByRole('button', { name: 'Apply reviewed layout changes', exact: true })
       .click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.getByRole('button', { name: '3 · Content', exact: true }).click();
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
     let saved = await (await page.request.get(`/api/admin/sites/${id}`)).json();
     expect(saved.draft.pages[1].formatLink.fragments).toContain('@frame');
     expect(saved.draft.pages[1].blocks[0].children[0].text).toBe('Second article text');
     expect(saved.draft.pages[2].frame.navigationStyle).toBe('none');
     await openLayout(page, id);
     await page.getByRole('combobox', { name: 'Website menu', exact: true }).selectOption('bottom');
-    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Second article', exact: true })).toHaveCount(
       0,
@@ -189,8 +197,10 @@ test('shared-format review preserves copy, remembers component exceptions, and c
     await dialog
       .getByRole('button', { name: 'Apply reviewed layout changes', exact: true })
       .click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.getByRole('button', { name: '3 · Content', exact: true }).click();
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
     await openLayout(page, id);
     const frame = page.frameLocator('iframe');
     await frame
@@ -198,7 +208,7 @@ test('shared-format review preserves copy, remembers component exceptions, and c
       .click({ button: 'right', force: true });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page.getByRole('combobox', { name: 'Columns', exact: true }).selectOption('3');
-    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(
       dialog.getByRole('heading', { name: 'Second article', exact: true }),
     ).toBeVisible();
@@ -210,6 +220,8 @@ test('shared-format review preserves copy, remembers component exceptions, and c
     await dialog
       .getByRole('button', { name: 'Apply reviewed layout changes', exact: true })
       .click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.getByRole('button', { name: '3 · Content', exact: true }).click();
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     saved = await (await page.request.get(`/api/admin/sites/${id}`)).json();
     expect(saved.draft.pages[1].formatLink).toBeUndefined();
@@ -308,7 +320,7 @@ test('live shared saving waits for an explicit layout review before changing a p
     await page.getByRole('button', { name: 'Next: design pages →', exact: true }).click();
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await page.getByRole('combobox', { name: 'Website menu', exact: true }).selectOption('none');
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Save site draft to review them',
     );

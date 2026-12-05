@@ -1,4 +1,5 @@
-import { newBlock, resolveBlocks, reservedPath, type SiteDefinition } from './site-builder';
+import { newBlock, resolveBlocks, type SiteDefinition } from './site-builder';
+import { suggestPageFolder } from './page-navigation';
 import type { Resource, recordViews } from './records';
 import limits from './builder-limits.json';
 /** Task-based authoring uses the same source and page contracts as the visual canvas. */
@@ -15,22 +16,7 @@ export function placeAuthoringSource(
       `This website has ${limits.pages} pages. Place this section on an existing page in the website builder.`,
     );
   const id = 'entries-' + resource.id;
-  const slug =
-    resource.name
-      .toLowerCase()
-      .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .slice(0, 60)
-      .replace(/^-|-$/g, '') || 'entries';
-  let path = '/' + slug,
-    suffix = 2;
-  const occupied = [...site.pages, ...site.collections].map((p) => p.path);
-  while (
-    reservedPath(path) ||
-    occupied.some((p) => p === path || path.startsWith(p + '/') || p.startsWith(path + '/'))
-  )
-    path = '/' + slug + '-' + suffix++;
+  const path = suggestPageFolder(site, resource.name, 'entries');
   return {
     ...site,
     pages: [

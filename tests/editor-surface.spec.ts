@@ -1,7 +1,13 @@
+import {
+  closePageEditor,
+  openPageCanvas,
+  rememberContentView,
+  saveContentAndReview,
+  saveLayoutAndContinue,
+} from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock, type SiteDefinition } from '../lib/site-builder';
-import { rememberContentView } from './support/editor';
 import { captureSnippet, linkedInstance } from '../lib/site-library';
 const origin = 'http://127.0.0.1:3000';
 async function make(page: Page, prepare?: (site: SiteDefinition) => void) {
@@ -44,7 +50,7 @@ async function cleanup(page: Page, site: SiteDefinition) {
 }
 async function open(page: Page, site: SiteDefinition) {
   await page.goto(`/studio/sites?site=${site.id}&tool=design`);
-  await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+  await openPageCanvas(page);
   await expect(page.locator('.design-workbench')).toBeVisible();
 }
 
@@ -108,9 +114,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       })
       .toBeLessThan(3);
     expect((await component.boundingBox())!.y).toBeLessThan(before!.y - 50);
-    await expect(
-      page.getByRole('button', { name: 'Save & add content', exact: true }),
-    ).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
     await expect(page.locator('.design-library')).toBeInViewport();
     await expect(page.locator('.design-inspector')).toBeInViewport();
     for (const width of [1100, 980, 1280]) {
@@ -118,9 +122,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       await expect(
         page.getByRole('button', { name: 'Close inspector', exact: true }),
       ).toBeInViewport();
-      await expect(
-        page.getByRole('button', { name: 'Save & add content', exact: true }),
-      ).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
     }
     await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
     await page.keyboard.press('Shift+F10');
@@ -129,11 +131,11 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     await expect(page.locator('.design-workbench')).toBeFocused();
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await page.screenshot({ path: info.outputPath('layout-desktop.png') });
-    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
+    await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save & review', exact: true })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
     await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveContentAndReview(page);
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
     ).toBeInViewport();
@@ -170,11 +172,11 @@ test('switching pages retains writing and draft status; saved review survives re
     await expect(
       frame.getByRole('heading', { name: 'Changed at home', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
     await expect(page).not.toHaveURL(/editor=/);
-    await page.getByRole('button', { name: 'Edit page content →', exact: true }).click();
+    await page.getByRole('button', { name: 'Content', exact: true }).click();
     await expect(page.locator('.canvas-save-state')).toHaveText('Unsaved changes');
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveContentAndReview(page);
     await expect(page).not.toHaveURL(/editor=/);
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
@@ -280,7 +282,7 @@ test('reusable text edits its exposed values while inherited designs have no ine
     await expect(
       inspector.getByRole('combobox', { name: 'Reusable component', exact: true }),
     ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveContentAndReview(page);
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
     ).toBeVisible();
@@ -326,7 +328,7 @@ test('navigation rails appear only while dragging navigation, + docks to top, an
     await expect(frame.locator('.navigation-dock[data-edge="right"]')).toHaveCount(1);
     await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
     await expect(frame.locator('.frame-drop-label').first()).not.toBeVisible();
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
   } finally {
     await cleanup(page, site);
   }
@@ -354,9 +356,7 @@ test('document stage changes reveal their task and clipboard commands are contex
     ).toBeInViewport();
     await page.getByRole('button', { name: 'Next: design pages →', exact: true }).click();
     await expect(page.locator('.design-toolbar')).toBeInViewport();
-    await expect(
-      page.getByRole('button', { name: 'Save & add content', exact: true }),
-    ).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

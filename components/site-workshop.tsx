@@ -1,7 +1,7 @@
 'use client';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import builderLimits from '@/lib/builder-limits.json';
-import { useCallback, useEffect, useRef, useState, useId } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { navigationStyles } from '@/lib/site-modules';
@@ -20,14 +20,12 @@ const VisualCanvas = dynamic(() => import('./visual-canvas'), {
 import Link from 'next/link';
 import { request, download, ApiError } from '@/lib/api';
 import { accountProfile, collaborationState, draftEdits } from '@/lib/collaboration';
-import { address } from '@/lib/contracts';
 import { uploadImage, uploadVideo } from '@/lib/media-upload';
 import {
   siteSchema,
   templatePackSchema,
   themePackSchema,
   siteRecord,
-  blankSite,
   newBlock,
   siteBase,
   blockKinds,
@@ -35,7 +33,6 @@ import {
   type SiteDefinition,
   type SiteBlock,
 } from '@/lib/site-builder';
-import { blogKits, buildBlogKit, templateGroup } from '@/lib/blog-kits';
 import { useUnsavedChanges, useWorkspace } from './workspace-context';
 import { useRevealEditor } from './use-reveal-editor';
 import { useDismissibleMenus } from './use-dismissible-menus';
@@ -43,6 +40,7 @@ import { PagePresentationEditor } from './page-presentation-editor';
 import { reconcilePagePresentations } from '@/lib/page-presentation';
 import { PageFormatTools } from './page-format-tools';
 import { DocumentActions } from './document-actions';
+import { DocumentTitle } from './document-title';
 import { renamePage, movePage, removePage } from '@/lib/page-navigation';
 import { PageFormatReview } from './page-format-review';
 import { duplicatePage, reviewFormats, formatBase } from '@/lib/page-formats';
@@ -75,7 +73,6 @@ export function SiteWorkshop({
   const [pageView, setPageView] = useState<'hierarchy' | 'palace'>('hierarchy');
   const [publicationReady, setPublicationReady] = useState(false);
   const [undoNotice, setUndoNotice] = useState('');
-  const addressHint = useId();
   const autoOpened = useRef(false);
   const stageHeading = useRef<HTMLDivElement>(null);
   const [role, setRole] = useState<'owner' | 'editor' | 'viewer'>('owner');
@@ -95,15 +92,11 @@ export function SiteWorkshop({
     proposed: SiteDefinition;
     finish: (value: SiteDefinition | null) => void;
   } | null>(null);
-  const [starter, setStarter] = useState('scroll');
-  const [customAddress, setCustomAddress] = useState(false);
-  const [blogKit, setBlogKit] = useState('');
   const [sourceDirty, setSourceDirty] = useState(false);
   const [sourceId, setSourceId] = useState(initialSourceId);
   const [signed, setSigned] = useState<boolean | null>(null),
     [key, setKey] = useState('');
-  const [records, setRecords] = useState<Record[]>([]),
-    [record, setRecord] = useState<Record | null>(null);
+  const [record, setRecord] = useState<Record | null>(null);
   const [site, setSite, siteEdits] = useEditHistory<SiteDefinition | null>(null);
   const { reset: resetSite, checkpoint: checkpointSite } = siteEdits;
   const [tab, setTab] = useState(
@@ -132,8 +125,6 @@ export function SiteWorkshop({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
-    [newId, setNewId] = useState(''),
-    [newName, setNewName] = useState(''),
     [source, setSource] = useState('');
   const [history, setHistory] = useState<
     { revision: number; createdAt: string; author?: string }[]
@@ -148,7 +139,6 @@ export function SiteWorkshop({
       const first = !selectedId.current;
       setRecord(r);
       setUndoNotice('');
-      setRecords((records) => records.map((current) => (current.id === r.id ? r : current)));
       if (preserveHistory) checkpointSite(structuredClone(r.draft));
       else resetSite(structuredClone(r.draft));
       if (selectedId.current !== r.id) {
@@ -178,7 +168,7 @@ export function SiteWorkshop({
     },
     [initialPage, initialSourceId, resetSite, checkpointSite],
   );
-  useUnsavedChanges(dirty || sourceDirty || !!newName || !!newId, busy);
+  useUnsavedChanges(dirty || sourceDirty, busy);
   const selectedPath = site?.pages[pageIndex]?.path;
   const pageEditor = useRevealEditor(pageSelection, false);
   const feedbackRef = useRevealEditor(error || notice);
@@ -200,10 +190,34 @@ export function SiteWorkshop({
     }
   }, [record, selectedPath, tab, sourceId, canvas, setScope]);
   const hasSite = !!site;
+  const visitPage = site?.pages[pageIndex]?.id;
+  const visitSite = site?.id;
+  const visitMode =
+    canvas === 'page'
+      ? 'layout'
+      : canvas === 'advanced'
+        ? 'advanced'
+        : canvas === 'content'
+          ? 'content'
+          : tab === 'review'
+            ? 'review'
+            : 'pages';
+  useEffect(() => {
+    if (!signed || !visitSite || !visitPage) return;
+    const timer = setTimeout(() => {
+      // Resume metadata is ancillary; a failure must never block or discard document edits.
+      void request(`workspace/library/${visitSite}/visit`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pageId: visitPage, mode: visitMode }),
+      }).catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [signed, visitSite, visitPage, visitMode]);
   useDismissibleMenus(
     stageHeading,
     '.builder-utility-menu, .builder-draft-options, .document-file-menu',
-    signed === true && !canvas,
+    signed === true && hasSite && !canvas,
   );
   useEffect(() => {
     const header = stageHeading.current;
@@ -224,7 +238,7 @@ export function SiteWorkshop({
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
-  }, [tab, canvas]);
+  }, [tab, canvas, hasSite]);
   useEffect(() => {
     if (
       ['content', 'advanced', 'layout'].includes(initialEditor || '') &&
@@ -240,15 +254,11 @@ export function SiteWorkshop({
     }
   }, [initialEditor, site, signed, role]);
   async function load(id?: string) {
-    const result = z.object({ sites: z.array(siteRecord) }).parse(await request('admin/sites'));
-    setRecords(result.sites);
-    if (result.sites.length)
-      choose(
-        result.sites.find((r) => r.id === id) ||
-          result.sites.find((r) => r.id === initialSiteId) ||
-          result.sites[0],
-      );
+    choose(
+      siteRecord.parse(await request('admin/sites/' + (id || selectedId.current || initialSiteId))),
+    );
   }
+
   const perform = useCallback(async (fn: () => Promise<void>) => {
     if (pending.current) return;
     pending.current = true;
@@ -296,20 +306,13 @@ export function SiteWorkshop({
   useEffect(() => {
     if (!signed) return;
     const abort = new AbortController();
-    request('admin/sites', { signal: abort.signal })
+    request('admin/sites/' + initialSiteId, { signal: abort.signal })
       .then((value) => {
-        const result = z.object({ sites: z.array(siteRecord) }).parse(value);
-        if (!abort.signal.aborted) {
-          setRecords(result.sites);
-          const wanted = result.sites.find((r) => r.id === initialSiteId);
-          if (!wanted && initialSiteId !== 'main')
-            setError('This website is unavailable. Choose a website from the list.');
-          else if (result.sites.length) choose(wanted || result.sites[0]);
-        }
+        if (!abort.signal.aborted) choose(siteRecord.parse(value));
       })
       .catch((e) => {
         if (!abort.signal.aborted)
-          setError(e instanceof Error ? e.message : 'Could not load websites');
+          setError(e instanceof Error ? e.message : 'Could not open this document');
       });
     return () => abort.abort();
   }, [signed, choose, initialSiteId]);
@@ -478,7 +481,6 @@ export function SiteWorkshop({
       }),
     );
     choose(saved, true);
-    setRecords((rs) => rs.map((r) => (r.id === saved.id ? saved : r)));
     setNotice('Draft saved. Published pages are unchanged.');
   }
   function documentHistory(direction: 'undo' | 'redo', focusOutline = false) {
@@ -515,7 +517,12 @@ export function SiteWorkshop({
   async function upload(file: File, set: (url: string) => void) {
     if (site) set(await uploadImage(file, site.id));
   }
-  if (signed === null) return <div className="container inner-page">Checking Studio access…</div>;
+  if (signed === null)
+    return (
+      <div className="container inner-page" role="status">
+        Checking document access…
+      </div>
+    );
   if (!signed)
     return (
       <div className="container studio-login">
@@ -564,12 +571,29 @@ export function SiteWorkshop({
         )}
       </div>
     );
+  if (!site)
+    return (
+      <section className="container inner-page document-load-state">
+        <Link href="/studio">← Documents</Link>
+        <h1>{error ? 'This document couldn’t be opened' : 'Opening your document…'}</h1>
+        {error ? (
+          <>
+            <p role="alert">{error}</p>
+            <button disabled={busy} onClick={() => void perform(() => load())}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p role="status">Loading the saved draft.</p>
+        )}
+      </section>
+    );
   const page = site?.pages[pageIndex],
     template = site?.templates[templateIndex],
     collection = site?.collections[collectionIndex],
     item = collection?.items[itemIndex];
   function openPageDesign(local = false) {
-    if (!site || !page) return;
+    if (!site || !page || role === 'viewer') return;
     setDesignPageId(local ? page.id : formatBase(site, page).id);
     setCanvas('page');
   }
@@ -657,9 +681,14 @@ export function SiteWorkshop({
             } else if (step === 'content') setCanvas('content');
             else setCanvas(null);
           }}
-          key={canvas + ':' + canvasTarget.id + ':' + page?.id}
+          key={site.id + ':' + canvas + ':' + canvasTarget.id + ':' + page?.id}
           mode={canvas === 'content' ? 'content' : canvas === 'advanced' ? 'advanced' : 'design'}
           site={site}
+          onRename={(name) =>
+            edit((s) => {
+              s.name = name;
+            })
+          }
           blocks={canvasTarget.blocks}
           title={
             canvas === 'component'
@@ -700,7 +729,12 @@ export function SiteWorkshop({
             setDesignPageId(formatBase(site, page!).id);
             setCanvas('page');
           }}
-          onClose={() => setCanvas(null)}
+          onClose={() => {
+            setCanvas(null);
+            setTab(
+              canvas === 'component' ? 'library' : canvas === 'template' ? 'templates' : 'pages',
+            );
+          }}
           onSave={async (result) => {
             if (!record) throw Error('Reload the saved site before saving');
             const definition = siteSchema.parse(
@@ -714,19 +748,13 @@ export function SiteWorkshop({
               }),
             );
             choose(saved, true);
-            setCanvas(canvas === 'page' ? 'content' : null);
-            setTab(canvas === 'page' ? 'content' : 'review');
-            setNotice(
-              canvas === 'content'
-                ? 'Content saved privately. Preview it, then publish when ready.'
-                : canvas === 'page'
-                  ? 'Design saved privately. Add content next.'
-                  : 'Page saved privately. Preview it, then publish when ready.',
-            );
+
+            setNotice('Private draft saved. Your published website is unchanged.');
           }}
           onApply={(result) => {
             setSite(canvasSite(result));
             setCanvas(null);
+            setTab(canvas === 'template' ? 'templates' : 'pages');
             if (result.snippet || canvas === 'component') setTab('library');
             else if (result.preset) {
               setTemplateIndex(site.templates.length);
@@ -779,43 +807,24 @@ export function SiteWorkshop({
       {formatReview && <PageFormatReview {...formatReview} />}
       <div ref={stageHeading} className="builder-command-bar">
         <div className="page-heading builder-workshop-heading">
-          <BuilderStageHeading
-            level={1}
-            eyebrow="WEBSITE BUILDER"
-            title={
-              (
-                {
-                  design: 'Design your pages',
-                  content: 'Add and edit content',
-                  pages: 'Pages & hierarchy',
-                  review: 'Review & publish',
-                  navigation: 'Website menus',
-                  appearance: 'Website appearance',
-                  templates: 'Page templates',
-                  library: 'Reusable sections',
-                  reuse: 'Reuse this design',
-                  data: 'Entries & applications',
-                  collections: 'Page collections',
-                  source: 'Advanced source',
-                  history: 'Saved revisions',
-                } as { [key: string]: string }
-              )[tab] || 'Website builder'
-            }
-          >
-            {(
-              {
-                design: 'Choose a page, then open its canvas to arrange the layout and components.',
-                pages: 'Organise your website: add pages, set their addresses and group subpages.',
-                review: 'Save a private draft, check it, then choose when to make it visible.',
-              } as { [key: string]: string }
-            )[tab] || 'Configure this part of your website. Changes stay private until published.'}
-          </BuilderStageHeading>
+          <div className="builder-document-identity">
+            <Link href="/studio">← Documents</Link>
+            <DocumentTitle
+              name={site.name}
+              disabled={busy}
+              onChange={
+                role === 'viewer'
+                  ? undefined
+                  : (name) =>
+                      edit((s) => {
+                        s.name = name;
+                      })
+              }
+            />
+          </div>
           <div className="actions">
-            <Link href="/studio">← Content Studio</Link>
             {record && (
-              <Link href={workspaceHref('write', { siteId: record.id, sourceId })}>
-                Write & publish
-              </Link>
+              <Link href={workspaceHref('write', { siteId: record.id, sourceId })}>Entries</Link>
             )}
             <Link className="button outline" href="/studio/examples">
               Explore filled examples ↗
@@ -853,6 +862,8 @@ export function SiteWorkshop({
                   if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
                   setSourceDirty(false);
                   setTab(id);
+                  if (id === 'design') openPageDesign();
+                  else if (id === 'content' && role !== 'viewer') setCanvas('content');
                 }}
               >
                 <span aria-hidden="true">{number}</span>
@@ -863,27 +874,38 @@ export function SiteWorkshop({
           </nav>
         )}
 
+        <BuilderStageHeading
+          level={1}
+          eyebrow="WEBSITE BUILDER"
+          title={
+            (
+              {
+                design: 'Design your pages',
+                content: 'Add and edit content',
+                pages: 'Pages & hierarchy',
+                review: 'Review & publish',
+                navigation: 'Website menus',
+                appearance: 'Website appearance',
+                templates: 'Page templates',
+                library: 'Reusable sections',
+                reuse: 'Reuse this design',
+                data: 'Entries & applications',
+                collections: 'Page collections',
+                source: 'Advanced source',
+                history: 'Saved revisions',
+              } as { [key: string]: string }
+            )[tab] || 'Website builder'
+          }
+        >
+          {(
+            {
+              design: 'Choose a page, then open its canvas to arrange the layout and components.',
+              pages: 'Organise your website: add pages, set their addresses and group subpages.',
+              review: 'Save a private draft, check it, then choose when to make it visible.',
+            } as { [key: string]: string }
+          )[tab] || 'Configure this part of your website. Changes stay private until published.'}
+        </BuilderStageHeading>
         <div className="builder-actions panel">
-          <label>
-            Website
-            <select
-              value={record?.id || ''}
-              disabled={busy}
-              onChange={(e) => {
-                if (discard()) choose(records.find((r) => r.id === e.target.value)!);
-              }}
-            >
-              <option value="">Choose a website</option>
-              {records.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.draft.name}
-                  {records.filter((other) => other.draft.name === r.draft.name).length > 1
-                    ? ` · ${r.id}`
-                    : ''}
-                </option>
-              ))}
-            </select>
-          </label>
           {site && record && (
             <>
               <div className="actions" aria-label="Document undo history">
@@ -900,7 +922,7 @@ export function SiteWorkshop({
               {role === 'owner' && (
                 <DocumentActions
                   current={record}
-                  documents={records}
+                  documents={record ? [record] : []}
                   disabled={dirty || busy || sourceDirty}
                   onReview={() => {
                     if (sourceDirty) {
@@ -909,7 +931,11 @@ export function SiteWorkshop({
                     } else setTab('review');
                   }}
                   onOpen={(saved, operation) => {
-                    setRecords((old) => [...old.filter((r) => r.id !== saved.id), saved]);
+                    if (operation === 'rename') {
+                      choose(saved, true);
+                      setNotice('Document name saved privately.');
+                      return;
+                    }
                     choose(saved);
                     setTab(operation === 'merge' ? 'pages' : 'content');
                     setCanvas(operation === 'merge' ? null : 'content');
@@ -1045,121 +1071,6 @@ export function SiteWorkshop({
           <summary>Website settings & tools</summary>
           <div className="builder-utility-panel">
             <div className="builder-project-controls">
-              <div className="panel form-grid">
-                <details>
-                  <summary>Create a separate website</summary>
-                  <form
-                    className="form-grid"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!discard()) return;
-                      void perform(async () => {
-                        address.parse(newId);
-                        const saved = siteRecord.parse(
-                          await request(blogKit ? 'admin/site-kits' : 'admin/sites', {
-                            method: 'POST',
-                            headers: { 'content-type': 'application/json' },
-                            body: JSON.stringify(
-                              (() => {
-                                if (blogKit) return buildBlogKit(newId, newName, blogKit);
-                                const s = blankSite(newId, newName);
-                                const design = layoutPresets.find((p) => p.id === starter)!.build();
-                                s.pages[0].blocks = design.blocks;
-                                s.pages[0].frame = design.frame;
-                                return s;
-                              })(),
-                            ),
-                          }),
-                        );
-                        setRecords((r) => [...r, saved]);
-                        choose(saved);
-                        setNewId('');
-                        setNewName('');
-                        setCustomAddress(false);
-                        setNotice('New private website created.');
-                      });
-                    }}
-                  >
-                    <label>
-                      New website name
-                      <input
-                        required
-                        maxLength={100}
-                        value={newName}
-                        onChange={(e) => {
-                          setNewName(e.target.value);
-                          if (!customAddress)
-                            setNewId(
-                              e.target.value
-                                .normalize('NFKD')
-                                .replace(/[\u0300-\u036f]/g, '')
-                                .toLowerCase()
-                                .replace(/[^a-z0-9]+/g, '-')
-                                .replace(/^-|-$/g, '')
-                                .slice(0, 100)
-                                .replace(/-$/g, ''),
-                            );
-                        }}
-                      />
-                    </label>
-                    <label>
-                      New website ID
-                      <input
-                        aria-describedby={addressHint}
-                        required
-                        pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                        value={newId}
-                        maxLength={100}
-                        onChange={(e) => {
-                          setCustomAddress(true);
-                          setNewId(e.target.value);
-                        }}
-                      />
-                    </label>
-                    <small id={addressHint}>
-                      Website address: /sites/{newId || 'your-website'}. Generated from the name;
-                      you can change it.
-                    </small>
-                    <label>
-                      Website template
-                      <select value={blogKit} onChange={(e) => setBlogKit(e.target.value)}>
-                        <option value="">Layout only</option>
-                        {[
-                          'Personal space',
-                          'Reviews & interests',
-                          'Community',
-                          'Workspaces',
-                          'Experiments',
-                        ].map((group) => (
-                          <optgroup key={group} label={group}>
-                            {blogKits
-                              .filter((k) => templateGroup(k.id) === group)
-                              .map((k) => (
-                                <option key={k.id} value={k.id}>
-                                  {k.name}
-                                </option>
-                              ))}
-                          </optgroup>
-                        ))}
-                      </select>
-                    </label>
-                    {blogKit && (
-                      <p>
-                        Creates a draft with connected data sources. Personal notes, conversations
-                        and community starting points stay private. Review each source’s access
-                        before sharing.
-                      </p>
-                    )}
-                    <p>
-                      Start with a layout; customize its navigation, regions and contents afterward.
-                    </p>
-                    {!blogKit && <LayoutPicker selected={starter} onChoose={setStarter} />}
-                    <button className="button outline" disabled={busy || role !== 'owner'}>
-                      Create website
-                    </button>
-                  </form>
-                </details>
-              </div>
               <details className="panel collaboration-controls">
                 <summary>Sharing & collaboration</summary>
                 <strong>Workspace role: {role}</strong>
@@ -1313,12 +1224,9 @@ export function SiteWorkshop({
                     {record.publishedRevision
                       ? `Visitors currently see revision ${record.publishedRevision}.`
                       : 'This website has not been published.'}{' '}
-                    Publishing includes the saved page design, navigation, page text and palace
-                    arrangement. Entries have their own draft and publication status. Code previews
-                    are managed separately in Developer releases.
+                    Publishing updates the saved pages and menus. Review separate entry drafts above
+                    if you want to publish those too.
                   </p>
-
-                  <p>Use Publish website in the command bar when you are ready.</p>
 
                   {(dirty || sourceDirty) && <small>Save your changes before publishing.</small>}
                   {role !== 'owner' && (
@@ -1328,14 +1236,6 @@ export function SiteWorkshop({
                   )}
                 </li>
               </ol>
-              <button
-                type="button"
-                onClick={() => {
-                  if (confirmEmbeddedLeave()) setTab('design');
-                }}
-              >
-                Back to designing
-              </button>
             </section>
           )}
           <div
@@ -2922,7 +2822,6 @@ export function SiteWorkshop({
                               body: JSON.stringify(definition),
                             }),
                           );
-                          setRecords((r) => [...r, saved]);
                           choose(saved);
                         }
                         setNotice('Source imported. Review before publishing.');

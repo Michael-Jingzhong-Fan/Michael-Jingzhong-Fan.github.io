@@ -21,6 +21,8 @@ import {
   type Slot,
 } from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
+import Link from 'next/link';
+import { DocumentTitle } from './document-title';
 import {
   CanvasInlineField,
   InlineEditingContext,
@@ -494,8 +496,8 @@ function InheritedContent({
 }
 const noInlineFields: CanvasFieldTarget = () => null;
 export default function VisualCanvas({
-  site,
-  blocks,
+  site: siteAtEntry,
+  blocks: blocksAtEntry,
   title,
   scopeNotice,
   onStep,
@@ -505,11 +507,12 @@ export default function VisualCanvas({
   onApply,
   onClose,
   onSave,
+  onRename,
   onEditLayout,
   onAdvanced,
   recoveryKey,
   templateId = '',
-  frame = { navigationStyle: 'inherit', composition: 'inherit' },
+  frame: frameAtEntry = { navigationStyle: 'inherit', composition: 'inherit' },
   editingTemplate = false,
   mode = 'design',
 }: {
@@ -524,6 +527,7 @@ export default function VisualCanvas({
   onApply: (result: CanvasResult) => void;
   onClose: () => void;
   onSave?: (result: CanvasResult) => Promise<void>;
+  onRename?: (name: string) => void;
   onEditLayout?: (result: CanvasResult) => void;
   onAdvanced?: (result: CanvasResult) => void;
   recoveryKey?: string;
@@ -532,6 +536,13 @@ export default function VisualCanvas({
   editingTemplate?: boolean;
   mode?: 'design' | 'content' | 'advanced';
 }) {
+  // A save updates the server checkpoint, not the live editor tree or its native caret/history.
+  // The parent keys this session by document, page and editing mode.
+  const [{ site, blocks, frame }] = useState(() => ({
+    site: siteAtEntry,
+    blocks: blocksAtEntry,
+    frame: frameAtEntry,
+  }));
   useEffect(() => {
     const before = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -922,6 +933,8 @@ export default function VisualCanvas({
             >
               <Workbench
                 title={title}
+                documentName={siteAtEntry.name}
+                onRename={onRename}
                 scopeNotice={scopeNotice}
                 onStep={onStep}
                 pageId={pageId}
@@ -951,6 +964,8 @@ export default function VisualCanvas({
 
 function Workbench({
   title,
+  documentName,
+  onRename,
   scopeNotice,
   onStep,
   pageId,
@@ -971,6 +986,8 @@ function Workbench({
   mode,
 }: {
   title: string;
+  documentName: string;
+  onRename?: (name: string) => void;
   scopeNotice?: string;
   onStep?: (step: 'pages' | 'design' | 'content' | 'review', result: CanvasResult) => void;
   pageId?: string;
@@ -992,6 +1009,7 @@ function Workbench({
 }) {
   const api = usePuck<DesignConfig>(),
     getPuck = useGetPuck();
+  const [baseline, setBaseline] = useState(initial);
   const menuContext = useContext(MenuContext);
   const { structure, setStructure, setNavigationIntent } = useContext(CanvasViewContext);
   const [panel, setPanel] = useState('layouts'),
@@ -1026,9 +1044,11 @@ function Workbench({
   );
   const viewport = useRef<HTMLDivElement>(null),
     menuElement = useRef<HTMLDivElement>(null);
+  const explicitDevice = useRef(false);
   useEffect(() => {
     const narrow = window.matchMedia('(max-width: 680px)');
     const change = () => {
+      if (!explicitDevice.current) setDevice(narrow.matches ? 390 : 1120);
       if (narrow.matches) {
         setInspector(false);
         setDismissedSelection(getPuck().selectedItem?.props.id);
@@ -1042,7 +1062,7 @@ function Workbench({
       if (!recoveryKey || !keepRecovery || recover) return;
       try {
         const item = JSON.stringify({
-          base: JSON.stringify(initial),
+          base: JSON.stringify(baseline),
           data,
           expires: Date.now() + 7 * 86400000,
         });
@@ -1053,7 +1073,7 @@ function Workbench({
         setRecoveryNotice('Browser storage unavailable; download your design');
       }
     },
-    [recoveryKey, keepRecovery, recover, initial],
+    [recoveryKey, keepRecovery, recover, baseline],
   );
   useEffect(() => {
     const el = viewport.current;
@@ -1090,18 +1110,18 @@ function Workbench({
   useEffect(() => {
     if (!recoveryKey || !keepRecovery || recover) return;
     const timer = setTimeout(() => {
-      if (JSON.stringify(api.appState.data) !== JSON.stringify(initial))
+      if (JSON.stringify(api.appState.data) !== JSON.stringify(baseline))
         persistRecovery(api.appState.data);
     }, 800);
     return () => clearTimeout(timer);
-  }, [api.appState.data, recoveryKey, keepRecovery, recover, initial, persistRecovery]);
+  }, [api.appState.data, recoveryKey, keepRecovery, recover, baseline, persistRecovery]);
   function hasChanges() {
     try {
       return (
         JSON.stringify(fromCanvas(getPuck().appState.data)) !==
-          JSON.stringify(fromCanvas(initial)) ||
+          JSON.stringify(fromCanvas(baseline)) ||
         JSON.stringify(canvasFrame(getPuck().appState.data)) !==
-          JSON.stringify(canvasFrame(initial))
+          JSON.stringify(canvasFrame(baseline))
       );
     } catch {
       return true;
@@ -1419,6 +1439,7 @@ function Workbench({
       return;
     }
     if (!panelReady()) return;
+    if (!hasChanges() && !documentDirty) return;
     savePending.current = true;
     setSaving(true);
     setSaveError('');
@@ -1439,10 +1460,9 @@ function Workbench({
       }
       void (async () => {
         try {
-          await onSave({
-            blocks: fromCanvas(getPuck().appState.data),
-            frame: canvasFrame(getPuck().appState.data),
-          });
+          const savedData = structuredClone(getPuck().appState.data);
+          await onSave({ blocks: fromCanvas(savedData), frame: canvasFrame(savedData) });
+          setBaseline(savedData);
           if (recoveryKey) {
             try {
               localStorage.removeItem(recoveryKey);
@@ -1459,6 +1479,11 @@ function Workbench({
         }
       })();
     });
+  }
+  function finishEditor() {
+    if (!panelReady()) return;
+    if (hasChanges()) onApply(getPuck().appState.data);
+    else onClose();
   }
   function copyEvent(event: ClipboardEvent) {
     if (textTarget(event.target) || selectedText(event.target)) {
@@ -1741,7 +1766,11 @@ function Workbench({
       <div
         ref={workbench}
         tabIndex={-1}
-        className={'design-workbench editor-mode-' + mode}
+        className={
+          'design-workbench editor-mode-' +
+          mode +
+          (editingTemplate ? ' template-design-workbench' : '')
+        }
         aria-busy={saving}
         onCopy={(event) => copyEvent(event.nativeEvent)}
         onCut={(event) => cutEvent(event.nativeEvent)}
@@ -1754,6 +1783,12 @@ function Workbench({
         }}
       >
         <header className="design-toolbar">
+          <div className="canvas-document-identity">
+            <Link href="/studio" aria-label="Back to document library">
+              ← Documents
+            </Link>
+            <DocumentTitle name={documentName} onChange={onRename} disabled={saving} />
+          </div>
           <div>
             <span className="eyebrow">
               {mode === 'content'
@@ -1764,13 +1799,12 @@ function Workbench({
                     ? 'TEMPLATE DESIGNER'
                     : 'STEP 2 · LAYOUT'}
             </span>
-            {site.name !== title && <small className="canvas-location">{site.name}</small>}
             <h1 tabIndex={-1} className={onPageChange ? 'sr-only' : undefined}>
               {title}
             </h1>
             {onPageChange && (
               <label className="canvas-page-picker">
-                <span className="sr-only">Current page</span>
+                <span>Current page</span>
                 <select
                   value={pageId}
                   disabled={saving}
@@ -1786,7 +1820,7 @@ function Workbench({
                 </select>
               </label>
             )}
-            <small className="canvas-save-state">
+            <small className="canvas-save-state" role="status" aria-label="Draft save status">
               {saving
                 ? 'Saving…'
                 : hasChanges() || documentDirty
@@ -1797,7 +1831,7 @@ function Workbench({
           </div>
           <div className="design-toolbar-actions">
             <KeyboardHelp compact />
-            {mode === 'content' && onEditLayout && (
+            {mode === 'content' && onEditLayout && !onStep && (
               <button
                 disabled={saving}
                 onClick={() => {
@@ -1829,33 +1863,26 @@ function Workbench({
             >
               ↷ <span className="canvas-history-word">Redo</span>
             </button>
-            <button
-              disabled={saving}
-              onClick={() => {
-                if (panelReady()) {
-                  if (hasChanges()) onApply(getPuck().appState.data);
-                  else onClose();
-                }
-              }}
-            >
-              Return to workshop
-            </button>
             {onSave && (
               <button
                 className="design-primary"
-                disabled={saving || historyCommands.length > 0}
+                disabled={saving || historyCommands.length > 0 || (!hasChanges() && !documentDirty)}
                 onClick={saveChanges}
               >
-                {saving
-                  ? 'Saving…'
-                  : mode === 'design' && !editingTemplate
-                    ? 'Save & add content'
-                    : 'Save & review'}
+                {saving ? 'Saving…' : 'Save draft'}
+              </button>
+            )}
+            {editingTemplate && (
+              <button disabled={saving} onClick={finishEditor}>
+                Done
               </button>
             )}
             <details className="design-more-actions">
               <summary>More actions</summary>
               <div className="design-menu-panel">
+                <button disabled={saving} onClick={finishEditor}>
+                  Close page editor
+                </button>
                 {mode !== 'advanced' && onAdvanced && (
                   <button
                     disabled={saving}
@@ -1963,12 +1990,12 @@ function Workbench({
           <div className="notice">
             <p>
               A recoverable design exists.{' '}
-              {recover.base !== JSON.stringify(initial)
+              {recover.base !== JSON.stringify(baseline)
                 ? 'The saved design has changed; download the copy to reconcile it.'
                 : 'Restore it only if you want to replace the current canvas.'}
             </p>
             <button
-              disabled={recover.base !== JSON.stringify(initial)}
+              disabled={recover.base !== JSON.stringify(baseline)}
               onClick={() => {
                 api.dispatch({ type: 'setData', data: recover.data, recordHistory: true });
                 setRecover(null);
@@ -1989,7 +2016,7 @@ function Workbench({
             </button>
           </div>
         )}
-        <div className="design-workspace" inert={saving}>
+        <div className="design-workspace" aria-busy={saving}>
           {mode !== 'content' && (
             <aside className="design-library" aria-label="Component dock">
               <div className="design-steps" role="tablist" aria-label="Design workflow">
@@ -2141,7 +2168,7 @@ function Workbench({
                   </button>
                 </div>
               ) : (
-                <strong>Click text or an image to edit</strong>
+                <strong>Page content</strong>
               )}
               <div aria-label="Canvas viewport">
                 {[
@@ -2152,7 +2179,10 @@ function Workbench({
                   <button
                     key={width}
                     aria-pressed={device === width}
-                    onClick={() => setDevice(Number(width))}
+                    onClick={() => {
+                      explicitDevice.current = true;
+                      setDevice(Number(width));
+                    }}
                   >
                     {label}
                   </button>
@@ -2194,10 +2224,12 @@ function Workbench({
                 </div>
               </div>
             </div>
-            <div className="canvas-bottom-help">
-              Menus snap to labelled frame edges. Content snaps between components or inside a
-              section. Use + or Actions for keyboard/touch placement.
-            </div>
+            {mode !== 'content' && (
+              <div className="canvas-bottom-help">
+                Menus snap to labelled frame edges. Content snaps between components or inside a
+                section. Use + or Actions for keyboard/touch placement.
+              </div>
+            )}
           </div>
           {inspectorVisible && (
             <aside className="design-inspector" aria-label="Design inspector">

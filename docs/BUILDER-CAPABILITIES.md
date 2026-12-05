@@ -1,6 +1,6 @@
 # A general builder with a simple starting point
 
-Open **Website builder → Design canvas**. Start with a layout, place components, then **Save & add content** to open the separate writing/media editor. **Save & review → Open saved preview → Publish website** completes publication. Saving a page never publishes it. [Document workflows](DOCUMENT-WORKFLOW.md) cover private notes, File → Copy/Merge and shared page formats. Live application records and generated forms are available through [Data & apps](APPLICATION-BUILDER.md); a general workflow programming interface remains a separate extension.
+Open **Website builder → Design canvas**. Start with a layout, place components, then the **Content** tab to open the separate writing/media editor. **Save draft → Review & publish → Open saved preview → Publish website** completes publication. Saving a page never publishes it. [Document workflows](DOCUMENT-WORKFLOW.md) cover private notes, File → Copy/Merge and shared page formats. Live application records and generated forms are available through [Data & apps](APPLICATION-BUILDER.md); a general workflow programming interface remains a separate extension.
 
 ## Pages and content
 
@@ -44,7 +44,7 @@ An **Action button** can open its configured page/HTTPS link, scroll to a chosen
 
 ## Save and recover
 
-The canvas's primary **Save draft** applies the design and saves the complete validated site through the revision-checked Rust API. Editing pauses while the request runs so that the saved snapshot cannot close over newer edits. Errors retain the canvas and provide an export. **More actions → Keep changes in workshop** remains available when you want to stage changes in the workshop first. Publication is still a separate owner action.
+The canvas's primary **Save draft** applies the design and saves the complete validated site through the revision-checked Rust API. Editing pauses while the request runs so that the saved snapshot cannot close over newer edits. Errors retain the canvas and provide an export. **More actions → Close page editor** remains available when you want to stage changes in the workshop first. Publication is still a separate owner action.
 
 **Browser recovery** is optional and disabled initially. On a trusted device, enable it to retain a local copy for up to seven days. On reopening that page/template/component canvas, restore it explicitly. If the saved base differs, the copy can be downloaded for reconciliation rather than silently overwriting newer work. Disabling recovery or a successful direct save removes its copy. Browser storage can be unavailable; server saves and explicit downloads remain available. Recovery copies contain private page content and should be used only on a trusted browser.
 

@@ -241,9 +241,8 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
       .getByRole('button', { name: 'Edit heading directly', exact: true })
       .click();
     await writing.press('ControlOrMeta+s');
-    await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
-    ).toBeVisible();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await expect(page.locator('.design-workbench')).toBeVisible();
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(saved.draft.pages[0].blocks[0].title).toBe('Saved inline writing');
     expect(saved.publishedRevision).toBeNull();
@@ -314,9 +313,8 @@ test('canvas undo queues rapid structural edits and redo without running library
     await expect(heading).toHaveCount(2);
     // Saving confirms that autorepeat did not mutate pending canvas data.
     await page.keyboard.press('ControlOrMeta+s');
-    await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
-    ).toBeVisible();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await expect(page.locator('.design-workbench')).toBeVisible();
     const afterRepeat = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(afterRepeat.draft.pages[0].blocks).toHaveLength(2);
     await page.goto(`/studio/sites?site=${site.id}&tool=design&editor=advanced`);
@@ -333,9 +331,8 @@ test('canvas undo queues rapid structural edits and redo without running library
     await page.keyboard.press('ControlOrMeta+z');
     await expect(heading).toHaveCount(2);
     await page.keyboard.press('ControlOrMeta+s');
-    await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
-    ).toBeVisible();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await expect(page.locator('.design-workbench')).toBeVisible();
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(saved.draft.pages[0].blocks).toHaveLength(2);
     expect(saved.publishedRevision).toBeNull();

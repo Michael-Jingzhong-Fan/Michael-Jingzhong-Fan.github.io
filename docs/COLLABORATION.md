@@ -24,7 +24,7 @@ The client sends bounded property patches with previous values and stable region
 
 Automatic saving pauses when a format change affects linked pages. **Save site draft** then opens the shared-layout review before any affected-page update is stored. Local component exceptions are included in automatic saves that do not require that review.
 
-Manual saves still require the exact current revision. Only an owner can publish a saved revision, with confirmation. Editing or restoring never publishes. The canvas is a local editing session until Design's **Save & add content** or Content's **Save & review** persists it, or **More actions → Keep changes in workshop** transfers it to the unsaved workshop draft; live saving can then save that draft. Other collaborators do not see intermediate drag movements. If the source/canvas has been open while others edit, apply and reconcile against the newer shared draft before publication. File copying/merging is owner-only and never copies memberships; see [Document workflows](DOCUMENT-WORKFLOW.md).
+Manual saves still require the exact current revision. Only an owner can publish a saved revision, with confirmation. Editing or restoring never publishes. The canvas is a local editing session until **Save draft** persists it, or **More actions → Close page editor** transfers it to the unsaved workshop draft; live saving can then save that draft. Other collaborators do not see intermediate drag movements. If the source/canvas has been open while others edit, apply and reconcile against the newer shared draft before publication. File copying/merging is owner-only and never copies memberships; see [Document workflows](DOCUMENT-WORKFLOW.md).
 
 ## Template sharing
 

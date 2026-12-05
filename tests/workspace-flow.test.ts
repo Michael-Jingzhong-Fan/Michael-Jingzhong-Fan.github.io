@@ -1,3 +1,4 @@
+import { suggestPageFolder } from '../lib/page-navigation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageOutline, workspaceHref } from '../lib/workspace-navigation';
@@ -81,4 +82,12 @@ test('task-based page creation uses shared limits, readable unique paths and inh
   assert.equal(second.pages.at(-1)!.path, '/studio-3');
   assert.ok(siteSchema.safeParse(second).success);
   assert.equal(kit.site.pages.length, 51);
+});
+
+test('automatic page groups use readable names and avoid reserved or occupied namespaces', () => {
+  const site = buildBlogKit('suggestions', 'Notes', 'journal-blog').site;
+  site.pages.push({ ...structuredClone(site.pages[0]), id: 'nested', path: '/field-notes/trip' });
+  assert.equal(suggestPageFolder(site, 'Fïeld notes'), '/field-notes-2');
+  assert.equal(suggestPageFolder(site, 'studio'), '/studio-2');
+  assert.equal(suggestPageFolder(site, '🌹', 'notes'), '/notes');
 });

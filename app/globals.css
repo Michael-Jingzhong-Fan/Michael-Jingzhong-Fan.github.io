@@ -4723,6 +4723,7 @@ button.danger {
 .design-library .builder-stage-heading h2 {
   font: 650 21px var(--sans);
 }
+
 .design-more-actions {
   position: relative;
   align-self: center;
@@ -6141,4 +6142,350 @@ body:has(.canvas-page) {
 .design-library .builder-stage-heading h2 {
   font: 600 17px/1.3 var(--sans);
   margin: 4px 0;
+}
+.document-title {
+  font: 600 15px/1.4 var(--sans);
+  color: var(--text);
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  margin-left: -6px;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.document-title:hover,
+.document-title:focus-visible {
+  border-color: var(--gold);
+  background: #ffffff08;
+}
+
+/* A document owns its file identity; modes and pages are subordinate to that file. */
+.builder-document-identity {
+  min-width: 0;
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.builder-document-identity > a {
+  font-size: 12px;
+  color: var(--gold);
+  flex: none;
+}
+.builder-document-identity > .document-title {
+  font-size: 18px;
+}
+.builder-command-bar > .builder-stage-heading {
+  margin-top: 8px;
+}
+.builder-command-bar > .builder-stage-heading .eyebrow {
+  display: none;
+}
+.builder-document-identity strong {
+  display: block;
+  max-width: 42ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 20px/1.4 var(--sans);
+}
+.builder-command-bar .builder-stage-heading h1 {
+  font-size: 18px;
+}
+.design-toolbar {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 6px 20px;
+}
+.canvas-document-identity {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 14px;
+}
+.canvas-document-identity > a {
+  font-size: 11px;
+  color: var(--gold);
+  flex: none;
+}
+.canvas-document-identity > strong {
+  font-size: 17px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.design-toolbar > div:not(.canvas-document-identity):not(.design-toolbar-actions) {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.design-toolbar .eyebrow {
+  display: none;
+}
+.design-toolbar .canvas-page-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.canvas-page-picker > span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.canvas-page-picker select {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 22px 4px 7px;
+  max-width: 240px;
+}
+.design-toolbar-actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.canvas-save-state {
+  font-size: 10px;
+}
+.canvas-scope {
+  flex-basis: 100%;
+}
+.design-help {
+  font-size: 11px;
+}
+@media (max-width: 850px) {
+  .design-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .canvas-document-identity {
+    grid-row: 1;
+  }
+  .design-toolbar > div:not(.canvas-document-identity):not(.design-toolbar-actions) {
+    grid-row: 2;
+  }
+  .design-toolbar-actions {
+    grid-column: 1;
+    grid-row: 3;
+    width: 100%;
+  }
+  .design-toolbar-actions .design-primary {
+    margin-left: auto;
+  }
+  .builder-document-identity {
+    flex: 1 1 100%;
+  }
+}
+
+/* Entry authoring shares the document workspace shell; embedded workbenches stay in flow. */
+.standalone-entry-workspace {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+.site-frame:has(.standalone-entry-workspace) > .site-header,
+.site-frame:has(.standalone-entry-workspace) > footer {
+  display: none;
+}
+.authoring-command-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  padding: 14px 24px;
+  background: #1b181c;
+  border-bottom: 1px solid var(--line);
+}
+.authoring-identity {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-right: auto;
+}
+.authoring-identity > a {
+  font-size: 12px;
+  color: var(--gold);
+}
+.authoring-identity > h1 {
+  font: 600 23px/1.3 var(--sans);
+  margin: 0;
+}
+.authoring-command-bar > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.authoring-command-bar > label > select {
+  padding: 7px 10px;
+  max-width: min(350px, 55vw);
+}
+.authoring-command-bar > .actions {
+  flex: 0 0 100%;
+  gap: 8px;
+  font-size: 12px;
+}
+.authoring-command-bar .actions > button {
+  padding: 7px 12px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+}
+.authoring-command-bar .actions > button[aria-pressed='true'] {
+  background: var(--gold);
+  color: #211916;
+}
+.authoring-command-bar .actions > a {
+  margin-left: auto;
+  color: var(--gold);
+}
+.authoring-body {
+  min-height: 0;
+  padding: 24px;
+}
+.standalone-entry-workspace .authoring-body {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.authoring-section-bar {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.authoring-section-bar > label {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  max-width: 500px;
+  font-size: 12px;
+}
+.authoring-section-bar select {
+  padding: 10px;
+  width: 100%;
+}
+.authoring-start-format {
+  margin-block: 16px;
+  padding: 14px 18px;
+}
+.authoring-body > h2 {
+  font: 600 25px/1.4 var(--sans);
+  margin: 24px 0 12px;
+}
+@media (max-width: 680px) {
+  .authoring-command-bar {
+    padding: 12px;
+    gap: 10px;
+  }
+  .authoring-identity {
+    gap: 14px;
+  }
+  .authoring-identity > h1 {
+    font-size: 20px;
+  }
+  .authoring-command-bar > label {
+    flex: 1 1 100%;
+  }
+  .authoring-command-bar > label > select {
+    flex: 1;
+    max-width: none;
+    min-width: 0;
+  }
+  .authoring-command-bar > .actions {
+    flex-wrap: nowrap;
+    overflow: auto;
+    padding-bottom: 4px;
+  }
+  .authoring-command-bar .actions > * {
+    flex: none;
+    white-space: nowrap;
+  }
+  .authoring-body {
+    padding: 16px 12px;
+  }
+  .authoring-section-bar {
+    gap: 10px;
+  }
+  .authoring-section-bar > label {
+    min-width: 0;
+  }
+  .authoring-section-bar > button {
+    padding: 10px;
+    font-size: 12px;
+    flex: none;
+  }
+  .library-sidebar nav button {
+    white-space: nowrap;
+  }
+  .library-full-label {
+    display: none;
+  }
+}
+
+.builder-review .publication-checklist {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.builder-review .publication-checklist > li:last-child {
+  grid-column: 1/-1;
+}
+@media (max-width: 680px) {
+  .builder-review .publication-checklist {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.authoring-tools-menu {
+  position: relative;
+  margin: 0 0 0 auto;
+  font-size: 12px;
+}
+.authoring-tools-menu > summary {
+  padding: 7px 12px;
+}
+.authoring-tools-options {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 45;
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  width: min(280px, 90vw);
+  background: #252026;
+  border: 1px solid #75616a;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px #0007;
+}
+.authoring-tools-options > * {
+  padding: 10px;
+  text-align: left;
+  border-radius: 4px;
+}
+.authoring-tools-options > :hover {
+  background: #41343b;
+}
+@media (max-width: 680px) {
+  .authoring-command-bar > .actions {
+    overflow: visible;
+  }
+}
+
+.template-design-workbench .design-toolbar .eyebrow,
+.editor-mode-advanced .design-toolbar .eyebrow {
+  display: block;
 }

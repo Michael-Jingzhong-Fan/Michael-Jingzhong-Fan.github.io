@@ -6,14 +6,15 @@ import { workspaceHref } from '@/lib/workspace-navigation';
 export function WorkspaceNavigation() {
   const path = usePathname();
   const { scope } = useWorkspace();
+  if (path === '/studio' || path === '/studio/sites' || path === '/studio/write') return null;
   if (/^\/studio\/mailing\/(confirm|unsubscribe)$/.test(path)) return null;
   if (/^\/studio\/sites\/[^/]+\/preview(?:\/|$)/.test(path)) return null;
   return (
     <nav className="workspace-navigation" aria-label="Workspace navigation">
       {[
         ['/', 'Home'],
-        ['/studio', 'Workspace'],
-        [workspaceHref('write', scope), 'Write & publish'],
+        ['/studio', 'Documents'],
+        [workspaceHref('write', scope), 'Entries'],
         [workspaceHref('sites', scope), 'Website builder'],
         ['/studio/examples', 'Examples'],
         ['/studio/account', 'Account'],

@@ -27,7 +27,7 @@ Navigation can be **always visible or collapsible**, optionally stay visible dur
 
 ## 3. Fill and reuse
 
-Design mode configures structure and behaviour. **Save & add content** privately saves the layout and opens the separate Content editor for writing, uploads, links and media. Select or right-click a component there to edit it without the layout dock. **More actions → Full page editor** deliberately exposes both sets of controls. Text/media/tools use the same rendering primitives as the published website. Existing server applications are labelled placeholders in the canvas and run in the saved private preview.
+Design mode configures structure and behaviour. Use the **Content** tab to open the separate writing, uploads, links and media editor. **Save draft** saves without changing your current task. Select or right-click a component there to edit it without the layout dock. **More actions → Full page editor** deliberately exposes both sets of controls. Text/media/tools use the same rendering primitives as the published website. Existing server applications are labelled placeholders in the canvas and run in the saved private preview.
 
 **Save as reusable section** captures the selected component and its nested contents. **Save page as reusable template** captures the effective page, including inherited sections, its frame and navigation choices. These actions apply the current canvas into the local site draft and return to the workshop; **Save site draft** persists both the design and new template. The **Add → Reuse sections** dock offers saved templates as draggable components with fresh nested identities. Copies can be edited independently.
 
@@ -35,7 +35,7 @@ For shared page layouts, choose a template in **Pages → Page template**. Use *
 
 ## 4. Review and publish
 
-**Save & add content → Save & review → Open saved preview → Publish website.** Both editors save directly through the Rust API. **More actions → Keep changes in workshop → Save site draft** remains available for staging local changes. Applying or saving a design never publishes it. Owners retain publication control; invited editors can co-edit saved drafts, and viewers can preview them. Existing conflict protection and history apply to page frames and navigation too.
+**Save draft → Review & publish → Open saved preview → Publish website.** Both editors save directly through the Rust API. **More actions → Close page editor → Save site draft** remains available for staging local changes. Applying or saving a design never publishes it. Owners retain publication control; invited editors can co-edit saved drafts, and viewers can preview them. Existing conflict protection and history apply to page frames and navigation too.
 
 Site data belongs to the environment you are viewing. Experiments made in a code-release preview stay in that preview database. Return to the published code environment for real content changes, or deliberately transfer a reviewed exported document.
 

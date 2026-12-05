@@ -1,4 +1,4 @@
-import { openBuilderTools } from './support/editor';
+import { createLibraryDocument, closePageEditor } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
@@ -61,21 +61,11 @@ test('mixed personal blog is provisioned from the website UI with connected spec
   page,
 }) => {
   test.setTimeout(90000);
-  const id = 'mixed-kit-' + Date.now();
+  let id = '';
   await login(page);
   try {
-    await page.goto('/studio/sites');
-    await openBuilderTools(page);
-    await page.getByText('Create a separate website', { exact: true }).click();
-    await page.getByLabel('New website ID', { exact: true }).fill(id);
-    await page.getByLabel('New website name', { exact: true }).fill('My mixed blog');
-    await page
-      .getByRole('combobox', { name: 'Website template', exact: true })
-      .selectOption('personal-blog');
-    await page.getByRole('button', { name: 'Create website', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toHaveText(
-      'New private website created.',
-    );
+    id = await createLibraryDocument(page, 'My mixed blog', 'personal-blog');
+    await closePageEditor(page);
     const sources = await (await page.request.get(`/api/admin/sites/${id}/resources`)).json();
     expect(sources.resources).toHaveLength(7);
     await page.goto(`/studio/sites/${id}/preview/`);

@@ -46,12 +46,13 @@ export function PublicationReview({
   return (
     <section className="form-grid publication-summary" aria-label="What visitors will see">
       <h3>What visitors will see</h3>
-      <p>
-        Website publication changes your saved pages, menus and page-palace arrangement. Entry
-        drafts are reviewed separately below; they are never silently included.
-      </p>
       {error ? (
-        <p role="alert">{error}</p>
+        <div>
+          <p role="alert">{error}</p>
+          <button type="button" onClick={() => setTick((t) => t + 1)}>
+            Retry publication check
+          </button>
+        </div>
       ) : !review ? (
         <p role="status">Checking saved content and visibility…</p>
       ) : (
@@ -164,13 +165,16 @@ export function PublicationReview({
           )}
         </>
       )}
-      <button type="button" onClick={() => setTick((t) => t + 1)}>
-        Refresh publication review
-      </button>
-      <small>
-        Entry publication and source permissions still apply independently. Source-connected palace
-        plans have their own saved/published layout. Code releases stay in Developer releases.
-      </small>
+      <details>
+        <summary>Review options</summary>
+        <button type="button" onClick={() => setTick((t) => t + 1)}>
+          Refresh publication review
+        </button>
+        <p>
+          Entry permissions and source-connected palace publication remain separate. Code releases
+          are managed in Developer releases.
+        </p>
+      </details>
     </section>
   );
 }

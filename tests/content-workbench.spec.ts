@@ -35,8 +35,8 @@ test('task-based authoring reviews drafts, keeps live edits isolated, restores h
     endpoint = `/api/sites/${kit.id}/resources/${source}`;
   try {
     await page.goto('/studio/write');
-    await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(kit.id);
-    await page.getByRole('button', { name: 'Write a thought', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Document', exact: true }).selectOption(kit.id);
+    await page.getByRole('button', { name: 'Add entry here', exact: true }).click();
     const form = page.getByRole('form', { name: 'Record editor' });
     await form.getByLabel('Title', { exact: true }).fill('A draft worth keeping');
     await form
@@ -171,7 +171,8 @@ test('reviewed content transfer installs an isolated private website through the
       await page.request.get(`/api/admin/sites/${kit.id}/content-package?entries=true`)
     ).json();
     await page.goto('/studio/write');
-    await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(kit.id);
+    await page.getByRole('combobox', { name: 'Document', exact: true }).selectOption(kit.id);
+    await page.getByText('More tools', { exact: true }).click();
     await page.getByRole('button', { name: 'Move preview content', exact: true }).click();
     await page.getByLabel('Review a content package', { exact: true }).setInputFiles({
       name: 'content.json',
@@ -230,8 +231,9 @@ test('opt-in profiles and builder-inside-a-page examples use the ordinary site r
     await expect(page.getByLabel('Display name', { exact: true })).toHaveValue('A test profile');
     await page.getByRole('button', { name: 'My profile', exact: true }).click();
     await page.goto(`/studio/sites/${kit.id}/preview/workbench`);
-    await expect(page.getByRole('button', { name: 'Write a thought', exact: true })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Website', exact: true })).toHaveValue(kit.id);
+    await expect(page.getByRole('button', { name: 'Add entry here', exact: true })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Document', exact: true })).toHaveValue(kit.id);
+    await page.getByText('More tools', { exact: true }).click();
     await page.getByRole('button', { name: 'Reminders & notifications', exact: true }).click();
     await page.getByText('Connected tool notifications', { exact: true }).click();
     await expect(

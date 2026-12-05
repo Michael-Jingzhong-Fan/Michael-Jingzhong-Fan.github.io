@@ -2,7 +2,7 @@
 
 ## Starting a game
 
-In **Site workshop → Create a separate website → Website template**, choose **Castle strategy game · build and explore** or **City RPG · train and progress**. Creation provisions a private page draft and a connected game source atomically through the existing site-kit endpoint. Preview it, then choose **Start your adventure** with a participating account. Normal invitations/accounts apply; viewers watch but cannot play. No game-provider account, extra hosting service or dependency is required.
+In **Documents → New → Website or template**, choose **Castle strategy game · build and explore** or **City RPG · train and progress**. Creation provisions a private page draft and a connected game source atomically through the existing site-kit endpoint. Preview it, then choose **Start your adventure** with a participating account. Normal invitations/accounts apply; viewers watch but cannot play. No game-provider account, extra hosting service or dependency is required.
 
 | Reference       | Playable starting template                                                                                                                                     | Further systems required for a full equivalent                                                                                                                   |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

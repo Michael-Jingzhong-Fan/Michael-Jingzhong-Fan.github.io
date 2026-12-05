@@ -1,3 +1,4 @@
+import { openPageCanvas, saveContentAndReview, saveLayoutAndContinue } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { blankSite } from '../lib/site-builder';
 import { ownerKey } from './support/config';
@@ -14,7 +15,7 @@ test('a shop prefab composes real product and private-enquiry applications witho
   expect(created.ok(), await created.text()).toBe(true);
   try {
     await page.goto('/studio/sites?site=' + id + '&tool=pages');
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+    await openPageCanvas(page);
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Data & applications', exact: true }).click();
     await page.getByRole('button', { name: 'Add Shop & enquiries', exact: true }).click();
@@ -39,8 +40,8 @@ test('a shop prefab composes real product and private-enquiry applications witho
       ).toHaveValue(/[a-f0-9-]{36}/);
       await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
     }
-    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveLayoutAndContinue(page);
+    await saveContentAndReview(page);
     const saved = await (await page.request.get('/api/admin/sites/' + id)).json();
     const parts = saved.draft.pages[0].blocks[0].children;
     expect(parts).toHaveLength(2);

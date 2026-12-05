@@ -43,6 +43,7 @@ pub mod structured;
 pub mod telemetry;
 pub mod transcription;
 pub mod workbench;
+pub mod workspace_library;
 
 #[derive(Clone)]
 pub struct Config {
@@ -302,6 +303,7 @@ pub fn router(state: AppState) -> Router {
         .merge(drafts::routes())
         .merge(content_packages::routes())
         .merge(workbench::routes())
+        .merge(workspace_library::routes())
         .merge(palaces::routes())
         .merge(people::routes())
         .merge(personal_events::routes())

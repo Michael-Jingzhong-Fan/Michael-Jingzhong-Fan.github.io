@@ -1,19 +1,25 @@
 # Documents that can become websites
 
-Use **Studio → Website builder**, or **File → New document** in the workspace. A document can begin as a private note and later acquire more pages, menus and application sections. It uses the same saved website definition throughout; there is no separate conversion or code generation step to run.
+Open **Documents** at `/studio`. Choose **New → Blank note** to write immediately, or **New → Website or template** to start with a layout. **File → New document** remains available inside the document organiser. A document can begin as a private note and later acquire more pages, menus and application sections. It uses the same saved website definition throughout; there is no separate conversion or code generation step to run.
+
+## Finding and organising work
+
+The library opens documents directly in their last page and editing mode. Search by name, description or folder; use Recent, Starred, Archived, folders, list/grid view and sorting to organise work. Search spans the active library, or the archive when searching Archived. Names, page counts and private/published/changed status remain visible. Stars, folders, archive and recent locations belong to each signed-in principal and survive signing out; only the display preference is browser-local.
+
+A document's **…** menu contains Rename, Make a copy, Merge, Move to folder and Archive. Archive hides a document from your own main library; it does not delete, unpublish or change other collaborators' organisation. An Undo action restores it. Return to **← Documents** from every editor. Click the filename to rename the local draft, then save. Document names and page headings are distinct.
 
 ## Authoring and publication
 
 The workshop has four destinations, with a consistent task heading:
 
 1. **Pages:** select, duplicate, name and organise pages. The outline shows names and nesting; **Show page details** reveals addresses. Larger documents also have page search. The parent selector moves a page and its descendants together.
-2. **Design canvas:** choose the frame/menu/layout first, then drag components into its regions. **Structure** hides writing and live widgets behind labelled regions; **Content** shows the real appearance without enabling writing in this stage. This display preference is local to the browser.
+2. **Design canvas:** choose the frame/menu/layout first, then drag components into its regions. **Structure** hides writing and live widgets behind labelled regions; **Content** shows the real appearance and enables direct text editing. This display preference is local to the browser.
 3. **Content:** edit writing, images, links and media without the component dock or layout controls. A selected application component links to its own entry editor. Content mode does not allow structural deletion, dragging or component duplication.
 4. **Review & publish:** inspect the saved preview, save pending workshop changes, and explicitly publish the saved revision. A private save never publishes. Editors can save and preview; only owners can publish.
 
 Pages also offers **Hierarchy / Memory palace** views of the same saved page pool. The palace places page excerpts and pictures into rooms and can edit their real parent relationships and page links. Its presentation choices reuse ordinary page embeds, including selecting a representative component. See the [spatial website guide](SPATIAL-WEBSITE-WORKFLOW.md) for placement, saved interactive previews and publication boundaries.
 
-In Design, **Save & add content** saves the private design and opens Content. There, **Save & review** saves privately and opens the publication stage. A failed save retains the editor and its changes. New writing documents open directly in Content; designing a custom layout is optional. **More actions → Keep changes in workshop** retains the existing unsaved-draft alternative.
+**Save draft** (Ctrl/Command+S) saves privately without leaving the editor or resetting typing history, focus or scrolling. Choose **Content** or **Review & publish** separately when you want to change tasks. A failed save retains the editor and its changes; writing entered while a save is pending remains unsaved until the next save. New notes open directly in Content; designing a custom layout is optional. **More actions → Close page editor** returns to Pages and retains local draft changes.
 
 Review now includes **What visitors will see**: source visibility, saved entries, editable drafts and separate keepsake-palace layout changes. Review entry drafts there without switching writing surfaces. Existing public entries are explicitly identified as already public. An entry's **Copy to another format** preserves the original and stages an independent private copy. **Reuse this design** is the normal route to page copies; reusable-section/template choices are secondary. The [coherence guide](COHERENCE-REVIEW.md) follows this complete journey and documents its boundaries.
 
@@ -21,7 +27,7 @@ Published pages show signed-in owners **Edit content** and **Edit layout**. Edit
 
 ## File operations
 
-**File** contains New document, Make a copy, Merge another document, and Save & publish. Save & publish opens the review destination; it does not silently publish. Copy/merge operate on saved documents, so save current changes before starting either operation.
+**File** contains New document, Make a copy, Merge another document, and Review & publish. Review & publish opens the review destination; it does not silently publish. Copy/merge operate on saved documents, so save current changes before starting either operation.
 
 - **New document:** choose simple writing or an existing specialised starting format. Name it, write immediately, then design or publish later. The generated address is available under a secondary disclosure.
 - **Make a copy:** creates an independent private document with its authored entries, saved project files, uploaded media and transferable palace placements. It has fresh resource/record identities. Pages retain their document-scoped identities and links within the new document. Saved data is copied; unsaved editor buffers are not.

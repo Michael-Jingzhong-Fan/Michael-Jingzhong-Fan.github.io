@@ -1,4 +1,4 @@
-import { openBuilderTools } from './support/editor';
+import { closePageEditor, createLibraryDocument, openBuilderTools } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { ownerKey } from './support/config';
 
@@ -7,22 +7,15 @@ test('create an independent website, section and template in the UI; preview, pu
   browser,
 }) => {
   test.setTimeout(60000);
-  const id = 'ui-site-' + Date.now();
+  let id = '';
   let revision = 1;
   await page.request.post('/api/auth/login', {
     headers: { origin: 'http://127.0.0.1:3000' },
     data: { key: ownerKey },
   });
   try {
-    await page.goto('/studio/sites');
-    await openBuilderTools(page);
-    await page.getByText('Create a separate website', { exact: true }).click();
-    await page.getByLabel('New website ID', { exact: true }).fill(id);
-    await page.getByLabel('New website name', { exact: true }).fill('A separate reading room');
-    await page.getByRole('button', { name: 'Create website', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toHaveText(
-      'New private website created.',
-    );
+    id = await createLibraryDocument(page, 'A separate reading room', '');
+    await closePageEditor(page);
     const anon = await browser.newContext();
     const other = await anon.newPage();
     await other.goto('/sites/' + id);
@@ -57,7 +50,7 @@ test('create an independent website, section and template in the UI; preview, pu
       .selectOption('published');
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
-    revision = 2;
+    revision = (await (await page.request.get('/api/admin/sites/' + id)).json()).revision;
     const preview = await page.context().newPage();
     await preview.goto(`/studio/sites/${id}/preview/reviews/first-book`);
     await expect(
@@ -87,13 +80,13 @@ test('create an independent website, section and template in the UI; preview, pu
     await page.getByLabel('Website name', { exact: true }).fill('An unpublished identity');
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
-    revision = 3;
+    // Keep the revision being restored separate from later private saves.
     await other.reload();
     await expect(other.locator('.brand')).toContainText('A SEPARATE READING ROOM');
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'History', exact: true }).click();
     page.once('dialog', (d) => d.accept());
-    await page.getByRole('button', { name: 'Restore revision 2', exact: true }).click();
+    await page.getByRole('button', { name: 'Restore revision ' + revision, exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'restored as a private draft',
     );

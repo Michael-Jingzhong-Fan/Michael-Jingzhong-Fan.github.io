@@ -1,5 +1,4 @@
-import { openBuilderTools } from './support/editor';
-import { rememberContentView, saveDesignedPage } from './support/editor';
+import { openBuilderTools, rememberContentView, saveDesignedPage } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock, siteRecord } from '../lib/site-builder';
@@ -23,8 +22,7 @@ async function setup(page: Page, id: string) {
   ).toBe(true);
 }
 async function open(page: Page, id: string) {
-  await page.goto('/studio/sites');
-  await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
+  await page.goto('/studio/sites?site=' + id);
   await openBuilderTools(page);
   await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
 }
@@ -89,14 +87,12 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
       (await (await page.request.get(`/api/admin/sites/${id}/resources`)).json()).resources[0],
     );
     await page.reload();
-    await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
     await expect(
       page.getByRole('heading', { name: 'A memory worth keeping', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Data & applications', exact: true }).click();
     await page.getByRole('button', { name: 'Add Live application', exact: true }).click();

@@ -14,6 +14,9 @@ export const writingTasks = [
   ['coding-conventions', 'Update coding conventions'],
   ['diary-blog', 'Write in my diary'],
 ] as const;
+export function isWritingResource(r: Resource) {
+  return !r.project && !r.game && !r.telemetry && !r.people && !r.conversations;
+}
 /** Source setup is shared by first-time writing and private draft conversion. */
 export async function prepareWritingSource(
   siteId: string,
@@ -31,11 +34,7 @@ export async function prepareWritingSource(
       .parse(await request(`admin/sites/${siteId}/resources`)).resources;
   let resource = sources.find(
     (r) =>
-      !r.project &&
-      !r.game &&
-      !r.telemetry &&
-      !r.people &&
-      !r.conversations &&
+      isWritingResource(r) &&
       r.name === preset.definition.name &&
       r.scope === preset.definition.scope &&
       catalogueKind(r) === catalogueKind(preset.definition) &&

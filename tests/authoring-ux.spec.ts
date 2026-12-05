@@ -117,8 +117,7 @@ test('section settings keep save, cancel and close visible and preview remains a
 }) => {
   const kit = await setup(page);
   try {
-    await page.goto('/studio/sites');
-    await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(kit.id);
+    await page.goto('/studio/sites?site=' + kit.id);
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Website name', { exact: true }).fill('My unsaved website name');

@@ -1,5 +1,10 @@
-import { openBuilderTools } from './support/editor';
-import { rememberContentView } from './support/editor';
+import {
+  openBuilderTools,
+  openPageCanvas,
+  rememberContentView,
+  saveContentAndReview,
+  saveLayoutAndContinue,
+} from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock, siteRecord, type SiteDefinition } from '../lib/site-builder';
@@ -171,8 +176,7 @@ test('library design editing and direct canvas saves persist through Rust withou
   const id = 'library-ui-' + Date.now();
   await create(page, blankSite(id, 'Library authoring'));
   try {
-    await page.goto('/studio/sites');
-    await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
+    await page.goto('/studio/sites?site=' + id);
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
     await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
@@ -194,7 +198,7 @@ test('library design editing and direct canvas saves persist through Rust withou
       .locator('.design-inspector')
       .getByRole('textbox', { name: 'Text / Markdown', exact: true })
       .fill('Welcome to this space.');
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveContentAndReview(page);
     await expect(
       page.getByRole('heading', { name: 'Publish this website', exact: true }),
     ).toBeVisible();
@@ -203,7 +207,7 @@ test('library design editing and direct canvas saves persist through Rust withou
     expect(saved.draft.snippets[0].versions).toHaveLength(2);
     expect(saved.draft.snippets[0].versions[1].root.title).toBe('Reusable invitation');
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+    await openPageCanvas(page);
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await page.getByRole('button', { name: 'Add New component', exact: true }).click();
@@ -218,11 +222,11 @@ test('library design editing and direct canvas saves persist through Rust withou
         .getByRole('navigation', { name: 'On this page', exact: true })
         .getByRole('link', { name: 'Reusable invitation', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Save & add content', exact: true }).click();
+    await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveContentAndReview(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'saved privately',
+      'Private draft saved',
     );
     saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     expect(
@@ -277,12 +281,10 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
         });
       } else await route.continue();
     });
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     try {
-      await expect(page.locator('.design-workspace')).toHaveAttribute('inert', '');
-      await expect(
-        page.getByRole('button', { name: 'Return to workshop', exact: true }),
-      ).toBeDisabled();
+      await expect(page.locator('.design-workspace')).toHaveAttribute('aria-busy', 'true');
+      await expect(page.getByRole('button', { name: '1 · Pages', exact: true })).toBeDisabled();
     } finally {
       releaseSave();
     }
@@ -297,9 +299,9 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
     await expect(
       frame.getByRole('heading', { name: 'Recovered draft content', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveContentAndReview(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'saved privately',
+      'Private draft saved',
     );
     expect(await page.evaluate((key) => localStorage.getItem(key), recoveryKey)).toBeNull();
     await page.getByRole('button', { name: 'Layout', exact: true }).click();

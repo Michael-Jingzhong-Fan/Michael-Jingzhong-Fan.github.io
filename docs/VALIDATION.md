@@ -306,3 +306,22 @@ Observed checks:
 Firefox discards `DataTransfer` supplied through a synthetic `ClipboardEvent` constructor. The shared automation fixture explicitly attaches the read-only payload; ordinary OS keyboard copy/paste is separately covered. Repeated historical runs exhausted the existing local workspace's 100-account cap, so final regression runs used a disposable database without altering that limit or deleting existing workspace data. A deliberately delayed profile response reproduces the newly fixed loading race.
 
 No dependency, migration or deployment configuration was added. Backend contracts and persisted revision checks remain unchanged. This pass did not deploy the VPS, publish a code release, change credentials, send real mail/push messages or make paid transcription requests. Browser checks ran on Linux; macOS/Safari were not independently exercised. Structural cutting/multi-selection and undo of server transactions are outside this authoring-history change.
+
+## Documents library and editing coherence — 5 December 2026
+
+The review and user journeys are documented in [Documents library UX review](DOCUMENT-LIBRARY-UX.md). This changes the workspace surfaces and introduces migration `0030_workspace_library.sql` for personal organisation/resume metadata, without replacing the canonical site/page format.
+
+Observed checks:
+
+- **138 Node contract/gateway tests passed**, including deterministic library views and sorting, nested editor links and shared safe URL suggestions.
+- **48 Rust tests passed**: 20 unit/worker and 28 real PostgreSQL integration scenarios, each using its own database. Rustfmt and Clippy with warnings denied passed.
+- **57 distinct Chromium journeys passed across the broad run and targeted reruns.** The 54-scenario broad run exposed regressions; the affected 31-scenario run passed 30, with its remaining template-exit test corrected to use Done and subsequently passing. The final 19-scenario run passed 17; its two test-fixture issues (concurrent duplicate display names and a hard-coded pre-rename revision) were fixed and the final 9-scenario library/game run passed. The existing mailing browser scenario was explicitly skipped because a local test mailer was not configured; no mail was sent.
+- **All 16 core Firefox journeys passed**, followed by **all 6 latest library/file-operation journeys** on the final build. These cover native popovers and keyboard dismissal/focus restoration, copying/merging, shared formatting, native text undo/redo, page/stage changes, responsive layouts, snapshot saving and continued typing/deleting/undoing while a save is pending.
+- The library's axe accessibility check passed. Real Chromium screenshots were inspected at 1440×900 and 390×844 for Documents, Content, Pages and Entries; all four surfaces had no horizontal overflow and kept their command areas visible. This is viewport emulation, not testing on physical phones.
+- The final Next.js production build, strict TypeScript, ESLint, changed-file Prettier checks and Git whitespace checks passed.
+
+Browser fixtures used a disposable clone of the local development database. Account, publication, metadata and merge tests did not change the original database's content. Inactive test accounts were removed only from the disposable clone to accommodate its existing account cap. API checks established that preferences/visits are principal-specific, survive reauthentication, reject invalid/origin-mismatched mutations and preserve document revisions/publication pointers. Resume links track page identity across URL changes and fall back to the actual homepage even when the stored page is removed and page order changes.
+
+The save checks deliberately delay a real Rust API request: its snapshot is saved while later typing remains editable, focused and unsaved until the next save. Native text history remains available. Failed/conflicting saves retain the canvas and its optional recovery copy. New blank notes start without website chrome; template creation starts in Layout. URLs and saved-stage selection survive reload.
+
+No live VPS release was published, no environment was published, no credentials changed, no real mail/push notifications sent and no paid transcription requests made by this pass. The changes are delivered on the existing development branch for private preview.

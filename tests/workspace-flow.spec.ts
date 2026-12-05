@@ -1,4 +1,4 @@
-import { rememberContentView } from './support/editor';
+import { closePageEditor, rememberContentView, saveContentAndReview } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
@@ -46,13 +46,12 @@ test('workspace journeys preserve selected website and nested page through previ
   const { id, kit } = await setup(page);
   try {
     await page.goto('/studio');
-    await expect(page.getByRole('heading', { name: 'Your websites', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'All documents', exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('workspace-home-desktop.png') });
-    const card = page
-      .getByRole('article')
-      .filter({ has: page.getByRole('heading', { name: kit.site.name, exact: true }) });
-    await card.getByRole('link', { name: 'Design pages', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: 'Website', exact: true })).toHaveValue(id);
+    const card = page.getByRole('article', { name: kit.site.name, exact: true });
+    await card.getByRole('button', { name: 'Actions for ' + kit.site.name, exact: true }).click();
+    await card.getByRole('menuitem', { name: 'Open document', exact: true }).click();
+    await closePageEditor(page);
     const pages = page.getByRole('navigation', { name: 'Website pages', exact: true });
     await pages.getByRole('button', { name: 'Nested note', exact: true }).click();
     await expect(page).toHaveURL(/page=%2Ffilms%2Fnotes/);
@@ -66,8 +65,8 @@ test('workspace journeys preserve selected website and nested page through previ
     await expect(
       page.frameLocator('iframe').getByRole('heading', { name: 'Nested note', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: 'Website', exact: true })).toHaveValue(id);
+    await closePageEditor(page);
+    await expect(page.locator('.document-title')).toHaveText(kit.site.name);
     await expect(
       page
         .getByRole('navigation', { name: 'Website pages' })
@@ -131,7 +130,7 @@ test('writing uses the selected section and its configuration link opens that sa
     await expect(
       page.locator('.data-workshop').getByRole('combobox', { name: 'Data source', exact: true }),
     ).toHaveValue(source.id);
-    await page.getByRole('link', { name: 'Write & publish', exact: true }).click();
+    await page.getByRole('link', { name: 'Entries', exact: true }).click();
     await expect(page.getByRole('heading', { name: source.name, exact: true })).toBeVisible();
   } finally {
     await cleanup(page, id);
@@ -144,7 +143,7 @@ test('workspace navigation protects unsaved site edits and cancelling a leave ke
   try {
     await page.goto(workspaceHref('sites', { siteId: id }, { tool: 'appearance' }));
     await page.getByLabel('Website name', { exact: true }).fill('Unsaved title');
-    const home = page.getByRole('link', { name: '← Content Studio', exact: true });
+    const home = page.getByRole('link', { name: '← Documents', exact: true });
     page.once('dialog', (d) => d.dismiss());
     await home.click();
     await expect(page.getByLabel('Website name', { exact: true })).toHaveValue('Unsaved title');
@@ -207,9 +206,9 @@ test('mobile canvas opens the selected component inspector in view and saves thr
     await page.screenshot({ path: test.info().outputPath('canvas-inspector-mobile.png') });
     await inspector.getByRole('button', { name: 'Close inspector', exact: true }).click();
     await expect(inspector).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save & review', exact: true }).click();
+    await saveContentAndReview(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'saved privately',
+      'Private draft saved',
     );
     const saved = (await (await page.request.get('/api/admin/sites/' + id)).json()).draft;
     expect(

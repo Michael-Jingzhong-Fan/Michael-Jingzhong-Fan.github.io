@@ -1,4 +1,5 @@
 import { SiteWorkshop } from '@/components/site-workshop';
+import { redirect } from 'next/navigation';
 export const metadata = { title: 'Website builder', robots: { index: false, follow: false } };
 export default async function Page({
   searchParams,
@@ -12,8 +13,8 @@ export default async function Page({
   }>;
 }) {
   const q = await searchParams;
-  const site =
-    typeof q.site === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(q.site) ? q.site : 'main';
+  if (typeof q.site !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(q.site)) redirect('/studio');
+  const site = q.site;
   return (
     <SiteWorkshop
       key={site + ':' + (q.page || '') + ':' + (q.tool || '')}

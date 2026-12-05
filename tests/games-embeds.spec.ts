@@ -1,4 +1,4 @@
-import { openBuilderTools } from './support/editor';
+import { closePageEditor, createLibraryDocument, openBuilderTools } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
@@ -281,20 +281,10 @@ test('a game world is created and its rules customised through the normal worksh
 }) => {
   test.setTimeout(90000);
   await login(page);
-  const id = 'game-workshop-' + Date.now();
+  let id = '';
   try {
-    await page.goto('/studio/sites');
-    await openBuilderTools(page);
-    await page.getByText('Create a separate website', { exact: true }).click();
-    await page.getByLabel('New website ID', { exact: true }).fill(id);
-    await page.getByLabel('New website name', { exact: true }).fill('My castle');
-    await page
-      .getByRole('combobox', { name: 'Website template', exact: true })
-      .selectOption('castle-strategy');
-    await page.getByRole('button', { name: 'Create website', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toHaveText(
-      'New private website created.',
-    );
+    id = await createLibraryDocument(page, 'My castle', 'castle-strategy');
+    await closePageEditor(page);
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
     await page.getByRole('button', { name: 'Configure data source', exact: true }).click();
@@ -332,13 +322,14 @@ test('a game world is created and its rules customised through the normal worksh
     const anon = await browser.newContext();
     try {
       expect((await anon.request.get(imageUrl)).status()).toBe(404);
-      await publish(page, id, 1);
+      const revision = (await (await page.request.get('/api/admin/sites/' + id)).json()).revision;
+      await publish(page, id, revision);
       expect((await anon.request.get(imageUrl)).status()).toBe(200);
       expect(
         (
           await page.request.post(`/api/admin/sites/${id}/unpublish`, {
             headers: { origin },
-            data: { revision: 1 },
+            data: { revision },
           })
         ).ok(),
       ).toBe(true);

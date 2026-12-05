@@ -1,4 +1,4 @@
-import { rememberContentView, saveDesignedPage } from './support/editor';
+import { openPageCanvas, rememberContentView, saveDesignedPage } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { ownerKey } from './support/config';
@@ -56,7 +56,7 @@ test('canvas mailing list, double opt-in, reviewed email and unsubscribe work th
     visitor = await reader.newPage();
   try {
     await page.goto('/studio/sites?site=' + id);
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+    await openPageCanvas(page);
     await page
       .frameLocator('iframe')
       .getByRole('heading', { name: 'Keep in touch', exact: true })

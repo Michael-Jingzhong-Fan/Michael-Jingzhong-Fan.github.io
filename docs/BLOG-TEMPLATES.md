@@ -1,6 +1,6 @@
 # Film, recipe, music, diary, art and mixed blog templates
 
-Open **Site workshop → Create a separate website → Website template**. Choose a specialised blog or **Personal blog · mixed pages**, enter its ID/name and create it. The operation creates the site and its connected data sources in one transaction. Invalid source definitions roll the whole operation back; an existing website ID produces a conflict instead of replacing content.
+Open **Documents → New → Website or template**. Choose a specialised blog or **Personal blog · mixed pages**, create it, then click its filename to rename it. The operation creates the site and its connected data sources in one transaction. Invalid source definitions roll the whole operation back; an existing website ID produces a conflict instead of replacing content.
 
 The mixed template includes a home directory and connected Films, Recipes, Tier lists, Image boards, Music, Diary and Art pages. Each uses the existing page document, navigation, live application renderer and customisable entry styles. These are normal editable websites, rather than special routes hard-coded for a particular template.
 

@@ -1,200 +1,756 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { DocumentActions } from './document-actions';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Archive,
+  Clock,
+  FileText,
+  Folder,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+  Star,
+  X,
+} from 'lucide-react';
 import { z } from 'zod';
 import { request, ApiError } from '@/lib/api';
 import { siteRecord } from '@/lib/site-builder';
 import { accountProfile } from '@/lib/collaboration';
-import { workspaceHref } from '@/lib/workspace-navigation';
+import {
+  documentLibrary,
+  documentHref,
+  documentStatus,
+  libraryDocuments,
+  type LibraryDocument,
+} from '@/lib/document-library';
+import { createWorkspaceDocument } from '@/lib/new-document';
+import { blogKits, templateGroup } from '@/lib/blog-kits';
+import { DocumentActions } from './document-actions';
+import { EditorDialog } from './editor-dialog';
+import { useDismissibleMenus } from './use-dismissible-menus';
+import { ActionPopover } from './action-popover';
+import './document-library.css';
+type Record = z.infer<typeof siteRecord>;
+type FileAction = 'rename' | 'copy' | 'merge';
+const date = (value: string) =>
+  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
+const views = [
+  ['all', 'All documents', FileText],
+  ['recent', 'Recent', Clock],
+  ['starred', 'Starred', Star],
+  ['archived', 'Archived', Archive],
+] as const;
 export function WorkspaceHome() {
-  const router = useRouter();
-  const [sites, setSites] = useState<z.infer<typeof siteRecord>[]>([]),
-    [role, setRole] = useState('viewer'),
-    [signed, setSigned] = useState<boolean | null>(null),
+  const router = useRouter(),
+    root = useRef<HTMLDivElement>(null),
+    search = useRef<HTMLInputElement>(null),
+    working = useRef(false);
+  const [items, setItems] = useState<LibraryDocument[]>([]),
+    [role, setRole] = useState('viewer');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'signed-out' | 'error'>('loading');
+  const [key, setKey] = useState(''),
     [error, setError] = useState(''),
-    [key, setKey] = useState(''),
     [busy, setBusy] = useState(false),
     [tick, setTick] = useState(0);
+  const [view, setView] = useState('all'),
+    [folder, setFolder] = useState(''),
+    [query, setQuery] = useState(''),
+    [sort, setSort] = useState('modified');
+  const [display, setDisplay] = useState<'list' | 'grid'>('list');
+  const [gallery, setGallery] = useState(false),
+    [group, setGroup] = useState('Personal space');
+  const [move, setMove] = useState<LibraryDocument | null>(null),
+    [destination, setDestination] = useState('');
+  const [file, setFile] = useState<{
+    operation: FileAction;
+    record: Record;
+    documents: Record[];
+  } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; undo?: string } | null>(null);
+  useDismissibleMenus(root, '.library-tools-menu', status === 'ready');
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        if (localStorage.getItem('in-between:library-view') === 'grid') setDisplay('grid');
+      } catch {}
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.key !== '/' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        (event.target as HTMLElement).closest(
+          'input,textarea,[contenteditable=true],dialog,[popover]:popover-open',
+        )
+      )
+        return;
+      event.preventDefault();
+      search.current?.focus();
+    };
+    document.addEventListener('keydown', focusSearch);
+    return () => document.removeEventListener('keydown', focusSearch);
+  }, []);
   useEffect(() => {
     const c = new AbortController();
     void Promise.all([
-      request('admin/sites', { signal: c.signal }),
+      request('workspace/library', { signal: c.signal }),
       request('accounts/me', { signal: c.signal }),
     ])
-      .then(([v, account]) => {
-        if (!c.signal.aborted) {
-          setSites(z.object({ sites: z.array(siteRecord) }).parse(v).sites);
-          setRole(accountProfile.parse(account).role);
-          setSigned(true);
-          setError('');
-        }
+      .then(([library, account]) => {
+        if (c.signal.aborted) return;
+        setItems(documentLibrary.parse(library).documents);
+        setRole(accountProfile.parse(account).role);
+        setStatus('ready');
+        setError('');
       })
       .catch((e) => {
-        if (!c.signal.aborted) {
-          if (e instanceof ApiError && e.status === 401) setSigned(false);
-          setError(e instanceof ApiError && e.status === 401 ? '' : e.message);
-        }
+        if (c.signal.aborted) return;
+        setStatus(e instanceof ApiError && e.status === 401 ? 'signed-out' : 'error');
+        setError(e instanceof ApiError && e.status === 401 ? '' : e.message);
       });
     return () => c.abort();
   }, [tick]);
+  const folders = [...new Set(items.map((d) => d.folder).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const shown = libraryDocuments(items, {
+    view: query.trim() && view !== 'archived' ? 'all' : view,
+    folder: query.trim() ? '' : folder,
+    query,
+    sort,
+  });
+  const heading = folder || views.find(([id]) => id === view)![1];
+  function choose(next: string, path = '') {
+    setView(next);
+    setFolder(path);
+    setQuery('');
+    setSort(next === 'recent' ? 'opened' : 'modified');
+    root.current?.querySelector('.library-content')?.scrollTo(0, 0);
+  }
+  async function perform(fn: () => Promise<void>) {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The action could not be completed.');
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  }
+  async function preference(
+    doc: LibraryDocument,
+    patch: { starred?: boolean; folder?: string; archived?: boolean },
+  ) {
+    await request(`workspace/library/${doc.id}/preferences`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    setItems((all) => all.map((d) => (d.id === doc.id ? { ...d, ...patch } : d)));
+  }
+  async function create(template = '', website = false) {
+    const name = template
+      ? blogKits.find((k) => k.id === template)!.name.split(' · ')[0]
+      : website
+        ? 'Untitled website'
+        : 'Untitled note';
+    const saved = await createWorkspaceDocument({ name, template, website });
+    router.push(
+      documentHref({
+        id: saved.id,
+        resume: { pagePath: '/', mode: website || template ? 'layout' : 'content' },
+      }),
+    );
+  }
+  async function action(doc: LibraryDocument, operation: FileAction) {
+    const record = siteRecord.parse(await request('admin/sites/' + doc.id));
+    setFile({ operation, record, documents: [record] });
+  }
+  const openHref = (doc: LibraryDocument) =>
+    role === 'viewer'
+      ? `/studio/sites/${doc.id}/preview${doc.resume.pagePath === '/' ? '' : doc.resume.pagePath}`
+      : documentHref(doc);
+  function visited(doc: LibraryDocument) {
+    if (!doc.resume.pageId) return;
+    void request(`workspace/library/${doc.id}/visit`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ pageId: doc.resume.pageId, mode: doc.resume.mode }),
+    }).catch(() => {});
+    setItems((all) =>
+      all.map((d) => (d.id === doc.id ? { ...d, openedAt: new Date().toISOString() } : d)),
+    );
+  }
   return (
-    <div className="container inner-page workspace-home">
-      <div className="page-heading">
-        <span className="eyebrow">YOUR WORKSPACE</span>
-        <h1>What would you like to make?</h1>
-        <p>Write inside a website. Design its pages. Reuse a layout when it helps.</p>
-      </div>
-      {error && (
-        <div>
-          <p role="alert">{error}</p>
-          <button type="button" onClick={() => setTick((t) => t + 1)}>
-            Retry workspace
-          </button>
-        </div>
-      )}
-      {signed === null ? (
-        <p role="status">Opening your workspace…</p>
-      ) : !signed ? (
-        <section className="panel form-grid">
-          <h2>Sign in to your workspace</h2>
-          <p>
-            <Link href="/studio/account">Use your personal account or invitation ↗</Link>
-          </p>
-          <form
-            className="form-grid"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setBusy(true);
-              setError('');
-              void request('auth/login', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ key }),
-              })
-                .then(() => {
-                  setKey('');
-                  setTick((t) => t + 1);
-                })
-                .catch((e) => setError(e.message))
-                .finally(() => setBusy(false));
-            }}
-          >
-            <label>
-              Publishing key
-              <input
-                type="password"
-                value={key}
-                required
-                autoComplete="current-password"
-                onChange={(e) => setKey(e.target.value)}
-              />
-            </label>
-            <button className="button gold" disabled={busy}>
-              Sign in
-            </button>
-          </form>
-        </section>
-      ) : (
-        <>
-          <section aria-label="Start a task" className="workspace-task-grid">
-            <article className="panel">
-              <h2>Write & publish</h2>
-              {role === 'owner' && (
-                <DocumentActions
-                  quickNew
-                  documents={sites}
-                  onOpen={(saved) =>
-                    router.push('/studio/sites?site=' + saved.id + '&tool=content&editor=content')
-                  }
-                />
-              )}
-
-              <p>
-                Add a thought, review, recipe or memory to an existing section. Review drafts before
-                publishing.
-              </p>
-              <Link className="button gold" href="/studio/write">
-                Start writing ↗
-              </Link>
-            </article>
-            <article className="panel">
-              <h2>Design a website</h2>
-              <p>Choose the website, then arrange its pages, navigation and reusable components.</p>
-              <Link className="button outline" href="/studio/sites">
-                Open website builder ↗
-              </Link>
-            </article>
-            <article className="panel">
-              <h2>Organise existing work</h2>
-              <p>
-                Find a website below, organise its pages, or use File to copy and merge saved work.
-              </p>
-              <a className="button outline" href="#your-websites">
-                Choose existing work ↓
-              </a>
-              <Link className="button outline" href="/studio/examples">
-                Filled template examples ↗
-              </Link>
-            </article>
-          </section>
-          <section aria-label="Your websites">
-            <h2 id="your-websites" tabIndex={-1}>
-              Your websites
-            </h2>
-            <p>
-              Design and content have separate drafts. A preview shows this website’s saved design.
-            </p>
-            <div className="workspace-task-grid">
-              {sites.map((s) => (
-                <article className="panel" key={s.id}>
-                  <h3>{s.draft.name}</h3>
-                  <small>
-                    {s.publishedRevision === null
-                      ? 'Private draft'
-                      : `Published layout ${s.publishedRevision} · Draft ${s.revision}`}
-                  </small>
-                  <p>{s.draft.pages.length} pages</p>
-                  <div className="actions">
-                    <Link href={workspaceHref('write', { siteId: s.id })}>Write here</Link>
-                    <Link href={workspaceHref('sites', { siteId: s.id })}>Design pages</Link>
-                    <Link href={`/studio/sites/${s.id}/preview/`}>Preview</Link>
-                  </div>
-                </article>
-              ))}
-            </div>
-            {!sites.length && <p>Create your first website in the website builder.</p>}
-          </section>
-          <details className="panel">
-            <summary>Workspace tools</summary>
-            <div className="actions">
-              <Link href="/studio/account">Accounts & invitations</Link>
-              <Link href="/studio/capabilities">Supported features</Link>
-              {role === 'owner' && <Link href="/studio/mailing">Mailing lists</Link>}
-              {role === 'owner' && (
-                <Link href="/studio/legacy">Original journal & keepsake editor</Link>
-              )}
-              {/* Full navigation is required for the separate release gateway. */}
-              {role === 'owner' && (
-                // eslint-disable-next-line @next/next/no-html-link-for-pages
+    <div
+      className="document-library"
+      aria-busy={busy}
+      ref={root}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('.library-popover'))
+          root.current?.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((d) => {
+            d.open = false;
+          });
+      }}
+    >
+      <header className="library-header">
+        <Link className="library-brand" href="/studio">
+          <span aria-hidden="true">m.</span>
+          <strong>Documents</strong>
+        </Link>
+        <label className="library-search">
+          <Search size={19} aria-hidden="true" />
+          <span className="sr-only">Search documents</span>
+          <input
+            ref={search}
+            type="search"
+            placeholder="Search documents"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            disabled={status !== 'ready'}
+          />
+        </label>
+        <details className="library-tools-menu">
+          <summary>Workspace tools</summary>
+          <nav className="library-popover" aria-label="Workspace tools">
+            <Link href="/studio/write">Write entries</Link>
+            <Link href="/studio/examples">Template examples</Link>
+            <Link href="/studio/account">Account & invitations</Link>
+            {role === 'owner' && (
+              <>
+                <Link href="/studio/mailing">Mailing lists</Link>
+                <Link href="/studio/legacy">Original content editor</Link>
+                {/* Full navigation reaches the separate release gateway. */}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                 <a href="/_releases">Developer releases</a>
-              )}
+              </>
+            )}
+            <Link href="/">View website</Link>
+            {status === 'ready' && (
               <button
                 disabled={busy}
-                onClick={() => {
-                  setBusy(true);
-                  void request('accounts/logout', { method: 'POST' })
-                    .then(() => setTick((t) => t + 1))
-                    .catch((e) => setError(e.message))
-                    .finally(() => setBusy(false));
-                }}
+                onClick={() =>
+                  void perform(async () => {
+                    await request('accounts/logout', { method: 'POST' });
+                    setItems([]);
+                    setRole('viewer');
+                    setStatus('signed-out');
+                  })
+                }
               >
                 Sign out
               </button>
+            )}
+          </nav>
+        </details>
+      </header>
+      {status === 'ready' ? (
+        <>
+          <aside className="library-sidebar" aria-label="Document navigation">
+            {role === 'owner' && (
+              <ActionPopover
+                label="New document"
+                className="library-new-menu"
+                triggerClassName="button gold"
+                align="start"
+                triggerContent={
+                  <>
+                    <Plus size={18} aria-hidden="true" />
+                    New
+                  </>
+                }
+              >
+                <button disabled={busy} onClick={() => void perform(() => create())}>
+                  Blank note
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setGallery(true);
+                    setGroup('Personal space');
+                  }}
+                >
+                  Website or template…
+                </button>
+              </ActionPopover>
+            )}
+            <nav aria-label="Library views">
+              {views.map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  aria-label={label}
+                  aria-current={view === id && !folder ? 'page' : undefined}
+                  onClick={() => choose(id)}
+                >
+                  <Icon size={18} aria-hidden="true" />
+                  {id === 'all' ? (
+                    <span>
+                      All<span className="library-full-label"> documents</span>
+                    </span>
+                  ) : (
+                    label
+                  )}
+                </button>
+              ))}
+            </nav>
+            <div className="library-folders">
+              <h2>Folders</h2>
+              {folders.length ? (
+                folders.map((path) => (
+                  <button
+                    key={path}
+                    aria-current={folder === path ? 'page' : undefined}
+                    onClick={() => choose('all', path)}
+                  >
+                    <Folder size={16} aria-hidden="true" />
+                    <span>{path}</span>
+                  </button>
+                ))
+              ) : (
+                <p>Use a document’s menu to move it into a folder.</p>
+              )}
             </div>
-          </details>
+            <Link className="library-examples" href="/studio/examples">
+              Explore template examples ↗
+            </Link>
+          </aside>
+          <section className="library-main" id="library-main" aria-label="Document list">
+            <div className="library-toolbar">
+              <div>
+                <h1>{query.trim() ? 'Search results' : heading}</h1>
+                <span>
+                  {shown.length} {shown.length === 1 ? 'document' : 'documents'}
+                  {query.trim() &&
+                    (view === 'archived' ? ' · in archive' : ' · across your library')}
+                </span>
+                {busy && <span role="status"> · Working…</span>}
+              </div>
+              <label>
+                <span className="sr-only">Sort documents</span>
+                <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                  <option value="modified">Last modified</option>
+                  <option value="opened">Last opened</option>
+                  <option value="name">Name</option>
+                </select>
+              </label>
+              <div className="library-view-switch" role="group" aria-label="Document view">
+                <button
+                  aria-label="List view"
+                  aria-pressed={display === 'list'}
+                  onClick={() => {
+                    setDisplay('list');
+                    try {
+                      localStorage.setItem('in-between:library-view', 'list');
+                    } catch {}
+                  }}
+                >
+                  <List size={18} />
+                </button>
+                <button
+                  aria-label="Grid view"
+                  aria-pressed={display === 'grid'}
+                  onClick={() => {
+                    setDisplay('grid');
+                    try {
+                      localStorage.setItem('in-between:library-view', 'grid');
+                    } catch {}
+                  }}
+                >
+                  <LayoutGrid size={18} />
+                </button>
+              </div>
+            </div>
+            {error && (
+              <div className="library-feedback" role="alert">
+                {error}
+                <button onClick={() => setTick((n) => n + 1)}>Refresh documents</button>
+              </div>
+            )}
+            {notice && (
+              <div className="library-feedback" role="status">
+                {notice.text}
+                {notice.undo && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void perform(async () => {
+                        const doc = items.find((d) => d.id === notice.undo);
+                        if (doc) await preference(doc, { archived: false });
+                        setNotice({ text: 'Document restored to your library.' });
+                      })
+                    }
+                  >
+                    Undo
+                  </button>
+                )}
+                <button aria-label="Dismiss message" onClick={() => setNotice(null)}>
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+            <div className="library-content">
+              {view === 'archived' && !query && (
+                <p className="library-explanation">
+                  Archived documents are hidden from your main library. Their pages and published
+                  websites are preserved.
+                </p>
+              )}
+              <ul className={'library-files ' + display + '-view'} aria-label="Documents">
+                {shown.map((doc) => (
+                  <li key={doc.id}>
+                    <article className="library-file" aria-label={doc.name}>
+                      <FileText className="library-file-icon" size={27} aria-hidden="true" />
+                      <div className="library-file-name">
+                        <Link href={openHref(doc)} onClick={() => visited(doc)}>
+                          {doc.name}
+                        </Link>
+                        <small>
+                          {doc.pageCount} {doc.pageCount === 1 ? 'page' : 'pages'}
+                          {doc.folder && ' · ' + doc.folder}
+                          <span className="library-inline-status"> · {documentStatus(doc)}</span>
+                        </small>
+                      </div>
+                      <span
+                        className={
+                          'library-file-status ' +
+                          (doc.publishedRevision === null ? 'is-private' : 'is-published')
+                        }
+                      >
+                        {documentStatus(doc)}
+                      </span>
+                      <time
+                        dateTime={sort === 'opened' ? doc.openedAt || doc.updatedAt : doc.updatedAt}
+                        title={'Modified ' + date(doc.updatedAt)}
+                      >
+                        {date(sort === 'opened' ? doc.openedAt || doc.updatedAt : doc.updatedAt)}
+                      </time>
+                      <button
+                        className="library-star"
+                        aria-label={(doc.starred ? 'Unstar ' : 'Star ') + doc.name}
+                        aria-pressed={doc.starred}
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(() => preference(doc, { starred: !doc.starred }))
+                        }
+                      >
+                        <Star size={18} fill={doc.starred ? 'currentColor' : 'none'} />
+                      </button>
+                      <ActionPopover label={'Actions for ' + doc.name}>
+                        <Link href={openHref(doc)} onClick={() => visited(doc)}>
+                          Open document
+                        </Link>
+                        {role !== 'viewer' && (
+                          <Link href={documentHref(doc, 'layout')}>Edit layout</Link>
+                        )}
+                        <Link
+                          href={`/studio/sites/${doc.id}/preview${doc.resume.pagePath === '/' ? '' : doc.resume.pagePath}`}
+                        >
+                          Preview saved draft
+                        </Link>
+                        {doc.sourceCount > 0 && (
+                          <Link href={'/studio/write?site=' + doc.id}>Edit entries</Link>
+                        )}
+                        {role !== 'viewer' && (
+                          <button
+                            disabled={busy}
+                            onClick={() => void perform(() => action(doc, 'rename'))}
+                          >
+                            Rename…
+                          </button>
+                        )}
+                        {role === 'owner' && (
+                          <>
+                            <button
+                              disabled={busy}
+                              onClick={() => void perform(() => action(doc, 'copy'))}
+                            >
+                              Make a copy…
+                            </button>
+                            <button
+                              disabled={busy}
+                              onClick={() => void perform(() => action(doc, 'merge'))}
+                            >
+                              Merge another document…
+                            </button>
+                          </>
+                        )}
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            setMove(doc);
+                            setDestination(doc.folder);
+                          }}
+                        >
+                          Move to folder…
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            void perform(async () => {
+                              await preference(doc, { archived: !doc.archived });
+                              setNotice({
+                                text: doc.archived
+                                  ? 'Restored ' + doc.name
+                                  : 'Archived ' + doc.name + '.',
+                                undo: doc.archived ? undefined : doc.id,
+                              });
+                            })
+                          }
+                        >
+                          {doc.archived ? 'Restore to library' : 'Archive'}
+                        </button>
+                      </ActionPopover>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+              {!shown.length && (
+                <section className="library-empty">
+                  <FileText size={40} aria-hidden="true" />
+                  <h2>
+                    {query
+                      ? 'No matching documents'
+                      : view === 'recent'
+                        ? 'Your recent work appears here'
+                        : view === 'starred'
+                          ? 'Keep favourites close'
+                          : view === 'archived'
+                            ? 'No archived documents'
+                            : 'A place for your work'}
+                  </h2>
+                  <p>
+                    {query
+                      ? 'Try another name or clear the search.'
+                      : view === 'recent'
+                        ? 'Open a document to add it to your recent work.'
+                        : view === 'starred'
+                          ? 'Star a document from its row or menu.'
+                          : 'Notes and websites stay private until you publish them.'}
+                  </p>
+                  {query ? (
+                    <button onClick={() => setQuery('')}>Clear search</button>
+                  ) : (
+                    role === 'owner' &&
+                    view === 'all' && (
+                      <button
+                        className="button gold"
+                        disabled={busy}
+                        onClick={() => void perform(() => create())}
+                      >
+                        Create a blank note
+                      </button>
+                    )
+                  )}
+                </section>
+              )}
+            </div>
+          </section>
         </>
+      ) : (
+        <section className="library-access" aria-label="Document access">
+          {status === 'loading' ? (
+            <p role="status">Opening your documents…</p>
+          ) : status === 'error' ? (
+            <>
+              <h1>Documents couldn’t be loaded</h1>
+              <p role="alert">{error}</p>
+              <button
+                onClick={() => {
+                  setStatus('loading');
+                  setTick((n) => n + 1);
+                }}
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <section className="panel form-grid">
+              <h1>Sign in to your documents</h1>
+              <p>
+                <Link href="/studio/account">Use your account or invitation ↗</Link>
+              </p>
+              <form
+                className="form-grid"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void perform(async () => {
+                    await request('auth/login', {
+                      method: 'POST',
+                      headers: { 'content-type': 'application/json' },
+                      body: JSON.stringify({ key }),
+                    });
+                    setKey('');
+                    setStatus('loading');
+                    setTick((n) => n + 1);
+                  });
+                }}
+              >
+                <label>
+                  Publishing key
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={key}
+                    onChange={(e) => setKey(e.target.value)}
+                  />
+                </label>
+                <button className="button gold" disabled={busy}>
+                  Sign in
+                </button>
+              </form>
+              {error && <p role="alert">{error}</p>}
+            </section>
+          )}
+        </section>
+      )}
+      {gallery && (
+        <EditorDialog
+          label="Choose a starting point"
+          close={() => {
+            if (!busy) setGallery(false);
+          }}
+        >
+          <header className="dialog-toolbar">
+            <h2>Start with a note or a website</h2>
+            <button disabled={busy} onClick={() => setGallery(false)}>
+              Close templates
+            </button>
+          </header>
+          <div className="editor-body">
+            {busy && <p role="status">Creating your private document…</p>}
+            {error && <p role="alert">{error}</p>}
+            <nav className="library-template-groups" aria-label="Template categories">
+              {[
+                'Personal space',
+                'Reviews & interests',
+                'Community',
+                'Workspaces',
+                'Experiments',
+              ].map((g) => (
+                <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)}>
+                  {g}
+                </button>
+              ))}
+            </nav>
+            <div className="library-template-grid">
+              {group === 'Personal space' && (
+                <>
+                  <button disabled={busy} onClick={() => void perform(() => create())}>
+                    <FileText size={25} />
+                    <strong>Blank note</strong>
+                    <span>Start writing immediately.</span>
+                  </button>
+                  <button disabled={busy} onClick={() => void perform(() => create('', true))}>
+                    <LayoutGrid size={25} />
+                    <strong>Blank website</strong>
+                    <span>Arrange a layout, then add your content.</span>
+                  </button>
+                </>
+              )}
+              {blogKits
+                .filter((k) => templateGroup(k.id) === group)
+                .map((kit) => (
+                  <button
+                    key={kit.id}
+                    disabled={busy}
+                    onClick={() => void perform(() => create(kit.id, true))}
+                  >
+                    <LayoutGrid size={25} />
+                    <strong>{kit.name.split(' · ')[0]}</strong>
+                    <span>
+                      {kit.name.split(' · ')[1] || 'A ready-made starting point you can customise.'}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </EditorDialog>
+      )}
+      {move && (
+        <EditorDialog
+          compact
+          label="Move to folder"
+          close={() => {
+            if (!busy) setMove(null);
+          }}
+        >
+          <header className="dialog-toolbar">
+            <h2>Move {move.name}</h2>
+            <button disabled={busy} onClick={() => setMove(null)}>
+              Close folder dialog
+            </button>
+          </header>
+          <form
+            className="editor-body form-grid"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void perform(async () => {
+                await preference(move, { folder: destination.trim() });
+                setMove(null);
+                setNotice({ text: 'Document moved.' });
+              });
+            }}
+          >
+            <label>
+              Folder
+              <input
+                autoFocus
+                list="library-folders"
+                maxLength={100}
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
+                placeholder="Choose or name a folder"
+              />
+            </label>
+            <datalist id="library-folders">
+              {folders.map((f) => (
+                <option key={f} value={f} />
+              ))}
+            </datalist>
+            <small>
+              Leave blank to remove it from a folder. Folders are private to your account.
+            </small>
+            {error && <p role="alert">{error}</p>}
+            <button className="button gold" disabled={busy}>
+              Move document
+            </button>
+          </form>
+        </EditorDialog>
+      )}
+      {file && (
+        <DocumentActions
+          key={file.operation + file.record.id}
+          initialOperation={file.operation}
+          current={file.record}
+          documents={file.documents}
+          onDismiss={() => setFile(null)}
+          onOpen={(saved, operation) => {
+            setFile(null);
+            setTick((n) => n + 1);
+            if (operation === 'rename')
+              setNotice({ text: 'Document renamed. The published website is unchanged.' });
+            else
+              router.push(
+                documentHref({
+                  id: saved.id,
+                  resume: { pagePath: '/', mode: operation === 'merge' ? 'pages' : 'content' },
+                }),
+              );
+          }}
+        />
       )}
     </div>
   );

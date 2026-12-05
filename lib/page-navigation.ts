@@ -1,5 +1,25 @@
-import type { SiteDefinition } from './site-builder';
+import { reservedPath, type SiteDefinition } from './site-builder';
 import { walkBlocks } from './site-library';
+/** Human names suggest safe, unoccupied URL namespaces; identifiers stay behind the UI. */
+export function suggestPageFolder(site: SiteDefinition, name: string, fallback = 'pages') {
+  const slug =
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 60)
+      .replace(/^-|-$/g, '') || fallback;
+  let path = '/' + slug,
+    suffix = 2;
+  const occupied = [...site.pages, ...site.collections].map((p) => p.path);
+  while (
+    reservedPath(path) ||
+    occupied.some((p) => p === path || path.startsWith(p + '/') || p.startsWith(path + '/'))
+  )
+    path = '/' + slug + '-' + suffix++;
+  return path;
+}
 export function renamePage(site: SiteDefinition, id: string, path: string): SiteDefinition {
   const next = structuredClone(site),
     page = next.pages.find((p) => p.id === id);

@@ -1,5 +1,7 @@
 # Workspace and website user-flow review
 
+For the current file library and persistent editing surfaces, see [Documents library UX review](DOCUMENT-LIBRARY-UX.md). This page also retains the earlier, dated navigation assessment.
+
 The subsequent [document workflow](DOCUMENT-WORKFLOW.md) adds separate Design/Content destinations, File operations, stable page links and shared page-format graphs. Preview's Edit this page now opens the selected page's content editor directly. The review below records the earlier navigation foundation.
 
 Reviewed 2 December 2026, following the editing/navigation fixes in `55e5831`. This pass follows complete tasks, rather than adding more unrelated widgets. It changes navigation and shared interaction components; it introduces no persisted document format or database migration.
@@ -29,7 +31,7 @@ A page and a section are different: a page arranges content; a section owns reus
 
 ## Task entry points
 
-`/studio` is now a workspace home with three starting tasks: **Write & publish**, **Design a website**, and **Try a starting point**. Each saved website has its own **Write here**, **Design pages** and **Preview** links. Accounts, capability reference, developer releases and the original content editor are secondary workspace tools. Owner-only tools are shown to owners. The original journal/keepsake editor remains available at `/studio/legacy`; its data and APIs are preserved.
+Documents at `/studio` lists work immediately, with search, Recent, Starred, personal folders, Archive and contextual file actions. New notes open in Content; new websites/templates open in Layout. Opening a file restores its last page and mode. The library owns document management, while the editor owns one document's pages. Accounts, examples and release controls remain under Workspace tools. The original journal editor remains at `/studio/legacy`.
 
 The writing workspace selects the website and existing section first. A selected section keeps its own authoring format. Starting a new kind of entry is progressively disclosed when a section is already selected. Writers do not change source schemas, layout bindings or catalogue types inside an entry form. The section-configuration link opens the same website and source in the builder.
 
@@ -71,4 +73,4 @@ The review traced workspace authentication, website selection/creation, nested p
 
 Current automated results and their limits are recorded in [Validation](VALIDATION.md). Test sites are isolated fixtures. No live VPS release is published by this work.
 
-To review on your server, build and select the new development preview, open **Studio**, choose a website's **Design pages**, select a subpage, preview it and use **Edit this page**. Try **Write here** and then **Configure this section**. Existing example copies still work; a fresh copy is optional for these workspace changes.
+To review on your server, build and select the new development preview, open **Studio**, open a document and choose **Pages**, select a subpage, preview it and use **Edit this page**. Try the document menu’s **Edit entries** and then **Configure this section**. Existing example copies still work; a fresh copy is optional for these workspace changes.

@@ -1,4 +1,4 @@
-import { rememberContentView } from './support/editor';
+import { closePageEditor, rememberContentView } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
@@ -33,8 +33,7 @@ test('the open-source visual canvas edits a real component and saves it through 
     (await page.request.post('/api/admin/sites', { headers: { origin }, data: site })).ok(),
   ).toBe(true);
   try {
-    await page.goto('/studio/sites');
-    await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
+    await page.goto('/studio/sites?site=' + id);
     await page.goto(`/studio/sites?site=${id}&tool=design&editor=advanced`);
     await expect(
       page.getByRole('region', { name: 'Visual page editor', exact: true }),
@@ -53,10 +52,8 @@ test('the open-source visual canvas edits a real component and saves it through 
     await expect(page.frameLocator('iframe').locator('.builder-prose')).toContainText(
       'Changed in the functional visual canvas',
     );
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Canvas applied',
-    );
+    await closePageEditor(page);
+    await expect(page.getByRole('button', { name: 'Save site draft', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();

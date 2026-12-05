@@ -1,5 +1,9 @@
-import { openBuilderTools } from './support/editor';
-import { rememberContentView } from './support/editor';
+import {
+  closePageEditor,
+  openBuilderTools,
+  openPageCanvas,
+  rememberContentView,
+} from './support/editor';
 import { test, expect, type Locator, type Page, type APIRequestContext } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite } from '../lib/site-builder';
@@ -23,13 +27,12 @@ async function open(page: Page, id: string) {
   expect(
     (await page.request.post('/api/admin/sites', { headers: { origin }, data: site })).ok(),
   ).toBe(true);
-  await page.goto('/studio/sites');
-  await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
+  await page.goto('/studio/sites?site=' + id);
   await expect(page.getByRole('button', { name: 'Layout', exact: true })).toHaveAttribute(
     'aria-current',
     'step',
   );
-  await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+  await openPageCanvas(page);
   await expect(
     page.getByRole('heading', { name: 'Start with the shape', exact: true }),
   ).toBeVisible();
@@ -45,7 +48,9 @@ async function drag(page: Page, source: Locator, target: Locator) {
     steps: 5,
   });
   await page.waitForTimeout(180);
-  await target.scrollIntoViewIfNeeded();
+  await target.evaluate((element) =>
+    element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+  );
   const end = await target.boundingBox();
   expect(end).toBeTruthy();
   await page.mouse.move(end!.x + end!.width / 2, end!.y + end!.height / 2, { steps: 30 });
@@ -126,7 +131,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await expect(
       frame.getByRole('heading', { name: 'Dragged into a real section', exact: true }),
     ).toHaveCount(1);
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
@@ -214,7 +219,7 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
     );
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
     await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
@@ -232,7 +237,7 @@ test('portable themes export appearance alone and import into a saved private dr
   const id = 'theme-design-' + Date.now();
   await open(page, id);
   try {
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     const downloading = page.waitForEvent('download');

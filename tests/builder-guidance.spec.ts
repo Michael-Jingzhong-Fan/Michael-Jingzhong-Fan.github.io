@@ -1,4 +1,9 @@
-import { rememberContentView, saveDesignedPage } from './support/editor';
+import {
+  closePageEditor,
+  openPageCanvas,
+  rememberContentView,
+  saveDesignedPage,
+} from './support/editor';
 import { test, expect } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
@@ -49,7 +54,7 @@ test('clear landmarks, quiet structure view and save-review-publish form one rev
     await expect(outline.getByText('/notes', { exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('pages-desktop.png') });
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+    await openPageCanvas(page);
     const frame = page.frameLocator('iframe');
     await page.getByRole('button', { name: 'Structure', exact: true }).click();
     await expect(frame.getByText(copy, { exact: true })).toHaveCount(0);
@@ -100,14 +105,14 @@ test('clear landmarks, quiet structure view and save-review-publish form one rev
     await expect(
       visitor.getByRole('heading', { name: 'A quiet little website', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Back to designing', exact: true }).click();
-    await page.getByRole('button', { name: 'Open visual page canvas', exact: true }).click();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await openPageCanvas(page);
     await expect(page.getByRole('button', { name: 'Structure', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     await expect(frame.locator('[data-structure-component=hero]')).toBeVisible();
-    await page.getByRole('button', { name: 'Return to workshop', exact: true }).click();
+    await closePageEditor(page);
   } finally {
     await visitorContext.close();
     const r = await page.request.get(`/api/admin/sites/${id}`);

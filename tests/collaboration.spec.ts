@@ -41,8 +41,7 @@ async function invited(owner: APIRequestContext, browser: Browser, username: str
   return { context, page, id: profile.id };
 }
 async function select(page: Page, id: string) {
-  await page.goto('/studio/sites');
-  await page.getByRole('combobox', { name: 'Website', exact: true }).selectOption(id);
+  await page.goto('/studio/sites?site=' + id);
   await openBuilderTools(page);
   await page.getByRole('button', { name: 'Appearance', exact: true }).click();
   await openBuilderTools(page);

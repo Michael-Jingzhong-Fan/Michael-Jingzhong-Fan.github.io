@@ -35,7 +35,7 @@ Reusable sections map inline fields to their declared per-instance content input
 
 The public page renderer receives no inline-editor callbacks, so authored websites do not acquire editor controls. Shared-layout scope is shown inside the canvas instead of above an off-screen editor. Narrow screens use a compact component dock and contextual properties sheet, with the same stage and primary-save controls.
 
-Menu disclosures float without changing toolbar height. The shared dismissal hook handles outside pointer clicks, including those inside the same-origin canvas iframe, and Escape returns focus to the menu trigger. Ordinary settings disclosures keep their persistent expand/collapse behaviour. The fixed workshop header retains direct routes back to Content Studio and to the selected website's writing tools.
+Menu disclosures float without changing toolbar height. The shared dismissal hook handles outside pointer clicks, including those inside the same-origin canvas iframe, and Escape returns focus to the menu trigger. Ordinary settings disclosures keep their persistent expand/collapse behaviour. The fixed workshop header retains a direct route back to Documents and to the selected website's writing tools.
 
 ## Validation
 
