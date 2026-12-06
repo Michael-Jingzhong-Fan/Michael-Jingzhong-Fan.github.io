@@ -57,6 +57,28 @@ export function PublicationReview({
         <p role="status">Checking saved content and visibility…</p>
       ) : (
         <>
+          {review.sections.length > 0 && (
+            <div className="review-content-summary">
+              <p>
+                Publishing these pages connects{' '}
+                <strong>
+                  {review.sections.filter((s) => s.inDraft && s.publicEligible).length} public
+                  sections
+                </strong>
+                . {review.sections.filter((s) => s.inDraft && !s.publicEligible).length} sections
+                remain private.
+              </p>
+              {review.sections.some((s) => s.pendingDrafts > 0) && (
+                <p className="review-pending-drafts">
+                  <strong>
+                    {review.sections.reduce((n, s) => n + s.pendingDrafts, 0)} entry drafts stay
+                    private
+                  </strong>{' '}
+                  until published separately. Open the section review below to check them.
+                </p>
+              )}
+            </div>
+          )}
           {review.revision !== revision && (
             <div>
               <p role="alert">

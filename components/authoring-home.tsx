@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { StudioSurface, StudioBinding, useStudioTitle, useStudioTheme } from './studio-interface';
 import { z } from 'zod';
 import Link from 'next/link';
+import { DocumentsLink } from './documents-link';
 import { request } from '@/lib/api';
 import { resourceSchema, type Resource, type RecordInput } from '@/lib/records';
 import { RecordForm } from './record-form';
@@ -142,7 +143,7 @@ export function AuthoringHome({
           {' '}
           <header ref={commands} className="authoring-command-bar">
             <div className="authoring-identity">
-              <Link href="/studio">← Documents</Link>
+              <DocumentsLink />
               <h1>{entriesTitle}</h1>
             </div>
             <label>

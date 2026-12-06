@@ -327,7 +327,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       page.getByRole('heading', { name: 'Review installation: Article', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Install reviewed library', exact: true }).click();
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     expect(saved.draft.pages[0].blocks[0].title).toBe('Recovered draft content');

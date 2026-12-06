@@ -56,7 +56,7 @@ test('page palace and hierarchy share pages, links, saved positions and visitor 
       .getByRole('combobox', { name: 'Representative component', exact: true })
       .selectOption(site.pages[1].blocks[0].id);
 
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     await page.setViewportSize({ width: 390, height: 844 });
     await palace
@@ -104,8 +104,13 @@ test('page palace and hierarchy share pages, links, saved positions and visitor 
       const privatePresentation = await visitor.request.get(
         `/studio/sites/${id}/preview/review?presentation=1`,
       );
-      expect(new URL(privatePresentation.url()).pathname).toBe('/studio');
-      expect(privatePresentation.headers()['x-frame-options']).toBe('DENY');
+      expect(await privatePresentation.text()).not.toContain('Private draft marker');
+      // Async root rendering may stream Next's redirect instead of an HTTP 307.
+      // Exercise the actual browser redirect and its final framing policy too.
+      const privatePage = await visitor.newPage();
+      await privatePage.goto(`/studio/sites/${id}/preview/review?presentation=1`);
+      await expect(privatePage).toHaveURL(origin + '/studio');
+      expect((await visitor.request.get('/studio')).headers()['x-frame-options']).toBe('DENY');
     } finally {
       await visitor.close();
     }
@@ -178,7 +183,7 @@ test('embedded editors retain unsaved work when closing or switching palace view
     await expect(editor).toContainText('Unsaved work');
     await page.getByText('File', { exact: true }).click();
     page.once('dialog', (dialog) => dialog.dismiss());
-    await page.getByRole('button', { name: 'Save & publish…', exact: true }).click();
+    await page.getByRole('button', { name: 'Review & publish…', exact: true }).click();
     await expect(editor).toContainText('Unsaved work');
     await page.getByText('File', { exact: true }).click();
     page.once('dialog', (dialog) => dialog.dismiss());

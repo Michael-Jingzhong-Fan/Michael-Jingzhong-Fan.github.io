@@ -1,6 +1,8 @@
 'use client';
 import { embeddedWork } from '@/lib/embedded-work';
 import { clearBuilderClipboard } from '@/lib/builder-clipboard';
+import { clearLibraryReturn } from '@/lib/library-navigation';
+import { guardBrowserHistory } from '@/lib/history-navigation';
 import { modifierKey, textTarget, selectedText } from '@/lib/editor-shortcuts';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { WorkspaceScope } from '@/lib/workspace-navigation';
@@ -10,6 +12,10 @@ const Scope = createContext<{ scope: WorkspaceScope; setScope: (scope: Workspace
 });
 const Edits = createContext<Map<symbol, { dirty: boolean; busy: boolean }> | null>(null);
 export function WorkspaceContext({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    window.addEventListener('in-between:session', clearLibraryReturn);
+    return () => window.removeEventListener('in-between:session', clearLibraryReturn);
+  }, []);
   const [scope, setScope] = useState<WorkspaceScope>({ siteId: 'main' });
   const [notice, setNotice] = useState('');
   const [edits] = useState(() => new Map<symbol, { dirty: boolean; busy: boolean }>());
@@ -51,6 +57,24 @@ export function WorkspaceContext({ children }: { children: ReactNode }) {
         e.returnValue = '';
       }
     };
+    const canLeave = () => {
+      const state = [...edits.values(), embeddedWork()];
+      if (state.some((s) => s.busy)) {
+        setNotice('Please wait for the current save or upload to finish.');
+        return false;
+      }
+      if (state.some((s) => s.dirty)) {
+        if (!window.confirm('Leave this page and discard unsaved changes?')) return false;
+        approved = true;
+        embeddedWork(document, true);
+        clearTimeout(reset);
+        reset = setTimeout(() => {
+          approved = false;
+        }, 1000);
+      }
+      return true;
+    };
+    const restoreHistory = guardBrowserHistory(canLeave);
     const navigate = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
         return;
@@ -65,24 +89,9 @@ export function WorkspaceContext({ children }: { children: ReactNode }) {
           next.search === here.search)
       )
         return;
-      const state = [...edits.values(), embeddedWork()];
-      const busy = state.some((s) => s.busy);
-      if (
-        busy ||
-        (state.some((s) => s.dirty) &&
-          !window.confirm('Leave this page and discard unsaved changes?'))
-      ) {
+      if (!canLeave()) {
         e.preventDefault();
         e.stopPropagation();
-        if (busy) setNotice('Please wait for the current save or upload to finish.');
-      } else if (state.some((s) => s.dirty)) {
-        // A confirmed full-page link must not prompt again at beforeunload.
-        approved = true;
-        embeddedWork(document, true);
-        clearTimeout(reset);
-        reset = setTimeout(() => {
-          approved = false;
-        }, 1000);
       }
     };
     document.addEventListener('click', navigate, true);
@@ -93,6 +102,7 @@ export function WorkspaceContext({ children }: { children: ReactNode }) {
     window.addEventListener('in-between-query-work', query);
     return () => {
       clearTimeout(reset);
+      restoreHistory();
       document.removeEventListener('click', navigate, true);
       document.removeEventListener('keydown', textCopy, true);
       document.removeEventListener('copy', nativeCopy, true);

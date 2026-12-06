@@ -64,6 +64,12 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     const frame = page.frameLocator('iframe');
     await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
     const title = frame.getByRole('textbox', { name: 'Edit heading directly' });
+    const writingBounds = (await title.boundingBox())!;
+    await page.mouse.move(writingBounds.x + 12, writingBounds.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(writingBounds.x + 90, writingBounds.y + 12, { steps: 3 });
+    await page.mouse.up();
+    await expect(title).toBeFocused();
     await title.press('ControlOrMeta+End');
     await title.pressSequentially(' changed');
     await expect(title).toHaveValue('Editable heading changed');
@@ -347,9 +353,9 @@ test('document stage changes reveal their task and clipboard commands are contex
     await outline.getByRole('button', { name: 'Page actions ⋯', exact: true }).click();
     await expect(page.getByRole('menuitem', { name: 'Copy page', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByText('Draft options', { exact: true }).click();
+    await page.locator('.builder-utility-menu > summary').click();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.builder-draft-options')).toHaveJSProperty('open', false);
+    await expect(page.locator('.builder-utility-menu')).toHaveJSProperty('open', false);
     await page.locator('.site-workshop').evaluate((el) => el.scrollTo(0, 900));
     await expect(
       page.getByRole('button', { name: 'Next: design pages →', exact: true }),

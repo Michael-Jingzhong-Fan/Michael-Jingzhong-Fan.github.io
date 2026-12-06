@@ -12,6 +12,7 @@ import {
   walkBlocks as walkPresentationBlocks,
   validateSnippets,
   expandSnippets,
+  findSnippet,
 } from './site-library';
 import { providerFrame } from './provider-embed';
 export { sitePath, siteLink } from './site-paths';
@@ -223,14 +224,29 @@ export const siteSchema = z
     const templates = new Set(site.templates.map((t) => t.id)),
       collections = new Set(site.collections.map((c) => c.id));
     validateSnippets(site, error);
+    const checkedPageLinks = new Set<string>();
+    function validatePageLinks(blocks: SiteBlock[]) {
+      for (const b of walkPresentationBlocks(blocks)) {
+        if (b.settings.pageId && !site.pages.some((p) => p.id === b.settings.pageId))
+          error('A page link points to a missing page');
+        if (b.kind === 'instance') {
+          const key = `${b.settings.snippetId}@${b.settings.snippetVersion}`;
+          if (!checkedPageLinks.has(key)) {
+            checkedPageLinks.add(key);
+            const version = findSnippet(site, b);
+            if (version) validatePageLinks([version.root]);
+          }
+        }
+      }
+    }
+    // Immutable old snapshots may refer to a deleted page. Current pages,
+    // templates, library defaults and their pinned dependencies may not.
     for (const group of [
       ...site.pages,
       ...site.templates,
-      ...site.snippets.flatMap((s) => s.versions.map((v) => ({ blocks: [v.root] }))),
+      ...site.snippets.map((s) => ({ blocks: [s.versions.at(-1)!.root] })),
     ])
-      for (const b of walkPresentationBlocks(group.blocks))
-        if (b.settings.pageId && !site.pages.some((p) => p.id === b.settings.pageId))
-          error('A page link points to a missing page');
+      validatePageLinks(group.blocks);
 
     const paths = [...site.pages.map((p) => p.path), ...site.collections.map((c) => c.path)];
     for (const path of paths) if (reservedPath(path)) error(`Reserved path: ${path}`);

@@ -14,6 +14,7 @@ import {
   type WebsitePalace,
 } from '@/lib/website-palace';
 import { movePage, disconnectPageLink } from '@/lib/page-navigation';
+import { canNestDocumentPage } from '@/lib/page-creation';
 import { newBlock, siteBase, type SiteDefinition } from '@/lib/site-builder';
 import { walkBlocks } from '@/lib/site-library';
 export function WebsitePalaceView({
@@ -36,6 +37,7 @@ export function WebsitePalaceView({
   const palace = useMemo(() => arrangeWebsite(site), [site]);
   const [selected, setSelected] = useState(site.pages[0].id);
   const [target, setTarget] = useState('');
+  const [moveError, setMoveError] = useState('');
   const [selectionTick, setSelectionTick] = useState(0);
   const selectionPanel = useRevealEditor(selectionTick);
 
@@ -125,11 +127,26 @@ export function WebsitePalaceView({
                 .sort((a, b) => b.path.length - a.path.length)[0]?.id || ''
             }
             disabled={page.path === '/'}
-            onChange={(e) => onChange(movePage(site, page.id, e.target.value))}
+            onChange={(e) => {
+              try {
+                onChange(movePage(site, page.id, e.target.value));
+                setMoveError('');
+              } catch (error) {
+                setMoveError(
+                  error instanceof Error ? error.message : 'The page could not be moved.',
+                );
+              }
+            }}
           >
             <option value="">Top level</option>
             {site.pages
-              .filter((p) => p.id !== page.id && !p.path.startsWith(page.path + '/'))
+              .filter(
+                (p) =>
+                  p.id !== page.id &&
+                  p.path !== '/' &&
+                  canNestDocumentPage(site, p.path) &&
+                  !p.path.startsWith(page.path + '/'),
+              )
               .map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title}
@@ -137,6 +154,7 @@ export function WebsitePalaceView({
               ))}
           </select>
         </label>
+        {moveError && <p role="alert">{moveError}</p>}
         <label>
           Link this page to
           <select value={target} onChange={(e) => setTarget(e.target.value)}>

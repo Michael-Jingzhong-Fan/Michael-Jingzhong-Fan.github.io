@@ -1,9 +1,10 @@
 'use client';
-import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { BuilderStageHeading } from './builder-stage-heading';
-import { siteBase, pageSchema, type SiteDefinition, type SitePage } from '@/lib/site-builder';
+import limits from '@/lib/builder-limits.json';
+import { pageSchema, type SiteDefinition, type SitePage } from '@/lib/site-builder';
 import { pageOutline } from '@/lib/workspace-navigation';
+import { canNestDocumentPage } from '@/lib/page-creation';
 import {
   readBuilderClipboard,
   rememberBuilderClipboard,
@@ -29,6 +30,7 @@ export function WebsitePageOutline({
   onPaste,
   onOptions,
   canEdit = true,
+  onAddPage,
 }: {
   site: SiteDefinition;
   selected: number;
@@ -40,6 +42,7 @@ export function WebsitePageOutline({
   onPaste?: (page: SitePage) => void;
   onOptions?: (index: number) => void;
   canEdit?: boolean;
+  onAddPage?: (parentId?: string) => void;
 }) {
   const [details, setDetails] = useState(false);
   const [query, setQuery] = useState('');
@@ -193,12 +196,25 @@ export function WebsitePageOutline({
         }
       }}
     >
-      <BuilderStageHeading eyebrow="WEBSITE OUTLINE" title="Pages in this website" />
-      <label className="inline">
-        <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />
-        Show page details
-      </label>
-      {details && <p>Subpages sit below their parent. Menus choose which pages visitors see.</p>}
+      <BuilderStageHeading eyebrow="WEBSITE OUTLINE" title="Pages in this website">
+        {site.pages.length} {site.pages.length === 1 ? 'page' : 'pages'}
+      </BuilderStageHeading>
+      {canEdit && onAddPage && (
+        <button
+          className="page-outline-add button outline"
+          disabled={site.pages.length >= limits.pages}
+          onClick={() => onAddPage()}
+        >
+          <span aria-hidden="true">+</span> Add page
+        </button>
+      )}
+      <details className="page-list-options">
+        <summary>Page list options</summary>
+        <label className="inline">
+          <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />
+          Show page details
+        </label>
+      </details>
       {site.pages.length > 8 && (
         <label>
           Find a page
@@ -323,6 +339,23 @@ export function WebsitePageOutline({
           >
             Duplicate page
           </button>
+          {onAddPage && (
+            <button
+              role="menuitem"
+              disabled={
+                site.pages.length >= limits.pages ||
+                !canNestDocumentPage(site, site.pages[context.index].path)
+              }
+              onClick={() => {
+                onAddPage(
+                  site.pages[context.index].path === '/' ? '' : site.pages[context.index].id,
+                );
+                setContext(null);
+              }}
+            >
+              Add subpage
+            </button>
+          )}
           <button
             role="menuitem"
             onClick={() => {
@@ -370,9 +403,6 @@ export function WebsitePageOutline({
             Page actions ⋯
           </button>
         )}
-        <Link href={siteBase(site.id, true) + (site.pages[selected]?.path || '/')}>
-          Preview selected page ↗
-        </Link>
       </div>
     </nav>
   );

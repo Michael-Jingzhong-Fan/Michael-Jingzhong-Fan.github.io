@@ -93,7 +93,7 @@ test('outline keyboard edits undo across saves while native text history remains
           (await (await page.request.get('/api/admin/sites/' + site.id)).json()).draft.pages.length,
       )
       .toBe(2);
-    const title = page.getByRole('textbox', { name: 'Page title', exact: true });
+    const title = page.getByRole('textbox', { name: 'Page name', exact: true });
     await title.click();
     await title.press('End');
     await title.pressSequentially(' with typing');
@@ -136,7 +136,7 @@ test('native page paste takes precedence over a previous builder copy and text c
     await expect(outline.locator('[data-page-index]')).toHaveCount(3);
     await page.getByRole('button', { name: 'Undo document edit', exact: true }).click();
     await expect(outline.locator('[data-page-index]')).toHaveCount(2);
-    const title = page.getByRole('textbox', { name: 'Page title', exact: true });
+    const title = page.getByRole('textbox', { name: 'Page name', exact: true });
     await title.click();
     await title.press('ControlOrMeta+a');
     await title.press('ControlOrMeta+c');

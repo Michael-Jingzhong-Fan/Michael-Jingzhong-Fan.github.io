@@ -322,12 +322,12 @@ test('live shared saving waits for an explicit layout review before changing a p
     await page.getByRole('combobox', { name: 'Website menu', exact: true }).selectOption('none');
     await closePageEditor(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Save site draft to review them',
+      'Save draft to review them',
     );
     expect((await (await page.request.get(`/api/admin/sites/${id}`)).json()).revision).toBe(
       initial.revision,
     );
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     const review = page.getByRole('dialog', { name: 'Review shared layout changes', exact: true });
     await expect(review).toBeVisible();
     await review

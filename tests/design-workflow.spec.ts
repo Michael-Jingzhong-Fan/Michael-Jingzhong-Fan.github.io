@@ -132,7 +132,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
       frame.getByRole('heading', { name: 'Dragged into a real section', exact: true }),
     ).toHaveCount(1);
     await closePageEditor(page);
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(record.draft.pages[0].frame.navigationStyle).toBe('none');
@@ -185,11 +185,19 @@ test('templates have a visual editor and touch-friendly insertion can create reu
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+    await page
+      .getByRole('group', { name: 'Add and arrange page components' })
+      .getByRole('button', { name: 'Components', exact: true })
+      .click();
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Sections & boxes', exact: true }).click();
     await page.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('.module-layout')).toHaveCount(1);
+    await page
+      .getByRole('group', { name: 'Add and arrange page components' })
+      .getByRole('button', { name: 'Components', exact: true })
+      .click();
     await page.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
     await expect(frame.locator('.module-layout')).toHaveCount(2);
     await frame
@@ -209,6 +217,10 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     );
     await page.getByRole('button', { name: 'Open visual template canvas', exact: true }).click();
     await expect(page.getByText('TEMPLATE DESIGNER', { exact: true })).toBeVisible();
+    await page
+      .getByRole('group', { name: 'Add and arrange page components' })
+      .getByRole('button', { name: 'Components', exact: true })
+      .click();
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
     await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await expect(
@@ -220,7 +232,7 @@ test('templates have a visual editor and touch-friendly insertion can create reu
       true,
     );
     await closePageEditor(page);
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(
@@ -258,7 +270,7 @@ test('portable themes export appearance alone and import into a saved private dr
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Theme imported',
     );
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(record.draft.theme.accent).toBe('#ccaabb');

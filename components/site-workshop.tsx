@@ -1,4 +1,5 @@
 'use client';
+import './builder-workflow.css';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import builderLimits from '@/lib/builder-limits.json';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,6 +19,10 @@ const VisualCanvas = dynamic(() => import('./visual-canvas'), {
   loading: () => <p>Loading visual editor…</p>,
 });
 import Link from 'next/link';
+import { DocumentsLink } from './documents-link';
+import { NewPageDialog } from './new-page-dialog';
+import { PageAddressDialog } from './page-address-dialog';
+import { canNestDocumentPage } from '@/lib/page-creation';
 import { StudioSurface, StudioBinding, useStudioTheme } from './studio-interface';
 import { studioInterfaceId } from '@/lib/studio-interface';
 import { request, download, ApiError } from '@/lib/api';
@@ -43,7 +48,7 @@ import { reconcilePagePresentations } from '@/lib/page-presentation';
 import { PageFormatTools } from './page-format-tools';
 import { DocumentActions } from './document-actions';
 import { DocumentTitle } from './document-title';
-import { renamePage, movePage, removePage } from '@/lib/page-navigation';
+import { movePage, removePage } from '@/lib/page-navigation';
 import { PageFormatReview } from './page-format-review';
 import { duplicatePage, reviewFormats, formatBase } from '@/lib/page-formats';
 import { BuilderStageHeading } from './builder-stage-heading';
@@ -88,6 +93,8 @@ export function SiteWorkshop({
   const [componentId, setComponentId] = useState('');
   const [designPageId, setDesignPageId] = useState('');
   const [pageSelection, setPageSelection] = useState(0);
+  const [creatingPage, setCreatingPage] = useState<{ parentId: string } | null>(null);
+  const [addressPage, setAddressPage] = useState<string | null>(null);
   const [formatOptions, setFormatOptions] = useState('');
   const [formatReview, setFormatReview] = useState<{
     before: SiteDefinition;
@@ -174,7 +181,7 @@ export function SiteWorkshop({
   useUnsavedChanges(dirty || sourceDirty, busy);
   const selectedPath = site?.pages[pageIndex]?.path;
   const pageEditor = useRevealEditor(pageSelection, false);
-  const feedbackRef = useRevealEditor(error || notice);
+  const feedbackRef = useRevealEditor(error);
 
   useEffect(() => {
     if (!record) return;
@@ -219,7 +226,7 @@ export function SiteWorkshop({
   }, [signed, visitSite, visitPage, visitMode]);
   useDismissibleMenus(
     stageHeading,
-    '.builder-utility-menu, .builder-draft-options, .document-file-menu',
+    '.builder-utility-menu, .document-file-menu',
     signed === true && hasSite && !canvas,
   );
   useEffect(() => {
@@ -408,7 +415,7 @@ export function SiteWorkshop({
       if (!parsed.success) return;
       const planned = reviewFormats(record.draft, parsed.data);
       if (planned.impacts.length) {
-        setNotice('Layout changes affect matching pages. Save site draft to review them.');
+        setNotice('Layout changes affect matching pages. Save draft to review them.');
         return;
       }
       const edits = draftEdits(record.draft, planned.site);
@@ -416,7 +423,7 @@ export function SiteWorkshop({
         return;
       }
       if (edits.length > 200) {
-        setNotice('This edit needs a manual Save site draft because it replaces a large region.');
+        setNotice('This edit needs a manual Save draft because it replaces a large region.');
         return;
       }
       void perform(async () => {
@@ -577,7 +584,7 @@ export function SiteWorkshop({
   if (!site)
     return (
       <section className="container inner-page document-load-state">
-        <Link href="/studio">← Documents</Link>
+        <DocumentsLink />
         <h1>{error ? 'This document couldn’t be opened' : 'Opening your document…'}</h1>
         {error ? (
           <>
@@ -765,10 +772,10 @@ export function SiteWorkshop({
             }
             setNotice(
               result.preset
-                ? 'Canvas applied and reusable preset added. Save site draft to keep both.'
+                ? 'Canvas applied and reusable preset added. Save draft to keep both.'
                 : result.snippet
-                  ? 'Linked component added to your library. Save site draft to keep it.'
-                  : 'Canvas applied to the local draft. Save site draft to keep it.',
+                  ? 'Linked component added to your library. Save draft to keep it.'
+                  : 'Canvas applied to the local draft. Save draft to keep it.',
             );
           }}
         />
@@ -809,13 +816,40 @@ export function SiteWorkshop({
       style={interfaceTheme}
     >
       {formatReview && <PageFormatReview {...formatReview} />}
+      {addressPage && site.pages.some((p) => p.id === addressPage) && (
+        <PageAddressDialog
+          site={site}
+          page={site.pages.find((p) => p.id === addressPage)!}
+          onClose={() => setAddressPage(null)}
+          onApply={(next) => {
+            edit((s) => Object.assign(s, next));
+            setAddressPage(null);
+            setNotice('Address and document links updated in the private draft.');
+          }}
+        />
+      )}
+      {creatingPage && (
+        <NewPageDialog
+          site={site}
+          parentId={creatingPage.parentId}
+          selectedId={page?.id}
+          onClose={() => setCreatingPage(null)}
+          onCreate={(next, id) => {
+            edit((s) => Object.assign(s, next));
+            setPageIndex(next.pages.findIndex((p) => p.id === id));
+            setCreatingPage(null);
+            setPageSelection((v) => v + 1);
+            setNotice('Page added to the private draft. Choose Layout to design it.');
+          }}
+        />
+      )}
       <StudioSurface surface="pages" builtin={site.id === studioInterfaceId}>
         <StudioBinding name="pages-commands">
           {' '}
           <div ref={stageHeading} className="builder-command-bar">
             <div className="page-heading builder-workshop-heading">
               <div className="builder-document-identity">
-                <Link href="/studio">← Documents</Link>
+                <DocumentsLink />
                 <DocumentTitle
                   name={site.name}
                   disabled={busy}
@@ -965,235 +999,224 @@ export function SiteWorkshop({
                   <div className="builder-save-state">
                     <strong>{site.name}</strong>
                     <span>
-                      {dirty ? 'Unsaved changes' : `Private draft · revision ${record.revision}`} ·
-                      {site.id === studioInterfaceId
-                        ? 'Builder interface'
-                        : `Published ${record.publishedRevision ?? 'never'}`}
+                      {busy
+                        ? 'Working…'
+                        : dirty
+                          ? 'Unsaved changes'
+                          : record.publishedRevision === record.revision
+                            ? 'Published'
+                            : 'Saved private draft'}
                     </span>
                   </div>
+                  <button
+                    className="button outline builder-save-command"
+                    disabled={busy || !dirty || sourceDirty || role === 'viewer'}
+                    onClick={() => void perform(save)}
+                  >
+                    Save draft
+                  </button>
+                  <a
+                    className="button outline builder-preview-command"
+                    href={
+                      site.id === studioInterfaceId
+                        ? '/studio/interface'
+                        : siteBase(site.id, true) + (page?.path || '/')
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    title={
+                      dirty
+                        ? 'Shows the last saved draft; save first to include your latest edits.'
+                        : 'Open the saved draft in a new tab'
+                    }
+                  >
+                    {site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'}
+                  </a>
                   {tab !== 'review' && (
-                    <>
-                      <button
-                        className="button outline"
-                        disabled={busy || !dirty || sourceDirty || role === 'viewer'}
-                        onClick={() => void perform(save)}
-                      >
-                        Save site draft
-                      </button>
-                      <button
-                        type="button"
-                        className="button gold"
-                        disabled={busy || sourceDirty || role === 'viewer'}
-                        title={
-                          role === 'viewer'
-                            ? 'View-only access. Open the saved preview from Draft options.'
-                            : undefined
-                        }
-                        onClick={() => {
-                          if (!confirmEmbeddedLeave()) return;
-                          if (tab === 'pages' || tab === 'design') {
-                            setDesignPageId(formatBase(site, page!).id);
-                            setTab('design');
-                            setCanvas('page');
-                          } else if (tab === 'content') {
-                            setTab('content');
-                            setCanvas('content');
-                          } else setTab('review');
-                        }}
-                      >
-                        {tab === 'pages'
-                          ? 'Next: design pages →'
-                          : tab === 'design'
-                            ? 'Edit page layout →'
-                            : tab === 'content'
-                              ? 'Edit page content →'
-                              : 'Continue to review →'}
-                      </button>
-                    </>
-                  )}
-                  {tab === 'review' && site.id !== studioInterfaceId && (
-                    <>
-                      <button
-                        className="button outline"
-                        disabled={busy || !dirty || sourceDirty || role === 'viewer'}
-                        onClick={() => void perform(save)}
-                      >
-                        Save website draft
-                      </button>
-                      <a
-                        className="button outline"
-                        href={siteBase(site.id, true) + (page?.path || '/')}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open saved preview ↗
-                      </a>
-                      <button
-                        className="button gold"
-                        disabled={
-                          busy || dirty || sourceDirty || role !== 'owner' || !publicationReady
-                        }
-                        onClick={() => {
-                          if (
-                            !window.confirm(
-                              `Publish website revision ${record.revision}? It will replace the published layout, navigation and content for this website.`,
-                            )
-                          )
-                            return;
-                          void perform(async () => {
-                            await request(`admin/sites/${site.id}/publish`, {
-                              method: 'POST',
-                              headers: { 'content-type': 'application/json' },
-                              body: JSON.stringify({ revision: record.revision }),
-                            });
-                            await load(site.id);
-                            setNotice(
-                              'Site published. Refresh the website to see the new revision.',
-                            );
-                          });
-                        }}
-                      >
-                        Publish website
-                      </button>
-                    </>
-                  )}
-                  {tab === 'review' && site.id === studioInterfaceId && (
-                    <button
-                      className="button outline"
-                      disabled={busy || !dirty || sourceDirty || role !== 'owner'}
-                      onClick={() => void perform(save)}
-                    >
-                      Save interface draft
-                    </button>
-                  )}
-                  <details className="builder-draft-options">
-                    <summary>Draft options</summary>
-                    <div className="builder-draft-menu">
-                      <a
-                        href={siteBase(site.id, true) + (page?.path || '/')}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Preview saved draft ↗
-                      </a>
-                      {record.publishedRevision && (
-                        <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
-                          Published website ↗
-                        </a>
-                      )}
-                      <button
-                        className="text-button"
-                        disabled={busy}
-                        onClick={() => {
-                          if (discard()) void perform(() => load(site.id));
-                        }}
-                      >
-                        Reload saved draft
-                      </button>
-                    </div>
-                  </details>
-                </>
-              )}
-            </div>
-
-            <details
-              className="builder-utility-menu"
-              onClick={(event) => {
-                if ((event.target as HTMLElement).closest('nav.builder-tool-groups button'))
-                  event.currentTarget.open = false;
-              }}
-            >
-              <summary>Website settings & tools</summary>
-              <div className="builder-utility-panel">
-                <div className="builder-project-controls">
-                  <details className="panel collaboration-controls">
-                    <summary>Sharing & collaboration</summary>
-                    <strong>Workspace role: {role}</strong>
-                    <Link href="/studio/account">Accounts & invitations ↗</Link>
-                    <label className="inline">
-                      <input
-                        type="checkbox"
-                        checked={live}
-                        disabled={role === 'viewer'}
-                        onChange={(e) => setLive(e.target.checked)}
-                      />
-                      Live shared drafts
-                    </label>
-                    <p>
-                      {live
-                        ? 'Valid changes save after a short pause. Different fields merge; overlapping edits require reconciliation.'
-                        : 'Manual saving is enabled. Other collaborators’ saved drafts appear automatically when you have no local edits.'}
-                    </p>
-                    {peers.length > 0 && (
-                      <p role="status">
-                        Here now: {peers.map((p) => p.name + ' (' + p.label + ')').join(', ')}
-                      </p>
-                    )}
                     <button
                       type="button"
-                      className="text-button"
-                      disabled={!site}
+                      className="button gold builder-next-command"
+                      disabled={busy || sourceDirty || role === 'viewer'}
                       onClick={() => {
-                        if (site) download(site.id + '-local-draft.json', site);
+                        if (!confirmEmbeddedLeave()) return;
+                        if (tab === 'pages' || tab === 'design') {
+                          setDesignPageId(formatBase(site, page!).id);
+                          setTab('design');
+                          setCanvas('page');
+                        } else if (tab === 'content') {
+                          setCanvas('content');
+                        } else setTab('review');
                       }}
                     >
-                      Download my local draft
+                      {tab === 'pages'
+                        ? 'Next: design pages →'
+                        : tab === 'design'
+                          ? 'Edit page layout →'
+                          : tab === 'content'
+                            ? 'Edit page content →'
+                            : 'Continue to review →'}
                     </button>
-                  </details>
-                </div>{' '}
-                {tab !== 'review' && (
-                  <nav className="builder-tool-groups" aria-label="Site editor sections">
-                    {[
-                      { label: 'Pages & layout', tabs: ['navigation', 'appearance'] },
-                      { label: 'Entries & applications', tabs: ['data'] },
-                      {
-                        label: 'Reuse',
-                        tabs: [
-                          'reuse',
-                          ...(['templates', 'library'].includes(tab)
-                            ? ['templates', 'library']
-                            : []),
-                        ],
-                      },
-                      { label: 'Advanced', tabs: ['collections', 'source', 'history'] },
-                    ].map((group) => (
-                      <div className="builder-tool-group" key={group.label}>
-                        <strong>{group.label}</strong>
-                        <div className="pills builder-tabs">
-                          {group.tabs.map((t) => (
-                            <button
-                              key={t}
-                              aria-pressed={tab === t}
-                              onClick={() => {
-                                if (sourceDirty && t !== 'source') {
-                                  if (!window.confirm('Discard unapplied source edits?')) return;
-                                  setSourceDirty(false);
-                                }
-                                if (!confirmEmbeddedLeave()) return;
-                                setTab(t);
-                                if (t === 'source') setSource(JSON.stringify(site, null, 2));
-                              }}
-                            >
-                              {t === 'reuse'
-                                ? 'Reuse this design'
-                                : t === 'data'
-                                  ? 'Data & apps'
-                                  : t === 'design'
-                                    ? 'Layout'
-                                    : t === 'collections'
-                                      ? 'Page collections'
-                                      : t === 'source'
-                                        ? 'Advanced source'
-                                        : t[0].toUpperCase() + t.slice(1)}
-                            </button>
-                          ))}
+                  )}
+                  {tab === 'review' && site.id !== studioInterfaceId && (
+                    <button
+                      className="button gold builder-publish-command"
+                      disabled={
+                        busy ||
+                        dirty ||
+                        sourceDirty ||
+                        role !== 'owner' ||
+                        !publicationReady ||
+                        record.publishedRevision === record.revision
+                      }
+                      title={
+                        dirty
+                          ? 'Save your draft before publishing'
+                          : !publicationReady
+                            ? 'Complete the publication check below'
+                            : record.publishedRevision === record.revision
+                              ? 'This saved version is already published'
+                              : undefined
+                      }
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            `Publish website revision ${record.revision}? It will replace the published layout, navigation and content for this website.`,
+                          )
+                        )
+                          return;
+                        void perform(async () => {
+                          await request(`admin/sites/${site.id}/publish`, {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({ revision: record.revision }),
+                          });
+                          await load(site.id);
+                          setNotice('Site published. Refresh the website to see the new revision.');
+                        });
+                      }}
+                    >
+                      Publish website
+                    </button>
+                  )}
+                </>
+              )}
+              <details
+                className="builder-utility-menu"
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest('nav.builder-tool-groups button'))
+                    event.currentTarget.open = false;
+                }}
+              >
+                <summary aria-label="Website settings & tools">
+                  <span className="builder-tools-full-label">Website settings &amp; </span>Tools
+                </summary>
+                <div className="builder-utility-panel">
+                  <div className="builder-saved-tools">
+                    <strong>Saved work</strong>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (discard()) void perform(() => load(site.id));
+                      }}
+                    >
+                      Reload saved draft
+                    </button>
+                    {record?.publishedRevision && (
+                      <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
+                        Published website ↗
+                      </a>
+                    )}
+                  </div>
+                  <div className="builder-project-controls">
+                    <details className="panel collaboration-controls">
+                      <summary>Sharing & collaboration</summary>
+                      <strong>Workspace role: {role}</strong>
+                      <Link href="/studio/account">Accounts & invitations ↗</Link>
+                      <label className="inline">
+                        <input
+                          type="checkbox"
+                          checked={live}
+                          disabled={role === 'viewer'}
+                          onChange={(e) => setLive(e.target.checked)}
+                        />
+                        Live shared drafts
+                      </label>
+                      <p>
+                        {live
+                          ? 'Valid changes save after a short pause. Different fields merge; overlapping edits require reconciliation.'
+                          : 'Manual saving is enabled. Other collaborators’ saved drafts appear automatically when you have no local edits.'}
+                      </p>
+                      {peers.length > 0 && (
+                        <p role="status">
+                          Here now: {peers.map((p) => p.name + ' (' + p.label + ')').join(', ')}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="text-button"
+                        disabled={!site}
+                        onClick={() => {
+                          if (site) download(site.id + '-local-draft.json', site);
+                        }}
+                      >
+                        Download my local draft
+                      </button>
+                    </details>
+                  </div>{' '}
+                  {tab !== 'review' && (
+                    <nav className="builder-tool-groups" aria-label="Site editor sections">
+                      {[
+                        { label: 'Pages & layout', tabs: ['navigation', 'appearance'] },
+                        { label: 'Entries & applications', tabs: ['data'] },
+                        {
+                          label: 'Reuse',
+                          tabs: [
+                            'reuse',
+                            ...(['templates', 'library'].includes(tab)
+                              ? ['templates', 'library']
+                              : []),
+                          ],
+                        },
+                        { label: 'Advanced', tabs: ['collections', 'source', 'history'] },
+                      ].map((group) => (
+                        <div className="builder-tool-group" key={group.label}>
+                          <strong>{group.label}</strong>
+                          <div className="pills builder-tabs">
+                            {group.tabs.map((t) => (
+                              <button
+                                key={t}
+                                aria-pressed={tab === t}
+                                onClick={() => {
+                                  if (sourceDirty && t !== 'source') {
+                                    if (!window.confirm('Discard unapplied source edits?')) return;
+                                    setSourceDirty(false);
+                                  }
+                                  if (!confirmEmbeddedLeave()) return;
+                                  setTab(t);
+                                  if (t === 'source') setSource(JSON.stringify(site, null, 2));
+                                }}
+                              >
+                                {t === 'reuse'
+                                  ? 'Reuse this design'
+                                  : t === 'data'
+                                    ? 'Data & apps'
+                                    : t === 'design'
+                                      ? 'Layout'
+                                      : t === 'collections'
+                                        ? 'Page collections'
+                                        : t === 'source'
+                                          ? 'Advanced source'
+                                          : t[0].toUpperCase() + t.slice(1)}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </nav>
-                )}
-              </div>
-            </details>
+                      ))}
+                    </nav>
+                  )}
+                </div>
+              </details>
+            </div>
           </div>
         </StudioBinding>
         <StudioBinding name="pages-feedback">
@@ -1251,58 +1274,60 @@ export function SiteWorkshop({
               )}
               {tab === 'review' && site.id !== studioInterfaceId && (
                 <section className="builder-review panel" aria-label="Review website publication">
-                  <BuilderStageHeading eyebrow="SAVE & PUBLISH" title="Publish this website">
-                    Saving keeps your work private. Publishing updates the website visitors see.
-                  </BuilderStageHeading>
-                  <ol className="publication-checklist">
-                    <li>
-                      <h3>Save your changes</h3>
-                      <p>
-                        {dirty
-                          ? 'You have unsaved changes.'
-                          : `Draft revision ${record.revision} is saved privately.`}
-                      </p>
-                    </li>
-                    <li>
-                      <h3>Check the saved website</h3>
-                      <p>
-                        {site.pages.length} pages · Check navigation, content and the mobile layout.
-                      </p>
-                      {dirty && (
-                        <small>The preview shows the last saved draft. Save changes first.</small>
-                      )}
-                    </li>
-                    <li>
-                      <h3>Publish when ready</h3>
-                      <PublicationReview
-                        siteId={site.id}
-                        revision={record.revision}
-                        onReady={setPublicationReady}
-                        onReload={() => {
-                          if (discard()) void perform(() => load(site.id));
-                        }}
-                      />
-                      <Link href={workspaceHref('write', { siteId: site.id })}>
-                        Review entry drafts & publication ↗
-                      </Link>
-                      <p>
+                  <h2>Publish this website</h2>
+                  <p>
+                    {dirty
+                      ? 'Save your changes to include them in the preview and publication.'
+                      : record.publishedRevision === record.revision
+                        ? 'This saved version is already published. Make changes in Layout or Content to update it.'
+                        : 'Check the saved preview, then publish when you are ready.'}
+                  </p>
+                  <div className="review-state-summary" aria-label="Publication checklist">
+                    <span>
+                      <strong>{dirty ? 'Unsaved changes' : 'Draft saved'}</strong>
+                      <small>
+                        {dirty ? 'Use Save draft above.' : 'Your work is stored privately.'}
+                      </small>
+                    </span>
+                    <span>
+                      <strong>
+                        {site.pages.length} {site.pages.length === 1 ? 'page' : 'pages'}
+                      </strong>
+                      <small>Check the preview on desktop and mobile.</small>
+                    </span>
+                    <span>
+                      <strong>
+                        {record.publishedRevision === record.revision
+                          ? 'Published'
+                          : record.publishedRevision
+                            ? 'An earlier version is live'
+                            : 'Not published yet'}
+                      </strong>
+                      <small>
                         {record.publishedRevision
-                          ? `Visitors currently see revision ${record.publishedRevision}.`
-                          : 'This website has not been published.'}{' '}
-                        Publishing updates the saved pages and menus. Review separate entry drafts
-                        above if you want to publish those too.
-                      </p>
-
-                      {(dirty || sourceDirty) && (
-                        <small>Save your changes before publishing.</small>
-                      )}
-                      {role !== 'owner' && (
-                        <small>
-                          Only the website owner can publish. You can still review the saved draft.
-                        </small>
-                      )}
-                    </li>
-                  </ol>
+                          ? 'Publishing updates the saved pages and menus.'
+                          : 'Visitors will see the version you publish.'}
+                      </small>
+                    </span>
+                  </div>
+                  <PublicationReview
+                    siteId={site.id}
+                    revision={record.revision}
+                    onReady={setPublicationReady}
+                    onReload={() => {
+                      if (discard()) void perform(() => load(site.id));
+                    }}
+                  />
+                  {role !== 'owner' && (
+                    <p>Only the website owner can publish. You can review the saved draft.</p>
+                  )}
+                  <details>
+                    <summary>Saved versions</summary>
+                    <p>
+                      Saved draft: revision {record.revision}. Published:{' '}
+                      {record.publishedRevision || 'never'}.
+                    </p>
+                  </details>
                 </section>
               )}
               <div
@@ -1362,6 +1387,11 @@ export function SiteWorkshop({
                         setPageSelection((v) => v + 1);
                       }}
                       canEdit={role !== 'viewer'}
+                      onAddPage={
+                        site.id === studioInterfaceId
+                          ? undefined
+                          : (parentId = '') => setCreatingPage({ parentId })
+                      }
                       onDuplicate={(index) => {
                         if (busy) return;
                         if (site.pages.length >= builderLimits.pages) {
@@ -1395,8 +1425,14 @@ export function SiteWorkshop({
                           )
                         )
                           return;
-                        edit((s) => Object.assign(s, removePage(s, selected.id)));
-                        setPageIndex(0);
+                        try {
+                          edit((s) => Object.assign(s, removePage(s, selected.id)));
+                          setPageIndex(0);
+                        } catch (e) {
+                          setError(
+                            e instanceof Error ? e.message : 'The page could not be removed.',
+                          );
+                        }
                       }}
                       onOptions={(index) => {
                         setPageIndex(index);
@@ -1586,6 +1622,17 @@ export function SiteWorkshop({
                   )}
                   {tab === 'pages' && (
                     <>
+                      <button
+                        className="page-settings-back"
+                        onClick={() =>
+                          stageHeading.current
+                            ?.closest('.site-workshop')
+                            ?.querySelector('.page-outline')
+                            ?.scrollIntoView({ block: 'start', behavior: 'instant' })
+                        }
+                      >
+                        ← Back to pages
+                      </button>
                       <BuilderStageHeading
                         eyebrow="PAGE SETTINGS"
                         title={page?.title || 'Choose a page'}
@@ -1593,61 +1640,28 @@ export function SiteWorkshop({
                         Select a page in the outline. These settings control its name and place in
                         your website.
                       </BuilderStageHeading>
-                      <div className="actions">
-                        <button
-                          type="button"
-                          className="button outline"
-                          disabled={site.pages.length >= builderLimits.pages}
-                          onClick={() => {
-                            const id = 'page-' + uuid();
-                            edit((s) =>
-                              s.pages.push({
-                                id,
-                                frame: { navigationStyle: 'inherit', composition: 'inherit' },
-                                path: '/' + id,
-                                title: 'New page',
-                                description: '',
-                                templateId: '',
-                                blocks: [{ ...newBlock('hero'), title: 'New page' }],
-                              }),
-                            );
-                            setPageIndex(site.pages.length);
-                          }}
-                        >
-                          Add page
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!page || site.pages.length >= builderLimits.pages}
-                          onClick={() => {
-                            const id = 'page-' + uuid();
-                            edit((s) =>
-                              s.pages.push({
-                                id,
-                                path: (page!.path === '/' ? '' : page!.path) + '/' + id,
-                                title: 'New subpage',
-                                description: '',
-                                templateId: '',
-                                frame: { navigationStyle: 'inherit', composition: 'inherit' },
-                                blocks: [{ ...newBlock('hero'), title: 'New subpage' }],
-                              }),
-                            );
-                            setPageIndex(site.pages.length);
-                          }}
-                        >
-                          Add subpage
-                        </button>
-                      </div>
                       {page && (
                         <>
                           <label>
-                            Page title
+                            Page name
                             <input
                               value={page.title}
                               maxLength={180}
                               onChange={(e) =>
                                 edit((s) => {
+                                  const old = s.pages[pageIndex].title,
+                                    path = s.pages[pageIndex].path;
                                   s.pages[pageIndex].title = e.target.value;
+                                  for (const links of [
+                                    s.navigation,
+                                    ...s.pages.map((p) => p.frame.navigation || []),
+                                    ...s.templates.map((t) => t.navigation),
+                                  ])
+                                    for (const link of links)
+                                      if (link.path === path && link.label === old)
+                                        link.label = Array.from(e.target.value)
+                                          .slice(0, 80)
+                                          .join('');
                                 })
                               }
                             />
@@ -1666,9 +1680,19 @@ export function SiteWorkshop({
                                   )
                                   .sort((a, b) => b.path.length - a.path.length)[0]?.id || ''
                               }
-                              onChange={(e) =>
-                                edit((s) => Object.assign(s, movePage(s, page.id, e.target.value)))
-                              }
+                              onChange={(e) => {
+                                try {
+                                  edit((s) =>
+                                    Object.assign(s, movePage(s, page.id, e.target.value)),
+                                  );
+                                } catch (error) {
+                                  setError(
+                                    error instanceof Error
+                                      ? error.message
+                                      : 'The page could not be moved.',
+                                  );
+                                }
+                              }}
                             >
                               <option value="">Top level</option>
                               {site.pages
@@ -1676,6 +1700,7 @@ export function SiteWorkshop({
                                   (p) =>
                                     p.id !== page.id &&
                                     p.path !== '/' &&
+                                    canNestDocumentPage(site, p.path) &&
                                     !p.path.startsWith(page.path + '/'),
                                 )
                                 .map((p) => (
@@ -1685,158 +1710,186 @@ export function SiteWorkshop({
                                 ))}
                             </select>
                           </label>
-                          <label>
-                            Page path
-                            <input
-                              value={page.path}
-                              disabled={
-                                page.id === record.draft.pages.find((p) => p.path === '/')?.id
-                              }
-                              onChange={(e) =>
-                                edit((s) => {
-                                  Object.assign(s, renamePage(s, page.id, e.target.value));
-                                })
-                              }
-                            />
-                          </label>
-                          <label>
-                            Page description
-                            <input
-                              value={page.description}
-                              maxLength={500}
-                              onChange={(e) =>
-                                edit((s) => {
-                                  s.pages[pageIndex].description = e.target.value;
-                                })
-                              }
-                            />
-                          </label>
-                          <PageFormatTools
-                            site={site}
-                            page={page}
-                            open={formatOptions === page.id}
-                            onChange={(next) => edit((s) => Object.assign(s, next))}
-                            onEditShared={(id) => {
-                              setDesignPageId(id);
-                              setCanvas('page');
-                            }}
-                          />
-                          <details>
-                            <summary>Advanced page editing</summary>
-                            <button onClick={() => setCanvas('advanced')}>
-                              Open full page editor
-                            </button>
-                          </details>
-                          <details>
-                            <summary>How this page appears when embedded</summary>
-                            <PagePresentationEditor
-                              site={site}
-                              page={page}
-                              onChange={(presentation) =>
-                                edit((s) => {
-                                  s.pages[pageIndex].presentation = presentation;
-                                })
-                              }
-                            />
-                          </details>
-                          <details>
-                            <summary>Advanced reusable-template binding</summary>
-                            <label>
-                              Page template
-                              <select
-                                value={page.templateId}
-                                onChange={(e) =>
-                                  edit((s) => {
-                                    s.pages[pageIndex].templateId = e.target.value;
-                                  })
-                                }
-                              >
-                                {templates}
-                              </select>
-                            </label>
-                          </details>
-                          <button
-                            type="button"
-                            className="button gold"
-                            onClick={() => openPageDesign()}
-                          >
-                            Open visual page canvas
-                          </button>
-                          <details>
-                            <summary>Advanced component forms</summary>
-                            <BlockEditor
-                              blocks={page.blocks}
-                              collections={site.collections}
-                              siteId={site.id}
-                              onChange={(blocks) =>
-                                edit((s) => {
-                                  s.pages[pageIndex].blocks = blocks;
-                                })
-                              }
-                              upload={(f, set) => void perform(() => upload(f, set))}
-                            />
-                          </details>
+                          <small>
+                            Used in the page list, browser tab and default menu labels. Edit on-page
+                            headings in Content.
+                          </small>
                           <div className="actions">
                             <button
                               type="button"
-                              className="button outline"
-                              disabled={
-                                site.navigation.length >= 16 ||
-                                site.navigation.some((n) => n.path === page.path)
-                              }
-                              onClick={() =>
-                                edit((s) =>
-                                  s.navigation.push({ label: page.title, path: page.path }),
-                                )
-                              }
+                              className="button gold"
+                              onClick={() => openPageDesign()}
                             >
-                              Add page to navigation
+                              Open visual page canvas
                             </button>
                             <button
                               type="button"
                               className="button outline"
                               onClick={() => {
-                                const id = 'template-' + uuid();
-                                edit((s) => {
-                                  s.templates.push(
-                                    capturePagePreset(
-                                      s,
-                                      s.pages[pageIndex],
-                                      page.title + ' preset',
-                                      id,
-                                    ),
-                                  );
-                                  s.pages[pageIndex].frame = {
-                                    navigationStyle: 'inherit',
-                                    composition: 'inherit',
-                                  };
-                                  s.pages[pageIndex].templateId = id;
-                                  s.pages[pageIndex].blocks = [];
-                                });
-                                setTemplateIndex(site.templates.length);
-                                setTab('templates');
+                                setTab('content');
+                                setCanvas('content');
                               }}
                             >
-                              Turn page into template preset
+                              Edit page content
                             </button>
-                            {page.path !== '/' && (
+                          </div>
+                          <details
+                            className="page-settings-advanced"
+                            open={formatOptions === page.id}
+                          >
+                            <summary>Advanced page options</summary>
+                            <details className="page-address-options">
+                              <summary>Page address & search description</summary>
+                              <p>
+                                Page address: <code>{page.path}</code>
+                              </p>
                               <button
                                 type="button"
-                                className="text-button"
-                                onClick={() => {
-                                  if (!window.confirm('Remove this page and its navigation links?'))
-                                    return;
+                                disabled={page.path === '/'}
+                                onClick={() => setAddressPage(page.id)}
+                              >
+                                Change page address…
+                              </button>
+                              <label>
+                                Page description
+                                <input
+                                  value={page.description}
+                                  maxLength={500}
+                                  onChange={(e) =>
+                                    edit((s) => {
+                                      s.pages[pageIndex].description = e.target.value;
+                                    })
+                                  }
+                                />
+                              </label>
+                            </details>
+                            <PageFormatTools
+                              site={site}
+                              page={page}
+                              open={formatOptions === page.id}
+                              onChange={(next) => edit((s) => Object.assign(s, next))}
+                              onEditShared={(id) => {
+                                setDesignPageId(id);
+                                setCanvas('page');
+                              }}
+                            />
+                            <details>
+                              <summary>Advanced page editing</summary>
+                              <button onClick={() => setCanvas('advanced')}>
+                                Open full page editor
+                              </button>
+                            </details>
+                            <details>
+                              <summary>How this page appears when embedded</summary>
+                              <PagePresentationEditor
+                                site={site}
+                                page={page}
+                                onChange={(presentation) =>
                                   edit((s) => {
-                                    s.pages.splice(pageIndex, 1);
-                                    s.navigation = s.navigation.filter((n) => n.path !== page.path);
+                                    s.pages[pageIndex].presentation = presentation;
+                                  })
+                                }
+                              />
+                            </details>
+                            <details>
+                              <summary>Advanced reusable-template binding</summary>
+                              <label>
+                                Page template
+                                <select
+                                  value={page.templateId}
+                                  onChange={(e) =>
+                                    edit((s) => {
+                                      s.pages[pageIndex].templateId = e.target.value;
+                                    })
+                                  }
+                                >
+                                  {templates}
+                                </select>
+                              </label>
+                            </details>
+                            <details>
+                              <summary>Advanced component forms</summary>
+                              <BlockEditor
+                                blocks={page.blocks}
+                                collections={site.collections}
+                                siteId={site.id}
+                                onChange={(blocks) =>
+                                  edit((s) => {
+                                    s.pages[pageIndex].blocks = blocks;
+                                  })
+                                }
+                                upload={(f, set) => void perform(() => upload(f, set))}
+                              />
+                            </details>
+                            <div className="actions">
+                              <button
+                                type="button"
+                                className="button outline"
+                                disabled={
+                                  site.navigation.length >= 16 ||
+                                  site.navigation.some((n) => n.path === page.path)
+                                }
+                                onClick={() =>
+                                  edit((s) =>
+                                    s.navigation.push({ label: page.title, path: page.path }),
+                                  )
+                                }
+                              >
+                                Add page to navigation
+                              </button>
+                              <button
+                                type="button"
+                                className="button outline"
+                                onClick={() => {
+                                  const id = 'template-' + uuid();
+                                  edit((s) => {
+                                    s.templates.push(
+                                      capturePagePreset(
+                                        s,
+                                        s.pages[pageIndex],
+                                        page.title + ' preset',
+                                        id,
+                                      ),
+                                    );
+                                    s.pages[pageIndex].frame = {
+                                      navigationStyle: 'inherit',
+                                      composition: 'inherit',
+                                    };
+                                    s.pages[pageIndex].templateId = id;
+                                    s.pages[pageIndex].blocks = [];
                                   });
-                                  setPageIndex(0);
+                                  setTemplateIndex(site.templates.length);
+                                  setTab('templates');
                                 }}
                               >
-                                Remove page
+                                Turn page into template preset
                               </button>
-                            )}
-                          </div>
+                              {page.path !== '/' && (
+                                <button
+                                  type="button"
+                                  className="text-button"
+                                  onClick={() => {
+                                    if (
+                                      !window.confirm('Remove this page and its navigation links?')
+                                    )
+                                      return;
+                                    try {
+                                      edit((s) => Object.assign(s, removePage(s, page.id)));
+                                      setPageIndex(0);
+                                    } catch (e) {
+                                      setError(
+                                        e instanceof Error
+                                          ? e.message
+                                          : 'The page could not be removed.',
+                                      );
+                                    }
+                                  }}
+                                >
+                                  Remove page
+                                </button>
+                              )}
+                            </div>
+                          </details>
                         </>
                       )}
                     </>

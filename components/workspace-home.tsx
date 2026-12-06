@@ -33,6 +33,8 @@ import { EditorDialog } from './editor-dialog';
 import { useDismissibleMenus } from './use-dismissible-menus';
 import { ActionPopover } from './action-popover';
 import './document-library.css';
+import { useLibraryNavigation } from './use-library-navigation';
+import { clearLibraryReturn } from '@/lib/library-navigation';
 type Record = z.infer<typeof siteRecord>;
 type FileAction = 'rename' | 'copy' | 'merge';
 const date = (value: string) =>
@@ -57,10 +59,14 @@ export function WorkspaceHome() {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [tick, setTick] = useState(0);
-  const [view, setView] = useState('all'),
-    [folder, setFolder] = useState(''),
-    [query, setQuery] = useState(''),
-    [sort, setSort] = useState('modified');
+  const {
+    state: { view, folder, query, sort },
+    choose,
+    setQuery,
+    setSort,
+    remember,
+    reset: resetNavigation,
+  } = useLibraryNavigation(root, status === 'ready', items.length);
   const [display, setDisplay] = useState<'list' | 'grid'>('list');
   const [gallery, setGallery] = useState(false),
     [group, setGroup] = useState('Personal space');
@@ -130,13 +136,6 @@ export function WorkspaceHome() {
     sort,
   });
   const heading = folder || views.find(([id]) => id === view)![1];
-  function choose(next: string, path = '') {
-    setView(next);
-    setFolder(path);
-    setQuery('');
-    setSort(next === 'recent' ? 'opened' : 'modified');
-    root.current?.querySelector('.library-content')?.scrollTo(0, 0);
-  }
   async function perform(fn: () => Promise<void>) {
     if (working.current) return;
     working.current = true;
@@ -169,6 +168,7 @@ export function WorkspaceHome() {
         ? 'Untitled website'
         : 'Untitled note';
     const saved = await createWorkspaceDocument({ name, template, website });
+    remember(saved.id);
     router.push(
       documentHref({
         id: saved.id,
@@ -185,6 +185,7 @@ export function WorkspaceHome() {
       ? `/studio/sites/${doc.id}/preview${doc.resume.pagePath === '/' ? '' : doc.resume.pagePath}`
       : documentHref(doc);
   function visited(doc: LibraryDocument) {
+    remember(doc.id);
     if (!doc.resume.pageId) return;
     void request(`workspace/library/${doc.id}/visit`, {
       method: 'POST',
@@ -208,6 +209,7 @@ export function WorkspaceHome() {
         <input
           ref={search}
           type="search"
+          maxLength={200}
           placeholder="Search documents"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -237,6 +239,8 @@ export function WorkspaceHome() {
               onClick={() =>
                 void perform(async () => {
                   await request('accounts/logout', { method: 'POST' });
+                  clearLibraryReturn();
+                  resetNavigation();
                   setItems([]);
                   setRole('viewer');
                   setStatus('signed-out');
@@ -256,6 +260,14 @@ export function WorkspaceHome() {
       style={interfaceTheme}
       aria-busy={busy}
       ref={root}
+      onClickCapture={(event) => {
+        const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+        if (anchor && new URL(anchor.href, location.href).pathname !== '/studio')
+          remember(
+            (event.target as Element).closest<HTMLElement>('[data-document-id]')?.dataset
+              .documentId,
+          );
+      }}
       onClick={(event) => {
         if ((event.target as HTMLElement).closest('.library-popover'))
           root.current?.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((d) => {
@@ -423,7 +435,11 @@ export function WorkspaceHome() {
                 <ul className={'library-files ' + display + '-view'} aria-label="Documents">
                   {shown.map((doc) => (
                     <li key={doc.id}>
-                      <article className="library-file" aria-label={doc.name}>
+                      <article
+                        className="library-file"
+                        aria-label={doc.name}
+                        data-document-id={doc.id}
+                      >
                         <FileText className="library-file-icon" size={27} aria-hidden="true" />
                         <div className="library-file-name">
                           <Link href={openHref(doc)} onClick={() => visited(doc)}>
@@ -762,13 +778,15 @@ export function WorkspaceHome() {
             setTick((n) => n + 1);
             if (operation === 'rename')
               setNotice({ text: 'Document renamed. The published website is unchanged.' });
-            else
+            else {
+              remember(saved.id);
               router.push(
                 documentHref({
                   id: saved.id,
                   resume: { pagePath: '/', mode: operation === 'merge' ? 'pages' : 'content' },
                 }),
               );
+            }
           }}
         />
       )}

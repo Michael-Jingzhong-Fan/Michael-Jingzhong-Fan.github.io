@@ -1,0 +1,206 @@
+/* Commands stay compact; page organisation and page properties are distinct task areas. */
+.builder-command-bar .builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.builder-command-bar .builder-save-state {
+  display: flex;
+  flex: 1;
+  min-width: 100px;
+  font: 12px/1.4 var(--sans);
+  color: var(--muted);
+}
+.builder-command-bar .builder-save-state > strong {
+  display: none;
+}
+.builder-command-bar .builder-utility-menu {
+  position: static;
+  flex: none;
+}
+.builder-command-bar .builder-utility-panel {
+  top: 100%;
+  max-height: 70dvh;
+  overflow: auto;
+}
+.builder-command-bar .builder-stage-heading h1:focus {
+  outline: none;
+}
+.builder-saved-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.builder-saved-tools > strong {
+  flex-basis: 100%;
+}
+.site-workshop .builder-review {
+  padding: 20px;
+  margin-top: 16px;
+}
+.builder-review > h2 {
+  font: 650 24px/1.3 var(--sans);
+  margin: 0 0 8px;
+}
+.review-state-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.review-state-summary > span {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.review-state-summary strong,
+.review-state-summary small {
+  display: block;
+  font-family: var(--sans);
+}
+.review-state-summary strong {
+  font-size: 14px;
+}
+.review-state-summary small {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.publication-summary > h3 {
+  font: 600 18px/1.4 var(--sans);
+  margin: 12px 0 0;
+}
+.review-content-summary p {
+  margin: 6px 0;
+}
+.review-pending-drafts {
+  border-left: 3px solid var(--gold);
+  padding-left: 12px;
+}
+.page-settings-back {
+  display: none;
+}
+.page-outline .builder-stage-heading .eyebrow {
+  display: none;
+}
+.page-outline .builder-stage-heading h2 {
+  font: 650 18px/1.3 var(--sans);
+}
+.page-outline .builder-stage-heading p {
+  display: block;
+  margin: 4px 0 0;
+  font: 12px/1.4 var(--sans);
+}
+.page-outline .page-outline-add {
+  padding: 7px 10px;
+}
+.page-list-options {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  font-size: 12px;
+}
+.page-list-options > label {
+  margin-block: 8px;
+}
+.page-settings-advanced {
+  margin-top: 12px;
+}
+.page-settings-advanced > details {
+  margin-top: 12px;
+}
+@media (max-width: 800px) {
+  .site-workshop .builder-page-workspace .page-outline {
+    height: calc(100dvh - var(--builder-command-height, 180px) - 90px);
+    min-height: 360px;
+    max-height: none;
+    top: 0;
+  }
+  .page-settings-back {
+    display: block;
+    justify-self: start;
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 680px) {
+  .builder-command-bar .builder-actions {
+    display: grid;
+    grid-template-columns: auto auto minmax(55px, 1fr) minmax(84px, 1fr);
+    gap: 5px;
+    margin-top: 4px;
+  }
+  .builder-command-bar .builder-actions > [aria-label='Document undo history'] {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 3px;
+  }
+  .builder-command-bar [aria-label='Document undo history'] button {
+    min-width: 24px;
+    padding: 3px;
+    font-size: 15px;
+  }
+  .builder-command-bar .document-file-menu {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .builder-command-bar .builder-save-command {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .builder-command-bar .builder-next-command,
+  .builder-command-bar .builder-publish-command {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .builder-command-bar .builder-preview-command {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+    text-align: center;
+  }
+  .builder-command-bar .builder-save-state {
+    grid-column: 3;
+    grid-row: 2;
+    min-width: 0;
+    font-size: 11px;
+  }
+  .builder-command-bar .builder-utility-menu {
+    grid-column: 4;
+    grid-row: 2;
+    justify-self: end;
+  }
+  .builder-command-bar .builder-actions .button {
+    font-size: 11px;
+    padding: 6px;
+    min-width: 0;
+    min-height: 36px;
+  }
+  .builder-tools-full-label {
+    display: none;
+  }
+  .builder-command-bar .builder-stage-heading h1 {
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .site-workshop .builder-review {
+    padding: 16px;
+    margin-top: 12px;
+  }
+  .review-state-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 14px 0;
+  }
+  .review-state-summary > span {
+    padding: 10px;
+  }
+  .review-state-summary small {
+    margin-top: 2px;
+  }
+}

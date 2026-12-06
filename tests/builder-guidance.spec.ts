@@ -50,8 +50,12 @@ test('clear landmarks, quiet structure view and save-review-publish form one rev
       outline.getByRole('heading', { name: 'Pages in this website', exact: true }),
     ).toBeVisible();
     await expect(outline.getByText('/notes', { exact: true })).not.toBeVisible();
+    await outline.locator('.page-list-options > summary').click();
     await outline.getByRole('checkbox', { name: 'Show page details' }).check();
     await expect(outline.getByText('/notes', { exact: true })).toBeVisible();
+    await expect(
+      outline.getByRole('button', { name: 'Page actions ⋯', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: test.info().outputPath('pages-desktop.png') });
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await openPageCanvas(page);
@@ -72,13 +76,11 @@ test('clear landmarks, quiet structure view and save-review-publish form one rev
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
     ).toBeInViewport();
     const review = page.getByRole('region', { name: 'Review website publication' });
-    await expect(
-      review.getByRole('heading', { name: 'Save your changes', exact: true }),
-    ).toBeVisible();
+    await expect(review.getByText('Draft saved', { exact: true })).toBeVisible();
     expect(
       (await (await page.request.get(`/api/admin/sites/${id}`)).json()).publishedRevision,
     ).toBeNull();
-    const previewLink = page.getByRole('link', { name: 'Open saved preview ↗' });
+    const previewLink = page.getByRole('link', { name: 'Preview saved draft ↗' });
     await expect(previewLink).toBeInViewport();
     const preview = await page.context().newPage();
     await preview.goto((await previewLink.getAttribute('href'))!);

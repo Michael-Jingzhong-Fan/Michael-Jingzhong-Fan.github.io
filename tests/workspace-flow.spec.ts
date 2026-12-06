@@ -55,7 +55,9 @@ test('workspace journeys preserve selected website and nested page through previ
     const pages = page.getByRole('navigation', { name: 'Website pages', exact: true });
     await pages.getByRole('button', { name: 'Nested note', exact: true }).click();
     await expect(page).toHaveURL(/page=%2Ffilms%2Fnotes/);
-    await pages.getByRole('link', { name: 'Preview selected page ↗', exact: true }).click();
+    const preview = page.waitForEvent('popup');
+    await page.getByRole('link', { name: 'Preview saved draft ↗', exact: true }).click();
+    page = await preview;
     await expect(page).toHaveURL(new RegExp(`/studio/sites/${id}/preview/films/notes$`));
     await page
       .getByRole('navigation', { name: 'Preview navigation' })

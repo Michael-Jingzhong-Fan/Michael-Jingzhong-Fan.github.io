@@ -530,6 +530,37 @@ fn preserve_versions(previous: &Value, next: &Definition) -> ApiResult<()> {
     }
     Ok(())
 }
+// Saved old snapshots can outlive their destinations. Validate the live graph and
+// library defaults, including every pinned dependency they actually use.
+fn validate_page_links(
+    d: &Definition,
+    blocks: &[Block],
+    checked: &mut HashSet<String>,
+) -> ApiResult<()> {
+    let mut nodes = Vec::new();
+    flatten(blocks, 0, &mut nodes)?;
+    for b in nodes {
+        if let Some(id) = &b.settings.page_id {
+            require(
+                d.pages.iter().any(|p| p.id == *id),
+                "A page link points to a missing page",
+            )?;
+        }
+        if b.kind == "instance" {
+            let key = format!(
+                "{}@{}",
+                b.settings.snippet_id.as_deref().unwrap_or(""),
+                b.settings.snippet_version.unwrap_or(0)
+            );
+            if checked.insert(key) {
+                let version =
+                    snippet_version(d, b).ok_or_else(|| bad("Missing linked component version"))?;
+                validate_page_links(d, std::slice::from_ref(&version.root), checked)?;
+            }
+        }
+    }
+    Ok(())
+}
 fn inherit_navigation() -> String {
     "inherit".into()
 }
@@ -968,18 +999,6 @@ fn validate(value: Value) -> ApiResult<Definition> {
             )?;
         }
     }
-    let mut page_links = Vec::new();
-    for blocks in groups(&d) {
-        flatten(blocks, 0, &mut page_links)?;
-    }
-    for b in page_links {
-        if let Some(id) = &b.settings.page_id {
-            require(
-                d.pages.iter().any(|p| p.id == *id),
-                "A page link points to a missing page",
-            )?;
-        }
-    }
     for page in &d.pages {
         let mut seen = HashSet::from([page.id.as_str()]);
         let mut current = page;
@@ -1011,6 +1030,20 @@ fn validate(value: Value) -> ApiResult<Definition> {
         }
     }
     validate_library(&d)?;
+    let mut checked = HashSet::new();
+    for blocks in d
+        .pages
+        .iter()
+        .map(|p| p.blocks.as_slice())
+        .chain(d.templates.iter().map(|t| t.blocks.as_slice()))
+        .chain(
+            d.snippets
+                .iter()
+                .filter_map(|s| s.versions.last().map(|v| std::slice::from_ref(&v.root))),
+        )
+    {
+        validate_page_links(&d, blocks, &mut checked)?;
+    }
     for color in [
         &d.theme.background,
         &d.theme.foreground,
@@ -2147,6 +2180,33 @@ mod tests {
                 case["name"]
             );
         }
+    }
+    #[test]
+    fn obsolete_page_links_are_allowed_only_in_unused_immutable_snapshots() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/capability-sites.json"))
+                .unwrap();
+        let mut doc = cases[0]["site"].clone();
+        doc["snippets"][0]["versions"][0]["root"]["settings"]["pageId"] = json!("removed-page");
+        let mut latest = doc["snippets"][0]["versions"][0].clone();
+        latest["version"] = json!(2);
+        latest["root"]["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("pageId");
+        doc["snippets"][0]["versions"]
+            .as_array_mut()
+            .unwrap()
+            .push(latest);
+        doc["pages"][0]["blocks"][0]["settings"]["snippetVersion"] = json!(2);
+        assert!(validate(doc.clone()).is_ok());
+        let before = doc.clone();
+        doc["pages"][0]["blocks"][0]["settings"]["snippetVersion"] = json!(1);
+        assert!(validate(doc).is_err());
+        let mut latest_invalid = before;
+        latest_invalid["snippets"][0]["versions"][1]["root"]["settings"]["pageId"] =
+            json!("removed-page");
+        assert!(validate(latest_invalid).is_err());
     }
     #[test]
     fn unused_library_versions_stay_private_and_saved_versions_cannot_mutate() {

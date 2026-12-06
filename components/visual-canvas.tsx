@@ -1,4 +1,5 @@
 'use client';
+import './visual-canvas.css';
 import {
   createContext,
   useCallback,
@@ -6,6 +7,7 @@ import {
   useEffect,
   useEffectEvent,
   useMemo,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -21,7 +23,7 @@ import {
   type Slot,
 } from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
-import Link from 'next/link';
+import { DocumentsLink } from './documents-link';
 import { StudioFrame } from './studio-elements';
 import { StudioSurface, StudioBinding, useStudioTheme } from './studio-interface';
 import { studioInterfaceId } from '@/lib/studio-interface';
@@ -1064,6 +1066,20 @@ function Workbench({
     [keepRecovery, setKeepRecovery] = useState(() => !!readRecovery(recoveryKey)),
     [recoveryNotice, setRecoveryNotice] = useState('');
   const workbench = useRef<HTMLDivElement>(null);
+  const libraryDockId = useId(),
+    mobileLibraryTrigger = useRef<HTMLButtonElement>(null);
+  const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
+  useEffect(() => {
+    const close = () => {
+      if (innerWidth > 680) setMobileLibraryOpen(false);
+    };
+    window.addEventListener('resize', close);
+    return () => window.removeEventListener('resize', close);
+  }, []);
+  function closeMobileLibrary() {
+    setMobileLibraryOpen(false);
+    mobileLibraryTrigger.current?.focus({ preventScroll: true });
+  }
   useDismissibleMenus(workbench, '.design-more-actions');
   const savePending = useRef(false);
   const [historyCommands, setHistoryCommands] = useState<('undo' | 'redo')[]>([]);
@@ -1236,6 +1252,7 @@ function Workbench({
       recordHistory: true,
     });
     setPanel('components');
+    setMobileLibraryOpen(false);
   }
   function insert(entry: LibraryItem) {
     const current = getPuck();
@@ -1261,10 +1278,12 @@ function Workbench({
       destinationIndex: count,
     });
     api.resolveDataById(id, 'insert');
+    setMobileLibraryOpen(false);
     requestAnimationFrame(() => {
       const selector = getPuck().getSelectorForId(id);
       if (selector)
         api.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
+      if (innerWidth <= 680) workbench.current?.focus({ preventScroll: true });
     });
   }
   function copyComponent() {
@@ -1827,6 +1846,17 @@ function Workbench({
         onCut={(event) => cutEvent(event.nativeEvent)}
         onPaste={(event) => pasteEvent(event.nativeEvent)}
         onKeyDownCapture={(event) => {
+          if (
+            mobileLibraryOpen &&
+            event.key === 'Escape' &&
+            !event.nativeEvent.isComposing &&
+            !(event.target as HTMLElement).closest('dialog')
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeMobileLibrary();
+            return;
+          }
           if (!textTarget(event.target)) editorKey(event.nativeEvent);
         }}
         onKeyDown={(event) => {
@@ -1838,9 +1868,7 @@ function Workbench({
             {' '}
             <header className="design-toolbar">
               <div className="canvas-document-identity">
-                <Link href="/studio" aria-label="Back to document library">
-                  ← Documents
-                </Link>
+                <DocumentsLink aria-label="Back to document library">← Documents</DocumentsLink>
                 <DocumentTitle name={documentName} onChange={onRename} disabled={saving} />
               </div>
               <div>
@@ -2086,180 +2114,244 @@ function Workbench({
           <StudioBinding name="canvas-library">
             {' '}
             {mode !== 'content' && (
-              <aside className="design-library" aria-label="Component dock">
-                <div className="design-steps" role="tablist" aria-label="Design workflow">
-                  {[
-                    ['layouts', 'Page shape'],
-                    ['components', 'Components'],
-                  ].map(([id, label]) => (
+              <>
+                <div
+                  className="mobile-canvas-tools"
+                  role="group"
+                  aria-label="Add and arrange page components"
+                >
+                  {(
+                    [
+                      ['layouts', 'Page shape'],
+                      ['components', 'Components'],
+                    ] as const
+                  ).map(([id, label]) => (
                     <button
                       key={id}
-                      role="tab"
-                      aria-selected={panel === id || (id === 'components' && panel === 'saved')}
-                      onClick={() => setPanel(id)}
+                      aria-controls={libraryDockId}
+                      aria-expanded={
+                        mobileLibraryOpen &&
+                        (panel === id || (id === 'components' && panel === 'saved'))
+                      }
+                      onClick={(e) => {
+                        mobileLibraryTrigger.current = e.currentTarget;
+                        setPanel(id);
+                        setMobileLibraryOpen(true);
+                        setInspector(false);
+                        setDismissedSelection(selectionId);
+                        requestAnimationFrame(() =>
+                          workbench.current
+                            ?.querySelector<HTMLElement>(
+                              id === 'components'
+                                ? '.design-library .design-search input'
+                                : '.design-library [role=tab][aria-selected=true]',
+                            )
+                            ?.focus(),
+                        );
+                      }}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-                <BuilderStageHeading
-                  eyebrow={panel === 'layouts' ? 'LAYOUT' : 'COMPONENTS'}
-                  title={
-                    panel === 'layouts'
-                      ? 'Start with the shape'
-                      : panel === 'saved'
-                        ? 'Reuse a design'
-                        : 'Add components'
-                  }
-                />
-                {panel === 'layouts' ? (
-                  <>
-                    <p>
-                      {site.id === studioInterfaceId
-                        ? 'Choose a panel arrangement. Existing panels and their content are preserved.'
-                        : 'Pick a frame. Change its menus and boxes afterward.'}
-                    </p>
-                    <div className="layout-gallery">
-                      {site.id === studioInterfaceId
-                        ? (['standard', 'sidebar-right', 'compact'] as const)
-                            .filter(
-                              (layout) =>
-                                layout !== 'sidebar-right' ||
-                                ['documents', 'canvas'].includes(
-                                  site.pages.find((p) => p.id === pageId)?.blocks[0]?.settings
-                                    .interfaceFrame || '',
-                                ),
-                            )
-                            .map((layout) => (
-                              <button
-                                key={layout}
-                                aria-pressed={
-                                  (fromCanvas(api.appState.data)[0]?.settings.interfaceLayout ||
-                                    'standard') === layout
-                                }
-                                onClick={() => interfaceLayout(layout)}
-                              >
-                                {
-                                  {
-                                    standard: 'Standard workspace',
-                                    'sidebar-right': 'Panels on the right',
-                                    compact: 'Compact commands',
-                                  }[layout]
-                                }
-                              </button>
-                            ))
-                        : layoutPresets.map((p) => (
-                            <button
-                              key={p.id}
-                              className="layout-preset"
-                              onClick={() => chooseLayout(p.id)}
-                            >
-                              <span
-                                className={'layout-diagram diagram-' + p.diagram}
-                                aria-hidden="true"
-                              >
-                                <i />
-                                <i />
-                                <i />
-                                <i />
-                              </span>
-                              <strong>{p.name}</strong>
-                              <small>{p.description}</small>
-                            </button>
-                          ))}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="actions">
+                <aside
+                  className="design-library"
+                  id={libraryDockId}
+                  data-mobile-open={mobileLibraryOpen}
+                  aria-label="Component dock"
+                  onKeyDownCapture={(e) => {
+                    if (e.key === 'Escape' && mobileLibraryOpen) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      closeMobileLibrary();
+                    }
+                  }}
+                >
+                  <header className="mobile-library-heading">
+                    <h2>{panel === 'layouts' ? 'Page shape' : 'Add components'}</h2>
+                    <button onClick={closeMobileLibrary}>Close component dock</button>
+                  </header>
+                  <p className="mobile-library-hint">
+                    Choose a layout, or tap + to add a component to the page.
+                  </p>
+                  <div className="design-steps" role="tablist" aria-label="Design workflow">
+                    {[
+                      ['layouts', 'Page shape'],
+                      ['components', 'Components'],
+                    ].map(([id, label]) => (
                       <button
-                        aria-pressed={panel === 'saved'}
-                        onClick={() => setPanel(panel === 'saved' ? 'components' : 'saved')}
+                        key={id}
+                        role="tab"
+                        aria-selected={panel === id || (id === 'components' && panel === 'saved')}
+                        onClick={() => setPanel(id)}
                       >
-                        Reuse sections
+                        {label}
                       </button>
-                    </div>
-                    <label className="design-search">
-                      Search components
-                      <input
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Text, navigation, video…"
-                      />
-                    </label>
-                    {panel !== 'saved' && (
-                      <div className="dock-categories">
-                        {dockCategories
-                          .filter((c) => library.some((item) => item.category === c.id))
-                          .map((c) => (
-                            <button
-                              key={c.id}
-                              aria-pressed={category === c.id}
-                              onClick={() => setCategory(c.id)}
-                            >
-                              {site.id === studioInterfaceId && c.id === 'tools'
-                                ? 'Workspace panels'
-                                : c.name}
-                            </button>
-                          ))}
+                    ))}
+                  </div>
+                  <BuilderStageHeading
+                    eyebrow={panel === 'layouts' ? 'LAYOUT' : 'COMPONENTS'}
+                    title={
+                      panel === 'layouts'
+                        ? 'Start with the shape'
+                        : panel === 'saved'
+                          ? 'Reuse a design'
+                          : 'Add components'
+                    }
+                  />
+                  {panel === 'layouts' ? (
+                    <>
+                      <p>
+                        {site.id === studioInterfaceId
+                          ? 'Choose a panel arrangement. Existing panels and their content are preserved.'
+                          : 'Pick a frame. Change its menus and boxes afterward.'}
+                      </p>
+                      <div className="layout-gallery">
+                        {site.id === studioInterfaceId
+                          ? (['standard', 'sidebar-right', 'compact'] as const)
+                              .filter(
+                                (layout) =>
+                                  layout !== 'sidebar-right' ||
+                                  ['documents', 'canvas'].includes(
+                                    site.pages.find((p) => p.id === pageId)?.blocks[0]?.settings
+                                      .interfaceFrame || '',
+                                  ),
+                              )
+                              .map((layout) => (
+                                <button
+                                  key={layout}
+                                  aria-pressed={
+                                    (fromCanvas(api.appState.data)[0]?.settings.interfaceLayout ||
+                                      'standard') === layout
+                                  }
+                                  onClick={() => interfaceLayout(layout)}
+                                >
+                                  {
+                                    {
+                                      standard: 'Standard workspace',
+                                      'sidebar-right': 'Panels on the right',
+                                      compact: 'Compact commands',
+                                    }[layout]
+                                  }
+                                </button>
+                              ))
+                          : layoutPresets.map((p) => (
+                              <button
+                                key={p.id}
+                                className="layout-preset"
+                                onClick={() => chooseLayout(p.id)}
+                              >
+                                <span
+                                  className={'layout-diagram diagram-' + p.diagram}
+                                  aria-hidden="true"
+                                >
+                                  <i />
+                                  <i />
+                                  <i />
+                                  <i />
+                                </span>
+                                <strong>{p.name}</strong>
+                                <small>{p.description}</small>
+                              </button>
+                            ))}
                       </div>
-                    )}
-                    <p>
-                      {panel === 'saved'
-                        ? 'Build a design, then save it as a reusable template or section.'
-                        : site.id === studioInterfaceId && category === 'tools'
-                          ? 'Functional commands, document navigation and editing panels.'
-                          : dockCategories.find((c) => c.id === category)?.hint}
-                    </p>
-                    <Drawer>
-                      {shown.map((entry, i) => (
-                        <div
-                          className="dock-component"
-                          data-navigation-palette={entry.kind === 'navigation' ? 'true' : undefined}
-                          onPointerDownCapture={() =>
-                            setNavigationIntent(entry.kind === 'navigation')
-                          }
-                          key={entry.type}
+                    </>
+                  ) : (
+                    <>
+                      <div className="actions">
+                        <button
+                          aria-pressed={panel === 'saved'}
+                          onClick={() => setPanel(panel === 'saved' ? 'components' : 'saved')}
                         >
-                          <Drawer.Item name={entry.type} index={i} label={entry.name}>
-                            {() => (
-                              <div className="dock-drag-card">
-                                <span aria-hidden="true">{entry.symbol}</span>
-                                <div>
-                                  <strong>{entry.name}</strong>
-                                  <small>{entry.description}</small>
-                                </div>
-                                <span aria-hidden="true">⠿</span>
-                              </div>
-                            )}
-                          </Drawer.Item>
-                          <button
-                            type="button"
-                            className="dock-add"
-                            aria-label={'Add ' + entry.name}
-                            title="Add to selected section, or end of page"
-                            onClick={() => insert(entry)}
-                          >
-                            +
-                          </button>
+                          Reuse sections
+                        </button>
+                      </div>
+                      <label className="design-search">
+                        Search components
+                        <input
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                          placeholder="Text, navigation, video…"
+                        />
+                      </label>
+                      {panel !== 'saved' && (
+                        <div className="dock-categories">
+                          {dockCategories
+                            .filter((c) => library.some((item) => item.category === c.id))
+                            .map((c) => (
+                              <button
+                                key={c.id}
+                                aria-pressed={category === c.id}
+                                onClick={() => setCategory(c.id)}
+                              >
+                                {site.id === studioInterfaceId && c.id === 'tools'
+                                  ? 'Workspace panels'
+                                  : c.name}
+                              </button>
+                            ))}
                         </div>
-                      ))}
-                    </Drawer>
-                    {!shown.length && (
-                      <p>No matching components. Save a section as a template to reuse it here.</p>
-                    )}
-                  </>
-                )}
-                {panel === 'layouts' && (
-                  <button className="design-next" onClick={() => setPanel('components')}>
-                    Next: add components →
-                  </button>
-                )}
-                <details className="design-outline">
-                  <summary>Page outline · reorder regions</summary>
-                  <Puck.Outline />
-                </details>
-              </aside>
+                      )}
+                      <p>
+                        {panel === 'saved'
+                          ? 'Build a design, then save it as a reusable template or section.'
+                          : site.id === studioInterfaceId && category === 'tools'
+                            ? 'Functional commands, document navigation and editing panels.'
+                            : dockCategories.find((c) => c.id === category)?.hint}
+                      </p>
+                      <Drawer>
+                        {shown.map((entry, i) => (
+                          <div
+                            className="dock-component"
+                            data-navigation-palette={
+                              entry.kind === 'navigation' ? 'true' : undefined
+                            }
+                            onPointerDownCapture={() =>
+                              setNavigationIntent(entry.kind === 'navigation')
+                            }
+                            key={entry.type}
+                          >
+                            <Drawer.Item name={entry.type} index={i} label={entry.name}>
+                              {() => (
+                                <div className="dock-drag-card">
+                                  <span aria-hidden="true">{entry.symbol}</span>
+                                  <div>
+                                    <strong>{entry.name}</strong>
+                                    <small>{entry.description}</small>
+                                  </div>
+                                  <span aria-hidden="true">⠿</span>
+                                </div>
+                              )}
+                            </Drawer.Item>
+                            <button
+                              type="button"
+                              className="dock-add"
+                              aria-label={'Add ' + entry.name}
+                              title="Add to selected section, or end of page"
+                              onClick={() => insert(entry)}
+                            >
+                              +
+                            </button>
+                          </div>
+                        ))}
+                      </Drawer>
+                      {!shown.length && (
+                        <p>
+                          No matching components. Save a section as a template to reuse it here.
+                        </p>
+                      )}
+                    </>
+                  )}
+                  {panel === 'layouts' && (
+                    <button className="design-next" onClick={() => setPanel('components')}>
+                      Next: add components →
+                    </button>
+                  )}
+                  <details className="design-outline">
+                    <summary>Page outline · reorder regions</summary>
+                    <Puck.Outline />
+                  </details>
+                </aside>
+              </>
             )}
           </StudioBinding>
           <StudioBinding name="canvas-page">

@@ -2,6 +2,8 @@
 
 Reviewed 5 December 2026. This pass follows finding work, creating a note, editing a page, arranging a website, maintaining entries, reusing designs and publishing. It uses actual local browser screenshots and the existing Rust-backed journeys, alongside code and contract inspection. It does not assume that the live VPS already serves these changes.
 
+The [6 December follow-up](WORKFLOW-CONTEXT-UX.md) covers preserved library context, browser-history protection, named page creation, quieter mobile tools, compact publication review and immutable page-link updates.
+
 ## What the review found and changed
 
 | Problem                                                                                    | Effect on the user                                                                                                | Change                                                                                                                                                                                        |

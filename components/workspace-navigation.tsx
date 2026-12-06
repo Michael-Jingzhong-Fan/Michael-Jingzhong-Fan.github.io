@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { DocumentsLink } from './documents-link';
 import { usePathname } from 'next/navigation';
 import { useWorkspace } from './workspace-context';
 import { workspaceHref } from '@/lib/workspace-navigation';
@@ -23,15 +24,19 @@ export function WorkspaceNavigation() {
         [workspaceHref('sites', scope), 'Website builder'],
         ['/studio/examples', 'Examples'],
         ['/studio/account', 'Account'],
-      ].map(([href, label]) => (
-        <Link
-          key={href}
-          href={href}
-          aria-current={path === href.split('?')[0] ? 'page' : undefined}
-        >
-          {label}
-        </Link>
-      ))}
+      ].map(([href, label]) =>
+        href === '/studio' ? (
+          <DocumentsLink key={href}>{label}</DocumentsLink>
+        ) : (
+          <Link
+            key={href}
+            href={href}
+            aria-current={path === href.split('?')[0] ? 'page' : undefined}
+          >
+            {label}
+          </Link>
+        ),
+      )}
     </nav>
   );
 }

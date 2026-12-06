@@ -1,0 +1,18 @@
+/* A form owns one scrollable body; its title, close control and commit action stay visible. */
+.editor-dialog > .editor-dialog-form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  gap: 0;
+  margin: 0;
+}
+.editor-dialog-form > .editor-body {
+  min-height: 0;
+  overflow: auto;
+}
+.editor-dialog-form > .editor-footer [role='alert'] {
+  flex-basis: 100%;
+  margin: 0;
+}

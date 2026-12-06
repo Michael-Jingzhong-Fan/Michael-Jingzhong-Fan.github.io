@@ -76,7 +76,7 @@ test('File creates notes, makes private copies, merges page pools and supports k
     await expect(
       outline.getByRole('button', { name: 'Destination note copy', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const pasted = await (await page.request.get(`/api/admin/sites/${target}`)).json();
     expect(pasted.draft.pages).toHaveLength(3);
@@ -88,7 +88,7 @@ test('File creates notes, makes private copies, merges page pools and supports k
     await expect(
       outline.getByRole('button', { name: 'Destination note copy', exact: true }),
     ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(

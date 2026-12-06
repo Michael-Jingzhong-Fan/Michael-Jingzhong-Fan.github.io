@@ -38,7 +38,13 @@ export function CanvasInlineField({
   const portal = useRef<HTMLDivElement>(null);
   const Container = typeof children === 'string' ? 'span' : 'div';
   useEffect(
-    () => (editId && portal.current ? registerOverlayPortal(portal.current) : undefined),
+    // Inline writing owns pointer selection immediately. Puck's default waits
+    // 200 ms after focus before suppressing drag, so a quick edit can start a
+    // component drag and blur the textarea. The component's grab handle still moves it.
+    () =>
+      editId && portal.current
+        ? registerOverlayPortal(portal.current, { disableDrag: true })
+        : undefined,
     [editId],
   );
   function select() {

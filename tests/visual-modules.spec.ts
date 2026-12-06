@@ -53,8 +53,8 @@ test('the open-source visual canvas edits a real component and saves it through 
       'Changed in the functional visual canvas',
     );
     await closePageEditor(page);
-    await expect(page.getByRole('button', { name: 'Save site draft', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(record.draft.pages[0].blocks[0].children[1].text).toBe(

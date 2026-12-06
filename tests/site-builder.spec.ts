@@ -48,7 +48,7 @@ test('create an independent website, section and template in the UI; preview, pu
     await page
       .getByRole('combobox', { name: 'Post visibility', exact: true })
       .selectOption('published');
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     revision = (await (await page.request.get('/api/admin/sites/' + id)).json()).revision;
     const preview = await page.context().newPage();
@@ -78,7 +78,7 @@ test('create an independent website, section and template in the UI; preview, pu
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Website name', { exact: true }).fill('An unpublished identity');
-    await page.getByRole('button', { name: 'Save site draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
     // Keep the revision being restored separate from later private saves.
     await other.reload();

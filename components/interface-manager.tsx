@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { DocumentsLink } from './documents-link';
 import { request } from '@/lib/api';
 import { siteRecord } from '@/lib/site-builder';
 import { studioInterfaceId } from '@/lib/studio-interface';
@@ -52,7 +53,7 @@ export function InterfaceManager({ recovery = false }: { recovery?: boolean }) {
   return (
     <section className="interface-manager container inner-page">
       <header>
-        <Link href="/studio">← Documents</Link>
+        <DocumentsLink />
         <h1>{recovery ? 'Builder recovery' : 'Builder interface'}</h1>
         <p>
           The library, page organiser, visual editor and entry workspace are pages made from the
