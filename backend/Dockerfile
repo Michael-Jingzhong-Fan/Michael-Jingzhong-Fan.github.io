@@ -4,6 +4,8 @@ ARG TARGETARCH
 # Keep compiler artifacts outside image layers, including on hosts using Docker's
 # vfs driver. Bind mounts still participate in the build cache key.
 RUN --mount=type=bind,source=backend,target=/source/backend,readonly \
+    --mount=type=bind,source=lib/studio-kernel.json,target=/source/lib/studio-kernel.json,readonly \
+    --mount=type=bind,source=lib/studio-interface.json,target=/source/lib/studio-interface.json,readonly \
     --mount=type=bind,source=lib/capabilities.json,target=/source/lib/capabilities.json,readonly \
     --mount=type=bind,source=lib/telemetry-defaults.json,target=/source/lib/telemetry-defaults.json,readonly \
     --mount=type=bind,source=lib/builder-limits.json,target=/source/lib/builder-limits.json,readonly \

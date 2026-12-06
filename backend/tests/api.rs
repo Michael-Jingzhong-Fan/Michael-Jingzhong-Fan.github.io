@@ -156,6 +156,254 @@ fn sub(endpoint: &str) -> Value {
     json!({"subscription":{"endpoint":endpoint,"expirationTime":null,"keys":{"p256dh":"BGa4N1PI79lboMR_YrwCiCsgp35DRvedt7opHcf0yM3iOBTSoQYqQLwWxAfRKE6tsDnReWmhsImkhDF_DBdkNSU","auth":"EvcWjEgzr4rbvhfi3yds0A"}}})
 }
 #[tokio::test]
+async fn self_hosted_interface_is_private_revisioned_recoverable_and_keeps_active_history() {
+    let f = Fixture::new(false).await;
+    let cookie = f.login().await;
+    let path = "/api/admin/sites/studio-interface";
+    let admin = "/api/admin/workspace/interface";
+    api(&f, "GET", "/api/workspace/interface", None, None, 401).await;
+    let status = api(&f, "GET", admin, Some(&cookie), None, 200).await;
+    assert_eq!(status["activeRevision"], 1);
+    assert_eq!(status["record"]["publishedRevision"], Value::Null);
+    let (viewer, _) = collaborator(&f, &cookie, "interface-viewer", "viewer").await;
+    api(
+        &f,
+        "GET",
+        "/api/workspace/interface",
+        Some(&viewer),
+        None,
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        "/api/workspace/interface?revision=1",
+        Some(&viewer),
+        None,
+        403,
+    )
+    .await;
+    for route in [
+        admin,
+        path,
+        "/api/admin/sites/studio-interface/preview",
+        "/api/admin/sites/studio-interface/versions",
+        "/api/admin/sites/studio-interface/collaboration",
+    ] {
+        api(&f, "GET", route, Some(&viewer), None, 403).await;
+    }
+    let (csrf, _, _) = raw(
+        &f.app,
+        "POST",
+        "/api/admin/workspace/interface/activate",
+        Some(&cookie),
+        Some("https://evil.invalid"),
+        Some(json!({"revision":1,"activeRevision":1})),
+        None,
+    )
+    .await;
+    assert_eq!(csrf, StatusCode::FORBIDDEN);
+    assert!(
+        api(&f, "GET", "/api/admin/sites", Some(&cookie), None, 200).await["sites"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s["id"] != "studio-interface")
+    );
+    assert!(
+        api(
+            &f,
+            "GET",
+            "/api/workspace/library",
+            Some(&cookie),
+            None,
+            200
+        )
+        .await["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s["id"] != "studio-interface")
+    );
+    api(&f, "GET", "/api/sites/studio-interface", None, None, 404).await;
+    let original = status["record"]["draft"].clone();
+    let mut draft = original.clone();
+    draft["pages"][0]["blocks"][0]["children"][0]["title"] = json!("My documents");
+    api(
+        &f,
+        "PUT",
+        path,
+        Some(&cookie),
+        Some(json!({"revision":1,"definition":draft})),
+        200,
+    )
+    .await;
+    let active = api(
+        &f,
+        "GET",
+        "/api/workspace/interface",
+        Some(&cookie),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(active["definition"], original);
+    let trial = api(
+        &f,
+        "GET",
+        "/api/workspace/interface?revision=2",
+        Some(&cookie),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(trial["definition"], draft);
+    assert_eq!(trial["preview"], true);
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/studio-interface/publish",
+        Some(&cookie),
+        Some(json!({"revision":2})),
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/workspace/interface/activate",
+        Some(&cookie),
+        Some(json!({"revision":2,"activeRevision":1})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/workspace/interface/activate",
+        Some(&cookie),
+        Some(json!({"revision":1,"activeRevision":1})),
+        409,
+    )
+    .await;
+    // A saved incomplete design is safe: it is not eligible for activation or private trial.
+    draft["pages"][0]["blocks"][0]["children"] = json!([]);
+    api(
+        &f,
+        "PUT",
+        path,
+        Some(&cookie),
+        Some(json!({"revision":2,"definition":draft})),
+        200,
+    )
+    .await;
+    assert!(api(&f, "GET", admin, Some(&cookie), None, 200).await["error"].is_string());
+    api(
+        &f,
+        "GET",
+        "/api/workspace/interface?revision=3",
+        Some(&cookie),
+        None,
+        400,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/workspace/interface/activate",
+        Some(&cookie),
+        Some(json!({"revision":3,"activeRevision":2})),
+        400,
+    )
+    .await;
+    // Recovery resets only the draft, with a guard against overwriting someone else's save.
+    api(
+        &f,
+        "POST",
+        "/api/admin/workspace/interface/reset",
+        Some(&cookie),
+        Some(json!({"revision":2})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/workspace/interface/reset",
+        Some(&cookie),
+        Some(json!({"revision":3})),
+        200,
+    )
+    .await;
+    let state = api(&f, "GET", admin, Some(&cookie), None, 200).await;
+    assert_eq!(state["activeRevision"], 2);
+    assert_eq!(state["previousRevision"], 1);
+    assert_eq!(state["record"]["revision"], 4);
+    assert_eq!(state["record"]["draft"], original);
+    // The normal 50-snapshot limit must never remove the active and rollback snapshots.
+    for revision in 4..57 {
+        api(
+            &f,
+            "PUT",
+            path,
+            Some(&cookie),
+            Some(json!({"revision":revision,"definition":original})),
+            200,
+        )
+        .await;
+    }
+    api(
+        &f,
+        "GET",
+        "/api/workspace/interface?revision=1",
+        Some(&cookie),
+        None,
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        "/api/workspace/interface?revision=2",
+        Some(&cookie),
+        None,
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        "/api/workspace/interface?revision=3",
+        Some(&cookie),
+        None,
+        404,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/workspace/interface/activate",
+        Some(&cookie),
+        Some(json!({"revision":1,"activeRevision":2})),
+        200,
+    )
+    .await;
+    // Reconnecting never resets owner customisation or the active pointer.
+    let restarted = connect_with_push(f.config.clone(), Push::new(None, None).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT active_revision FROM workspace_interface")
+            .fetch_one(&restarted.pool)
+            .await
+            .unwrap(),
+        1
+    );
+    restarted.pool.close().await;
+    f.close().await;
+}
+#[tokio::test]
 async fn content_auth_csrf_search_revisions_and_atomic_import() {
     let f = Fixture::new(false).await;
     api(&f, "GET", "/health/ready", None, None, 200).await;

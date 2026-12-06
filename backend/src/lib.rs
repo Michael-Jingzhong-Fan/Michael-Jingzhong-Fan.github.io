@@ -43,6 +43,7 @@ pub mod structured;
 pub mod telemetry;
 pub mod transcription;
 pub mod workbench;
+pub mod workspace_interface;
 pub mod workspace_library;
 
 #[derive(Clone)]
@@ -165,6 +166,7 @@ pub async fn connect_with_services(
     }
     tx.commit().await?;
     site_builder::seed(&state).await?;
+    workspace_interface::seed(&state).await?;
     if state.config.seed {
         content::seed(&state).await?;
     }
@@ -304,6 +306,7 @@ pub fn router(state: AppState) -> Router {
         .merge(content_packages::routes())
         .merge(workbench::routes())
         .merge(workspace_library::routes())
+        .merge(workspace_interface::routes())
         .merge(palaces::routes())
         .merge(people::routes())
         .merge(personal_events::routes())

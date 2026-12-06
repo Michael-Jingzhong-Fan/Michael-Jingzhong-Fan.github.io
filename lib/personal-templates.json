@@ -1,0 +1,144 @@
+[
+  {
+    "id": "journal-entry",
+    "name": "Journal entry",
+    "navigationStyle": "inherit",
+    "composition": "stack",
+    "navigation": [],
+    "blocks": [
+      {
+        "id": "journal-entry-title",
+        "kind": "hero",
+        "version": 1,
+        "title": "{{title}}",
+        "text": "{{summary}}",
+        "href": "",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "list",
+        "settings": {},
+        "children": []
+      },
+      {
+        "id": "journal-entry-tools",
+        "kind": "personal-entry-tools",
+        "version": 1,
+        "title": "",
+        "text": "",
+        "href": "",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "list",
+        "settings": {
+          "personalSource": "journal",
+          "personalId": "{{id}}"
+        },
+        "children": []
+      },
+      {
+        "id": "journal-entry-art",
+        "kind": "personal-artwork",
+        "version": 1,
+        "title": "",
+        "text": "",
+        "href": "",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "list",
+        "settings": {
+          "personalSource": "journal",
+          "personalId": "{{id}}"
+        },
+        "children": []
+      },
+      {
+        "id": "journal-entry-body",
+        "kind": "markdown",
+        "version": 1,
+        "title": "",
+        "text": "{{body}}",
+        "href": "",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "list",
+        "settings": {},
+        "children": []
+      }
+    ]
+  },
+  {
+    "id": "keepsake-entry",
+    "name": "Keepsake detail",
+    "navigationStyle": "inherit",
+    "composition": "stack",
+    "navigation": [],
+    "blocks": [
+      {
+        "id": "keepsake-entry-title",
+        "kind": "hero",
+        "version": 1,
+        "title": "{{title}}",
+        "text": "{{summary}}",
+        "href": "",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "list",
+        "settings": {},
+        "children": []
+      },
+      {
+        "id": "keepsake-entry-tools",
+        "kind": "personal-entry-tools",
+        "version": 1,
+        "title": "",
+        "text": "",
+        "href": "",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "list",
+        "settings": {
+          "personalSource": "keepsake",
+          "personalId": "{{id}}"
+        },
+        "children": []
+      },
+      {
+        "id": "keepsake-entry-art",
+        "kind": "personal-artwork",
+        "version": 1,
+        "title": "",
+        "text": "",
+        "href": "",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "list",
+        "settings": {
+          "personalSource": "keepsake",
+          "personalId": "{{id}}"
+        },
+        "children": []
+      },
+      {
+        "id": "keepsake-entry-body",
+        "kind": "markdown",
+        "version": 1,
+        "title": "",
+        "text": "{{body}}",
+        "href": "",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "list",
+        "settings": {},
+        "children": []
+      }
+    ]
+  }
+]

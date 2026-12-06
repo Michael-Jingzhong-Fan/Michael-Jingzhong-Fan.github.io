@@ -31,11 +31,13 @@ test('every registered capability is represented by the categorized editor catal
   const site = blankSite('registry', 'Registry');
   site.snippets = [captureSnippet({ ...newBlock('markdown'), title: 'Reusable' }, 'Reusable')];
   const library = libraryForSite(site);
+  const interfaceLibrary = libraryForSite({ ...site, id: 'studio-interface' });
   for (const kind of capabilityKinds) {
     assert.ok(
-      library.some((i) => i.kind === kind),
+      (kind.startsWith('interface-') ? interfaceLibrary : library).some((i) => i.kind === kind),
       kind,
     );
+    if (kind.startsWith('interface-')) assert.ok(!library.some((i) => i.kind === kind));
     assert.ok(capabilities[kind].name);
   }
 });

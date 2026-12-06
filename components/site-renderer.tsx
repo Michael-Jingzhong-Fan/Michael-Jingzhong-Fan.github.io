@@ -1,3 +1,6 @@
+import { ServerPersonalComponent } from './personal-renderer';
+import { personalKinds, personalFeatureBlocks } from '@/lib/site-compiler';
+import { StudioFrame } from './studio-elements';
 import { SiteFrame } from './site-frame';
 import { siteChrome } from '@/lib/site-builder';
 import { WebsitePalaceNavigator } from './website-palace-navigator';
@@ -11,25 +14,11 @@ import Markdown from 'react-markdown';
 import { notFound } from 'next/navigation';
 import { siteDefinition } from '@/lib/server';
 import { resolveBlocks, siteHref, type SiteDefinition, type SiteBlock } from '@/lib/site-builder';
-import Home from './native/home';
-import Journal from './native/journal';
-import Collections from './native/collections';
-import Observatory from './native/observatory';
-import Palace from './native/palace';
-import About from './native/about';
 import { SiteCollectionBrowser } from './site-collection';
 import { pageRegions, contentsOutline } from '@/lib/page-design';
 import { SectionTabs } from './section-interactions';
 import { blockClass } from '@/lib/site-presentation';
 import { PageSurface } from './page-surface';
-const features = {
-  home: Home,
-  journal: Journal,
-  collections: Collections,
-  observatory: Observatory,
-  palace: Palace,
-  about: About,
-};
 type EmbedContext = { claim: () => boolean; trail: string[]; depth: number };
 function embedContext(trail: string[] = []): EmbedContext {
   let remaining = 24;
@@ -58,7 +47,21 @@ export async function Blocks({
     <div className={`site-composition composition-${composition}`}>
       {await Promise.all(
         blocks.map(async (b, index) => {
-          const content = ['split-pane', 'window', 'desktop'].includes(b.kind) ? (
+          const content = personalKinds.includes(b.kind) ? (
+            <ServerPersonalComponent block={b} />
+          ) : b.kind === 'interface-frame' ? (
+            <StudioFrame block={b}>
+              <Blocks
+                site={site}
+                blocks={b.children}
+                base={base}
+                preview={preview}
+                navigation={navigation}
+                outline={outline}
+                embeds={embeds}
+              />
+            </StudioFrame>
+          ) : ['split-pane', 'window', 'desktop'].includes(b.kind) ? (
             await (async () => {
               const children = await Promise.all(
                 b.children.map((c) =>
@@ -143,7 +146,7 @@ export async function Blocks({
               )}
             </SectionTabs>
           ) : b.kind === 'layout' ? (
-            <section
+            <div
               className={`container module-layout module-columns-${b.settings.columns || 2} gap-${b.settings.gap || 'medium'} ratio-${b.settings.ratio || 'even'} module-width-${b.settings.width || 'wide'}`}
             >
               <Blocks
@@ -156,12 +159,17 @@ export async function Blocks({
                 outline={outline}
                 embeds={embeds}
               />
-            </section>
+            </div>
           ) : b.kind === 'feature' ? (
-            (() => {
-              const Feature = features[b.feature];
-              return <Feature />;
-            })()
+            <Blocks
+              site={site}
+              blocks={personalFeatureBlocks(b)}
+              base={base}
+              preview={preview}
+              navigation={navigation}
+              outline={outline}
+              embeds={embeds}
+            />
           ) : b.kind !== 'collection' ? (
             <SitePrimitive
               siteId={site.id}
@@ -461,7 +469,7 @@ export async function MainPage({ path }: { path: string }) {
     </>
   );
 }
-async function FramedBlocks(props: Parameters<typeof Blocks>[0]) {
+export async function FramedBlocks(props: Parameters<typeof Blocks>[0]) {
   const regions = pageRegions(props.blocks);
   const dock = (edge: 'top' | 'left' | 'right' | 'bottom') =>
     regions[edge].length ? (

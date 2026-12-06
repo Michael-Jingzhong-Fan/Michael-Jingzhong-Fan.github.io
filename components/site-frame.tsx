@@ -1,6 +1,7 @@
 'use client';
 import { usePathname } from 'next/navigation';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { themeVariables } from '@/lib/site-presentation';
 import type { SiteChrome } from '@/lib/site-builder';
 import { Header, Footer } from './shell';
 export function SiteFrame({
@@ -36,7 +37,7 @@ export function SiteFrame({
           : site.theme.navigationStyle,
     },
   };
-  const theme =
+  const theme: SiteChrome['theme'] =
     root && path.startsWith('/studio')
       ? {
           ...activeSite.theme,
@@ -53,19 +54,7 @@ export function SiteFrame({
           typography: 'regular',
         }
       : activeSite.theme;
-  const style = {
-    '--bg': theme.background,
-    '--text': theme.foreground,
-    '--gold': theme.accent,
-    '--panel': theme.surface,
-    '--section-space':
-      theme.spacing === 'compact' ? '12px' : theme.spacing === 'spacious' ? '48px' : '24px',
-    '--section-radius':
-      theme.radius === 'square' ? '0px' : theme.radius === 'rounded' ? '24px' : '10px',
-    '--content-scale':
-      theme.typography === 'small' ? '0.9' : theme.typography === 'large' ? '1.15' : '1',
-    '--serif': theme.font === 'sans' ? 'var(--sans)' : "'Cormorant Garamond', Georgia, serif",
-  } as CSSProperties;
+  const style = themeVariables(theme);
   return (
     <div
       className={`site-frame layout-${theme.navigationStyle} ${theme.motion === 'reduced' ? 'reduce-motion' : ''}`}

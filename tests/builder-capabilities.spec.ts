@@ -283,7 +283,8 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
     });
     await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     try {
-      await expect(page.locator('.design-workspace')).toHaveAttribute('aria-busy', 'true');
+      // Saving belongs to the stable controller host; the inner pane frame is document data.
+      await expect(page.locator('.design-workbench')).toHaveAttribute('aria-busy', 'true');
       await expect(page.getByRole('button', { name: '1 · Pages', exact: true })).toBeDisabled();
     } finally {
       releaseSave();

@@ -474,8 +474,18 @@ export function libraryForSite(site: SiteDefinition): LibraryItem[] {
       },
     })),
     ...capabilityKinds
-      .filter((kind) => !componentLibrary.some((i) => i.kind === kind) && kind !== 'instance')
+      .filter(
+        (kind) =>
+          !componentLibrary.some((i) => i.kind === kind) &&
+          kind !== 'instance' &&
+          !kind.startsWith('interface-'),
+      )
       .map((kind) => ({ type: kind, kind, ...capabilities[kind], make: () => newBlock(kind) })),
+    ...(site.id === 'studio-interface'
+      ? capabilityKinds
+          .filter((k) => k.startsWith('interface-'))
+          .map((kind) => ({ type: kind, kind, ...capabilities[kind], make: () => newBlock(kind) }))
+      : []),
     ...site.snippets.map((snippet, index) => ({
       type: 'linked-instance-' + index,
       kind: 'instance' as const,

@@ -1,0 +1,393 @@
+{
+  "schemaVersion": 2,
+  "id": "studio-interface",
+  "name": "Builder interface",
+  "description": "The document that constructs the Documents home, website builder and entry workspace.",
+  "footer": "",
+  "theme": {
+    "background": "#111113",
+    "foreground": "#eee8e3",
+    "accent": "#d8b09b",
+    "surface": "#1c1b1e",
+    "font": "sans",
+    "motion": "full",
+    "navigationStyle": "none",
+    "footerStyle": "none"
+  },
+  "navigation": [],
+  "pages": [
+    {
+      "id": "documents",
+      "path": "/",
+      "title": "Documents home",
+      "description": "Arrange functional workspace components. Their behaviour remains shared.",
+      "templateId": "",
+      "frame": {
+        "navigationStyle": "none",
+        "composition": "stack",
+        "footerStyle": "none"
+      },
+      "blocks": [
+        {
+          "id": "frame-documents",
+          "kind": "interface-frame",
+          "version": 1,
+          "title": "Documents",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "grid",
+          "settings": {
+            "interfaceFrame": "documents",
+            "interfaceLayout": "standard"
+          },
+          "children": [
+            {
+              "id": "part-documents-header",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Documents",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "documents-header"
+              },
+              "children": []
+            },
+            {
+              "id": "part-documents-navigation",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Your library",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "documents-navigation"
+              },
+              "children": []
+            },
+            {
+              "id": "part-documents-browser",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Document list",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "documents-browser"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pages",
+      "path": "/pages",
+      "title": "Pages and settings",
+      "description": "Arrange functional workspace components. Their behaviour remains shared.",
+      "templateId": "",
+      "frame": {
+        "navigationStyle": "none",
+        "composition": "stack",
+        "footerStyle": "none"
+      },
+      "blocks": [
+        {
+          "id": "frame-pages",
+          "kind": "interface-frame",
+          "version": 1,
+          "title": "Pages",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "grid",
+          "settings": {
+            "interfaceFrame": "pages",
+            "interfaceLayout": "standard"
+          },
+          "children": [
+            {
+              "id": "part-pages-commands",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Website builder commands",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "pages-commands"
+              },
+              "children": []
+            },
+            {
+              "id": "part-pages-feedback",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Save and conflict feedback",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "pages-feedback"
+              },
+              "children": []
+            },
+            {
+              "id": "part-pages-body",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Page organisation and settings",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "pages-body"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "canvas",
+      "path": "/canvas",
+      "title": "Visual editor",
+      "description": "Arrange functional workspace components. Their behaviour remains shared.",
+      "templateId": "",
+      "frame": {
+        "navigationStyle": "none",
+        "composition": "stack",
+        "footerStyle": "none"
+      },
+      "blocks": [
+        {
+          "id": "frame-canvas",
+          "kind": "interface-frame",
+          "version": 1,
+          "title": "Canvas",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "grid",
+          "settings": {
+            "interfaceFrame": "canvas",
+            "interfaceLayout": "standard"
+          },
+          "children": [
+            {
+              "id": "part-canvas-commands",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Page editor commands",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "canvas-commands"
+              },
+              "children": []
+            },
+            {
+              "id": "part-canvas-workflow",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Editing stages",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "canvas-workflow"
+              },
+              "children": []
+            },
+            {
+              "id": "part-canvas-notices",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Editing guidance and save feedback",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "canvas-notices"
+              },
+              "children": []
+            },
+            {
+              "id": "frame-canvas-panes",
+              "kind": "interface-frame",
+              "version": 1,
+              "title": "Canvas Panes",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfaceFrame": "canvas-panes",
+                "interfaceLayout": "standard"
+              },
+              "children": [
+                {
+                  "id": "part-canvas-library",
+                  "kind": "interface-part",
+                  "version": 1,
+                  "title": "Component dock",
+                  "text": "",
+                  "href": "",
+                  "imageUrl": null,
+                  "collectionId": "",
+                  "feature": "home",
+                  "layout": "grid",
+                  "settings": {
+                    "interfacePart": "canvas-library"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "part-canvas-page",
+                  "kind": "interface-part",
+                  "version": 1,
+                  "title": "Page canvas",
+                  "text": "",
+                  "href": "",
+                  "imageUrl": null,
+                  "collectionId": "",
+                  "feature": "home",
+                  "layout": "grid",
+                  "settings": {
+                    "interfacePart": "canvas-page"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "part-canvas-properties",
+                  "kind": "interface-part",
+                  "version": 1,
+                  "title": "Selected component properties",
+                  "text": "",
+                  "href": "",
+                  "imageUrl": null,
+                  "collectionId": "",
+                  "feature": "home",
+                  "layout": "grid",
+                  "settings": {
+                    "interfacePart": "canvas-properties"
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "entries",
+      "path": "/entries",
+      "title": "Entry workspace",
+      "description": "Arrange functional workspace components. Their behaviour remains shared.",
+      "templateId": "",
+      "frame": {
+        "navigationStyle": "none",
+        "composition": "stack",
+        "footerStyle": "none"
+      },
+      "blocks": [
+        {
+          "id": "frame-entries",
+          "kind": "interface-frame",
+          "version": 1,
+          "title": "Entries",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "grid",
+          "settings": {
+            "interfaceFrame": "entries",
+            "interfaceLayout": "standard"
+          },
+          "children": [
+            {
+              "id": "part-entries-commands",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Entries",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "entries-commands"
+              },
+              "children": []
+            },
+            {
+              "id": "part-entries-body",
+              "kind": "interface-part",
+              "version": 1,
+              "title": "Sections, writing and entry drafts",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "grid",
+              "settings": {
+                "interfacePart": "entries-body"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "templates": [],
+  "collections": [],
+  "snippets": []
+}

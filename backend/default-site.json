@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "main",
   "name": "The In-Between",
   "description": "A personal collection",
@@ -52,14 +52,152 @@
         },
         {
           "id": "home",
-          "kind": "feature",
+          "kind": "layout",
+          "version": 1,
           "title": "",
           "text": "",
           "href": "",
           "imageUrl": null,
           "collectionId": "",
           "feature": "home",
-          "layout": "grid"
+          "layout": "list",
+          "settings": {
+            "columns": 1
+          },
+          "children": [
+            {
+              "id": "fresh-title",
+              "kind": "heading",
+              "version": 1,
+              "title": "Fresh from the margins.",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "fresh-entries",
+              "kind": "journal-feed",
+              "version": 1,
+              "title": "",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {
+                "contentLimit": 3,
+                "contentFeatured": true
+              },
+              "children": []
+            },
+            {
+              "id": "ways-title",
+              "kind": "heading",
+              "version": 1,
+              "title": "Follow your curiosity.",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "ways",
+              "kind": "layout",
+              "version": 1,
+              "title": "",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {
+                "columns": 3
+              },
+              "children": [
+                {
+                  "id": "keepsakes",
+                  "kind": "links",
+                  "version": 1,
+                  "title": "The keepsake cabinet",
+                  "text": "Little objects, places, and words.",
+                  "href": "/collections",
+                  "imageUrl": null,
+                  "collectionId": "",
+                  "feature": "home",
+                  "layout": "list",
+                  "settings": {},
+                  "children": []
+                },
+                {
+                  "id": "observatory",
+                  "kind": "links",
+                  "version": 1,
+                  "title": "The observatory",
+                  "text": "Find your bearings, and make a little progress.",
+                  "href": "/observatory",
+                  "imageUrl": null,
+                  "collectionId": "",
+                  "feature": "home",
+                  "layout": "list",
+                  "settings": {},
+                  "children": []
+                },
+                {
+                  "id": "palace",
+                  "kind": "links",
+                  "version": 1,
+                  "title": "The dream palace",
+                  "text": "A navigable little world, built from memories.",
+                  "href": "/palace",
+                  "imageUrl": null,
+                  "collectionId": "",
+                  "feature": "home",
+                  "layout": "list",
+                  "settings": {},
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "about-note",
+              "kind": "quote",
+              "version": 1,
+              "title": "A note on this space",
+              "text": "Not a highlight reel. Not a finished story. Just a place to pay a little more attention.",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "about-link",
+              "kind": "links",
+              "version": 1,
+              "title": "Meet the person behind the pages",
+              "text": "",
+              "href": "/about",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            }
+          ]
         }
       ]
     },
@@ -72,14 +210,48 @@
       "blocks": [
         {
           "id": "journal",
-          "kind": "feature",
+          "kind": "layout",
+          "version": 1,
           "title": "",
           "text": "",
           "href": "",
           "imageUrl": null,
           "collectionId": "",
-          "feature": "journal",
-          "layout": "grid"
+          "feature": "home",
+          "layout": "list",
+          "settings": {
+            "columns": 1
+          },
+          "children": [
+            {
+              "id": "journal-title",
+              "kind": "hero",
+              "version": 1,
+              "title": "Notes from an unfinished life.",
+              "text": "A place for the thoughts that follow me home.",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "journal-entries",
+              "kind": "journal-feed",
+              "version": 1,
+              "title": "",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            }
+          ]
         }
       ]
     },
@@ -92,14 +264,48 @@
       "blocks": [
         {
           "id": "collections",
-          "kind": "feature",
+          "kind": "layout",
+          "version": 1,
           "title": "",
           "text": "",
           "href": "",
           "imageUrl": null,
           "collectionId": "",
-          "feature": "collections",
-          "layout": "grid"
+          "feature": "home",
+          "layout": "list",
+          "settings": {
+            "columns": 1
+          },
+          "children": [
+            {
+              "id": "keepsake-title",
+              "kind": "hero",
+              "version": 1,
+              "title": "Little things. Long shadows.",
+              "text": "A cabinet of things worth keeping.",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "keepsake-entries",
+              "kind": "keepsake-feed",
+              "version": 1,
+              "title": "",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            }
+          ]
         }
       ]
     },
@@ -112,14 +318,48 @@
       "blocks": [
         {
           "id": "observatory",
-          "kind": "feature",
+          "kind": "layout",
+          "version": 1,
           "title": "",
           "text": "",
           "href": "",
           "imageUrl": null,
           "collectionId": "",
-          "feature": "observatory",
-          "layout": "grid"
+          "feature": "home",
+          "layout": "list",
+          "settings": {
+            "columns": 1
+          },
+          "children": [
+            {
+              "id": "perspective-title",
+              "kind": "hero",
+              "version": 1,
+              "title": "A little perspective.",
+              "text": "A bird\u2019s-eye view of this growing world. Find your bearings.",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "dashboard",
+              "kind": "personal-dashboard",
+              "version": 1,
+              "title": "",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            }
+          ]
         }
       ]
     },
@@ -132,14 +372,48 @@
       "blocks": [
         {
           "id": "palace",
-          "kind": "feature",
+          "kind": "layout",
+          "version": 1,
           "title": "",
           "text": "",
           "href": "",
           "imageUrl": null,
           "collectionId": "",
-          "feature": "palace",
-          "layout": "grid"
+          "feature": "home",
+          "layout": "list",
+          "settings": {
+            "columns": 1
+          },
+          "children": [
+            {
+              "id": "palace-title",
+              "kind": "hero",
+              "version": 1,
+              "title": "The dream palace.",
+              "text": "Some ideas need more than a page. This one needed a place.",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            },
+            {
+              "id": "memories",
+              "kind": "memory-palace",
+              "version": 1,
+              "title": "",
+              "text": "",
+              "href": "",
+              "imageUrl": null,
+              "collectionId": "",
+              "feature": "home",
+              "layout": "list",
+              "settings": {},
+              "children": []
+            }
+          ]
         }
       ]
     },
@@ -153,7 +427,7 @@
         {
           "id": "about-title",
           "kind": "hero",
-          "title": "Hello, I’m Michael.\nStill becoming.",
+          "title": "Hello, I\u2019m Michael.\nStill becoming.",
           "text": "The person behind the pages.",
           "href": "",
           "imageUrl": null,
@@ -165,7 +439,7 @@
           "id": "about-words",
           "kind": "markdown",
           "title": "",
-          "text": "This is a small home for things that don’t fit neatly anywhere else: thoughts, projects, photographs, memories, and half-formed ideas.\n\nI’m curious about how things work, how we remember, and what we choose to pay attention to. The dream palace is an experiment in turning that curiosity into a place you can explore.\n\nExample stories and keepsakes are marked as samples.",
+          "text": "This is a small home for things that don\u2019t fit neatly anywhere else: thoughts, projects, photographs, memories, and half-formed ideas.\n\nI\u2019m curious about how things work, how we remember, and what we choose to pay attention to. The dream palace is an experiment in turning that curiosity into a place you can explore.\n\nExample stories and keepsakes are marked as samples.",
           "href": "",
           "imageUrl": null,
           "collectionId": "",
@@ -175,6 +449,150 @@
       ]
     }
   ],
-  "templates": [],
-  "collections": []
+  "templates": [
+    {
+      "id": "journal-entry",
+      "name": "Journal entry",
+      "navigationStyle": "inherit",
+      "composition": "stack",
+      "navigation": [],
+      "blocks": [
+        {
+          "id": "journal-entry-title",
+          "kind": "hero",
+          "version": 1,
+          "title": "{{title}}",
+          "text": "{{summary}}",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {},
+          "children": []
+        },
+        {
+          "id": "journal-entry-tools",
+          "kind": "personal-entry-tools",
+          "version": 1,
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {
+            "personalSource": "journal",
+            "personalId": "{{id}}"
+          },
+          "children": []
+        },
+        {
+          "id": "journal-entry-art",
+          "kind": "personal-artwork",
+          "version": 1,
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {
+            "personalSource": "journal",
+            "personalId": "{{id}}"
+          },
+          "children": []
+        },
+        {
+          "id": "journal-entry-body",
+          "kind": "markdown",
+          "version": 1,
+          "title": "",
+          "text": "{{body}}",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {},
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "keepsake-entry",
+      "name": "Keepsake detail",
+      "navigationStyle": "inherit",
+      "composition": "stack",
+      "navigation": [],
+      "blocks": [
+        {
+          "id": "keepsake-entry-title",
+          "kind": "hero",
+          "version": 1,
+          "title": "{{title}}",
+          "text": "{{summary}}",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {},
+          "children": []
+        },
+        {
+          "id": "keepsake-entry-tools",
+          "kind": "personal-entry-tools",
+          "version": 1,
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {
+            "personalSource": "keepsake",
+            "personalId": "{{id}}"
+          },
+          "children": []
+        },
+        {
+          "id": "keepsake-entry-art",
+          "kind": "personal-artwork",
+          "version": 1,
+          "title": "",
+          "text": "",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {
+            "personalSource": "keepsake",
+            "personalId": "{{id}}"
+          },
+          "children": []
+        },
+        {
+          "id": "keepsake-entry-body",
+          "kind": "markdown",
+          "version": 1,
+          "title": "",
+          "text": "{{body}}",
+          "href": "",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {},
+          "children": []
+        }
+      ]
+    }
+  ],
+  "collections": [],
+  "snippets": []
 }

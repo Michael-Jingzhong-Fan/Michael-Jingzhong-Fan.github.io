@@ -325,3 +325,19 @@ Browser fixtures used a disposable clone of the local development database. Acco
 The save checks deliberately delay a real Rust API request: its snapshot is saved while later typing remains editable, focused and unsaved until the next save. Native text history remains available. Failed/conflicting saves retain the canvas and its optional recovery copy. New blank notes start without website chrome; template creation starts in Layout. URLs and saved-stage selection survive reload.
 
 No live VPS release was published, no environment was published, no credentials changed, no real mail/push notifications sent and no paid transcription requests made by this pass. The changes are delivered on the existing development branch for private preview.
+
+## Self-hosted website and builder interface — 6 December 2026
+
+The public website now renders ordinary component graphs and editable detail templates. The core builder surfaces render their own private, revisioned component document. The implementation and recovery workflow are described in [Self-hosting](SELF-HOSTING.md).
+
+- **142 Node tests passed**, including shared TypeScript/Rust interface activation fixtures, pinned template/component expansion, deterministic legacy lowering, immutable source preservation and personal-entry bindings.
+- **52 Rust tests passed: 23 unit and 29 isolated API scenarios.** These cover private interface access, owner-only trials/edits, origin checks, optimistic activation/reset, invalid draft rejection, publication isolation, restart preservation and protected active/previous history beyond 50 saves.
+- ESLint, Prettier, TypeScript, the production Next.js build, rustfmt and Clippy with warnings denied passed.
+- **52 distinct Chromium journeys passed across the broad runs and focused reruns.** The final 25-scenario run passed completely after the shared renderer fixes. Coverage includes actual interface rearrangement, labels and themes, per-tab trials, other-browser isolation, activation/recovery, public server-rendered content and detail templates, reading bookmarks, native notifications, media, 3D navigation, accessible public pages, application composition, templates and direct-save recovery.
+- **All 24 core Firefox journeys passed**, followed by **all 5 final focused scenarios** on the final build. These include self-hosting, library metadata/menus, mobile layouts, selection while scrolling, navigation docking, native text history, save snapshots, page/stage transitions, failed-save recovery and the accessible reading shelf.
+
+Browser inspection used desktop and mobile viewport emulation. Library accessibility checks passed with no automated violations; public/Studio checks found no serious or critical violations. The existing headless Firefox notification/3D exclusions were not changed. This is not a physical-device study or a production VPS deployment test.
+
+The new lifecycle tests use a disposable clone of the local development database. Rust API tests use their own isolated databases. Inactive account fixtures were removed only from the disposable clone to make room for account-isolation tests; the original database contents were preserved. No real mailing, transcription, payment or push-provider delivery was exercised.
+
+The review caught ambiguous anonymous section nesting in compiled layout/content groups, generic panel labels in Structure view, empty/duplicate dock choices, ineffective arrangement choices and misleading interface-publication labels. Those were corrected. An older recovery test asserted busy state on the generated inner frame; it now checks the stable controller host, which owns saving and keyboard state. Earlier library/example tests also required an updated example-link label.

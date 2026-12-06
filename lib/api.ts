@@ -29,6 +29,11 @@ export async function request(path: string, options: RequestInit = {}): Promise<
     } catch {}
     throw new ApiError(message, response.status);
   }
+  if (
+    typeof window !== 'undefined' &&
+    /^(auth\/(login|logout)|accounts\/(login|logout|join))$/.test(path.split('?')[0])
+  )
+    window.dispatchEvent(new Event('in-between:session'));
   return response.status === 204 ? null : response.json();
 }
 export async function mutate<T>(

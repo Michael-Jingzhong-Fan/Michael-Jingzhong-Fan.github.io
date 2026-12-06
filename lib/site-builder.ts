@@ -1,3 +1,4 @@
+import { lowerLegacyFeatures } from './site-compiler';
 import { websitePalaceSchema } from './website-palace';
 import builderLimits from './builder-limits.json';
 import { z } from 'zod';
@@ -348,9 +349,12 @@ export const siteRecord = z.object({
   id: address,
   revision: z.number().int().positive(),
   publishedRevision: z.number().int().positive().nullable(),
-  draft: siteSchema,
+  draft: siteSchema.transform(lowerLegacyFeatures),
 });
-export const publishedSite = z.object({ revision: z.number().int().positive(), site: siteSchema });
+export const publishedSite = z.object({
+  revision: z.number().int().positive(),
+  site: siteSchema.transform(lowerLegacyFeatures),
+});
 export function reservedPath(path: string) {
   const first = path.split('/')[1];
   return (
@@ -458,6 +462,12 @@ export function resolveBlocks(
     return {
       ...b,
       children: b.children.map(resolve),
+      settings: {
+        ...b.settings,
+        ...(b.settings.personalId === '{{id}}'
+          ? { personalId: String(values.id || '{{id}}') }
+          : {}),
+      },
       ...Object.fromEntries(
         ['title', 'text', 'href'].map((key) => [
           key,
@@ -495,6 +505,12 @@ export function siteChrome(site: SiteDefinition): SiteChrome {
     pages: site.pages.map((p) => ({ path: p.path })),
     rules: [
       ...site.pages.map((p) => ({ ...p, section: false })),
+      ...(site.id === 'main'
+        ? [
+            { path: '/journal', templateId: 'journal-entry', section: true },
+            { path: '/memories', templateId: 'keepsake-entry', section: true },
+          ]
+        : []),
       ...site.collections.map((c) => ({ ...c, section: true })),
     ].map((p) => {
       const t = site.templates.find((t) => t.id === p.templateId);

@@ -8,6 +8,8 @@ The [authoring UX guide](docs/AUTHORING-UX.md) covers the redesigned editing dia
 
 The [Documents library](docs/DOCUMENT-LIBRARY-UX.md) at `/studio` provides search, recent files, stars, folders and contextual file actions, with one document per editor and saving independent of workflow navigation. See [Workspace flows](docs/WORKSPACE-FLOWS.md) for the task-first Studio, contextual page/section navigation and mobile inspector review.
 
+The [self-hosting guide](docs/SELF-HOSTING.md) explains how the public website and core builder interface are composed from the same editable component documents. Owners can design, privately try and activate the builder's own interface at `/studio/interface`, with independent recovery at `/studio/recovery`.
+
 The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design, Content, and Review & publish, with a quiet structure view and clearer task landmarks. [Document workflows](docs/DOCUMENT-WORKFLOW.md) add private notes, File → Copy/Merge, stable page links and reviewed shared page formats.
 
 [Spatial website organisation](docs/SPATIAL-WEBSITE-WORKFLOW.md) adds interchangeable hierarchy/palace views of the same page pool, shared page-embed presentation and on-demand interactive previews, application dock presets and context-anchored inline annotations.

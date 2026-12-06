@@ -18,6 +18,8 @@ const VisualCanvas = dynamic(() => import('./visual-canvas'), {
   loading: () => <p>Loading visual editor…</p>,
 });
 import Link from 'next/link';
+import { StudioSurface, StudioBinding, useStudioTheme } from './studio-interface';
+import { studioInterfaceId } from '@/lib/studio-interface';
 import { request, download, ApiError } from '@/lib/api';
 import { accountProfile, collaborationState, draftEdits } from '@/lib/collaboration';
 import { uploadImage, uploadVideo } from '@/lib/media-upload';
@@ -98,6 +100,7 @@ export function SiteWorkshop({
     [key, setKey] = useState('');
   const [record, setRecord] = useState<Record | null>(null);
   const [site, setSite, siteEdits] = useEditHistory<SiteDefinition | null>(null);
+  const interfaceTheme = useStudioTheme(site?.id === studioInterfaceId);
   const { reset: resetSite, checkpoint: checkpointSite } = siteEdits;
   const [tab, setTab] = useState(
       [
@@ -803,2080 +806,2179 @@ export function SiteWorkshop({
       className={
         'container inner-page site-workshop' + (tab === 'review' ? ' builder-review-mode' : '')
       }
+      style={interfaceTheme}
     >
       {formatReview && <PageFormatReview {...formatReview} />}
-      <div ref={stageHeading} className="builder-command-bar">
-        <div className="page-heading builder-workshop-heading">
-          <div className="builder-document-identity">
-            <Link href="/studio">← Documents</Link>
-            <DocumentTitle
-              name={site.name}
-              disabled={busy}
-              onChange={
-                role === 'viewer'
-                  ? undefined
-                  : (name) =>
-                      edit((s) => {
-                        s.name = name;
-                      })
-              }
-            />
-          </div>
-          <div className="actions">
-            {record && (
-              <Link href={workspaceHref('write', { siteId: record.id, sourceId })}>Entries</Link>
-            )}
-            <Link className="button outline" href="/studio/examples">
-              Explore filled examples ↗
-            </Link>
-          </div>
-        </div>
-        {site && record && (
-          <nav className="builder-journey" aria-label="Website workflow">
-            {(
-              [
-                ['pages', '1', 'Pages', 'Organise your website'],
-                ['design', '2', 'Layout', 'Arrange each page'],
-                ['content', '3', 'Content', 'Write and add pictures'],
-                ['review', '4', 'Review & publish', 'Save, check and share'],
-              ] as const
-            ).map(([id, number, label, hint]) => (
-              <button
-                type="button"
-                key={id}
-                aria-current={
-                  id ===
-                  (tab === 'pages'
-                    ? 'pages'
-                    : tab === 'review'
-                      ? 'review'
-                      : tab === 'content'
-                        ? 'content'
-                        : 'design')
-                    ? 'step'
-                    : undefined
-                }
-                aria-label={label}
-                onClick={() => {
-                  if (!confirmEmbeddedLeave()) return;
-                  if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
-                  setSourceDirty(false);
-                  setTab(id);
-                  if (id === 'design') openPageDesign();
-                  else if (id === 'content' && role !== 'viewer') setCanvas('content');
-                }}
-              >
-                <span aria-hidden="true">{number}</span>
-                <strong>{label}</strong>
-                <small>{hint}</small>
-              </button>
-            ))}
-          </nav>
-        )}
-
-        <BuilderStageHeading
-          level={1}
-          eyebrow="WEBSITE BUILDER"
-          title={
-            (
-              {
-                design: 'Design your pages',
-                content: 'Add and edit content',
-                pages: 'Pages & hierarchy',
-                review: 'Review & publish',
-                navigation: 'Website menus',
-                appearance: 'Website appearance',
-                templates: 'Page templates',
-                library: 'Reusable sections',
-                reuse: 'Reuse this design',
-                data: 'Entries & applications',
-                collections: 'Page collections',
-                source: 'Advanced source',
-                history: 'Saved revisions',
-              } as { [key: string]: string }
-            )[tab] || 'Website builder'
-          }
-        >
-          {(
-            {
-              design: 'Choose a page, then open its canvas to arrange the layout and components.',
-              pages: 'Organise your website: add pages, set their addresses and group subpages.',
-              review: 'Save a private draft, check it, then choose when to make it visible.',
-            } as { [key: string]: string }
-          )[tab] || 'Configure this part of your website. Changes stay private until published.'}
-        </BuilderStageHeading>
-        <div className="builder-actions panel">
-          {site && record && (
-            <>
-              <div className="actions" aria-label="Document undo history">
-                <EditHistoryControls
-                  compact
-                  action="document edit"
-                  {...siteEdits}
-                  disabled={busy || sourceDirty || role === 'viewer'}
-                  step={documentHistory}
+      <StudioSurface surface="pages" builtin={site.id === studioInterfaceId}>
+        <StudioBinding name="pages-commands">
+          {' '}
+          <div ref={stageHeading} className="builder-command-bar">
+            <div className="page-heading builder-workshop-heading">
+              <div className="builder-document-identity">
+                <Link href="/studio">← Documents</Link>
+                <DocumentTitle
+                  name={site.name}
+                  disabled={busy}
+                  onChange={
+                    role === 'viewer'
+                      ? undefined
+                      : (name) =>
+                          edit((s) => {
+                            s.name = name;
+                          })
+                  }
                 />
-                <KeyboardHelp compact />
-                {undoNotice && <small role="status">{undoNotice}</small>}
               </div>
-              {role === 'owner' && (
-                <DocumentActions
-                  current={record}
-                  documents={record ? [record] : []}
-                  disabled={dirty || busy || sourceDirty}
-                  onReview={() => {
-                    if (sourceDirty) {
-                      setTab('source');
-                      setError('Apply the source edits before reviewing this document.');
-                    } else setTab('review');
-                  }}
-                  onOpen={(saved, operation) => {
-                    if (operation === 'rename') {
-                      choose(saved, true);
-                      setNotice('Document name saved privately.');
-                      return;
-                    }
-                    choose(saved);
-                    setTab(operation === 'merge' ? 'pages' : 'content');
-                    setCanvas(operation === 'merge' ? null : 'content');
-                  }}
-                />
-              )}
-              <div className="builder-save-state">
-                <strong>{site.name}</strong>
-                <span>
-                  {dirty ? 'Unsaved changes' : `Private draft · revision ${record.revision}`} ·
-                  Published {record.publishedRevision ?? 'never'}
-                </span>
+              <div className="actions">
+                {record && (
+                  <Link href={workspaceHref('write', { siteId: record.id, sourceId })}>
+                    Entries
+                  </Link>
+                )}
+                <Link className="button outline" href="/studio/examples">
+                  Explore filled examples ↗
+                </Link>
               </div>
-              {tab !== 'review' && (
-                <>
-                  <button
-                    className="button outline"
-                    disabled={busy || !dirty || sourceDirty || role === 'viewer'}
-                    onClick={() => void perform(save)}
-                  >
-                    Save site draft
-                  </button>
+            </div>
+            {site && record && (
+              <nav className="builder-journey" aria-label="Website workflow">
+                {(
+                  [
+                    ['pages', '1', 'Pages', 'Organise your website'],
+                    ['design', '2', 'Layout', 'Arrange each page'],
+                    ['content', '3', 'Content', 'Write and add pictures'],
+                    [
+                      'review',
+                      '4',
+                      site.id === studioInterfaceId ? 'Try & activate' : 'Review & publish',
+                      'Save, check and share',
+                    ],
+                  ] as const
+                ).map(([id, number, label, hint]) => (
                   <button
                     type="button"
-                    className="button gold"
-                    disabled={busy || sourceDirty || role === 'viewer'}
-                    title={
-                      role === 'viewer'
-                        ? 'View-only access. Open the saved preview from Draft options.'
+                    key={id}
+                    aria-current={
+                      id ===
+                      (tab === 'pages'
+                        ? 'pages'
+                        : tab === 'review'
+                          ? 'review'
+                          : tab === 'content'
+                            ? 'content'
+                            : 'design')
+                        ? 'step'
                         : undefined
                     }
+                    aria-label={label}
                     onClick={() => {
                       if (!confirmEmbeddedLeave()) return;
-                      if (tab === 'pages' || tab === 'design') {
-                        setDesignPageId(formatBase(site, page!).id);
-                        setTab('design');
-                        setCanvas('page');
-                      } else if (tab === 'content') {
-                        setTab('content');
-                        setCanvas('content');
-                      } else setTab('review');
+                      if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
+                      setSourceDirty(false);
+                      setTab(id);
+                      if (id === 'design') openPageDesign();
+                      else if (id === 'content' && role !== 'viewer') setCanvas('content');
                     }}
                   >
-                    {tab === 'pages'
-                      ? 'Next: design pages →'
-                      : tab === 'design'
-                        ? 'Edit page layout →'
-                        : tab === 'content'
-                          ? 'Edit page content →'
-                          : 'Continue to review →'}
+                    <span aria-hidden="true">{number}</span>
+                    <strong>{label}</strong>
+                    <small>{hint}</small>
                   </button>
-                </>
-              )}
-              {tab === 'review' && (
-                <>
-                  <button
-                    className="button outline"
-                    disabled={busy || !dirty || sourceDirty || role === 'viewer'}
-                    onClick={() => void perform(save)}
-                  >
-                    Save website draft
-                  </button>
-                  <a
-                    className="button outline"
-                    href={siteBase(site.id, true) + (page?.path || '/')}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open saved preview ↗
-                  </a>
-                  <button
-                    className="button gold"
-                    disabled={busy || dirty || sourceDirty || role !== 'owner' || !publicationReady}
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          `Publish website revision ${record.revision}? It will replace the published layout, navigation and content for this website.`,
-                        )
-                      )
-                        return;
-                      void perform(async () => {
-                        await request(`admin/sites/${site.id}/publish`, {
-                          method: 'POST',
-                          headers: { 'content-type': 'application/json' },
-                          body: JSON.stringify({ revision: record.revision }),
-                        });
-                        await load(site.id);
-                        setNotice('Site published. Refresh the website to see the new revision.');
-                      });
-                    }}
-                  >
-                    Publish website
-                  </button>
-                </>
-              )}
-              <details className="builder-draft-options">
-                <summary>Draft options</summary>
-                <div className="builder-draft-menu">
-                  <a
-                    href={siteBase(site.id, true) + (page?.path || '/')}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Preview saved draft ↗
-                  </a>
-                  {record.publishedRevision && (
-                    <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
-                      Published website ↗
-                    </a>
-                  )}
-                  <button
-                    className="text-button"
-                    disabled={busy}
-                    onClick={() => {
-                      if (discard()) void perform(() => load(site.id));
-                    }}
-                  >
-                    Reload saved draft
-                  </button>
-                </div>
-              </details>
-            </>
-          )}
-        </div>
-
-        <details
-          className="builder-utility-menu"
-          onClick={(event) => {
-            if ((event.target as HTMLElement).closest('nav.builder-tool-groups button'))
-              event.currentTarget.open = false;
-          }}
-        >
-          <summary>Website settings & tools</summary>
-          <div className="builder-utility-panel">
-            <div className="builder-project-controls">
-              <details className="panel collaboration-controls">
-                <summary>Sharing & collaboration</summary>
-                <strong>Workspace role: {role}</strong>
-                <Link href="/studio/account">Accounts & invitations ↗</Link>
-                <label className="inline">
-                  <input
-                    type="checkbox"
-                    checked={live}
-                    disabled={role === 'viewer'}
-                    onChange={(e) => setLive(e.target.checked)}
-                  />
-                  Live shared drafts
-                </label>
-                <p>
-                  {live
-                    ? 'Valid changes save after a short pause. Different fields merge; overlapping edits require reconciliation.'
-                    : 'Manual saving is enabled. Other collaborators’ saved drafts appear automatically when you have no local edits.'}
-                </p>
-                {peers.length > 0 && (
-                  <p role="status">
-                    Here now: {peers.map((p) => p.name + ' (' + p.label + ')').join(', ')}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={!site}
-                  onClick={() => {
-                    if (site) download(site.id + '-local-draft.json', site);
-                  }}
-                >
-                  Download my local draft
-                </button>
-              </details>
-            </div>{' '}
-            {tab !== 'review' && (
-              <nav className="builder-tool-groups" aria-label="Site editor sections">
-                {[
-                  { label: 'Pages & layout', tabs: ['navigation', 'appearance'] },
-                  { label: 'Entries & applications', tabs: ['data'] },
-                  {
-                    label: 'Reuse',
-                    tabs: [
-                      'reuse',
-                      ...(['templates', 'library'].includes(tab) ? ['templates', 'library'] : []),
-                    ],
-                  },
-                  { label: 'Advanced', tabs: ['collections', 'source', 'history'] },
-                ].map((group) => (
-                  <div className="builder-tool-group" key={group.label}>
-                    <strong>{group.label}</strong>
-                    <div className="pills builder-tabs">
-                      {group.tabs.map((t) => (
-                        <button
-                          key={t}
-                          aria-pressed={tab === t}
-                          onClick={() => {
-                            if (sourceDirty && t !== 'source') {
-                              if (!window.confirm('Discard unapplied source edits?')) return;
-                              setSourceDirty(false);
-                            }
-                            if (!confirmEmbeddedLeave()) return;
-                            setTab(t);
-                            if (t === 'source') setSource(JSON.stringify(site, null, 2));
-                          }}
-                        >
-                          {t === 'reuse'
-                            ? 'Reuse this design'
-                            : t === 'data'
-                              ? 'Data & apps'
-                              : t === 'design'
-                                ? 'Layout'
-                                : t === 'collections'
-                                  ? 'Page collections'
-                                  : t === 'source'
-                                    ? 'Advanced source'
-                                    : t[0].toUpperCase() + t.slice(1)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                 ))}
               </nav>
             )}
-          </div>
-        </details>
-      </div>
-      {remote && (
-        <p role="status">
-          A newer shared draft is available. Your unsaved changes have been kept. Save with live
-          merging, export your local draft, or reload to reconcile.
-        </p>
-      )}
-      <div ref={feedbackRef as React.RefObject<HTMLDivElement>} className="workshop-feedback">
-        {' '}
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" aria-label="Site operation" className="notice">
-            {notice}
-          </p>
-        )}
-      </div>
-      {site && record && (
-        <>
-          {sourceDirty && (
-            <p role="status">
-              Source edits are not applied. Choose Apply edited source before saving or previewing.
-            </p>
-          )}
-          {tab === 'review' && (
-            <section className="builder-review panel" aria-label="Review website publication">
-              <BuilderStageHeading eyebrow="SAVE & PUBLISH" title="Publish this website">
-                Saving keeps your work private. Publishing updates the website visitors see.
-              </BuilderStageHeading>
-              <ol className="publication-checklist">
-                <li>
-                  <h3>Save your changes</h3>
-                  <p>
-                    {dirty
-                      ? 'You have unsaved changes.'
-                      : `Draft revision ${record.revision} is saved privately.`}
-                  </p>
-                </li>
-                <li>
-                  <h3>Check the saved website</h3>
-                  <p>
-                    {site.pages.length} pages · Check navigation, content and the mobile layout.
-                  </p>
-                  {dirty && (
-                    <small>The preview shows the last saved draft. Save changes first.</small>
-                  )}
-                </li>
-                <li>
-                  <h3>Publish when ready</h3>
-                  <PublicationReview
-                    siteId={site.id}
-                    revision={record.revision}
-                    onReady={setPublicationReady}
-                    onReload={() => {
-                      if (discard()) void perform(() => load(site.id));
-                    }}
-                  />
-                  <Link href={workspaceHref('write', { siteId: site.id })}>
-                    Review entry drafts & publication ↗
-                  </Link>
-                  <p>
-                    {record.publishedRevision
-                      ? `Visitors currently see revision ${record.publishedRevision}.`
-                      : 'This website has not been published.'}{' '}
-                    Publishing updates the saved pages and menus. Review separate entry drafts above
-                    if you want to publish those too.
-                  </p>
 
-                  {(dirty || sourceDirty) && <small>Save your changes before publishing.</small>}
-                  {role !== 'owner' && (
-                    <small>
-                      Only the website owner can publish. You can still review the saved draft.
-                    </small>
-                  )}
-                </li>
-              </ol>
-            </section>
-          )}
-          <div
-            className={
-              'workshop-workspace ' +
-              (tab === 'design' || tab === 'pages' || tab === 'content'
-                ? 'builder-page-workspace'
-                : '')
-            }
-          >
-            {(tab === 'design' || tab === 'pages' || tab === 'content') && (
-              <div className="actions" aria-label="Page organisation view">
-                <button
-                  aria-pressed={pageView === 'hierarchy'}
-                  onClick={() => {
-                    if (confirmEmbeddedLeave()) setPageView('hierarchy');
-                  }}
-                >
-                  Hierarchy
-                </button>
-                <button
-                  aria-pressed={pageView === 'palace'}
-                  onClick={() => {
-                    if (confirmEmbeddedLeave()) setPageView('palace');
-                  }}
-                >
-                  Memory palace
-                </button>
-              </div>
-            )}
-            {(tab === 'design' || tab === 'pages' || tab === 'content') &&
-              pageView === 'palace' && (
-                <WebsitePalaceView
-                  key={site.id}
-                  site={site}
-                  onChange={(next) => {
-                    if (!busy) edit((s) => Object.assign(s, next));
-                  }}
-                  onSelect={(index) => {
-                    setPageIndex(index);
-                    setPageView('hierarchy');
-                    setPageSelection((v) => v + 1);
-                  }}
-                  onSave={() => void perform(save)}
-                  busy={busy}
-                  dirty={dirty}
-                  canEdit={role !== 'viewer'}
-                />
-              )}
-            {(tab === 'design' || tab === 'pages' || tab === 'content') &&
-              pageView === 'hierarchy' && (
-                <WebsitePageOutline
-                  site={site}
-                  selected={pageIndex}
-                  onSelect={(index) => {
-                    setPageIndex(index);
-                    setPageSelection((v) => v + 1);
-                  }}
-                  canEdit={role !== 'viewer'}
-                  onDuplicate={(index) => {
-                    if (busy) return;
-                    if (site.pages.length >= builderLimits.pages) {
-                      setError('This document has reached its page limit.');
-                      return;
-                    }
-                    const copy = duplicatePage(site, site.pages[index]);
-                    edit((s) => s.pages.push(copy));
-                    setPageIndex(site.pages.length);
-                  }}
-                  onPaste={(page) => {
-                    if (busy) return;
-                    if (site.pages.length >= builderLimits.pages) {
-                      setError('This document has reached its page limit.');
-                      return;
-                    }
-                    const copy = duplicatePage(site, page);
-                    if (!site.pages.some((p) => p.id === page.id)) delete copy.formatLink;
-                    edit((s) => s.pages.push(copy));
-                    setPageIndex(site.pages.length);
-                  }}
-                  onDelete={(index) => {
-                    if (busy) return;
-                    const selected = site.pages[index];
-                    if (
-                      selected.path === '/' ||
-                      !window.confirm(
-                        'Delete ' +
-                          selected.title +
-                          '? Direct page links will be disconnected; linked child layouts will become independent.',
-                      )
-                    )
-                      return;
-                    edit((s) => Object.assign(s, removePage(s, selected.id)));
-                    setPageIndex(0);
-                  }}
-                  onOptions={(index) => {
-                    setPageIndex(index);
-                    setTab('pages');
-                    setFormatOptions(site.pages[index].id);
-                    setPageSelection((v) => v + 1);
-                  }}
-                  managing={tab === 'pages'}
-                  onManage={() => setTab(tab === 'pages' ? 'design' : 'pages')}
-                />
-              )}
-            <fieldset
-              ref={pageEditor as React.RefObject<HTMLFieldSetElement>}
-              className="panel form-grid builder-fields"
-              hidden={pageView === 'palace' && ['pages', 'design', 'content'].includes(tab)}
-              disabled={busy || role === 'viewer'}
+            <BuilderStageHeading
+              level={1}
+              eyebrow="WEBSITE BUILDER"
+              title={
+                (
+                  {
+                    design: 'Design your pages',
+                    content: 'Add and edit content',
+                    pages: 'Pages & hierarchy',
+                    review:
+                      site.id === studioInterfaceId
+                        ? 'Try & activate the interface'
+                        : 'Review & publish',
+                    navigation: 'Website menus',
+                    appearance: 'Website appearance',
+                    templates: 'Page templates',
+                    library: 'Reusable sections',
+                    reuse: 'Reuse this design',
+                    data: 'Entries & applications',
+                    collections: 'Page collections',
+                    source: 'Advanced source',
+                    history: 'Saved revisions',
+                  } as { [key: string]: string }
+                )[tab] || 'Website builder'
+              }
             >
-              {tab === 'reuse' && (
-                <section className="form-grid" aria-label="Reuse a design">
-                  <BuilderStageHeading
-                    eyebrow="REUSE"
-                    title="Start from something you already made"
-                  >
-                    Copy a page to keep its layout and write different content. Matching layouts
-                    stay connected, and shared changes are reviewed before saving.
-                  </BuilderStageHeading>
-                  <button
-                    type="button"
-                    disabled={!page || site.pages.length >= builderLimits.pages}
-                    onClick={() => {
-                      const copy = duplicatePage(site, page!);
-                      edit((s) => s.pages.push(copy));
-                      setPageIndex(site.pages.length);
-                      setTab('content');
-                      setPageSelection((v) => v + 1);
-                    }}
-                  >
-                    Reuse {page?.title || 'this page'} as a new page
-                  </button>
-                  <p>For a whole website, use File → Make a copy or Merge another document.</p>
-                  <details>
-                    <summary>Reusable sections and starting layouts</summary>
-                    <p>
-                      Use the Library for a reusable part of a page. Templates are starting layouts
-                      or shared page sections. These use your existing designs and preserve their
-                      update rules.
-                    </p>
-                    <div className="actions">
-                      <button type="button" onClick={() => setTab('library')}>
-                        Library
-                      </button>
-                      <button type="button" onClick={() => setTab('templates')}>
-                        Templates
-                      </button>
-                    </div>
-                  </details>
-                </section>
-              )}
-              {tab === 'content' && (
+              {(
+                {
+                  design:
+                    'Choose a page, then open its canvas to arrange the layout and components.',
+                  pages:
+                    'Organise your website: add pages, set their addresses and group subpages.',
+                  review: 'Save a private draft, check it, then choose when to make it visible.',
+                } as { [key: string]: string }
+              )[tab] ||
+                'Configure this part of your website. Changes stay private until published.'}
+            </BuilderStageHeading>
+            <div className="builder-actions panel">
+              {site && record && (
                 <>
-                  <BuilderStageHeading eyebrow="CONTENT" title={page?.title || 'Choose a page'}>
-                    Write and replace pictures here. Use Design only when you want to change the
-                    layout.
-                  </BuilderStageHeading>
-                  <button className="button gold" onClick={() => setCanvas('content')}>
-                    Edit text & pictures
-                  </button>
-                  {[
-                    ...new Map(
-                      walkBlocks([
-                        ...(site.templates.find((t) => t.id === page?.templateId)?.blocks || []),
-                        ...(page?.blocks || []),
-                      ])
-                        .filter((b) => b.settings.resourceId)
-                        .map((b) => [b.settings.resourceId!, b]),
-                    ).values(),
-                  ].map((b) => (
-                    <Link
-                      key={b.settings.resourceId}
-                      className="button outline"
-                      href={
-                        '/studio/write?' +
-                        new URLSearchParams({ site: site.id, source: b.settings.resourceId! })
-                      }
-                    >
-                      Edit {b.title || 'this section'} entries ↗
-                    </Link>
-                  ))}
-                  <Link href={'/studio/write?site=' + site.id}>
-                    Edit entries, reviews and collections ↗
-                  </Link>
-                  <a
-                    href={siteBase(site.id, true) + (page?.path || '/')}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open saved page ↗
-                  </a>
-                  <details>
-                    <summary>Change the page structure</summary>
-                    <button onClick={() => setTab('design')}>Open detailed layout editor</button>
-                  </details>
-                </>
-              )}
-              {tab === 'design' && (
-                <>
-                  <BuilderStageHeading
-                    eyebrow="SELECTED PAGE"
-                    title={page?.title || 'Choose a page'}
-                  >
-                    Open the canvas to choose a layout and add components.
-                  </BuilderStageHeading>
-                  <button
-                    type="button"
-                    className="button gold design-launch"
-                    onClick={() => openPageDesign()}
-                  >
-                    Open visual page canvas
-                  </button>
-                  {page?.formatLink && (
-                    <details>
-                      <summary>Change only this page’s layout</summary>
-                      <p>
-                        Normal layout editing updates the matching layout family after review.
-                        Choose this to customise only selected components on this page.
-                      </p>
-                      <button onClick={() => openPageDesign(true)}>Customise this page only</button>
-                    </details>
-                  )}
-                  <details>
-                    <summary>Replace this page with a starting layout</summary>
-                    <p>
-                      Choose a preset to replace this page’s editable regions. Existing content
-                      remains in saved revision history.
-                    </p>
-                    <LayoutPicker
-                      onChoose={(id) => {
-                        if (
-                          !window.confirm(
-                            'Replace this page’s editable regions with the selected layout?',
-                          )
-                        )
+                  <div className="actions" aria-label="Document undo history">
+                    <EditHistoryControls
+                      compact
+                      action="document edit"
+                      {...siteEdits}
+                      disabled={busy || sourceDirty || role === 'viewer'}
+                      step={documentHistory}
+                    />
+                    <KeyboardHelp compact />
+                    {undoNotice && <small role="status">{undoNotice}</small>}
+                  </div>
+                  {role === 'owner' && site.id !== studioInterfaceId && (
+                    <DocumentActions
+                      current={record}
+                      documents={record ? [record] : []}
+                      disabled={dirty || busy || sourceDirty}
+                      onReview={() => {
+                        if (sourceDirty) {
+                          setTab('source');
+                          setError('Apply the source edits before reviewing this document.');
+                        } else setTab('review');
+                      }}
+                      onOpen={(saved, operation) => {
+                        if (operation === 'rename') {
+                          choose(saved, true);
+                          setNotice('Document name saved privately.');
                           return;
-                        const p = layoutPresets.find((p) => p.id === id)!.build();
-                        edit((s) => {
-                          s.pages[pageIndex].blocks = p.blocks;
-                          s.pages[pageIndex].frame = p.frame;
-                        });
-                        setDesignPageId(page!.id);
-                        setCanvas('page');
-                      }}
-                    />
-                  </details>
-                  <details>
-                    <summary>How shared templates work</summary>
-                    <p>
-                      Create a template in the Templates tab, or save a design as a reusable
-                      template. Pages can inherit its shared sections; edit those through the
-                      template canvas. Use the Reuse dock to insert independent copies of saved
-                      sections.
-                    </p>
-                  </details>
-                </>
-              )}
-              {tab === 'library' && (
-                <SectionLibrary
-                  site={site}
-                  edit={edit}
-                  onOpen={(id) => {
-                    setComponentId(id);
-                    setCanvas('component');
-                  }}
-                />
-              )}
-              {tab === 'data' && (
-                <DataWorkshop
-                  key={site.id}
-                  siteId={site.id}
-                  initialSourceId={sourceId}
-                  onSelect={setSourceId}
-                />
-              )}
-              {tab === 'pages' && (
-                <>
-                  <BuilderStageHeading
-                    eyebrow="PAGE SETTINGS"
-                    title={page?.title || 'Choose a page'}
-                  >
-                    Select a page in the outline. These settings control its name and place in your
-                    website.
-                  </BuilderStageHeading>
-                  <div className="actions">
-                    <button
-                      type="button"
-                      className="button outline"
-                      disabled={site.pages.length >= builderLimits.pages}
-                      onClick={() => {
-                        const id = 'page-' + uuid();
-                        edit((s) =>
-                          s.pages.push({
-                            id,
-                            frame: { navigationStyle: 'inherit', composition: 'inherit' },
-                            path: '/' + id,
-                            title: 'New page',
-                            description: '',
-                            templateId: '',
-                            blocks: [{ ...newBlock('hero'), title: 'New page' }],
-                          }),
-                        );
-                        setPageIndex(site.pages.length);
-                      }}
-                    >
-                      Add page
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!page || site.pages.length >= builderLimits.pages}
-                      onClick={() => {
-                        const id = 'page-' + uuid();
-                        edit((s) =>
-                          s.pages.push({
-                            id,
-                            path: (page!.path === '/' ? '' : page!.path) + '/' + id,
-                            title: 'New subpage',
-                            description: '',
-                            templateId: '',
-                            frame: { navigationStyle: 'inherit', composition: 'inherit' },
-                            blocks: [{ ...newBlock('hero'), title: 'New subpage' }],
-                          }),
-                        );
-                        setPageIndex(site.pages.length);
-                      }}
-                    >
-                      Add subpage
-                    </button>
-                  </div>
-                  {page && (
-                    <>
-                      <label>
-                        Page title
-                        <input
-                          value={page.title}
-                          maxLength={180}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.pages[pageIndex].title = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Parent page
-                        <select
-                          disabled={page.path === '/'}
-                          value={
-                            site.pages
-                              .filter(
-                                (p) =>
-                                  p.id !== page.id &&
-                                  p.path !== '/' &&
-                                  page.path.startsWith(p.path + '/'),
-                              )
-                              .sort((a, b) => b.path.length - a.path.length)[0]?.id || ''
-                          }
-                          onChange={(e) =>
-                            edit((s) => Object.assign(s, movePage(s, page.id, e.target.value)))
-                          }
-                        >
-                          <option value="">Top level</option>
-                          {site.pages
-                            .filter(
-                              (p) =>
-                                p.id !== page.id &&
-                                p.path !== '/' &&
-                                !p.path.startsWith(page.path + '/'),
-                            )
-                            .map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.title}
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                      <label>
-                        Page path
-                        <input
-                          value={page.path}
-                          disabled={page.id === record.draft.pages.find((p) => p.path === '/')?.id}
-                          onChange={(e) =>
-                            edit((s) => {
-                              Object.assign(s, renamePage(s, page.id, e.target.value));
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Page description
-                        <input
-                          value={page.description}
-                          maxLength={500}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.pages[pageIndex].description = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                      <PageFormatTools
-                        site={site}
-                        page={page}
-                        open={formatOptions === page.id}
-                        onChange={(next) => edit((s) => Object.assign(s, next))}
-                        onEditShared={(id) => {
-                          setDesignPageId(id);
-                          setCanvas('page');
-                        }}
-                      />
-                      <details>
-                        <summary>Advanced page editing</summary>
-                        <button onClick={() => setCanvas('advanced')}>Open full page editor</button>
-                      </details>
-                      <details>
-                        <summary>How this page appears when embedded</summary>
-                        <PagePresentationEditor
-                          site={site}
-                          page={page}
-                          onChange={(presentation) =>
-                            edit((s) => {
-                              s.pages[pageIndex].presentation = presentation;
-                            })
-                          }
-                        />
-                      </details>
-                      <details>
-                        <summary>Advanced reusable-template binding</summary>
-                        <label>
-                          Page template
-                          <select
-                            value={page.templateId}
-                            onChange={(e) =>
-                              edit((s) => {
-                                s.pages[pageIndex].templateId = e.target.value;
-                              })
-                            }
-                          >
-                            {templates}
-                          </select>
-                        </label>
-                      </details>
-                      <button
-                        type="button"
-                        className="button gold"
-                        onClick={() => openPageDesign()}
-                      >
-                        Open visual page canvas
-                      </button>
-                      <details>
-                        <summary>Advanced component forms</summary>
-                        <BlockEditor
-                          blocks={page.blocks}
-                          collections={site.collections}
-                          siteId={site.id}
-                          onChange={(blocks) =>
-                            edit((s) => {
-                              s.pages[pageIndex].blocks = blocks;
-                            })
-                          }
-                          upload={(f, set) => void perform(() => upload(f, set))}
-                        />
-                      </details>
-                      <div className="actions">
-                        <button
-                          type="button"
-                          className="button outline"
-                          disabled={
-                            site.navigation.length >= 16 ||
-                            site.navigation.some((n) => n.path === page.path)
-                          }
-                          onClick={() =>
-                            edit((s) => s.navigation.push({ label: page.title, path: page.path }))
-                          }
-                        >
-                          Add page to navigation
-                        </button>
-                        <button
-                          type="button"
-                          className="button outline"
-                          onClick={() => {
-                            const id = 'template-' + uuid();
-                            edit((s) => {
-                              s.templates.push(
-                                capturePagePreset(
-                                  s,
-                                  s.pages[pageIndex],
-                                  page.title + ' preset',
-                                  id,
-                                ),
-                              );
-                              s.pages[pageIndex].frame = {
-                                navigationStyle: 'inherit',
-                                composition: 'inherit',
-                              };
-                              s.pages[pageIndex].templateId = id;
-                              s.pages[pageIndex].blocks = [];
-                            });
-                            setTemplateIndex(site.templates.length);
-                            setTab('templates');
-                          }}
-                        >
-                          Turn page into template preset
-                        </button>
-                        {page.path !== '/' && (
-                          <button
-                            type="button"
-                            className="text-button"
-                            onClick={() => {
-                              if (!window.confirm('Remove this page and its navigation links?'))
-                                return;
-                              edit((s) => {
-                                s.pages.splice(pageIndex, 1);
-                                s.navigation = s.navigation.filter((n) => n.path !== page.path);
-                              });
-                              setPageIndex(0);
-                            }}
-                          >
-                            Remove page
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </>
-              )}
-              {tab === 'templates' && (
-                <>
-                  <div className="actions">
-                    <button
-                      type="button"
-                      className="button outline"
-                      disabled={!template}
-                      onClick={() => {
-                        if (template)
-                          download(template.id + '-preset.json', {
-                            format: 'in-between-template',
-                            schemaVersion: 1,
-                            template,
-                          });
-                      }}
-                    >
-                      Export template preset
-                    </button>
-                    <button
-                      type="button"
-                      className="button outline"
-                      disabled={!template}
-                      onClick={() => {
-                        if (template)
-                          download(
-                            template.id + '-library.json',
-                            exportPageTemplate(site, template),
-                          );
-                      }}
-                    >
-                      Export template with dependencies
-                    </button>
-                    <button
-                      type="button"
-                      className="button outline"
-                      onClick={() => presetFile.current?.click()}
-                    >
-                      Import template preset
-                    </button>
-                    <input
-                      hidden
-                      type="file"
-                      ref={presetFile}
-                      accept="application/json,.json"
-                      aria-label="Import template preset file"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file) return;
-                        void perform(async () => {
-                          if (file.size > 300000)
-                            throw Error('Template packs must be under 300 KB');
-                          const pack = templatePackSchema.parse(JSON.parse(await file.text()));
-                          const preset = {
-                            ...pack.template,
-                            id: 'template-' + uuid(),
-                            name: pack.template.name + ' copy',
-                          };
-                          edit((s) => s.templates.push(preset));
-                          setTemplateIndex(site.templates.length);
-                          setNotice(
-                            'Template preset imported into the site draft. Check collection and media references before saving.',
-                          );
-                        });
-                      }}
-                    />
-                  </div>
-
-                  <p>
-                    Template blocks are shared at render time. Page blocks follow the template.
-                    Article templates can use {'{{title}}, {{summary}}, {{body}}'} and custom field
-                    IDs such as {'{{rating}}'} in their text.
-                  </p>
-                  <label>
-                    Template
-                    <select
-                      value={templateIndex}
-                      onChange={(e) => setTemplateIndex(Number(e.target.value))}
-                    >
-                      {site.templates.map((t, i) => (
-                        <option key={t.id} value={i}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    type="button"
-                    className="button outline"
-                    onClick={() => {
-                      edit((s) =>
-                        s.templates.push({
-                          navigationStyle: 'inherit',
-                          composition: 'stack',
-                          navigation: [],
-                          id: 'template-' + uuid(),
-                          name: 'Article preset',
-                          blocks: [
-                            { ...newBlock('hero'), title: '{{title}}', text: '{{summary}}' },
-                            { ...newBlock('markdown'), text: '{{body}}' },
-                          ],
-                        }),
-                      );
-                      setTemplateIndex(site.templates.length);
-                    }}
-                  >
-                    Add template
-                  </button>
-                  {template && (
-                    <>
-                      <label>
-                        Template navigation position
-                        <select
-                          value={template.navigationStyle}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.templates[templateIndex].navigationStyle = e.target
-                                .value as typeof template.navigationStyle;
-                            })
-                          }
-                        >
-                          {['inherit', ...navigationStyles].map((v) => (
-                            <option key={v}>{v}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Template page composition
-                        <select
-                          value={template.composition}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.templates[templateIndex].composition = e.target
-                                .value as typeof template.composition;
-                            })
-                          }
-                        >
-                          {['stack', 'magazine', 'dashboard'].map((v) => (
-                            <option key={v}>{v}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <details>
-                        <summary>Template-specific navigation</summary>
-                        <p>Leave empty to inherit the website navigation.</p>
-                        {template.navigation.map((n, i) => (
-                          <div className="builder-row" key={i}>
-                            <label>
-                              Template link label
-                              <input
-                                value={n.label}
-                                onChange={(e) =>
-                                  edit((s) => {
-                                    s.templates[templateIndex].navigation[i].label = e.target.value;
-                                  })
-                                }
-                              />
-                            </label>
-                            <label>
-                              Template link path
-                              <input
-                                value={n.path}
-                                onChange={(e) =>
-                                  edit((s) => {
-                                    s.templates[templateIndex].navigation[i].path = e.target.value;
-                                  })
-                                }
-                              />
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                edit((s) => s.templates[templateIndex].navigation.splice(i, 1))
-                              }
-                            >
-                              Remove template link
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            edit((s) =>
-                              s.templates[templateIndex].navigation.push({
-                                label: 'Home',
-                                path: '/',
-                              }),
-                            )
-                          }
-                        >
-                          Add template navigation link
-                        </button>
-                      </details>
-                      <label>
-                        Template name
-                        <input
-                          value={template.name}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.templates[templateIndex].name = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        className="button gold"
-                        onClick={() => setCanvas('template')}
-                      >
-                        Open visual template canvas
-                      </button>
-                      <details>
-                        <summary>Advanced template component forms</summary>
-                        <BlockEditor
-                          blocks={template.blocks}
-                          collections={site.collections}
-                          siteId={site.id}
-                          onChange={(blocks) =>
-                            edit((s) => {
-                              s.templates[templateIndex].blocks = blocks;
-                            })
-                          }
-                          upload={(f, set) => void perform(() => upload(f, set))}
-                        />
-                      </details>
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => {
-                          if (
-                            !window.confirm(
-                              'Remove template? References must be removed before saving.',
-                            )
-                          )
-                            return;
-                          edit((s) => s.templates.splice(templateIndex, 1));
-                          setTemplateIndex(0);
-                        }}
-                      >
-                        Remove template
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-              {tab === 'collections' && (
-                <>
-                  <p>
-                    Each section is its own content type, with a listing page, article pages and
-                    optional typed fields. Item visibility is applied when you publish the site.
-                  </p>
-                  <button
-                    type="button"
-                    className="button outline"
-                    onClick={() => {
-                      const id = 'section-' + uuid();
-                      edit((s) => {
-                        s.collections.push({
-                          id,
-                          name: 'New blog section',
-                          path: '/' + id,
-                          description: '',
-                          templateId: '',
-                          fields: [],
-                          items: [],
-                        });
-                        s.navigation.push({ label: 'New blog section', path: '/' + id });
-                      });
-                      setCollectionIndex(site.collections.length);
-                      setItemIndex(0);
-                    }}
-                  >
-                    Add content section
-                  </button>
-                  {site.collections.length > 0 && (
-                    <label>
-                      Content section
-                      <select
-                        value={collectionIndex}
-                        onChange={(e) => {
-                          setCollectionIndex(Number(e.target.value));
-                          setItemIndex(0);
-                        }}
-                      >
-                        {site.collections.map((c, i) => (
-                          <option key={c.id} value={i}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {collection && (
-                    <>
-                      <label>
-                        Section name
-                        <input
-                          value={collection.name}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.collections[collectionIndex].name = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Section path
-                        <input
-                          value={collection.path}
-                          onChange={(e) =>
-                            edit((s) => {
-                              const old = s.collections[collectionIndex].path;
-                              s.collections[collectionIndex].path = e.target.value;
-                              s.navigation.forEach((n) => {
-                                if (n.path === old) n.path = e.target.value;
-                              });
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Section description
-                        <textarea
-                          value={collection.description}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.collections[collectionIndex].description = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Article template
-                        <select
-                          value={collection.templateId}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.collections[collectionIndex].templateId = e.target.value;
-                            })
-                          }
-                        >
-                          {templates}
-                        </select>
-                      </label>
-                      <details>
-                        <summary>Custom fields ({collection.fields.length})</summary>
-                        {collection.fields.map((f, i) => (
-                          <div className="builder-row" key={i}>
-                            <label>
-                              Field ID
-                              <input
-                                value={f.id}
-                                onChange={(e) =>
-                                  edit((s) => {
-                                    const c = s.collections[collectionIndex],
-                                      old = c.fields[i].id;
-                                    c.fields[i].id = e.target.value;
-                                    c.items.forEach((item) => {
-                                      if (old in item.values) {
-                                        item.values[e.target.value] = item.values[old];
-                                        delete item.values[old];
-                                      }
-                                    });
-                                  })
-                                }
-                              />
-                            </label>
-                            <label>
-                              Field label
-                              <input
-                                value={f.label}
-                                onChange={(e) =>
-                                  edit((s) => {
-                                    s.collections[collectionIndex].fields[i].label = e.target.value;
-                                  })
-                                }
-                              />
-                            </label>
-                            <label>
-                              Field type
-                              <select
-                                value={f.type}
-                                onChange={(e) =>
-                                  edit((s) => {
-                                    s.collections[collectionIndex].fields[i].type = e.target
-                                      .value as typeof f.type;
-                                  })
-                                }
-                              >
-                                {[
-                                  'text',
-                                  'markdown',
-                                  'number',
-                                  'date',
-                                  'url',
-                                  'image',
-                                  'video',
-                                  'boolean',
-                                ].map((type) => (
-                                  <option key={type}>{type}</option>
-                                ))}
-                              </select>
-                            </label>
-                            <label>
-                              Required
-                              <input
-                                type="checkbox"
-                                checked={f.required}
-                                onChange={(e) =>
-                                  edit((s) => {
-                                    s.collections[collectionIndex].fields[i].required =
-                                      e.target.checked;
-                                  })
-                                }
-                              />
-                            </label>
-                            <button
-                              type="button"
-                              className="text-button"
-                              onClick={() =>
-                                edit((s) => {
-                                  const c = s.collections[collectionIndex];
-                                  c.fields.splice(i, 1);
-                                  c.items.forEach((item) => delete item.values[f.id]);
-                                })
-                              }
-                            >
-                              Remove field
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          type="button"
-                          className="button outline"
-                          onClick={() =>
-                            edit((s) =>
-                              s.collections[collectionIndex].fields.push({
-                                id: 'field-' + uuid(),
-                                label: 'New field',
-                                type: 'text',
-                                required: false,
-                              }),
-                            )
-                          }
-                        >
-                          Add custom field
-                        </button>
-                      </details>
-                      <hr />
-                      <button
-                        type="button"
-                        className="button gold"
-                        onClick={() => {
-                          const values: SiteDefinition['collections'][number]['items'][number]['values'] =
-                            {};
-                          collection.fields.forEach((f) => {
-                            if (f.type === 'boolean') values[f.id] = false;
-                          });
-                          edit((s) =>
-                            s.collections[collectionIndex].items.push({
-                              id: 'post-' + uuid(),
-                              title: 'New post',
-                              summary: '',
-                              body: '',
-                              status: 'draft',
-                              values,
-                            }),
-                          );
-                          setItemIndex(collection.items.length);
-                        }}
-                      >
-                        New section post
-                      </button>
-                      {collection.items.length > 0 && (
-                        <label>
-                          Section post
-                          <select
-                            value={itemIndex}
-                            onChange={(e) => setItemIndex(Number(e.target.value))}
-                          >
-                            {collection.items.map((i, n) => (
-                              <option key={i.id} value={n}>
-                                {i.title} · {i.status}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                      {item && (
-                        <>
-                          <label>
-                            Post address
-                            <input
-                              value={item.id}
-                              onChange={(e) =>
-                                edit((s) => {
-                                  s.collections[collectionIndex].items[itemIndex].id =
-                                    e.target.value;
-                                })
-                              }
-                            />
-                          </label>
-                          <label>
-                            Post title
-                            <input
-                              value={item.title}
-                              onChange={(e) =>
-                                edit((s) => {
-                                  s.collections[collectionIndex].items[itemIndex].title =
-                                    e.target.value;
-                                })
-                              }
-                            />
-                          </label>
-                          <label>
-                            Post summary
-                            <textarea
-                              value={item.summary}
-                              onChange={(e) =>
-                                edit((s) => {
-                                  s.collections[collectionIndex].items[itemIndex].summary =
-                                    e.target.value;
-                                })
-                              }
-                            />
-                          </label>
-                          <label>
-                            Post Markdown
-                            <textarea
-                              className="body-editor"
-                              value={item.body}
-                              onChange={(e) =>
-                                edit((s) => {
-                                  s.collections[collectionIndex].items[itemIndex].body =
-                                    e.target.value;
-                                })
-                              }
-                            />
-                          </label>
-                          <label>
-                            Post visibility
-                            <select
-                              value={item.status}
-                              onChange={(e) =>
-                                edit((s) => {
-                                  s.collections[collectionIndex].items[itemIndex].status = e.target
-                                    .value as 'draft' | 'published';
-                                })
-                              }
-                            >
-                              <option value="draft">Private draft</option>
-                              <option value="published">Include when site is published</option>
-                            </select>
-                          </label>
-                          {collection.fields.map((f) => (
-                            <label key={f.id}>
-                              {f.label}
-                              {f.required ? ' *' : ''}
-                              {f.type === 'boolean' ? (
-                                <input
-                                  type="checkbox"
-                                  checked={item.values[f.id] === true}
-                                  onChange={(e) =>
-                                    edit((s) => {
-                                      s.collections[collectionIndex].items[itemIndex].values[f.id] =
-                                        e.target.checked;
-                                    })
-                                  }
-                                />
-                              ) : f.type === 'markdown' ? (
-                                <textarea
-                                  value={String(item.values[f.id] ?? '')}
-                                  onChange={(e) =>
-                                    edit((s) => {
-                                      s.collections[collectionIndex].items[itemIndex].values[f.id] =
-                                        e.target.value;
-                                    })
-                                  }
-                                />
-                              ) : (
-                                <input
-                                  type={
-                                    f.type === 'number'
-                                      ? 'number'
-                                      : f.type === 'date'
-                                        ? 'date'
-                                        : 'text'
-                                  }
-                                  value={String(item.values[f.id] ?? '')}
-                                  onChange={(e) =>
-                                    edit((s) => {
-                                      const values =
-                                        s.collections[collectionIndex].items[itemIndex].values;
-                                      if (e.target.value === '') delete values[f.id];
-                                      else
-                                        values[f.id] =
-                                          f.type === 'number'
-                                            ? Number(e.target.value)
-                                            : e.target.value;
-                                    })
-                                  }
-                                />
-                              )}
-                              {f.type === 'image' && (
-                                <input
-                                  type="file"
-                                  accept="image/jpeg,image/png,image/webp"
-                                  onChange={(e) => {
-                                    const file = e.target.files?.[0];
-                                    e.target.value = '';
-                                    if (file)
-                                      void perform(() =>
-                                        upload(file, (url) =>
-                                          edit((s) => {
-                                            s.collections[collectionIndex].items[itemIndex].values[
-                                              f.id
-                                            ] = url;
-                                          }),
-                                        ),
-                                      );
-                                  }}
-                                />
-                              )}
-                              {f.type === 'video' && (
-                                <input
-                                  type="file"
-                                  accept="video/mp4,video/webm"
-                                  onChange={(e) => {
-                                    const file = e.target.files?.[0];
-                                    e.target.value = '';
-                                    if (file)
-                                      void perform(async () => {
-                                        const url = await uploadVideo(file, site.id);
-                                        edit((s) => {
-                                          s.collections[collectionIndex].items[itemIndex].values[
-                                            f.id
-                                          ] = url;
-                                        });
-                                      });
-                                  }}
-                                />
-                              )}
-                            </label>
-                          ))}
-                          <button
-                            type="button"
-                            className="text-button"
-                            onClick={() => {
-                              if (window.confirm('Remove this post from the site draft?')) {
-                                edit((s) =>
-                                  s.collections[collectionIndex].items.splice(itemIndex, 1),
-                                );
-                                setItemIndex(0);
-                              }
-                            }}
-                          >
-                            Remove section post
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => {
-                          if (!window.confirm('Remove the entire section and its posts?')) return;
-                          edit((s) => {
-                            s.collections.splice(collectionIndex, 1);
-                            s.navigation = s.navigation.filter((n) => n.path !== collection.path);
-                          });
-                          setCollectionIndex(0);
-                          setItemIndex(0);
-                        }}
-                      >
-                        Remove content section
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-              {tab === 'appearance' && (
-                <>
-                  <h2>Shared design tokens</h2>
-                  <label>
-                    Website footer
-                    <select
-                      value={site.theme.footerStyle || 'standard'}
-                      onChange={(e) =>
-                        edit((s) => {
-                          s.theme.footerStyle = e.target.value as 'standard' | 'none';
-                        })
-                      }
-                    >
-                      <option value="standard">Standard footer</option>
-                      <option value="none">No footer — design your own page ending</option>
-                    </select>
-                  </label>
-                  {(
-                    [
-                      ['spacing', ['compact', 'comfortable', 'spacious']],
-                      ['radius', ['square', 'soft', 'rounded']],
-                      ['typography', ['small', 'regular', 'large']],
-                    ] as const
-                  ).map(([key, options]) => (
-                    <label key={key}>
-                      {key}
-                      <select
-                        value={site.theme[key] || ''}
-                        onChange={(e) =>
-                          edit((s) => {
-                            if (e.target.value) Object.assign(s.theme, { [key]: e.target.value });
-                            else delete s.theme[key];
-                          })
                         }
+                        choose(saved);
+                        setTab(operation === 'merge' ? 'pages' : 'content');
+                        setCanvas(operation === 'merge' ? null : 'content');
+                      }}
+                    />
+                  )}
+                  <div className="builder-save-state">
+                    <strong>{site.name}</strong>
+                    <span>
+                      {dirty ? 'Unsaved changes' : `Private draft · revision ${record.revision}`} ·
+                      {site.id === studioInterfaceId
+                        ? 'Builder interface'
+                        : `Published ${record.publishedRevision ?? 'never'}`}
+                    </span>
+                  </div>
+                  {tab !== 'review' && (
+                    <>
+                      <button
+                        className="button outline"
+                        disabled={busy || !dirty || sourceDirty || role === 'viewer'}
+                        onClick={() => void perform(save)}
                       >
-                        <option value="">Automatic</option>
-                        {options.map((v) => (
-                          <option key={v} value={v}>
-                            {v}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
-                  {site.id !== 'main' && (
-                    <div className="actions">
+                        Save site draft
+                      </button>
                       <button
                         type="button"
+                        className="button gold"
+                        disabled={busy || sourceDirty || role === 'viewer'}
+                        title={
+                          role === 'viewer'
+                            ? 'View-only access. Open the saved preview from Draft options.'
+                            : undefined
+                        }
+                        onClick={() => {
+                          if (!confirmEmbeddedLeave()) return;
+                          if (tab === 'pages' || tab === 'design') {
+                            setDesignPageId(formatBase(site, page!).id);
+                            setTab('design');
+                            setCanvas('page');
+                          } else if (tab === 'content') {
+                            setTab('content');
+                            setCanvas('content');
+                          } else setTab('review');
+                        }}
+                      >
+                        {tab === 'pages'
+                          ? 'Next: design pages →'
+                          : tab === 'design'
+                            ? 'Edit page layout →'
+                            : tab === 'content'
+                              ? 'Edit page content →'
+                              : 'Continue to review →'}
+                      </button>
+                    </>
+                  )}
+                  {tab === 'review' && site.id !== studioInterfaceId && (
+                    <>
+                      <button
                         className="button outline"
-                        disabled={dirty || !record.publishedRevision}
+                        disabled={busy || !dirty || sourceDirty || role === 'viewer'}
+                        onClick={() => void perform(save)}
+                      >
+                        Save website draft
+                      </button>
+                      <a
+                        className="button outline"
+                        href={siteBase(site.id, true) + (page?.path || '/')}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open saved preview ↗
+                      </a>
+                      <button
+                        className="button gold"
+                        disabled={
+                          busy || dirty || sourceDirty || role !== 'owner' || !publicationReady
+                        }
                         onClick={() => {
                           if (
                             !window.confirm(
-                              'Remove this website from published view? Its private draft and history will remain.',
+                              `Publish website revision ${record.revision}? It will replace the published layout, navigation and content for this website.`,
                             )
                           )
                             return;
                           void perform(async () => {
-                            await request(`admin/sites/${site.id}/unpublish`, {
+                            await request(`admin/sites/${site.id}/publish`, {
                               method: 'POST',
                               headers: { 'content-type': 'application/json' },
                               body: JSON.stringify({ revision: record.revision }),
                             });
                             await load(site.id);
-                            setNotice('Website unpublished.');
+                            setNotice(
+                              'Site published. Refresh the website to see the new revision.',
+                            );
                           });
                         }}
                       >
-                        Unpublish website
+                        Publish website
                       </button>
+                    </>
+                  )}
+                  {tab === 'review' && site.id === studioInterfaceId && (
+                    <button
+                      className="button outline"
+                      disabled={busy || !dirty || sourceDirty || role !== 'owner'}
+                      onClick={() => void perform(save)}
+                    >
+                      Save interface draft
+                    </button>
+                  )}
+                  <details className="builder-draft-options">
+                    <summary>Draft options</summary>
+                    <div className="builder-draft-menu">
+                      <a
+                        href={siteBase(site.id, true) + (page?.path || '/')}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Preview saved draft ↗
+                      </a>
+                      {record.publishedRevision && (
+                        <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
+                          Published website ↗
+                        </a>
+                      )}
                       <button
-                        type="button"
                         className="text-button"
-                        disabled={dirty || !!record.publishedRevision}
+                        disabled={busy}
                         onClick={() => {
-                          if (
-                            !window.confirm(
-                              'Permanently delete this unpublished website and all its saved revisions?',
-                            )
-                          )
-                            return;
-                          void perform(async () => {
-                            await request(`admin/sites/${site.id}?revision=${record.revision}`, {
-                              method: 'DELETE',
-                            });
-                            await load();
-                            setNotice('Website deleted.');
-                          });
+                          if (discard()) void perform(() => load(site.id));
                         }}
                       >
-                        Delete website
+                        Reload saved draft
                       </button>
                     </div>
-                  )}
+                  </details>
+                </>
+              )}
+            </div>
 
-                  <div className="actions">
+            <details
+              className="builder-utility-menu"
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest('nav.builder-tool-groups button'))
+                  event.currentTarget.open = false;
+              }}
+            >
+              <summary>Website settings & tools</summary>
+              <div className="builder-utility-panel">
+                <div className="builder-project-controls">
+                  <details className="panel collaboration-controls">
+                    <summary>Sharing & collaboration</summary>
+                    <strong>Workspace role: {role}</strong>
+                    <Link href="/studio/account">Accounts & invitations ↗</Link>
+                    <label className="inline">
+                      <input
+                        type="checkbox"
+                        checked={live}
+                        disabled={role === 'viewer'}
+                        onChange={(e) => setLive(e.target.checked)}
+                      />
+                      Live shared drafts
+                    </label>
+                    <p>
+                      {live
+                        ? 'Valid changes save after a short pause. Different fields merge; overlapping edits require reconciliation.'
+                        : 'Manual saving is enabled. Other collaborators’ saved drafts appear automatically when you have no local edits.'}
+                    </p>
+                    {peers.length > 0 && (
+                      <p role="status">
+                        Here now: {peers.map((p) => p.name + ' (' + p.label + ')').join(', ')}
+                      </p>
+                    )}
                     <button
                       type="button"
-                      className="button outline"
-                      onClick={() =>
-                        download(site.id + '-theme.json', {
-                          format: 'in-between-theme',
-                          schemaVersion: 1,
-                          theme: site.theme,
-                        })
-                      }
+                      className="text-button"
+                      disabled={!site}
+                      onClick={() => {
+                        if (site) download(site.id + '-local-draft.json', site);
+                      }}
                     >
-                      Export reusable theme
+                      Download my local draft
+                    </button>
+                  </details>
+                </div>{' '}
+                {tab !== 'review' && (
+                  <nav className="builder-tool-groups" aria-label="Site editor sections">
+                    {[
+                      { label: 'Pages & layout', tabs: ['navigation', 'appearance'] },
+                      { label: 'Entries & applications', tabs: ['data'] },
+                      {
+                        label: 'Reuse',
+                        tabs: [
+                          'reuse',
+                          ...(['templates', 'library'].includes(tab)
+                            ? ['templates', 'library']
+                            : []),
+                        ],
+                      },
+                      { label: 'Advanced', tabs: ['collections', 'source', 'history'] },
+                    ].map((group) => (
+                      <div className="builder-tool-group" key={group.label}>
+                        <strong>{group.label}</strong>
+                        <div className="pills builder-tabs">
+                          {group.tabs.map((t) => (
+                            <button
+                              key={t}
+                              aria-pressed={tab === t}
+                              onClick={() => {
+                                if (sourceDirty && t !== 'source') {
+                                  if (!window.confirm('Discard unapplied source edits?')) return;
+                                  setSourceDirty(false);
+                                }
+                                if (!confirmEmbeddedLeave()) return;
+                                setTab(t);
+                                if (t === 'source') setSource(JSON.stringify(site, null, 2));
+                              }}
+                            >
+                              {t === 'reuse'
+                                ? 'Reuse this design'
+                                : t === 'data'
+                                  ? 'Data & apps'
+                                  : t === 'design'
+                                    ? 'Layout'
+                                    : t === 'collections'
+                                      ? 'Page collections'
+                                      : t === 'source'
+                                        ? 'Advanced source'
+                                        : t[0].toUpperCase() + t.slice(1)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </nav>
+                )}
+              </div>
+            </details>
+          </div>
+        </StudioBinding>
+        <StudioBinding name="pages-feedback">
+          {' '}
+          {remote && (
+            <p role="status">
+              A newer shared draft is available. Your unsaved changes have been kept. Save with live
+              merging, export your local draft, or reload to reconcile.
+            </p>
+          )}
+          <div ref={feedbackRef as React.RefObject<HTMLDivElement>} className="workshop-feedback">
+            {' '}
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p role="status" aria-label="Site operation" className="notice">
+                {notice}
+              </p>
+            )}
+          </div>
+        </StudioBinding>
+        <StudioBinding name="pages-body">
+          {site.id === studioInterfaceId && (
+            <div className="interface-editing-note" role="status">
+              Editing the builder’s own component document. The built-in editor stays available
+              while you change it.{' '}
+              <Link href="/studio/interface">Try and activate the saved interface ↗</Link>
+            </div>
+          )}{' '}
+          {site.id === studioInterfaceId && tab === 'review' && (
+            <section className="panel builder-review" aria-label="Review builder interface">
+              <h2>Check your saved interface</h2>
+              <p>
+                Save draft keeps these changes private. Try the saved revision in another tab, then
+                activate it when you are ready.
+              </p>
+              <Link className="button gold" href="/studio/interface">
+                Try & activate the saved interface →
+              </Link>
+              <Link className="button outline" href="/studio/recovery">
+                Recovery
+              </Link>
+            </section>
+          )}
+          {site && record && (
+            <>
+              {sourceDirty && (
+                <p role="status">
+                  Source edits are not applied. Choose Apply edited source before saving or
+                  previewing.
+                </p>
+              )}
+              {tab === 'review' && site.id !== studioInterfaceId && (
+                <section className="builder-review panel" aria-label="Review website publication">
+                  <BuilderStageHeading eyebrow="SAVE & PUBLISH" title="Publish this website">
+                    Saving keeps your work private. Publishing updates the website visitors see.
+                  </BuilderStageHeading>
+                  <ol className="publication-checklist">
+                    <li>
+                      <h3>Save your changes</h3>
+                      <p>
+                        {dirty
+                          ? 'You have unsaved changes.'
+                          : `Draft revision ${record.revision} is saved privately.`}
+                      </p>
+                    </li>
+                    <li>
+                      <h3>Check the saved website</h3>
+                      <p>
+                        {site.pages.length} pages · Check navigation, content and the mobile layout.
+                      </p>
+                      {dirty && (
+                        <small>The preview shows the last saved draft. Save changes first.</small>
+                      )}
+                    </li>
+                    <li>
+                      <h3>Publish when ready</h3>
+                      <PublicationReview
+                        siteId={site.id}
+                        revision={record.revision}
+                        onReady={setPublicationReady}
+                        onReload={() => {
+                          if (discard()) void perform(() => load(site.id));
+                        }}
+                      />
+                      <Link href={workspaceHref('write', { siteId: site.id })}>
+                        Review entry drafts & publication ↗
+                      </Link>
+                      <p>
+                        {record.publishedRevision
+                          ? `Visitors currently see revision ${record.publishedRevision}.`
+                          : 'This website has not been published.'}{' '}
+                        Publishing updates the saved pages and menus. Review separate entry drafts
+                        above if you want to publish those too.
+                      </p>
+
+                      {(dirty || sourceDirty) && (
+                        <small>Save your changes before publishing.</small>
+                      )}
+                      {role !== 'owner' && (
+                        <small>
+                          Only the website owner can publish. You can still review the saved draft.
+                        </small>
+                      )}
+                    </li>
+                  </ol>
+                </section>
+              )}
+              <div
+                className={
+                  'workshop-workspace ' +
+                  (tab === 'design' || tab === 'pages' || tab === 'content'
+                    ? 'builder-page-workspace'
+                    : '')
+                }
+              >
+                {(tab === 'design' || tab === 'pages' || tab === 'content') && (
+                  <div className="actions" aria-label="Page organisation view">
+                    <button
+                      aria-pressed={pageView === 'hierarchy'}
+                      onClick={() => {
+                        if (confirmEmbeddedLeave()) setPageView('hierarchy');
+                      }}
+                    >
+                      Hierarchy
                     </button>
                     <button
-                      type="button"
-                      className="button outline"
-                      onClick={() => themeFile.current?.click()}
+                      aria-pressed={pageView === 'palace'}
+                      onClick={() => {
+                        if (confirmEmbeddedLeave()) setPageView('palace');
+                      }}
                     >
-                      Import reusable theme
+                      Memory palace
                     </button>
-                    <input
-                      ref={themeFile}
-                      type="file"
-                      accept="application/json,.json"
-                      hidden
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file) return;
-                        void perform(async () => {
-                          if (file.size > 20000) throw Error('Theme packs must be under 20 KB');
-                          const pack = themePackSchema.parse(JSON.parse(await file.text()));
-                          edit((s) => {
-                            s.theme = pack.theme;
-                          });
-                          setNotice(
-                            'Theme imported into the private draft. Preview before publishing.',
-                          );
-                        });
+                  </div>
+                )}
+                {(tab === 'design' || tab === 'pages' || tab === 'content') &&
+                  pageView === 'palace' && (
+                    <WebsitePalaceView
+                      key={site.id}
+                      site={site}
+                      onChange={(next) => {
+                        if (!busy) edit((s) => Object.assign(s, next));
+                      }}
+                      onSelect={(index) => {
+                        setPageIndex(index);
+                        setPageView('hierarchy');
+                        setPageSelection((v) => v + 1);
+                      }}
+                      onSave={() => void perform(save)}
+                      busy={busy}
+                      dirty={dirty}
+                      canEdit={role !== 'viewer'}
+                    />
+                  )}
+                {(tab === 'design' || tab === 'pages' || tab === 'content') &&
+                  pageView === 'hierarchy' && (
+                    <WebsitePageOutline
+                      site={site}
+                      selected={pageIndex}
+                      onSelect={(index) => {
+                        setPageIndex(index);
+                        setPageSelection((v) => v + 1);
+                      }}
+                      canEdit={role !== 'viewer'}
+                      onDuplicate={(index) => {
+                        if (busy) return;
+                        if (site.pages.length >= builderLimits.pages) {
+                          setError('This document has reached its page limit.');
+                          return;
+                        }
+                        const copy = duplicatePage(site, site.pages[index]);
+                        edit((s) => s.pages.push(copy));
+                        setPageIndex(site.pages.length);
+                      }}
+                      onPaste={(page) => {
+                        if (busy) return;
+                        if (site.pages.length >= builderLimits.pages) {
+                          setError('This document has reached its page limit.');
+                          return;
+                        }
+                        const copy = duplicatePage(site, page);
+                        if (!site.pages.some((p) => p.id === page.id)) delete copy.formatLink;
+                        edit((s) => s.pages.push(copy));
+                        setPageIndex(site.pages.length);
+                      }}
+                      onDelete={(index) => {
+                        if (busy) return;
+                        const selected = site.pages[index];
+                        if (
+                          selected.path === '/' ||
+                          !window.confirm(
+                            'Delete ' +
+                              selected.title +
+                              '? Direct page links will be disconnected; linked child layouts will become independent.',
+                          )
+                        )
+                          return;
+                        edit((s) => Object.assign(s, removePage(s, selected.id)));
+                        setPageIndex(0);
+                      }}
+                      onOptions={(index) => {
+                        setPageIndex(index);
+                        setTab('pages');
+                        setFormatOptions(site.pages[index].id);
+                        setPageSelection((v) => v + 1);
+                      }}
+                      managing={tab === 'pages'}
+                      onManage={() => setTab(tab === 'pages' ? 'design' : 'pages')}
+                    />
+                  )}
+                <fieldset
+                  ref={pageEditor as React.RefObject<HTMLFieldSetElement>}
+                  className="panel form-grid builder-fields"
+                  hidden={pageView === 'palace' && ['pages', 'design', 'content'].includes(tab)}
+                  disabled={busy || role === 'viewer'}
+                >
+                  {tab === 'reuse' && (
+                    <section className="form-grid" aria-label="Reuse a design">
+                      <BuilderStageHeading
+                        eyebrow="REUSE"
+                        title="Start from something you already made"
+                      >
+                        Copy a page to keep its layout and write different content. Matching layouts
+                        stay connected, and shared changes are reviewed before saving.
+                      </BuilderStageHeading>
+                      <button
+                        type="button"
+                        disabled={!page || site.pages.length >= builderLimits.pages}
+                        onClick={() => {
+                          const copy = duplicatePage(site, page!);
+                          edit((s) => s.pages.push(copy));
+                          setPageIndex(site.pages.length);
+                          setTab('content');
+                          setPageSelection((v) => v + 1);
+                        }}
+                      >
+                        Reuse {page?.title || 'this page'} as a new page
+                      </button>
+                      <p>For a whole website, use File → Make a copy or Merge another document.</p>
+                      <details>
+                        <summary>Reusable sections and starting layouts</summary>
+                        <p>
+                          Use the Library for a reusable part of a page. Templates are starting
+                          layouts or shared page sections. These use your existing designs and
+                          preserve their update rules.
+                        </p>
+                        <div className="actions">
+                          <button type="button" onClick={() => setTab('library')}>
+                            Library
+                          </button>
+                          <button type="button" onClick={() => setTab('templates')}>
+                            Templates
+                          </button>
+                        </div>
+                      </details>
+                    </section>
+                  )}
+                  {tab === 'content' && (
+                    <>
+                      <BuilderStageHeading eyebrow="CONTENT" title={page?.title || 'Choose a page'}>
+                        Write and replace pictures here. Use Design only when you want to change the
+                        layout.
+                      </BuilderStageHeading>
+                      <button className="button gold" onClick={() => setCanvas('content')}>
+                        Edit text & pictures
+                      </button>
+                      {[
+                        ...new Map(
+                          walkBlocks([
+                            ...(site.templates.find((t) => t.id === page?.templateId)?.blocks ||
+                              []),
+                            ...(page?.blocks || []),
+                          ])
+                            .filter((b) => b.settings.resourceId)
+                            .map((b) => [b.settings.resourceId!, b]),
+                        ).values(),
+                      ].map((b) => (
+                        <Link
+                          key={b.settings.resourceId}
+                          className="button outline"
+                          href={
+                            '/studio/write?' +
+                            new URLSearchParams({ site: site.id, source: b.settings.resourceId! })
+                          }
+                        >
+                          Edit {b.title || 'this section'} entries ↗
+                        </Link>
+                      ))}
+                      <Link href={'/studio/write?site=' + site.id}>
+                        Edit entries, reviews and collections ↗
+                      </Link>
+                      <a
+                        href={siteBase(site.id, true) + (page?.path || '/')}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open saved page ↗
+                      </a>
+                      <details>
+                        <summary>Change the page structure</summary>
+                        <button onClick={() => setTab('design')}>
+                          Open detailed layout editor
+                        </button>
+                      </details>
+                    </>
+                  )}
+                  {tab === 'design' && (
+                    <>
+                      <BuilderStageHeading
+                        eyebrow="SELECTED PAGE"
+                        title={page?.title || 'Choose a page'}
+                      >
+                        Open the canvas to choose a layout and add components.
+                      </BuilderStageHeading>
+                      <button
+                        type="button"
+                        className="button gold design-launch"
+                        onClick={() => openPageDesign()}
+                      >
+                        Open visual page canvas
+                      </button>
+                      {page?.formatLink && (
+                        <details>
+                          <summary>Change only this page’s layout</summary>
+                          <p>
+                            Normal layout editing updates the matching layout family after review.
+                            Choose this to customise only selected components on this page.
+                          </p>
+                          <button onClick={() => openPageDesign(true)}>
+                            Customise this page only
+                          </button>
+                        </details>
+                      )}
+                      <details>
+                        <summary>Replace this page with a starting layout</summary>
+                        <p>
+                          Choose a preset to replace this page’s editable regions. Existing content
+                          remains in saved revision history.
+                        </p>
+                        <LayoutPicker
+                          onChoose={(id) => {
+                            if (
+                              !window.confirm(
+                                'Replace this page’s editable regions with the selected layout?',
+                              )
+                            )
+                              return;
+                            const p = layoutPresets.find((p) => p.id === id)!.build();
+                            edit((s) => {
+                              s.pages[pageIndex].blocks = p.blocks;
+                              s.pages[pageIndex].frame = p.frame;
+                            });
+                            setDesignPageId(page!.id);
+                            setCanvas('page');
+                          }}
+                        />
+                      </details>
+                      <details>
+                        <summary>How shared templates work</summary>
+                        <p>
+                          Create a template in the Templates tab, or save a design as a reusable
+                          template. Pages can inherit its shared sections; edit those through the
+                          template canvas. Use the Reuse dock to insert independent copies of saved
+                          sections.
+                        </p>
+                      </details>
+                    </>
+                  )}
+                  {tab === 'library' && (
+                    <SectionLibrary
+                      site={site}
+                      edit={edit}
+                      onOpen={(id) => {
+                        setComponentId(id);
+                        setCanvas('component');
                       }}
                     />
-                  </div>
-                  <p>
-                    Share colors, typography and global menu style without exporting pages, posts or
-                    account data.
-                  </p>
-                  <label>
-                    Website name
-                    <input
-                      value={site.name}
-                      onChange={(e) =>
-                        edit((s) => {
-                          s.name = e.target.value;
-                        })
-                      }
+                  )}
+                  {tab === 'data' && (
+                    <DataWorkshop
+                      key={site.id}
+                      siteId={site.id}
+                      initialSourceId={sourceId}
+                      onSelect={setSourceId}
                     />
-                  </label>
-                  <label>
-                    Website description
-                    <input
-                      value={site.description}
-                      onChange={(e) =>
-                        edit((s) => {
-                          s.description = e.target.value;
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Footer text
-                    <textarea
-                      value={site.footer}
-                      onChange={(e) =>
-                        edit((s) => {
-                          s.footer = e.target.value;
-                        })
-                      }
-                    />
-                  </label>
-                  <div className="builder-row">
-                    {(['background', 'foreground', 'accent', 'surface'] as const).map((color) => (
-                      <label key={color}>
-                        {color}
-                        <input
-                          type="color"
-                          value={site.theme[color]}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.theme[color] = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <label>
-                    Navigation layout
-                    <select
-                      value={site.theme.navigationStyle}
-                      onChange={(e) =>
-                        edit((s) => {
-                          s.theme.navigationStyle = e.target
-                            .value as SiteDefinition['theme']['navigationStyle'];
-                        })
-                      }
-                    >
-                      {navigationStyles.map((v) => (
-                        <option key={v} value={v}>
-                          {
-                            {
-                              top: 'Top navigation bar',
-                              sidebar: 'Left sidebar navigation',
-                              'sidebar-right': 'Right sidebar navigation',
-                              bottom: 'Bottom navigation',
-                              minimal: 'Minimal / menu button',
-                              none: 'No global menu; place navigation modules yourself',
-                            }[v]
-                          }
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Heading font
-                    <select
-                      value={site.theme.font}
-                      onChange={(e) =>
-                        edit((s) => {
-                          s.theme.font = e.target.value as 'serif' | 'sans';
-                        })
-                      }
-                    >
-                      <option value="serif">Editorial serif</option>
-                      <option value="sans">Modern sans</option>
-                    </select>
-                  </label>
-                  <label>
-                    Motion
-                    <select
-                      value={site.theme.motion}
-                      onChange={(e) =>
-                        edit((s) => {
-                          s.theme.motion = e.target.value as 'full' | 'reduced';
-                        })
-                      }
-                    >
-                      <option value="full">Follow visitor preference</option>
-                      <option value="reduced">Reduce animations</option>
-                    </select>
-                  </label>
-                </>
-              )}
-              {tab === 'navigation' && (
-                <>
-                  <p>
-                    Local paths refer to this website; HTTPS addresses open external destinations.
-                  </p>
-                  {site.navigation.map((n, i) => (
-                    <div key={i} className="builder-row">
-                      <label>
-                        Link label
-                        <input
-                          value={n.label}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.navigation[i].label = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Link destination
-                        <input
-                          value={n.path}
-                          onChange={(e) =>
-                            edit((s) => {
-                              s.navigation[i].path = e.target.value;
-                            })
-                          }
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        disabled={!i}
-                        onClick={() =>
-                          edit((s) => {
-                            [s.navigation[i - 1], s.navigation[i]] = [
-                              s.navigation[i],
-                              s.navigation[i - 1],
-                            ];
-                          })
-                        }
+                  )}
+                  {tab === 'pages' && (
+                    <>
+                      <BuilderStageHeading
+                        eyebrow="PAGE SETTINGS"
+                        title={page?.title || 'Choose a page'}
                       >
-                        Move link up
-                      </button>
-                      <button type="button" onClick={() => edit((s) => s.navigation.splice(i, 1))}>
-                        Remove link
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="button outline"
-                    onClick={() => edit((s) => s.navigation.push({ label: 'New link', path: '/' }))}
-                  >
-                    Add navigation link
-                  </button>
-                </>
-              )}
-              {tab === 'source' && (
-                <>
-                  <p>
-                    This versioned JSON document is the site source. It contains the page tree,
-                    templates, theme, navigation, content types and posts. It contains no executable
-                    scripts.
-                  </p>
-                  <div className="actions">
-                    <button
-                      type="button"
-                      className="button outline"
-                      onClick={() => download(site.id + '-site.json', siteSchema.parse(site))}
-                    >
-                      Export site source
-                    </button>
-                    <button
-                      type="button"
-                      className="button outline"
-                      onClick={() => importFile.current?.click()}
-                    >
-                      Import site source
-                    </button>
-                    <button
-                      type="button"
-                      className="button outline"
-                      onClick={() =>
-                        void perform(async () => {
-                          const parsed = siteSchema.parse(JSON.parse(source));
-                          if (parsed.id !== site.id)
-                            throw Error(
-                              'The source ID must match this website. Use import to create a separate website.',
+                        Select a page in the outline. These settings control its name and place in
+                        your website.
+                      </BuilderStageHeading>
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="button outline"
+                          disabled={site.pages.length >= builderLimits.pages}
+                          onClick={() => {
+                            const id = 'page-' + uuid();
+                            edit((s) =>
+                              s.pages.push({
+                                id,
+                                frame: { navigationStyle: 'inherit', composition: 'inherit' },
+                                path: '/' + id,
+                                title: 'New page',
+                                description: '',
+                                templateId: '',
+                                blocks: [{ ...newBlock('hero'), title: 'New page' }],
+                              }),
                             );
-                          setSite(parsed);
-                          setSourceDirty(false);
-                          setNotice('Source validated. Save the draft to persist it.');
-                        })
-                      }
-                    >
-                      Apply edited source
-                    </button>
-                  </div>
-                  <textarea
-                    className="body-editor builder-source"
-                    aria-label="Site source JSON"
-                    value={source}
-                    onChange={(e) => {
-                      setSource(e.target.value);
-                      setSourceDirty(e.target.value !== JSON.stringify(site, null, 2));
-                    }}
-                  />
-                  <input
-                    hidden
-                    ref={importFile}
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!f || !discard()) return;
-                      void perform(async () => {
-                        if (f.size > 900000) throw Error('Site source must be under 900 KB');
-                        const definition = siteSchema.parse(JSON.parse(await f.text()));
-                        if (definition.id === site.id) {
-                          setSite(definition);
-                          setSource(JSON.stringify(definition, null, 2));
-                        } else {
-                          if (!window.confirm('Create a separate website from this source?'))
-                            return;
-                          const saved = siteRecord.parse(
-                            await request('admin/sites', {
-                              method: 'POST',
-                              headers: { 'content-type': 'application/json' },
-                              body: JSON.stringify(definition),
-                            }),
-                          );
-                          choose(saved);
-                        }
-                        setNotice('Source imported. Review before publishing.');
-                      });
-                    }}
-                  />
-                </>
-              )}
-              {tab === 'history' && (
-                <>
-                  <p>
-                    Up to 50 saved revisions per website. Restoring creates a new draft revision and
-                    leaves the published site unchanged.
-                  </p>
-                  {history.map((v) => (
-                    <div key={v.revision} className="builder-row">
-                      <span>
-                        Revision {v.revision} · {new Date(v.createdAt).toLocaleString()} ·{' '}
-                        {v.author || 'Owner'}
-                      </span>
+                            setPageIndex(site.pages.length);
+                          }}
+                        >
+                          Add page
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!page || site.pages.length >= builderLimits.pages}
+                          onClick={() => {
+                            const id = 'page-' + uuid();
+                            edit((s) =>
+                              s.pages.push({
+                                id,
+                                path: (page!.path === '/' ? '' : page!.path) + '/' + id,
+                                title: 'New subpage',
+                                description: '',
+                                templateId: '',
+                                frame: { navigationStyle: 'inherit', composition: 'inherit' },
+                                blocks: [{ ...newBlock('hero'), title: 'New subpage' }],
+                              }),
+                            );
+                            setPageIndex(site.pages.length);
+                          }}
+                        >
+                          Add subpage
+                        </button>
+                      </div>
+                      {page && (
+                        <>
+                          <label>
+                            Page title
+                            <input
+                              value={page.title}
+                              maxLength={180}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.pages[pageIndex].title = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Parent page
+                            <select
+                              disabled={page.path === '/'}
+                              value={
+                                site.pages
+                                  .filter(
+                                    (p) =>
+                                      p.id !== page.id &&
+                                      p.path !== '/' &&
+                                      page.path.startsWith(p.path + '/'),
+                                  )
+                                  .sort((a, b) => b.path.length - a.path.length)[0]?.id || ''
+                              }
+                              onChange={(e) =>
+                                edit((s) => Object.assign(s, movePage(s, page.id, e.target.value)))
+                              }
+                            >
+                              <option value="">Top level</option>
+                              {site.pages
+                                .filter(
+                                  (p) =>
+                                    p.id !== page.id &&
+                                    p.path !== '/' &&
+                                    !p.path.startsWith(page.path + '/'),
+                                )
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.title}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                          <label>
+                            Page path
+                            <input
+                              value={page.path}
+                              disabled={
+                                page.id === record.draft.pages.find((p) => p.path === '/')?.id
+                              }
+                              onChange={(e) =>
+                                edit((s) => {
+                                  Object.assign(s, renamePage(s, page.id, e.target.value));
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Page description
+                            <input
+                              value={page.description}
+                              maxLength={500}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.pages[pageIndex].description = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <PageFormatTools
+                            site={site}
+                            page={page}
+                            open={formatOptions === page.id}
+                            onChange={(next) => edit((s) => Object.assign(s, next))}
+                            onEditShared={(id) => {
+                              setDesignPageId(id);
+                              setCanvas('page');
+                            }}
+                          />
+                          <details>
+                            <summary>Advanced page editing</summary>
+                            <button onClick={() => setCanvas('advanced')}>
+                              Open full page editor
+                            </button>
+                          </details>
+                          <details>
+                            <summary>How this page appears when embedded</summary>
+                            <PagePresentationEditor
+                              site={site}
+                              page={page}
+                              onChange={(presentation) =>
+                                edit((s) => {
+                                  s.pages[pageIndex].presentation = presentation;
+                                })
+                              }
+                            />
+                          </details>
+                          <details>
+                            <summary>Advanced reusable-template binding</summary>
+                            <label>
+                              Page template
+                              <select
+                                value={page.templateId}
+                                onChange={(e) =>
+                                  edit((s) => {
+                                    s.pages[pageIndex].templateId = e.target.value;
+                                  })
+                                }
+                              >
+                                {templates}
+                              </select>
+                            </label>
+                          </details>
+                          <button
+                            type="button"
+                            className="button gold"
+                            onClick={() => openPageDesign()}
+                          >
+                            Open visual page canvas
+                          </button>
+                          <details>
+                            <summary>Advanced component forms</summary>
+                            <BlockEditor
+                              blocks={page.blocks}
+                              collections={site.collections}
+                              siteId={site.id}
+                              onChange={(blocks) =>
+                                edit((s) => {
+                                  s.pages[pageIndex].blocks = blocks;
+                                })
+                              }
+                              upload={(f, set) => void perform(() => upload(f, set))}
+                            />
+                          </details>
+                          <div className="actions">
+                            <button
+                              type="button"
+                              className="button outline"
+                              disabled={
+                                site.navigation.length >= 16 ||
+                                site.navigation.some((n) => n.path === page.path)
+                              }
+                              onClick={() =>
+                                edit((s) =>
+                                  s.navigation.push({ label: page.title, path: page.path }),
+                                )
+                              }
+                            >
+                              Add page to navigation
+                            </button>
+                            <button
+                              type="button"
+                              className="button outline"
+                              onClick={() => {
+                                const id = 'template-' + uuid();
+                                edit((s) => {
+                                  s.templates.push(
+                                    capturePagePreset(
+                                      s,
+                                      s.pages[pageIndex],
+                                      page.title + ' preset',
+                                      id,
+                                    ),
+                                  );
+                                  s.pages[pageIndex].frame = {
+                                    navigationStyle: 'inherit',
+                                    composition: 'inherit',
+                                  };
+                                  s.pages[pageIndex].templateId = id;
+                                  s.pages[pageIndex].blocks = [];
+                                });
+                                setTemplateIndex(site.templates.length);
+                                setTab('templates');
+                              }}
+                            >
+                              Turn page into template preset
+                            </button>
+                            {page.path !== '/' && (
+                              <button
+                                type="button"
+                                className="text-button"
+                                onClick={() => {
+                                  if (!window.confirm('Remove this page and its navigation links?'))
+                                    return;
+                                  edit((s) => {
+                                    s.pages.splice(pageIndex, 1);
+                                    s.navigation = s.navigation.filter((n) => n.path !== page.path);
+                                  });
+                                  setPageIndex(0);
+                                }}
+                              >
+                                Remove page
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {tab === 'templates' && (
+                    <>
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="button outline"
+                          disabled={!template}
+                          onClick={() => {
+                            if (template)
+                              download(template.id + '-preset.json', {
+                                format: 'in-between-template',
+                                schemaVersion: 1,
+                                template,
+                              });
+                          }}
+                        >
+                          Export template preset
+                        </button>
+                        <button
+                          type="button"
+                          className="button outline"
+                          disabled={!template}
+                          onClick={() => {
+                            if (template)
+                              download(
+                                template.id + '-library.json',
+                                exportPageTemplate(site, template),
+                              );
+                          }}
+                        >
+                          Export template with dependencies
+                        </button>
+                        <button
+                          type="button"
+                          className="button outline"
+                          onClick={() => presetFile.current?.click()}
+                        >
+                          Import template preset
+                        </button>
+                        <input
+                          hidden
+                          type="file"
+                          ref={presetFile}
+                          accept="application/json,.json"
+                          aria-label="Import template preset file"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            void perform(async () => {
+                              if (file.size > 300000)
+                                throw Error('Template packs must be under 300 KB');
+                              const pack = templatePackSchema.parse(JSON.parse(await file.text()));
+                              const preset = {
+                                ...pack.template,
+                                id: 'template-' + uuid(),
+                                name: pack.template.name + ' copy',
+                              };
+                              edit((s) => s.templates.push(preset));
+                              setTemplateIndex(site.templates.length);
+                              setNotice(
+                                'Template preset imported into the site draft. Check collection and media references before saving.',
+                              );
+                            });
+                          }}
+                        />
+                      </div>
+
+                      <p>
+                        Template blocks are shared at render time. Page blocks follow the template.
+                        Article templates can use {'{{title}}, {{summary}}, {{body}}'} and custom
+                        field IDs such as {'{{rating}}'} in their text.
+                      </p>
+                      <label>
+                        Template
+                        <select
+                          value={templateIndex}
+                          onChange={(e) => setTemplateIndex(Number(e.target.value))}
+                        >
+                          {site.templates.map((t, i) => (
+                            <option key={t.id} value={i}>
+                              {t.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       <button
                         type="button"
                         className="button outline"
                         onClick={() => {
-                          if (
-                            !discard() ||
-                            !window.confirm('Restore this saved revision into a new private draft?')
-                          )
-                            return;
-                          void perform(async () => {
-                            const saved = siteRecord.parse(
-                              await request(`admin/sites/${site.id}/restore`, {
-                                method: 'POST',
-                                headers: { 'content-type': 'application/json' },
-                                body: JSON.stringify({
-                                  revision: record.revision,
-                                  fromRevision: v.revision,
-                                }),
-                              }),
-                            );
-                            choose(saved);
-                            setNotice('Historical revision restored as a private draft.');
-                          });
+                          edit((s) =>
+                            s.templates.push({
+                              navigationStyle: 'inherit',
+                              composition: 'stack',
+                              navigation: [],
+                              id: 'template-' + uuid(),
+                              name: 'Article preset',
+                              blocks: [
+                                { ...newBlock('hero'), title: '{{title}}', text: '{{summary}}' },
+                                { ...newBlock('markdown'), text: '{{body}}' },
+                              ],
+                            }),
+                          );
+                          setTemplateIndex(site.templates.length);
                         }}
                       >
-                        Restore revision {v.revision}
+                        Add template
                       </button>
-                    </div>
-                  ))}
-                </>
-              )}
-            </fieldset>
-          </div>
-        </>
-      )}
+                      {template && (
+                        <>
+                          <label>
+                            Template navigation position
+                            <select
+                              value={template.navigationStyle}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.templates[templateIndex].navigationStyle = e.target
+                                    .value as typeof template.navigationStyle;
+                                })
+                              }
+                            >
+                              {['inherit', ...navigationStyles].map((v) => (
+                                <option key={v}>{v}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Template page composition
+                            <select
+                              value={template.composition}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.templates[templateIndex].composition = e.target
+                                    .value as typeof template.composition;
+                                })
+                              }
+                            >
+                              {['stack', 'magazine', 'dashboard'].map((v) => (
+                                <option key={v}>{v}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <details>
+                            <summary>Template-specific navigation</summary>
+                            <p>Leave empty to inherit the website navigation.</p>
+                            {template.navigation.map((n, i) => (
+                              <div className="builder-row" key={i}>
+                                <label>
+                                  Template link label
+                                  <input
+                                    value={n.label}
+                                    onChange={(e) =>
+                                      edit((s) => {
+                                        s.templates[templateIndex].navigation[i].label =
+                                          e.target.value;
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  Template link path
+                                  <input
+                                    value={n.path}
+                                    onChange={(e) =>
+                                      edit((s) => {
+                                        s.templates[templateIndex].navigation[i].path =
+                                          e.target.value;
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    edit((s) => s.templates[templateIndex].navigation.splice(i, 1))
+                                  }
+                                >
+                                  Remove template link
+                                </button>
+                              </div>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                edit((s) =>
+                                  s.templates[templateIndex].navigation.push({
+                                    label: 'Home',
+                                    path: '/',
+                                  }),
+                                )
+                              }
+                            >
+                              Add template navigation link
+                            </button>
+                          </details>
+                          <label>
+                            Template name
+                            <input
+                              value={template.name}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.templates[templateIndex].name = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="button gold"
+                            onClick={() => setCanvas('template')}
+                          >
+                            Open visual template canvas
+                          </button>
+                          <details>
+                            <summary>Advanced template component forms</summary>
+                            <BlockEditor
+                              blocks={template.blocks}
+                              collections={site.collections}
+                              siteId={site.id}
+                              onChange={(blocks) =>
+                                edit((s) => {
+                                  s.templates[templateIndex].blocks = blocks;
+                                })
+                              }
+                              upload={(f, set) => void perform(() => upload(f, set))}
+                            />
+                          </details>
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() => {
+                              if (
+                                !window.confirm(
+                                  'Remove template? References must be removed before saving.',
+                                )
+                              )
+                                return;
+                              edit((s) => s.templates.splice(templateIndex, 1));
+                              setTemplateIndex(0);
+                            }}
+                          >
+                            Remove template
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {tab === 'collections' && (
+                    <>
+                      <p>
+                        Each section is its own content type, with a listing page, article pages and
+                        optional typed fields. Item visibility is applied when you publish the site.
+                      </p>
+                      <button
+                        type="button"
+                        className="button outline"
+                        onClick={() => {
+                          const id = 'section-' + uuid();
+                          edit((s) => {
+                            s.collections.push({
+                              id,
+                              name: 'New blog section',
+                              path: '/' + id,
+                              description: '',
+                              templateId: '',
+                              fields: [],
+                              items: [],
+                            });
+                            s.navigation.push({ label: 'New blog section', path: '/' + id });
+                          });
+                          setCollectionIndex(site.collections.length);
+                          setItemIndex(0);
+                        }}
+                      >
+                        Add content section
+                      </button>
+                      {site.collections.length > 0 && (
+                        <label>
+                          Content section
+                          <select
+                            value={collectionIndex}
+                            onChange={(e) => {
+                              setCollectionIndex(Number(e.target.value));
+                              setItemIndex(0);
+                            }}
+                          >
+                            {site.collections.map((c, i) => (
+                              <option key={c.id} value={i}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {collection && (
+                        <>
+                          <label>
+                            Section name
+                            <input
+                              value={collection.name}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.collections[collectionIndex].name = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Section path
+                            <input
+                              value={collection.path}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  const old = s.collections[collectionIndex].path;
+                                  s.collections[collectionIndex].path = e.target.value;
+                                  s.navigation.forEach((n) => {
+                                    if (n.path === old) n.path = e.target.value;
+                                  });
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Section description
+                            <textarea
+                              value={collection.description}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.collections[collectionIndex].description = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Article template
+                            <select
+                              value={collection.templateId}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.collections[collectionIndex].templateId = e.target.value;
+                                })
+                              }
+                            >
+                              {templates}
+                            </select>
+                          </label>
+                          <details>
+                            <summary>Custom fields ({collection.fields.length})</summary>
+                            {collection.fields.map((f, i) => (
+                              <div className="builder-row" key={i}>
+                                <label>
+                                  Field ID
+                                  <input
+                                    value={f.id}
+                                    onChange={(e) =>
+                                      edit((s) => {
+                                        const c = s.collections[collectionIndex],
+                                          old = c.fields[i].id;
+                                        c.fields[i].id = e.target.value;
+                                        c.items.forEach((item) => {
+                                          if (old in item.values) {
+                                            item.values[e.target.value] = item.values[old];
+                                            delete item.values[old];
+                                          }
+                                        });
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  Field label
+                                  <input
+                                    value={f.label}
+                                    onChange={(e) =>
+                                      edit((s) => {
+                                        s.collections[collectionIndex].fields[i].label =
+                                          e.target.value;
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  Field type
+                                  <select
+                                    value={f.type}
+                                    onChange={(e) =>
+                                      edit((s) => {
+                                        s.collections[collectionIndex].fields[i].type = e.target
+                                          .value as typeof f.type;
+                                      })
+                                    }
+                                  >
+                                    {[
+                                      'text',
+                                      'markdown',
+                                      'number',
+                                      'date',
+                                      'url',
+                                      'image',
+                                      'video',
+                                      'boolean',
+                                    ].map((type) => (
+                                      <option key={type}>{type}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label>
+                                  Required
+                                  <input
+                                    type="checkbox"
+                                    checked={f.required}
+                                    onChange={(e) =>
+                                      edit((s) => {
+                                        s.collections[collectionIndex].fields[i].required =
+                                          e.target.checked;
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  className="text-button"
+                                  onClick={() =>
+                                    edit((s) => {
+                                      const c = s.collections[collectionIndex];
+                                      c.fields.splice(i, 1);
+                                      c.items.forEach((item) => delete item.values[f.id]);
+                                    })
+                                  }
+                                >
+                                  Remove field
+                                </button>
+                              </div>
+                            ))}
+                            <button
+                              type="button"
+                              className="button outline"
+                              onClick={() =>
+                                edit((s) =>
+                                  s.collections[collectionIndex].fields.push({
+                                    id: 'field-' + uuid(),
+                                    label: 'New field',
+                                    type: 'text',
+                                    required: false,
+                                  }),
+                                )
+                              }
+                            >
+                              Add custom field
+                            </button>
+                          </details>
+                          <hr />
+                          <button
+                            type="button"
+                            className="button gold"
+                            onClick={() => {
+                              const values: SiteDefinition['collections'][number]['items'][number]['values'] =
+                                {};
+                              collection.fields.forEach((f) => {
+                                if (f.type === 'boolean') values[f.id] = false;
+                              });
+                              edit((s) =>
+                                s.collections[collectionIndex].items.push({
+                                  id: 'post-' + uuid(),
+                                  title: 'New post',
+                                  summary: '',
+                                  body: '',
+                                  status: 'draft',
+                                  values,
+                                }),
+                              );
+                              setItemIndex(collection.items.length);
+                            }}
+                          >
+                            New section post
+                          </button>
+                          {collection.items.length > 0 && (
+                            <label>
+                              Section post
+                              <select
+                                value={itemIndex}
+                                onChange={(e) => setItemIndex(Number(e.target.value))}
+                              >
+                                {collection.items.map((i, n) => (
+                                  <option key={i.id} value={n}>
+                                    {i.title} · {i.status}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
+                          {item && (
+                            <>
+                              <label>
+                                Post address
+                                <input
+                                  value={item.id}
+                                  onChange={(e) =>
+                                    edit((s) => {
+                                      s.collections[collectionIndex].items[itemIndex].id =
+                                        e.target.value;
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Post title
+                                <input
+                                  value={item.title}
+                                  onChange={(e) =>
+                                    edit((s) => {
+                                      s.collections[collectionIndex].items[itemIndex].title =
+                                        e.target.value;
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Post summary
+                                <textarea
+                                  value={item.summary}
+                                  onChange={(e) =>
+                                    edit((s) => {
+                                      s.collections[collectionIndex].items[itemIndex].summary =
+                                        e.target.value;
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Post Markdown
+                                <textarea
+                                  className="body-editor"
+                                  value={item.body}
+                                  onChange={(e) =>
+                                    edit((s) => {
+                                      s.collections[collectionIndex].items[itemIndex].body =
+                                        e.target.value;
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Post visibility
+                                <select
+                                  value={item.status}
+                                  onChange={(e) =>
+                                    edit((s) => {
+                                      s.collections[collectionIndex].items[itemIndex].status = e
+                                        .target.value as 'draft' | 'published';
+                                    })
+                                  }
+                                >
+                                  <option value="draft">Private draft</option>
+                                  <option value="published">Include when site is published</option>
+                                </select>
+                              </label>
+                              {collection.fields.map((f) => (
+                                <label key={f.id}>
+                                  {f.label}
+                                  {f.required ? ' *' : ''}
+                                  {f.type === 'boolean' ? (
+                                    <input
+                                      type="checkbox"
+                                      checked={item.values[f.id] === true}
+                                      onChange={(e) =>
+                                        edit((s) => {
+                                          s.collections[collectionIndex].items[itemIndex].values[
+                                            f.id
+                                          ] = e.target.checked;
+                                        })
+                                      }
+                                    />
+                                  ) : f.type === 'markdown' ? (
+                                    <textarea
+                                      value={String(item.values[f.id] ?? '')}
+                                      onChange={(e) =>
+                                        edit((s) => {
+                                          s.collections[collectionIndex].items[itemIndex].values[
+                                            f.id
+                                          ] = e.target.value;
+                                        })
+                                      }
+                                    />
+                                  ) : (
+                                    <input
+                                      type={
+                                        f.type === 'number'
+                                          ? 'number'
+                                          : f.type === 'date'
+                                            ? 'date'
+                                            : 'text'
+                                      }
+                                      value={String(item.values[f.id] ?? '')}
+                                      onChange={(e) =>
+                                        edit((s) => {
+                                          const values =
+                                            s.collections[collectionIndex].items[itemIndex].values;
+                                          if (e.target.value === '') delete values[f.id];
+                                          else
+                                            values[f.id] =
+                                              f.type === 'number'
+                                                ? Number(e.target.value)
+                                                : e.target.value;
+                                        })
+                                      }
+                                    />
+                                  )}
+                                  {f.type === 'image' && (
+                                    <input
+                                      type="file"
+                                      accept="image/jpeg,image/png,image/webp"
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = '';
+                                        if (file)
+                                          void perform(() =>
+                                            upload(file, (url) =>
+                                              edit((s) => {
+                                                s.collections[collectionIndex].items[
+                                                  itemIndex
+                                                ].values[f.id] = url;
+                                              }),
+                                            ),
+                                          );
+                                      }}
+                                    />
+                                  )}
+                                  {f.type === 'video' && (
+                                    <input
+                                      type="file"
+                                      accept="video/mp4,video/webm"
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = '';
+                                        if (file)
+                                          void perform(async () => {
+                                            const url = await uploadVideo(file, site.id);
+                                            edit((s) => {
+                                              s.collections[collectionIndex].items[
+                                                itemIndex
+                                              ].values[f.id] = url;
+                                            });
+                                          });
+                                      }}
+                                    />
+                                  )}
+                                </label>
+                              ))}
+                              <button
+                                type="button"
+                                className="text-button"
+                                onClick={() => {
+                                  if (window.confirm('Remove this post from the site draft?')) {
+                                    edit((s) =>
+                                      s.collections[collectionIndex].items.splice(itemIndex, 1),
+                                    );
+                                    setItemIndex(0);
+                                  }
+                                }}
+                              >
+                                Remove section post
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() => {
+                              if (!window.confirm('Remove the entire section and its posts?'))
+                                return;
+                              edit((s) => {
+                                s.collections.splice(collectionIndex, 1);
+                                s.navigation = s.navigation.filter(
+                                  (n) => n.path !== collection.path,
+                                );
+                              });
+                              setCollectionIndex(0);
+                              setItemIndex(0);
+                            }}
+                          >
+                            Remove content section
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {tab === 'appearance' && (
+                    <>
+                      <h2>Shared design tokens</h2>
+                      <label>
+                        Website footer
+                        <select
+                          value={site.theme.footerStyle || 'standard'}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.theme.footerStyle = e.target.value as 'standard' | 'none';
+                            })
+                          }
+                        >
+                          <option value="standard">Standard footer</option>
+                          <option value="none">No footer — design your own page ending</option>
+                        </select>
+                      </label>
+                      {(
+                        [
+                          ['spacing', ['compact', 'comfortable', 'spacious']],
+                          ['radius', ['square', 'soft', 'rounded']],
+                          ['typography', ['small', 'regular', 'large']],
+                        ] as const
+                      ).map(([key, options]) => (
+                        <label key={key}>
+                          {key}
+                          <select
+                            value={site.theme[key] || ''}
+                            onChange={(e) =>
+                              edit((s) => {
+                                if (e.target.value)
+                                  Object.assign(s.theme, { [key]: e.target.value });
+                                else delete s.theme[key];
+                              })
+                            }
+                          >
+                            <option value="">Automatic</option>
+                            {options.map((v) => (
+                              <option key={v} value={v}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                      {site.id !== 'main' && (
+                        <div className="actions">
+                          <button
+                            type="button"
+                            className="button outline"
+                            disabled={dirty || !record.publishedRevision}
+                            onClick={() => {
+                              if (
+                                !window.confirm(
+                                  'Remove this website from published view? Its private draft and history will remain.',
+                                )
+                              )
+                                return;
+                              void perform(async () => {
+                                await request(`admin/sites/${site.id}/unpublish`, {
+                                  method: 'POST',
+                                  headers: { 'content-type': 'application/json' },
+                                  body: JSON.stringify({ revision: record.revision }),
+                                });
+                                await load(site.id);
+                                setNotice('Website unpublished.');
+                              });
+                            }}
+                          >
+                            Unpublish website
+                          </button>
+                          <button
+                            type="button"
+                            className="text-button"
+                            disabled={dirty || !!record.publishedRevision}
+                            onClick={() => {
+                              if (
+                                !window.confirm(
+                                  'Permanently delete this unpublished website and all its saved revisions?',
+                                )
+                              )
+                                return;
+                              void perform(async () => {
+                                await request(
+                                  `admin/sites/${site.id}?revision=${record.revision}`,
+                                  {
+                                    method: 'DELETE',
+                                  },
+                                );
+                                await load();
+                                setNotice('Website deleted.');
+                              });
+                            }}
+                          >
+                            Delete website
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="button outline"
+                          onClick={() =>
+                            download(site.id + '-theme.json', {
+                              format: 'in-between-theme',
+                              schemaVersion: 1,
+                              theme: site.theme,
+                            })
+                          }
+                        >
+                          Export reusable theme
+                        </button>
+                        <button
+                          type="button"
+                          className="button outline"
+                          onClick={() => themeFile.current?.click()}
+                        >
+                          Import reusable theme
+                        </button>
+                        <input
+                          ref={themeFile}
+                          type="file"
+                          accept="application/json,.json"
+                          hidden
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            void perform(async () => {
+                              if (file.size > 20000) throw Error('Theme packs must be under 20 KB');
+                              const pack = themePackSchema.parse(JSON.parse(await file.text()));
+                              edit((s) => {
+                                s.theme = pack.theme;
+                              });
+                              setNotice(
+                                'Theme imported into the private draft. Preview before publishing.',
+                              );
+                            });
+                          }}
+                        />
+                      </div>
+                      <p>
+                        Share colors, typography and global menu style without exporting pages,
+                        posts or account data.
+                      </p>
+                      <label>
+                        Website name
+                        <input
+                          value={site.name}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.name = e.target.value;
+                            })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Website description
+                        <input
+                          value={site.description}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.description = e.target.value;
+                            })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Footer text
+                        <textarea
+                          value={site.footer}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.footer = e.target.value;
+                            })
+                          }
+                        />
+                      </label>
+                      <div className="builder-row">
+                        {(['background', 'foreground', 'accent', 'surface'] as const).map(
+                          (color) => (
+                            <label key={color}>
+                              {color}
+                              <input
+                                type="color"
+                                value={site.theme[color]}
+                                onChange={(e) =>
+                                  edit((s) => {
+                                    s.theme[color] = e.target.value;
+                                  })
+                                }
+                              />
+                            </label>
+                          ),
+                        )}
+                      </div>
+                      <label>
+                        Navigation layout
+                        <select
+                          value={site.theme.navigationStyle}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.theme.navigationStyle = e.target
+                                .value as SiteDefinition['theme']['navigationStyle'];
+                            })
+                          }
+                        >
+                          {navigationStyles.map((v) => (
+                            <option key={v} value={v}>
+                              {
+                                {
+                                  top: 'Top navigation bar',
+                                  sidebar: 'Left sidebar navigation',
+                                  'sidebar-right': 'Right sidebar navigation',
+                                  bottom: 'Bottom navigation',
+                                  minimal: 'Minimal / menu button',
+                                  none: 'No global menu; place navigation modules yourself',
+                                }[v]
+                              }
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Heading font
+                        <select
+                          value={site.theme.font}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.theme.font = e.target.value as 'serif' | 'sans';
+                            })
+                          }
+                        >
+                          <option value="serif">Editorial serif</option>
+                          <option value="sans">Modern sans</option>
+                        </select>
+                      </label>
+                      <label>
+                        Motion
+                        <select
+                          value={site.theme.motion}
+                          onChange={(e) =>
+                            edit((s) => {
+                              s.theme.motion = e.target.value as 'full' | 'reduced';
+                            })
+                          }
+                        >
+                          <option value="full">Follow visitor preference</option>
+                          <option value="reduced">Reduce animations</option>
+                        </select>
+                      </label>
+                    </>
+                  )}
+                  {tab === 'navigation' && (
+                    <>
+                      <p>
+                        Local paths refer to this website; HTTPS addresses open external
+                        destinations.
+                      </p>
+                      {site.navigation.map((n, i) => (
+                        <div key={i} className="builder-row">
+                          <label>
+                            Link label
+                            <input
+                              value={n.label}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.navigation[i].label = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Link destination
+                            <input
+                              value={n.path}
+                              onChange={(e) =>
+                                edit((s) => {
+                                  s.navigation[i].path = e.target.value;
+                                })
+                              }
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={!i}
+                            onClick={() =>
+                              edit((s) => {
+                                [s.navigation[i - 1], s.navigation[i]] = [
+                                  s.navigation[i],
+                                  s.navigation[i - 1],
+                                ];
+                              })
+                            }
+                          >
+                            Move link up
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => edit((s) => s.navigation.splice(i, 1))}
+                          >
+                            Remove link
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="button outline"
+                        onClick={() =>
+                          edit((s) => s.navigation.push({ label: 'New link', path: '/' }))
+                        }
+                      >
+                        Add navigation link
+                      </button>
+                    </>
+                  )}
+                  {tab === 'source' && (
+                    <>
+                      <p>
+                        This versioned JSON document is the site source. It contains the page tree,
+                        templates, theme, navigation, content types and posts. It contains no
+                        executable scripts.
+                      </p>
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="button outline"
+                          onClick={() => download(site.id + '-site.json', siteSchema.parse(site))}
+                        >
+                          Export site source
+                        </button>
+                        <button
+                          type="button"
+                          className="button outline"
+                          onClick={() => importFile.current?.click()}
+                        >
+                          Import site source
+                        </button>
+                        <button
+                          type="button"
+                          className="button outline"
+                          onClick={() =>
+                            void perform(async () => {
+                              const parsed = siteSchema.parse(JSON.parse(source));
+                              if (parsed.id !== site.id)
+                                throw Error(
+                                  'The source ID must match this website. Use import to create a separate website.',
+                                );
+                              setSite(parsed);
+                              setSourceDirty(false);
+                              setNotice('Source validated. Save the draft to persist it.');
+                            })
+                          }
+                        >
+                          Apply edited source
+                        </button>
+                      </div>
+                      <textarea
+                        className="body-editor builder-source"
+                        aria-label="Site source JSON"
+                        value={source}
+                        onChange={(e) => {
+                          setSource(e.target.value);
+                          setSourceDirty(e.target.value !== JSON.stringify(site, null, 2));
+                        }}
+                      />
+                      <input
+                        hidden
+                        ref={importFile}
+                        type="file"
+                        accept="application/json,.json"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!f || !discard()) return;
+                          void perform(async () => {
+                            if (f.size > 900000) throw Error('Site source must be under 900 KB');
+                            const definition = siteSchema.parse(JSON.parse(await f.text()));
+                            if (definition.id === site.id) {
+                              setSite(definition);
+                              setSource(JSON.stringify(definition, null, 2));
+                            } else {
+                              if (!window.confirm('Create a separate website from this source?'))
+                                return;
+                              const saved = siteRecord.parse(
+                                await request('admin/sites', {
+                                  method: 'POST',
+                                  headers: { 'content-type': 'application/json' },
+                                  body: JSON.stringify(definition),
+                                }),
+                              );
+                              choose(saved);
+                            }
+                            setNotice('Source imported. Review before publishing.');
+                          });
+                        }}
+                      />
+                    </>
+                  )}
+                  {tab === 'history' && (
+                    <>
+                      <p>
+                        Up to 50 saved revisions per website. Restoring creates a new draft revision
+                        and leaves the published site unchanged.
+                      </p>
+                      {history.map((v) => (
+                        <div key={v.revision} className="builder-row">
+                          <span>
+                            Revision {v.revision} · {new Date(v.createdAt).toLocaleString()} ·{' '}
+                            {v.author || 'Owner'}
+                          </span>
+                          <button
+                            type="button"
+                            className="button outline"
+                            onClick={() => {
+                              if (
+                                !discard() ||
+                                !window.confirm(
+                                  'Restore this saved revision into a new private draft?',
+                                )
+                              )
+                                return;
+                              void perform(async () => {
+                                const saved = siteRecord.parse(
+                                  await request(`admin/sites/${site.id}/restore`, {
+                                    method: 'POST',
+                                    headers: { 'content-type': 'application/json' },
+                                    body: JSON.stringify({
+                                      revision: record.revision,
+                                      fromRevision: v.revision,
+                                    }),
+                                  }),
+                                );
+                                choose(saved);
+                                setNotice('Historical revision restored as a private draft.');
+                              });
+                            }}
+                          >
+                            Restore revision {v.revision}
+                          </button>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </fieldset>
+              </div>
+            </>
+          )}
+        </StudioBinding>
+      </StudioSurface>{' '}
     </div>
   );
 }

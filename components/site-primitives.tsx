@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import { PersonalComponent } from './personal-components';
+import { personalKinds } from '@/lib/site-compiler';
+import { StudioPart } from './studio-elements';
 import { TelemetryExplorer } from './telemetry-explorer';
 import { MailingList } from './mailing-list';
 import { WorkbenchWidget } from './workbench-widgets';
@@ -47,6 +50,8 @@ export function SitePrimitive({
   ) : (
     <Markdown>{b.text}</Markdown>
   );
+  if (personalKinds.includes(b.kind)) return <PersonalComponent block={b} editing={editing} />;
+  if (b.kind === 'interface-part') return <StudioPart block={b} editing={editing} />;
   if (b.kind === 'mailing-list')
     return (
       <MailingList

@@ -1,4 +1,13 @@
 import { z } from 'zod';
+import studioKernel from './studio-kernel.json';
+export const interfaceFrames = Object.keys(studioKernel.frames) as [
+  keyof typeof studioKernel.frames,
+  ...Array<keyof typeof studioKernel.frames>,
+];
+export const interfaceParts = Object.keys(studioKernel.parts) as [
+  keyof typeof studioKernel.parts,
+  ...Array<keyof typeof studioKernel.parts>,
+];
 import { telemetryViews, telemetryLayouts } from './telemetry';
 import { editorSyntaxes } from './project-files';
 import { gameParts } from './game';
@@ -47,6 +56,13 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    personalSource: z.enum(['journal', 'keepsake']).optional(),
+    personalId: z.union([address, z.literal('{{id}}')]).optional(),
+    interfaceFrame: z.enum(interfaceFrames).optional(),
+    interfacePart: z.enum(interfaceParts).optional(),
+    interfaceLayout: z.enum(['standard', 'sidebar-right', 'compact']).optional(),
+    contentLimit: z.number().int().min(1).max(60).optional(),
+    contentFeatured: z.boolean().optional(),
     telemetryView: z.enum(telemetryViews).optional(),
     telemetryLayout: z.enum(telemetryLayouts).optional(),
     telemetryDemo: z.boolean().optional(),

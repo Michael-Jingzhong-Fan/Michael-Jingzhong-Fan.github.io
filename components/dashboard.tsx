@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useReading } from './reading';
 import type { Entry } from '@/lib/contracts';
 import { download } from '@/lib/api';
 import { categories } from '@/lib/contracts';
 import { EntryCard } from './content';
 export function Dashboard({ entries, memories }: { entries: Entry[]; memories: number }) {
+  const shelfId = useId();
   const { saved, read, ready, warning, clear } = useReading();
   const [confirm, setConfirm] = useState(false);
   const shelf = entries.filter((e) => saved.includes(e.slug));
@@ -64,8 +65,8 @@ export function Dashboard({ entries, memories }: { entries: Entry[]; memories: n
           />
         </div>
       </section>
-      <section className="panel">
-        <h2>Your reading shelf</h2>
+      <section className="panel" aria-labelledby={shelfId}>
+        <h2 id={shelfId}>Your reading shelf</h2>
         <p>Personal bookmarks stay in this browser.</p>
         <div className="saved-list">
           {shelf.map((e) => (

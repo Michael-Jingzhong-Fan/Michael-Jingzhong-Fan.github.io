@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { walkBlocks } from '../lib/site-library';
 import {
   blankSite,
   siteSchema,
@@ -14,7 +15,13 @@ test('the built-in website is itself a valid site document', () => {
   const site = siteSchema.parse(JSON.parse(readFileSync('backend/default-site.json', 'utf8')));
   assert.equal(site.pages.length, 6);
   assert.equal(site.pages[0].blocks[0].kind, 'hero');
-  assert.equal(site.pages.find((p) => p.path === '/palace')?.blocks[0].feature, 'palace');
+  assert.equal(
+    walkBlocks(site.pages.find((p) => p.path === '/palace')!.blocks).filter(
+      (b) => b.kind === 'memory-palace',
+    ).length,
+    1,
+  );
+  assert.ok(site.pages.every((p) => walkBlocks(p.blocks).every((b) => b.kind !== 'feature')));
   assert.equal('collections' in siteChrome(site), false);
 });
 test('site compiler resolves reusable article templates and scoped routes without evaluating code', () => {

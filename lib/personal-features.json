@@ -1,0 +1,300 @@
+{
+  "home": [
+    {
+      "id": "fresh-title",
+      "kind": "heading",
+      "version": 1,
+      "title": "Fresh from the margins.",
+      "text": "",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "fresh-entries",
+      "kind": "journal-feed",
+      "version": 1,
+      "title": "",
+      "text": "",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {
+        "contentLimit": 3,
+        "contentFeatured": true
+      },
+      "children": []
+    },
+    {
+      "id": "ways-title",
+      "kind": "heading",
+      "version": 1,
+      "title": "Follow your curiosity.",
+      "text": "",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "ways",
+      "kind": "layout",
+      "version": 1,
+      "title": "",
+      "text": "",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {
+        "columns": 3
+      },
+      "children": [
+        {
+          "id": "keepsakes",
+          "kind": "links",
+          "version": 1,
+          "title": "The keepsake cabinet",
+          "text": "Little objects, places, and words.",
+          "href": "/collections",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {},
+          "children": []
+        },
+        {
+          "id": "observatory",
+          "kind": "links",
+          "version": 1,
+          "title": "The observatory",
+          "text": "Find your bearings, and make a little progress.",
+          "href": "/observatory",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {},
+          "children": []
+        },
+        {
+          "id": "palace",
+          "kind": "links",
+          "version": 1,
+          "title": "The dream palace",
+          "text": "A navigable little world, built from memories.",
+          "href": "/palace",
+          "imageUrl": null,
+          "collectionId": "",
+          "feature": "home",
+          "layout": "list",
+          "settings": {},
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "about-note",
+      "kind": "quote",
+      "version": 1,
+      "title": "A note on this space",
+      "text": "Not a highlight reel. Not a finished story. Just a place to pay a little more attention.",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "about-link",
+      "kind": "links",
+      "version": 1,
+      "title": "Meet the person behind the pages",
+      "text": "",
+      "href": "/about",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    }
+  ],
+  "journal": [
+    {
+      "id": "journal-title",
+      "kind": "hero",
+      "version": 1,
+      "title": "Notes from an unfinished life.",
+      "text": "A place for the thoughts that follow me home.",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "journal-entries",
+      "kind": "journal-feed",
+      "version": 1,
+      "title": "",
+      "text": "",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    }
+  ],
+  "collections": [
+    {
+      "id": "keepsake-title",
+      "kind": "hero",
+      "version": 1,
+      "title": "Little things. Long shadows.",
+      "text": "A cabinet of things worth keeping.",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "keepsake-entries",
+      "kind": "keepsake-feed",
+      "version": 1,
+      "title": "",
+      "text": "",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    }
+  ],
+  "observatory": [
+    {
+      "id": "perspective-title",
+      "kind": "hero",
+      "version": 1,
+      "title": "A little perspective.",
+      "text": "A bird’s-eye view of this growing world. Find your bearings.",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "dashboard",
+      "kind": "personal-dashboard",
+      "version": 1,
+      "title": "",
+      "text": "",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    }
+  ],
+  "palace": [
+    {
+      "id": "palace-title",
+      "kind": "hero",
+      "version": 1,
+      "title": "The dream palace.",
+      "text": "Some ideas need more than a page. This one needed a place.",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "memories",
+      "kind": "memory-palace",
+      "version": 1,
+      "title": "",
+      "text": "",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    }
+  ],
+  "about": [
+    {
+      "id": "about-title",
+      "kind": "hero",
+      "version": 1,
+      "title": "Hello, I’m Michael. Still becoming.",
+      "text": "The person behind the pages.",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "about-writing",
+      "kind": "markdown",
+      "version": 1,
+      "title": "",
+      "text": "This is a small home for things that don’t fit neatly anywhere else: thoughts, projects, photographs, memories, and half-formed ideas.\n\nI’m curious about how things work, how we remember, and what we choose to pay attention to. The dream palace is an experiment in turning that curiosity into a place you can explore.\n\nThe example stories and keepsakes are marked as samples. The rest of this space is waiting to be filled, slowly.",
+      "href": "",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    },
+    {
+      "id": "about-journal",
+      "kind": "links",
+      "version": 1,
+      "title": "Follow a thread ↗",
+      "text": "",
+      "href": "/journal",
+      "imageUrl": null,
+      "collectionId": "",
+      "feature": "home",
+      "layout": "list",
+      "settings": {},
+      "children": []
+    }
+  ]
+}

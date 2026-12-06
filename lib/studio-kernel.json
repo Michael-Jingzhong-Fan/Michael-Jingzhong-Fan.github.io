@@ -1,0 +1,45 @@
+{
+  "documentId": "studio-interface",
+  "version": 1,
+  "frames": {
+    "documents": ["documents-header", "documents-navigation", "documents-browser"],
+    "pages": ["pages-commands", "pages-feedback", "pages-body"],
+    "canvas": ["canvas-commands", "canvas-workflow", "canvas-notices", "canvas-panes"],
+    "canvas-panes": ["canvas-library", "canvas-page", "canvas-properties"],
+    "entries": ["entries-commands", "entries-body"]
+  },
+  "parts": {
+    "documents-header": "Documents",
+    "documents-navigation": "Your library",
+    "documents-browser": "Document list",
+    "pages-commands": "Website builder commands",
+    "pages-feedback": "Save and conflict feedback",
+    "pages-body": "Page organisation and settings",
+    "canvas-commands": "Page editor commands",
+    "canvas-workflow": "Editing stages",
+    "canvas-notices": "Editing guidance and save feedback",
+    "canvas-library": "Component dock",
+    "canvas-page": "Page canvas",
+    "canvas-properties": "Selected component properties",
+    "entries-commands": "Entries",
+    "entries-body": "Sections, writing and entry drafts"
+  },
+  "surfaces": {
+    "documents": {
+      "path": "/",
+      "frame": "documents"
+    },
+    "pages": {
+      "path": "/pages",
+      "frame": "pages"
+    },
+    "canvas": {
+      "path": "/canvas",
+      "frame": "canvas"
+    },
+    "entries": {
+      "path": "/entries",
+      "frame": "entries"
+    }
+  }
+}

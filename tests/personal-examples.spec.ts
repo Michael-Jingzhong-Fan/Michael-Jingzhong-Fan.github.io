@@ -39,7 +39,7 @@ test('filled examples are reachable from Studio and reuse real music, recipe, pa
   let id = '';
   try {
     await page.goto('/studio');
-    await page.getByRole('link', { name: 'Filled template examples ↗', exact: true }).click();
+    await page.getByRole('link', { name: 'Explore template examples ↗', exact: true }).click();
     await expect(
       page.getByRole('heading', { name: 'Try a space before making it yours.', exact: true }),
     ).toBeVisible();

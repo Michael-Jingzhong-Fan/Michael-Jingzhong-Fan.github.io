@@ -56,9 +56,7 @@ test('journal filters, layouts, article pages, bookmarks, exports and reset conf
   await expect(page.locator('.article-content h2')).toHaveText('Begin with one room');
   await page.getByRole('button', { name: 'Save to reading list', exact: true }).click();
   await page.goto('/observatory');
-  const shelf = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'Your reading shelf', exact: true }) });
+  const shelf = page.getByRole('region', { name: 'Your reading shelf', exact: true });
   await expect(shelf.getByRole('link', { name: /The architecture of remembering/ })).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export your list ↓' }).click();

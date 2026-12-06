@@ -1,0 +1,100 @@
+[
+  { "name": "bundled working interface", "valid": true, "patches": [] },
+  {
+    "name": "right-side navigation",
+    "valid": true,
+    "patches": [
+      {
+        "path": "/pages/0/blocks/0/settings",
+        "value": { "interfaceFrame": "documents", "interfaceLayout": "sidebar-right" }
+      }
+    ]
+  },
+  {
+    "name": "missing document browser",
+    "valid": false,
+    "patches": [{ "path": "/pages/0/blocks/0/children", "value": [] }]
+  },
+  {
+    "name": "duplicate functional panel",
+    "valid": false,
+    "patches": [
+      { "path": "/pages/0/blocks/0/children/2/settings/interfacePart", "value": "documents-header" }
+    ]
+  },
+  {
+    "name": "panel in wrong workspace",
+    "valid": false,
+    "patches": [
+      { "path": "/pages/0/blocks/0/children/2/settings/interfacePart", "value": "canvas-page" }
+    ]
+  },
+  {
+    "name": "recursive workspace frame",
+    "valid": false,
+    "patches": [
+      { "path": "/pages/2/blocks/0/children/3/settings/interfaceFrame", "value": "canvas" }
+    ]
+  },
+  {
+    "name": "essential root hidden on mobile",
+    "valid": false,
+    "patches": [
+      {
+        "path": "/pages/0/blocks/0/settings",
+        "value": { "interfaceFrame": "documents", "appearance": { "device": "desktop" } }
+      }
+    ]
+  },
+  {
+    "name": "essential panel hidden on desktop",
+    "valid": false,
+    "patches": [
+      {
+        "path": "/pages/0/blocks/0/children/2/settings",
+        "value": { "interfacePart": "documents-browser", "appearance": { "device": "mobile" } }
+      }
+    ]
+  },
+  {
+    "name": "wrong document identity",
+    "valid": false,
+    "patches": [{ "path": "/id", "value": "another-site" }]
+  },
+  {
+    "name": "missing surface route",
+    "valid": false,
+    "patches": [{ "path": "/pages/3/path", "value": "/other" }]
+  },
+  {
+    "name": "unframed content beside the root",
+    "valid": false,
+    "patches": [
+      {
+        "path": "/templates",
+        "value": [
+          {
+            "id": "article",
+            "name": "Extra root",
+            "blocks": [
+              {
+                "id": "unframed-heading",
+                "kind": "heading",
+                "title": "Outside frame",
+                "text": "",
+                "href": "",
+                "imageUrl": null,
+                "collectionId": "",
+                "feature": "home",
+                "layout": "list",
+                "settings": {},
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      { "path": "/pages/3/templateId", "value": "article" }
+    ]
+  }
+]

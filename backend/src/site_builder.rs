@@ -207,6 +207,20 @@ struct RecordDesign {
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    personal_source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    personal_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    interface_frame: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    interface_part: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    interface_layout: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content_limit: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content_featured: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     telemetry_view: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     telemetry_layout: Option<String>,
@@ -557,6 +571,29 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 }
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
+    require(
+        s.personal_source
+            .as_deref()
+            .is_none_or(|v| ["journal", "keepsake"].contains(&v))
+            && s.personal_id
+                .as_deref()
+                .is_none_or(|v| v == "{{id}}" || content::address(v)),
+        "Invalid personal entry binding",
+    )?;
+    let kernel = crate::workspace_interface::kernel();
+    require(
+        s.interface_frame
+            .as_deref()
+            .is_none_or(|v| kernel["frames"].get(v).is_some())
+            && s.interface_part
+                .as_deref()
+                .is_none_or(|v| kernel["parts"].get(v).is_some())
+            && s.interface_layout
+                .as_deref()
+                .is_none_or(|v| ["standard", "sidebar-right", "compact"].contains(&v))
+            && s.content_limit.is_none_or(|v| (1..=60).contains(&v)),
+        "Invalid interface or public content settings",
+    )?;
     require(
         s.telemetry_view
             .as_deref()
@@ -1244,7 +1281,7 @@ fn record(r: sqlx::postgres::PgRow) -> Value {
 async fn index(State(s): State<AppState>, h: HeaderMap) -> ApiResult<Json<Value>> {
     accounts::actor(&s, &h).await?;
     let rows =
-        sqlx::query("SELECT id,revision,published_revision,draft FROM site_projects ORDER BY id")
+        sqlx::query("SELECT id,revision,published_revision,draft FROM site_projects WHERE id <> 'studio-interface' ORDER BY id")
             .fetch_all(&s.pool)
             .await?;
     Ok(Json(
@@ -1263,6 +1300,7 @@ async fn read(
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     accounts::actor(&s, &h).await?;
+    crate::workspace_interface::access(&s, &h, &id).await?;
     let row =
         sqlx::query("SELECT id,revision,published_revision,draft FROM site_projects WHERE id=$1")
             .bind(id)
@@ -1283,6 +1321,7 @@ async fn preview(
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     accounts::actor(&s, &h).await?;
+    crate::workspace_interface::access(&s, &h, &id).await?;
     let row = sqlx::query("SELECT draft,revision FROM site_projects WHERE id=$1")
         .bind(id)
         .fetch_optional(&s.pool)
@@ -1516,7 +1555,7 @@ async fn check_media(
     }
     Ok(())
 }
-async fn snapshot(
+pub(crate) async fn snapshot(
     tx: &mut sqlx::PgConnection,
     id: &str,
     revision: i64,
@@ -1532,7 +1571,7 @@ async fn snapshot(
     .bind(author)
     .execute(&mut *tx)
     .await?;
-    sqlx::query("DELETE FROM site_versions WHERE site_id=$1 AND revision NOT IN (SELECT revision FROM site_versions WHERE site_id=$1 ORDER BY revision DESC LIMIT 50)").bind(id).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM site_versions WHERE site_id=$1 AND revision NOT IN (SELECT revision FROM site_versions WHERE site_id=$1 ORDER BY revision DESC LIMIT 50) AND NOT EXISTS(SELECT 1 FROM workspace_interface i WHERE i.site_id=site_versions.site_id AND (i.active_revision=site_versions.revision OR i.previous_revision=site_versions.revision))").bind(id).execute(&mut *tx).await?;
     Ok(())
 }
 async fn create(
@@ -1607,9 +1646,10 @@ async fn create_site(
     sqlx::query("SELECT pg_advisory_xact_lock(783127)")
         .execute(&mut *tx)
         .await?;
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM site_projects")
-        .fetch_one(&mut *tx)
-        .await?;
+    let count: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM site_projects WHERE id <> 'studio-interface'")
+            .fetch_one(&mut *tx)
+            .await?;
     require(
         count < builder_limit("documents") as i64,
         "This workspace has reached its document limit",
@@ -1824,6 +1864,7 @@ async fn save(
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
     let actor = accounts::editor(&s, &h).await?;
+    crate::workspace_interface::access(&s, &h, &id).await?;
     let d = validate(input.definition.clone())?;
     require(id == d.id, "Site IDs cannot change")?;
     let mut tx = s.pool.begin().await?;
@@ -1859,6 +1900,10 @@ async fn publish(
     ApiJson(input): ApiJson<Revision>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
+    require(
+        id != crate::workspace_interface::ID,
+        "Try and activate the interface in Interface settings",
+    )?;
     let actor = accounts::owner(&s, &h).await?;
     let mut tx = s.pool.begin().await?;
     let row = sqlx::query("SELECT draft,revision FROM site_projects WHERE id=$1 FOR UPDATE")
@@ -1942,6 +1987,7 @@ async fn versions(
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     accounts::actor(&s, &h).await?;
+    crate::workspace_interface::access(&s, &h, &id).await?;
     let rows = sqlx::query(
         "SELECT site_versions.revision,site_versions.created_at,coalesce(accounts.display_name,'Owner') AS author FROM site_versions LEFT JOIN accounts ON accounts.id=site_versions.author_id WHERE site_id=$1 ORDER BY site_versions.revision DESC",
     )
@@ -1966,6 +2012,7 @@ async fn restore(
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
     accounts::editor(&s, &h).await?;
+    crate::workspace_interface::access(&s, &h, &id).await?;
     let value: Value =
         sqlx::query_scalar("SELECT definition FROM site_versions WHERE site_id=$1 AND revision=$2")
             .bind(&id)
@@ -1993,7 +2040,10 @@ async fn unpublish(
 ) -> ApiResult<StatusCode> {
     origin(&s, &h)?;
     auth(&s, &h).await?;
-    require(id != "main", "The primary website cannot be unpublished")?;
+    require(
+        id != "main" && id != crate::workspace_interface::ID,
+        "The primary website and builder interface cannot be unpublished",
+    )?;
     let result=sqlx::query("UPDATE site_projects SET published=NULL,published_revision=NULL WHERE id=$1 AND revision=$2").bind(id).bind(input.revision).execute(&s.pool).await?;
     if result.rows_affected() == 0 {
         return Err(ApiError(
@@ -2011,7 +2061,10 @@ async fn delete_site(
 ) -> ApiResult<StatusCode> {
     origin(&s, &h)?;
     auth(&s, &h).await?;
-    require(id != "main", "The primary website cannot be deleted")?;
+    require(
+        id != "main" && id != crate::workspace_interface::ID,
+        "The primary website and builder interface cannot be deleted",
+    )?;
     let result =
         sqlx::query("DELETE FROM site_projects WHERE id=$1 AND revision=$2 AND published IS NULL")
             .bind(id)
@@ -2316,6 +2369,7 @@ async fn collaboration(
     ApiQuery(input): ApiQuery<Since>,
 ) -> ApiResult<Json<Value>> {
     let actor = accounts::actor(&s, &h).await?;
+    crate::workspace_interface::access(&s, &h, &id).await?;
     let row =
         sqlx::query("SELECT id,draft,revision,published_revision FROM site_projects WHERE id=$1")
             .bind(&id)
@@ -2346,6 +2400,7 @@ async fn presence(
 ) -> ApiResult<StatusCode> {
     origin(&s, &h)?;
     let actor = accounts::actor(&s, &h).await?;
+    crate::workspace_interface::access(&s, &h, &id).await?;
     require(text(&input.label, 0, 180), "Invalid presence label")?;
     let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM site_projects WHERE id=$1)")
         .bind(&id)
@@ -2368,6 +2423,7 @@ async fn collaborate(
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
     let actor = accounts::editor(&s, &h).await?;
+    crate::workspace_interface::access(&s, &h, &id).await?;
     let mut tx = s.pool.begin().await?;
     let row = sqlx::query(
         "SELECT id,draft,revision,published_revision FROM site_projects WHERE id=$1 FOR UPDATE",
@@ -2392,4 +2448,9 @@ async fn collaborate(
     snapshot(&mut tx, &id, row.get("revision"), &next, actor.account_id).await?;
     tx.commit().await?;
     Ok(Json(record(row)))
+}
+
+pub(crate) fn validate_document(value: Value) -> ApiResult<()> {
+    validate(value)?;
+    Ok(())
 }

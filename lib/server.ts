@@ -2,6 +2,8 @@ import 'server-only';
 import { cache } from 'react';
 import { z } from 'zod';
 import { address, entrySchema, fullEntrySchema, memorySchema } from './contracts';
+// Request-local input for daily rediscovery; client render stays deterministic during hydration.
+export const utcDay = cache(async () => Math.floor(Date.now() / 86400000));
 export function backend() {
   const u = new URL(process.env.BACKEND_URL || 'http://127.0.0.1:8090');
   if (

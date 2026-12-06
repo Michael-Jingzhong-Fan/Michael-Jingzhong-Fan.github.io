@@ -22,6 +22,10 @@ import {
 } from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
 import Link from 'next/link';
+import { StudioFrame } from './studio-elements';
+import { StudioSurface, StudioBinding, useStudioTheme } from './studio-interface';
+import { studioInterfaceId } from '@/lib/studio-interface';
+import studioKernel from '@/lib/studio-kernel.json';
 import { DocumentTitle } from './document-title';
 import {
   CanvasInlineField,
@@ -301,7 +305,15 @@ function ModuleContent({
         className={`canvas-wireframe wireframe-${block.kind} ${block.kind === 'layout' ? `module-layout module-columns-${block.settings.columns || 2} gap-${block.settings.gap || 'medium'} ratio-${block.settings.ratio || 'even'}` : ''}`}
         data-structure-component={block.kind}
       >
-        <strong>{capabilities[block.kind].name}</strong>
+        <strong>
+          {block.kind === 'interface-part'
+            ? block.title ||
+              (block.settings.interfacePart && studioKernel.parts[block.settings.interfacePart]) ||
+              'Choose a workspace panel'
+            : block.kind === 'interface-frame'
+              ? block.title || 'Workspace frame'
+              : capabilities[block.kind].name}
+        </strong>
         {capabilities[block.kind].container ? (
           children
         ) : (
@@ -383,13 +395,19 @@ function ModuleContent({
         {children}
       </section>
     );
+  if (block.kind === 'interface-frame')
+    return (
+      <StudioFrame block={block} editing>
+        {children}
+      </StudioFrame>
+    );
   if (block.kind === 'layout')
     return (
-      <section
+      <div
         className={`module-layout module-columns-${block.settings.columns || 2} gap-${block.settings.gap || 'medium'} ratio-${block.settings.ratio || 'even'} module-width-${block.settings.width || 'wide'}`}
       >
         {children}
-      </section>
+      </div>
     );
   if (block.kind === 'feature' || block.kind === 'collection')
     return (
@@ -553,7 +571,23 @@ export default function VisualCanvas({
   }, []);
   const initial = useMemo(() => toCanvas(blocks, frame), [blocks, frame]);
   const keyboard = useRef<((event: CanvasEditorEvent) => void) | null>(null);
-  const library = useMemo(() => libraryForSite(site), [site]);
+  const library = useMemo(() => {
+    const items = libraryForSite(site);
+    return site.id === studioInterfaceId
+      ? items.filter((i) =>
+          [
+            'interface-frame',
+            'interface-part',
+            'heading',
+            'markdown',
+            'quote',
+            'callout',
+            'divider',
+            'instance',
+          ].includes(i.kind),
+        )
+      : items;
+  }, [site]);
   const [structure, setStructureView] = useState(() => {
     try {
       return (
@@ -1009,10 +1043,11 @@ function Workbench({
 }) {
   const api = usePuck<DesignConfig>(),
     getPuck = useGetPuck();
+  const interfaceTheme = useStudioTheme(site.id === studioInterfaceId);
   const [baseline, setBaseline] = useState(initial);
   const menuContext = useContext(MenuContext);
   const { structure, setStructure, setNavigationIntent } = useContext(CanvasViewContext);
-  const [panel, setPanel] = useState('layouts'),
+  const [panel, setPanel] = useState(site.id === studioInterfaceId ? 'components' : 'layouts'),
     [category, setCategory] = useState('structure'),
     [query, setQuery] = useState(''),
     [dismissedSelection, setDismissedSelection] = useState<string | undefined>(undefined),
@@ -1170,6 +1205,21 @@ function Workbench({
         ...data.root,
         props: { ...data.root.props, ...patch, title: data.root.props?.title },
       },
+    });
+  }
+  function interfaceLayout(layout: 'standard' | 'sidebar-right' | 'compact') {
+    const transform = (blocks: SiteBlock[]): SiteBlock[] =>
+      blocks.map((b) => ({
+        ...b,
+        settings:
+          b.kind === 'interface-frame' ? { ...b.settings, interfaceLayout: layout } : b.settings,
+        children: transform(b.children),
+      }));
+    const data = getPuck().appState.data;
+    api.dispatch({
+      type: 'setData',
+      data: toCanvas(transform(fromCanvas(data)), canvasFrame(data)),
+      recordHistory: true,
     });
   }
   function chooseLayout(id: string) {
@@ -1765,6 +1815,7 @@ function Workbench({
     >
       <div
         ref={workbench}
+        style={interfaceTheme}
         tabIndex={-1}
         className={
           'design-workbench editor-mode-' +
@@ -1782,591 +1833,654 @@ function Workbench({
           if (textTarget(event.target)) editorKey(event.nativeEvent);
         }}
       >
-        <header className="design-toolbar">
-          <div className="canvas-document-identity">
-            <Link href="/studio" aria-label="Back to document library">
-              ← Documents
-            </Link>
-            <DocumentTitle name={documentName} onChange={onRename} disabled={saving} />
-          </div>
-          <div>
-            <span className="eyebrow">
-              {mode === 'content'
-                ? 'STEP 3 · CONTENT'
-                : mode === 'advanced'
-                  ? 'FULL PAGE EDITOR'
-                  : editingTemplate
-                    ? 'TEMPLATE DESIGNER'
-                    : 'STEP 2 · LAYOUT'}
-            </span>
-            <h1 tabIndex={-1} className={onPageChange ? 'sr-only' : undefined}>
-              {title}
-            </h1>
-            {onPageChange && (
-              <label className="canvas-page-picker">
-                <span>Current page</span>
-                <select
-                  value={pageId}
-                  disabled={saving}
-                  onChange={(e) => {
-                    if (panelReady()) onPageChange(e.target.value, snapshot());
-                  }}
-                >
-                  {site.pages.map((page) => (
-                    <option key={page.id} value={page.id}>
-                      {page.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <small className="canvas-save-state" role="status" aria-label="Draft save status">
-              {saving
-                ? 'Saving…'
-                : hasChanges() || documentDirty
-                  ? 'Unsaved changes'
-                  : 'Saved private draft'}
-            </small>
-            {scopeNotice && <small className="canvas-scope">{scopeNotice}</small>}
-          </div>
-          <div className="design-toolbar-actions">
-            <KeyboardHelp compact />
-            {mode === 'content' && onEditLayout && !onStep && (
-              <button
-                disabled={saving}
-                onClick={() => {
-                  if (panelReady()) onEditLayout(snapshot());
-                }}
-              >
-                Edit layout
-              </button>
-            )}
-            <button
-              aria-label="↶ Undo"
-              title="Undo canvas edit"
-              onClick={() => {
-                workbench.current?.focus({ preventScroll: true });
-                api.history.back();
-              }}
-              disabled={saving || !api.history.hasPast || !historyReady}
-            >
-              ↶ <span className="canvas-history-word">Undo</span>
-            </button>
-            <button
-              aria-label="↷ Redo"
-              title="Redo canvas edit"
-              onClick={() => {
-                workbench.current?.focus({ preventScroll: true });
-                api.history.forward();
-              }}
-              disabled={saving || !api.history.hasFuture || !historyReady}
-            >
-              ↷ <span className="canvas-history-word">Redo</span>
-            </button>
-            {onSave && (
-              <button
-                className="design-primary"
-                disabled={saving || historyCommands.length > 0 || (!hasChanges() && !documentDirty)}
-                onClick={saveChanges}
-              >
-                {saving ? 'Saving…' : 'Save draft'}
-              </button>
-            )}
-            {editingTemplate && (
-              <button disabled={saving} onClick={finishEditor}>
-                Done
-              </button>
-            )}
-            <details className="design-more-actions">
-              <summary>More actions</summary>
-              <div className="design-menu-panel">
-                <button disabled={saving} onClick={finishEditor}>
-                  Close page editor
-                </button>
-                {mode !== 'advanced' && onAdvanced && (
-                  <button
-                    disabled={saving}
-                    onClick={() => {
-                      if (panelReady()) onAdvanced(snapshot());
-                    }}
-                  >
-                    Full page editor…
-                  </button>
+        <StudioSurface surface="canvas" builtin={site.id === studioInterfaceId}>
+          <StudioBinding name="canvas-commands">
+            {' '}
+            <header className="design-toolbar">
+              <div className="canvas-document-identity">
+                <Link href="/studio" aria-label="Back to document library">
+                  ← Documents
+                </Link>
+                <DocumentTitle name={documentName} onChange={onRename} disabled={saving} />
+              </div>
+              <div>
+                <span className="eyebrow">
+                  {mode === 'content'
+                    ? 'STEP 3 · CONTENT'
+                    : mode === 'advanced'
+                      ? 'FULL PAGE EDITOR'
+                      : editingTemplate
+                        ? 'TEMPLATE DESIGNER'
+                        : 'STEP 2 · LAYOUT'}
+                </span>
+                <h1 tabIndex={-1} className={onPageChange ? 'sr-only' : undefined}>
+                  {title}
+                </h1>
+                {onPageChange && (
+                  <label className="canvas-page-picker">
+                    <span>Current page</span>
+                    <select
+                      value={pageId}
+                      disabled={saving}
+                      onChange={(e) => {
+                        if (panelReady()) onPageChange(e.target.value, snapshot());
+                      }}
+                    >
+                      {site.pages.map((page) => (
+                        <option key={page.id} value={page.id}>
+                          {page.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
-                {mode === 'content' && onEditLayout && (
+                <small className="canvas-save-state" role="status" aria-label="Draft save status">
+                  {saving
+                    ? 'Saving…'
+                    : hasChanges() || documentDirty
+                      ? 'Unsaved changes'
+                      : 'Saved private draft'}
+                </small>
+                {scopeNotice && <small className="canvas-scope">{scopeNotice}</small>}
+              </div>
+              <div className="design-toolbar-actions">
+                <KeyboardHelp compact />
+                {mode === 'content' && onEditLayout && !onStep && (
                   <button
                     disabled={saving}
                     onClick={() => {
                       if (panelReady()) onEditLayout(snapshot());
                     }}
                   >
-                    Edit detailed layout…
+                    Edit layout
                   </button>
                 )}
-                <button disabled={saving} onClick={close}>
-                  Discard canvas changes…
+                <button
+                  aria-label="↶ Undo"
+                  title="Undo canvas edit"
+                  onClick={() => {
+                    workbench.current?.focus({ preventScroll: true });
+                    api.history.back();
+                  }}
+                  disabled={saving || !api.history.hasPast || !historyReady}
+                >
+                  ↶ <span className="canvas-history-word">Undo</span>
                 </button>
-                <small>Returning normally keeps changes in your private document draft.</small>
-                <details className="canvas-recovery">
-                  <summary>Browser recovery {recoveryNotice && '· ' + recoveryNotice}</summary>
-                  <label className="inline">
-                    <input
-                      type="checkbox"
-                      checked={keepRecovery}
-                      onChange={(e) => {
-                        setKeepRecovery(e.target.checked);
-                        if (!e.target.checked && recoveryKey) {
-                          localStorage.removeItem(recoveryKey);
-                          setRecover(null);
-                        }
-                      }}
-                    />
-                    Keep a private recovery copy on this browser for up to seven days
-                  </label>
-                  <p>
-                    Use on a trusted device. Copies include page content and are separate from saved
-                    server drafts.
-                  </p>
+                <button
+                  aria-label="↷ Redo"
+                  title="Redo canvas edit"
+                  onClick={() => {
+                    workbench.current?.focus({ preventScroll: true });
+                    api.history.forward();
+                  }}
+                  disabled={saving || !api.history.hasFuture || !historyReady}
+                >
+                  ↷ <span className="canvas-history-word">Redo</span>
+                </button>
+                {onSave && (
+                  <button
+                    className="design-primary"
+                    disabled={
+                      saving || historyCommands.length > 0 || (!hasChanges() && !documentDirty)
+                    }
+                    onClick={saveChanges}
+                  >
+                    {saving ? 'Saving…' : 'Save draft'}
+                  </button>
+                )}
+                {editingTemplate && (
+                  <button disabled={saving} onClick={finishEditor}>
+                    Done
+                  </button>
+                )}
+                <details className="design-more-actions">
+                  <summary>More actions</summary>
+                  <div className="design-menu-panel">
+                    <button disabled={saving} onClick={finishEditor}>
+                      Close page editor
+                    </button>
+                    {mode !== 'advanced' && onAdvanced && (
+                      <button
+                        disabled={saving}
+                        onClick={() => {
+                          if (panelReady()) onAdvanced(snapshot());
+                        }}
+                      >
+                        Full page editor…
+                      </button>
+                    )}
+                    {mode === 'content' && onEditLayout && (
+                      <button
+                        disabled={saving}
+                        onClick={() => {
+                          if (panelReady()) onEditLayout(snapshot());
+                        }}
+                      >
+                        Edit detailed layout…
+                      </button>
+                    )}
+                    <button disabled={saving} onClick={close}>
+                      Discard canvas changes…
+                    </button>
+                    <small>Returning normally keeps changes in your private document draft.</small>
+                    <details className="canvas-recovery">
+                      <summary>Browser recovery {recoveryNotice && '· ' + recoveryNotice}</summary>
+                      <label className="inline">
+                        <input
+                          type="checkbox"
+                          checked={keepRecovery}
+                          onChange={(e) => {
+                            setKeepRecovery(e.target.checked);
+                            if (!e.target.checked && recoveryKey) {
+                              localStorage.removeItem(recoveryKey);
+                              setRecover(null);
+                            }
+                          }}
+                        />
+                        Keep a private recovery copy on this browser for up to seven days
+                      </label>
+                      <p>
+                        Use on a trusted device. Copies include page content and are separate from
+                        saved server drafts.
+                      </p>
+                    </details>
+                  </div>
                 </details>
               </div>
-            </details>
-          </div>
-        </header>
-        {onStep && !editingTemplate && (
-          <nav className="canvas-stage-nav" aria-label="Website workflow">
-            {(
-              [
-                ['pages', '1 · Pages'],
-                ['design', '2 · Layout'],
-                ['content', '3 · Content'],
-                ['review', '4 · Review & publish'],
-              ] as const
-            ).map(([step, label]) => (
-              <button
-                key={step}
-                aria-current={
-                  step === (mode === 'content' ? 'content' : 'design') ? 'step' : undefined
-                }
-                disabled={saving}
-                onClick={() => {
-                  if (panelReady()) onStep(step, snapshot());
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-        )}
-        <div className="design-help">
-          {mode === 'content'
-            ? 'Click text to type directly. Select a picture or component for its properties.'
-            : panel === 'layouts'
-              ? 'Choose the page shape. Next, add components.'
-              : 'Drag components into the frame. Content view lets you edit words directly; right-click for more actions.'}
-        </div>
-        {clipboardNotice && (
-          <p role="status" className="design-help">
-            {clipboardNotice}
-          </p>
-        )}
-        {saveError && (
-          <div role="alert" className="design-error">
-            {saveError}{' '}
-            <button
-              onClick={() =>
-                download('unsaved-page.json', {
-                  format: 'in-between-canvas-recovery',
-                  schemaVersion: 1,
-                  data: getPuck().appState.data,
-                })
-              }
-            >
-              Download unsaved design
-            </button>
-          </div>
-        )}
-
-        {recover && (
-          <div className="notice">
-            <p>
-              A recoverable design exists.{' '}
-              {recover.base !== JSON.stringify(baseline)
-                ? 'The saved design has changed; download the copy to reconcile it.'
-                : 'Restore it only if you want to replace the current canvas.'}
-            </p>
-            <button
-              disabled={recover.base !== JSON.stringify(baseline)}
-              onClick={() => {
-                api.dispatch({ type: 'setData', data: recover.data, recordHistory: true });
-                setRecover(null);
-              }}
-            >
-              Restore browser copy
-            </button>
-            <button onClick={() => download('recovered-page.json', recover.data)}>
-              Download recovery copy
-            </button>
-            <button
-              onClick={() => {
-                if (recoveryKey) localStorage.removeItem(recoveryKey);
-                setRecover(null);
-              }}
-            >
-              Discard recovery copy
-            </button>
-          </div>
-        )}
-        <div className="design-workspace" aria-busy={saving}>
-          {mode !== 'content' && (
-            <aside className="design-library" aria-label="Component dock">
-              <div className="design-steps" role="tablist" aria-label="Design workflow">
-                {[
-                  ['layouts', 'Page shape'],
-                  ['components', 'Components'],
-                ].map(([id, label]) => (
+            </header>
+          </StudioBinding>
+          <StudioBinding name="canvas-workflow">
+            {' '}
+            {onStep && !editingTemplate && (
+              <nav className="canvas-stage-nav" aria-label="Website workflow">
+                {(
+                  [
+                    ['pages', '1 · Pages'],
+                    ['design', '2 · Layout'],
+                    ['content', '3 · Content'],
+                    [
+                      'review',
+                      site.id === studioInterfaceId ? '4 · Try & activate' : '4 · Review & publish',
+                    ],
+                  ] as const
+                ).map(([step, label]) => (
                   <button
-                    key={id}
-                    role="tab"
-                    aria-selected={panel === id || (id === 'components' && panel === 'saved')}
-                    onClick={() => setPanel(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <BuilderStageHeading
-                eyebrow={panel === 'layouts' ? 'LAYOUT' : 'COMPONENTS'}
-                title={
-                  panel === 'layouts'
-                    ? 'Start with the shape'
-                    : panel === 'saved'
-                      ? 'Reuse a design'
-                      : 'Add components'
-                }
-              />
-              {panel === 'layouts' ? (
-                <>
-                  <p>Pick a frame. Change its menus and boxes afterward.</p>
-                  <div className="layout-gallery">
-                    {layoutPresets.map((p) => (
-                      <button
-                        key={p.id}
-                        className="layout-preset"
-                        onClick={() => chooseLayout(p.id)}
-                      >
-                        <span className={'layout-diagram diagram-' + p.diagram} aria-hidden="true">
-                          <i />
-                          <i />
-                          <i />
-                          <i />
-                        </span>
-                        <strong>{p.name}</strong>
-                        <small>{p.description}</small>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="actions">
-                    <button
-                      aria-pressed={panel === 'components'}
-                      onClick={() => setPanel('components')}
-                    >
-                      Components
-                    </button>
-                    <button aria-pressed={panel === 'saved'} onClick={() => setPanel('saved')}>
-                      Reuse sections
-                    </button>
-                  </div>
-                  <label className="design-search">
-                    Search components
-                    <input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Text, navigation, video…"
-                    />
-                  </label>
-                  {panel !== 'saved' && (
-                    <div className="dock-categories">
-                      {dockCategories.map((c) => (
-                        <button
-                          key={c.id}
-                          aria-pressed={category === c.id}
-                          onClick={() => setCategory(c.id)}
-                        >
-                          {c.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <p>
-                    {panel === 'saved'
-                      ? 'Build a design, then save it as a reusable template or section.'
-                      : dockCategories.find((c) => c.id === category)?.hint}
-                  </p>
-                  <Drawer>
-                    {shown.map((entry, i) => (
-                      <div
-                        className="dock-component"
-                        data-navigation-palette={entry.kind === 'navigation' ? 'true' : undefined}
-                        onPointerDownCapture={() =>
-                          setNavigationIntent(entry.kind === 'navigation')
-                        }
-                        key={entry.type}
-                      >
-                        <Drawer.Item name={entry.type} index={i} label={entry.name}>
-                          {() => (
-                            <div className="dock-drag-card">
-                              <span aria-hidden="true">{entry.symbol}</span>
-                              <div>
-                                <strong>{entry.name}</strong>
-                                <small>{entry.description}</small>
-                              </div>
-                              <span aria-hidden="true">⠿</span>
-                            </div>
-                          )}
-                        </Drawer.Item>
-                        <button
-                          type="button"
-                          className="dock-add"
-                          aria-label={'Add ' + entry.name}
-                          title="Add to selected section, or end of page"
-                          onClick={() => insert(entry)}
-                        >
-                          +
-                        </button>
-                      </div>
-                    ))}
-                  </Drawer>
-                  {!shown.length && (
-                    <p>No matching components. Save a section as a template to reuse it here.</p>
-                  )}
-                </>
-              )}
-              {panel === 'layouts' && (
-                <button className="design-next" onClick={() => setPanel('components')}>
-                  Next: add components →
-                </button>
-              )}
-              <details className="design-outline">
-                <summary>Page outline · reorder regions</summary>
-                <Puck.Outline />
-              </details>
-            </aside>
-          )}
-          <div className="design-canvas-column">
-            <div className="device-toolbar">
-              {mode !== 'content' ? (
-                <div className="canvas-view-toggle" role="group" aria-label="Page display">
-                  <span>View:</span>
-                  <button aria-pressed={structure} onClick={() => setStructure(true)}>
-                    Structure
-                  </button>
-                  <button aria-pressed={!structure} onClick={() => setStructure(false)}>
-                    Content
-                  </button>
-                </div>
-              ) : (
-                <strong>Page content</strong>
-              )}
-              <div aria-label="Canvas viewport">
-                {[
-                  [1120, 'Desktop'],
-                  [768, 'Tablet'],
-                  [390, 'Mobile'],
-                ].map(([width, label]) => (
-                  <button
-                    key={width}
-                    aria-pressed={device === width}
+                    key={step}
+                    aria-current={
+                      step === (mode === 'content' ? 'content' : 'design') ? 'step' : undefined
+                    }
+                    disabled={saving}
                     onClick={() => {
-                      explicitDevice.current = true;
-                      setDevice(Number(width));
+                      if (panelReady()) onStep(step, snapshot());
                     }}
                   >
                     {label}
                   </button>
                 ))}
-              </div>
-              <button
-                onClick={() => {
-                  if (inspectorVisible) closeInspector();
-                  else setInspector(true);
-                }}
-                aria-expanded={inspectorVisible}
-              >
-                Properties
-              </button>
+              </nav>
+            )}
+          </StudioBinding>
+          <StudioBinding name="canvas-notices">
+            {' '}
+            <div className="design-help">
+              {site.id === studioInterfaceId
+                ? 'Arrange workspace frames and working panels. Save, then choose Try & activate to use the real interface.'
+                : mode === 'content'
+                  ? 'Click text to type directly. Select a picture or component for its properties.'
+                  : panel === 'layouts'
+                    ? 'Choose the page shape. Next, add components.'
+                    : 'Drag components into the frame. Content view lets you edit words directly; right-click for more actions.'}
             </div>
-            <div className="design-viewport" ref={viewport}>
-              <div
-                className="browser-frame-size"
-                style={{ width: device * scale, height: frameHeight * scale }}
-              >
-                <div
-                  className="browser-frame"
-                  style={
-                    {
-                      width: device,
-                      height: frameHeight,
-                      '--canvas-frame-height': frameHeight + 'px',
-                      transform: `scale(${scale})`,
-                    } as CSSProperties
+            {clipboardNotice && (
+              <p role="status" className="design-help">
+                {clipboardNotice}
+              </p>
+            )}
+            {saveError && (
+              <div role="alert" className="design-error">
+                {saveError}{' '}
+                <button
+                  onClick={() =>
+                    download('unsaved-page.json', {
+                      format: 'in-between-canvas-recovery',
+                      schemaVersion: 1,
+                      data: getPuck().appState.data,
+                    })
                   }
                 >
-                  <div className="browser-address">
-                    <span>● ● ●</span>
-                    <span>
-                      {structure ? 'Structure · content hidden' : title + ' · responsive preview'}
-                    </span>
-                  </div>
-                  <Puck.Preview />
-                </div>
-              </div>
-            </div>
-            {mode !== 'content' && (
-              <div className="canvas-bottom-help">
-                Menus snap to labelled frame edges. Content snaps between components or inside a
-                section. Use + or Actions for keyboard/touch placement.
+                  Download unsaved design
+                </button>
               </div>
             )}
-          </div>
-          {inspectorVisible && (
-            <aside className="design-inspector" aria-label="Design inspector">
-              <header className="inspector-header">
-                <h2>
-                  {mode === 'content'
-                    ? 'Edit content'
-                    : selected
-                      ? 'Configure component'
-                      : 'Page frame'}
-                </h2>
-                <button type="button" onClick={closeInspector}>
-                  Close inspector
+            {recover && (
+              <div className="notice">
+                <p>
+                  A recoverable design exists.{' '}
+                  {recover.base !== JSON.stringify(baseline)
+                    ? 'The saved design has changed; download the copy to reconcile it.'
+                    : 'Restore it only if you want to replace the current canvas.'}
+                </p>
+                <button
+                  disabled={recover.base !== JSON.stringify(baseline)}
+                  onClick={() => {
+                    api.dispatch({ type: 'setData', data: recover.data, recordHistory: true });
+                    setRecover(null);
+                  }}
+                >
+                  Restore browser copy
                 </button>
-              </header>
-              {selected ? (
-                <>
-                  <div className="inspector-selection">
-                    <strong>
-                      {library.find((i) => i.type === selected.type)?.name ||
-                        (selectedKind ? capabilities[selectedKind].name : selected.type)}
-                    </strong>
+                <button onClick={() => download('recovered-page.json', recover.data)}>
+                  Download recovery copy
+                </button>
+                <button
+                  onClick={() => {
+                    if (recoveryKey) localStorage.removeItem(recoveryKey);
+                    setRecover(null);
+                  }}
+                >
+                  Discard recovery copy
+                </button>
+              </div>
+            )}
+          </StudioBinding>
+          <StudioBinding name="canvas-library">
+            {' '}
+            {mode !== 'content' && (
+              <aside className="design-library" aria-label="Component dock">
+                <div className="design-steps" role="tablist" aria-label="Design workflow">
+                  {[
+                    ['layouts', 'Page shape'],
+                    ['components', 'Components'],
+                  ].map(([id, label]) => (
                     <button
-                      className="component-actions-trigger"
-                      aria-haspopup="menu"
-                      onClick={(e) => {
-                        const b = e.currentTarget.getBoundingClientRect();
-                        menuContextOpen({ id: selected.props.id, x: b.left, y: b.bottom });
-                      }}
+                      key={id}
+                      role="tab"
+                      aria-selected={panel === id || (id === 'components' && panel === 'saved')}
+                      onClick={() => setPanel(id)}
                     >
-                      Actions ⋯
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <BuilderStageHeading
+                  eyebrow={panel === 'layouts' ? 'LAYOUT' : 'COMPONENTS'}
+                  title={
+                    panel === 'layouts'
+                      ? 'Start with the shape'
+                      : panel === 'saved'
+                        ? 'Reuse a design'
+                        : 'Add components'
+                  }
+                />
+                {panel === 'layouts' ? (
+                  <>
+                    <p>
+                      {site.id === studioInterfaceId
+                        ? 'Choose a panel arrangement. Existing panels and their content are preserved.'
+                        : 'Pick a frame. Change its menus and boxes afterward.'}
+                    </p>
+                    <div className="layout-gallery">
+                      {site.id === studioInterfaceId
+                        ? (['standard', 'sidebar-right', 'compact'] as const)
+                            .filter(
+                              (layout) =>
+                                layout !== 'sidebar-right' ||
+                                ['documents', 'canvas'].includes(
+                                  site.pages.find((p) => p.id === pageId)?.blocks[0]?.settings
+                                    .interfaceFrame || '',
+                                ),
+                            )
+                            .map((layout) => (
+                              <button
+                                key={layout}
+                                aria-pressed={
+                                  (fromCanvas(api.appState.data)[0]?.settings.interfaceLayout ||
+                                    'standard') === layout
+                                }
+                                onClick={() => interfaceLayout(layout)}
+                              >
+                                {
+                                  {
+                                    standard: 'Standard workspace',
+                                    'sidebar-right': 'Panels on the right',
+                                    compact: 'Compact commands',
+                                  }[layout]
+                                }
+                              </button>
+                            ))
+                        : layoutPresets.map((p) => (
+                            <button
+                              key={p.id}
+                              className="layout-preset"
+                              onClick={() => chooseLayout(p.id)}
+                            >
+                              <span
+                                className={'layout-diagram diagram-' + p.diagram}
+                                aria-hidden="true"
+                              >
+                                <i />
+                                <i />
+                                <i />
+                                <i />
+                              </span>
+                              <strong>{p.name}</strong>
+                              <small>{p.description}</small>
+                            </button>
+                          ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="actions">
+                      <button
+                        aria-pressed={panel === 'saved'}
+                        onClick={() => setPanel(panel === 'saved' ? 'components' : 'saved')}
+                      >
+                        Reuse sections
+                      </button>
+                    </div>
+                    <label className="design-search">
+                      Search components
+                      <input
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Text, navigation, video…"
+                      />
+                    </label>
+                    {panel !== 'saved' && (
+                      <div className="dock-categories">
+                        {dockCategories
+                          .filter((c) => library.some((item) => item.category === c.id))
+                          .map((c) => (
+                            <button
+                              key={c.id}
+                              aria-pressed={category === c.id}
+                              onClick={() => setCategory(c.id)}
+                            >
+                              {site.id === studioInterfaceId && c.id === 'tools'
+                                ? 'Workspace panels'
+                                : c.name}
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                    <p>
+                      {panel === 'saved'
+                        ? 'Build a design, then save it as a reusable template or section.'
+                        : site.id === studioInterfaceId && category === 'tools'
+                          ? 'Functional commands, document navigation and editing panels.'
+                          : dockCategories.find((c) => c.id === category)?.hint}
+                    </p>
+                    <Drawer>
+                      {shown.map((entry, i) => (
+                        <div
+                          className="dock-component"
+                          data-navigation-palette={entry.kind === 'navigation' ? 'true' : undefined}
+                          onPointerDownCapture={() =>
+                            setNavigationIntent(entry.kind === 'navigation')
+                          }
+                          key={entry.type}
+                        >
+                          <Drawer.Item name={entry.type} index={i} label={entry.name}>
+                            {() => (
+                              <div className="dock-drag-card">
+                                <span aria-hidden="true">{entry.symbol}</span>
+                                <div>
+                                  <strong>{entry.name}</strong>
+                                  <small>{entry.description}</small>
+                                </div>
+                                <span aria-hidden="true">⠿</span>
+                              </div>
+                            )}
+                          </Drawer.Item>
+                          <button
+                            type="button"
+                            className="dock-add"
+                            aria-label={'Add ' + entry.name}
+                            title="Add to selected section, or end of page"
+                            onClick={() => insert(entry)}
+                          >
+                            +
+                          </button>
+                        </div>
+                      ))}
+                    </Drawer>
+                    {!shown.length && (
+                      <p>No matching components. Save a section as a template to reuse it here.</p>
+                    )}
+                  </>
+                )}
+                {panel === 'layouts' && (
+                  <button className="design-next" onClick={() => setPanel('components')}>
+                    Next: add components →
+                  </button>
+                )}
+                <details className="design-outline">
+                  <summary>Page outline · reorder regions</summary>
+                  <Puck.Outline />
+                </details>
+              </aside>
+            )}
+          </StudioBinding>
+          <StudioBinding name="canvas-page">
+            {' '}
+            <div className="design-canvas-column">
+              <div className="device-toolbar">
+                {mode !== 'content' ? (
+                  <div className="canvas-view-toggle" role="group" aria-label="Page display">
+                    <span>View:</span>
+                    <button aria-pressed={structure} onClick={() => setStructure(true)}>
+                      Structure
+                    </button>
+                    <button aria-pressed={!structure} onClick={() => setStructure(false)}>
+                      Content
                     </button>
                   </div>
-                  {!structure && selected.props.settings?.resourceId && (
-                    <a
-                      className="button outline"
-                      target="_blank"
-                      rel="noreferrer"
-                      href={
-                        '/studio/write?' +
-                        new URLSearchParams({
-                          site: site.id,
-                          source: selected.props.settings.resourceId,
-                        })
-                      }
+                ) : (
+                  <strong>Page content</strong>
+                )}
+                <div aria-label="Canvas viewport">
+                  {[
+                    [1120, 'Desktop'],
+                    [768, 'Tablet'],
+                    [390, 'Mobile'],
+                  ].map(([width, label]) => (
+                    <button
+                      key={width}
+                      aria-pressed={device === width}
+                      onClick={() => {
+                        explicitDevice.current = true;
+                        setDevice(Number(width));
+                      }}
                     >
-                      Open this section’s entry editor ↗
-                    </a>
-                  )}
-                  <Puck.Fields />
-                  <p className="inspector-note">
-                    You can also right-click the component in the frame. Shift+F10 opens Actions.
-                  </p>
-                </>
-              ) : mode === 'content' ? (
-                <p>
-                  Select text or an image in the page. Layout and component placement are protected
-                  in this editor.
-                </p>
-              ) : (
-                <>
-                  <p>
-                    Start with a layout, then drag in menus and content. Click a component to select
-                    it; right-click for actions.
-                  </p>
-                  <label>
-                    Website menu
-                    <select
-                      value={String(root?.navigationStyle || 'inherit')}
-                      onChange={(e) =>
-                        rootChange({
-                          navigationStyle: e.target.value as PageFrame['navigationStyle'],
-                        })
-                      }
-                    >
-                      {['inherit', ...navigationStyles].map((v) => (
-                        <option key={v} value={v}>
-                          {
-                            {
-                              inherit: 'Use template / website menu',
-                              none: 'No global menu — use docked menus',
-                              top: 'Top navigation',
-                              sidebar: 'Left sidebar',
-                              'sidebar-right': 'Right sidebar',
-                              bottom: 'Bottom navigation',
-                              minimal: 'Collapsible global menu',
-                            }[v]
-                          }
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Page footer
-                    <select
-                      value={String(root?.footerStyle || 'inherit')}
-                      onChange={(e) =>
-                        rootChange({ footerStyle: e.target.value as PageFrame['footerStyle'] })
-                      }
-                    >
-                      <option value="inherit">Use template / website footer</option>
-                      <option value="standard">Standard footer</option>
-                      <option value="none">No footer — design your own</option>
-                    </select>
-                  </label>
-                  <label>
-                    Content arrangement
-                    <select
-                      value={String(root?.composition || 'inherit')}
-                      onChange={(e) =>
-                        rootChange({ composition: e.target.value as PageFrame['composition'] })
-                      }
-                    >
-                      <option value="inherit">Use template arrangement</option>
-                      <option value="stack">Vertical scrolling</option>
-                      <option value="magazine">Magazine</option>
-                      <option value="dashboard">Dashboard grid</option>
-                    </select>
-                  </label>
-                  <button onClick={() => setPanel('layouts')}>Choose a layout preset</button>
-                  <button
-                    onClick={() => {
-                      if (panelReady())
-                        onApply(
-                          getPuck().appState.data,
-                          fromCanvas(getPuck().appState.data),
-                          'page',
-                        );
-                    }}
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => {
+                    if (inspectorVisible) closeInspector();
+                    else setInspector(true);
+                  }}
+                  aria-expanded={inspectorVisible}
+                >
+                  Properties
+                </button>
+              </div>
+              <div className="design-viewport" ref={viewport}>
+                <div
+                  className="browser-frame-size"
+                  style={{ width: device * scale, height: frameHeight * scale }}
+                >
+                  <div
+                    className="browser-frame"
+                    style={
+                      {
+                        width: device,
+                        height: frameHeight,
+                        '--canvas-frame-height': frameHeight + 'px',
+                        transform: `scale(${scale})`,
+                      } as CSSProperties
+                    }
                   >
-                    Save page as reusable template
-                  </button>
-                </>
+                    <div className="browser-address">
+                      <span>● ● ●</span>
+                      <span>
+                        {structure ? 'Structure · content hidden' : title + ' · responsive preview'}
+                      </span>
+                    </div>
+                    <Puck.Preview />
+                  </div>
+                </div>
+              </div>
+              {mode !== 'content' && (
+                <div className="canvas-bottom-help">
+                  {site.id === studioInterfaceId
+                    ? 'Panels are schematic while editing the builder itself. Test their working behaviour in a saved interface trial.'
+                    : 'Menus snap to labelled frame edges. Content snaps between components or inside a section. Use + or Actions for keyboard/touch placement.'}
+                </div>
               )}
-            </aside>
-          )}
-        </div>
+            </div>
+          </StudioBinding>
+          <StudioBinding name="canvas-properties">
+            {' '}
+            {inspectorVisible && (
+              <aside className="design-inspector" aria-label="Design inspector">
+                <header className="inspector-header">
+                  <h2>
+                    {mode === 'content'
+                      ? 'Edit content'
+                      : selected
+                        ? 'Configure component'
+                        : 'Page frame'}
+                  </h2>
+                  <button type="button" onClick={closeInspector}>
+                    Close inspector
+                  </button>
+                </header>
+                {selected ? (
+                  <>
+                    <div className="inspector-selection">
+                      <strong>
+                        {library.find((i) => i.type === selected.type)?.name ||
+                          (selectedKind ? capabilities[selectedKind].name : selected.type)}
+                      </strong>
+                      <button
+                        className="component-actions-trigger"
+                        aria-haspopup="menu"
+                        onClick={(e) => {
+                          const b = e.currentTarget.getBoundingClientRect();
+                          menuContextOpen({ id: selected.props.id, x: b.left, y: b.bottom });
+                        }}
+                      >
+                        Actions ⋯
+                      </button>
+                    </div>
+                    {!structure && selected.props.settings?.resourceId && (
+                      <a
+                        className="button outline"
+                        target="_blank"
+                        rel="noreferrer"
+                        href={
+                          '/studio/write?' +
+                          new URLSearchParams({
+                            site: site.id,
+                            source: selected.props.settings.resourceId,
+                          })
+                        }
+                      >
+                        Open this section’s entry editor ↗
+                      </a>
+                    )}
+                    <Puck.Fields />
+                    <p className="inspector-note">
+                      You can also right-click the component in the frame. Shift+F10 opens Actions.
+                    </p>
+                  </>
+                ) : mode === 'content' ? (
+                  <p>
+                    Select text or an image in the page. Layout and component placement are
+                    protected in this editor.
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      Start with a layout, then drag in menus and content. Click a component to
+                      select it; right-click for actions.
+                    </p>
+                    <label>
+                      Website menu
+                      <select
+                        value={String(root?.navigationStyle || 'inherit')}
+                        onChange={(e) =>
+                          rootChange({
+                            navigationStyle: e.target.value as PageFrame['navigationStyle'],
+                          })
+                        }
+                      >
+                        {['inherit', ...navigationStyles].map((v) => (
+                          <option key={v} value={v}>
+                            {
+                              {
+                                inherit: 'Use template / website menu',
+                                none: 'No global menu — use docked menus',
+                                top: 'Top navigation',
+                                sidebar: 'Left sidebar',
+                                'sidebar-right': 'Right sidebar',
+                                bottom: 'Bottom navigation',
+                                minimal: 'Collapsible global menu',
+                              }[v]
+                            }
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Page footer
+                      <select
+                        value={String(root?.footerStyle || 'inherit')}
+                        onChange={(e) =>
+                          rootChange({ footerStyle: e.target.value as PageFrame['footerStyle'] })
+                        }
+                      >
+                        <option value="inherit">Use template / website footer</option>
+                        <option value="standard">Standard footer</option>
+                        <option value="none">No footer — design your own</option>
+                      </select>
+                    </label>
+                    <label>
+                      Content arrangement
+                      <select
+                        value={String(root?.composition || 'inherit')}
+                        onChange={(e) =>
+                          rootChange({ composition: e.target.value as PageFrame['composition'] })
+                        }
+                      >
+                        <option value="inherit">Use template arrangement</option>
+                        <option value="stack">Vertical scrolling</option>
+                        <option value="magazine">Magazine</option>
+                        <option value="dashboard">Dashboard grid</option>
+                      </select>
+                    </label>
+                    <button onClick={() => setPanel('layouts')}>Choose a layout preset</button>
+                    <button
+                      onClick={() => {
+                        if (panelReady())
+                          onApply(
+                            getPuck().appState.data,
+                            fromCanvas(getPuck().appState.data),
+                            'page',
+                          );
+                      }}
+                    >
+                      Save page as reusable template
+                    </button>
+                  </>
+                )}
+              </aside>
+            )}
+          </StudioBinding>
+        </StudioSurface>{' '}
         {menu && !saving && (
           <>
             <div className="design-menu-dismiss" onPointerDown={closeMenu} />

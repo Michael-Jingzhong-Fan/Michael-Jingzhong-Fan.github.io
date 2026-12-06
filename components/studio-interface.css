@@ -1,0 +1,169 @@
+/* Kernel mount points stay stable. The saved component document supplies the actual chrome. */
+.studio-surface-root {
+  display: contents;
+}
+.interface-frame-preview {
+  border: 1px solid var(--gold);
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.interface-part-preview {
+  min-height: 100px;
+  padding: 16px;
+  border-style: dashed;
+}
+.interface-part-preview > p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.interface-frame-standalone {
+  display: grid;
+  gap: 12px;
+}
+.interface-layout-compact .design-toolbar,
+.interface-layout-compact .builder-command-bar,
+.interface-layout-compact .authoring-command-bar,
+.interface-layout-compact .library-header {
+  padding-block: 6px;
+}
+.document-library:has(> .interface-layout-compact) {
+  grid-template-rows: 64px minmax(0, 1fr);
+}
+.document-library:has(> .interface-layout-sidebar-right) {
+  grid-template-columns: minmax(0, 1fr) 224px;
+}
+.document-library:has(> .interface-layout-sidebar-right) .library-sidebar {
+  grid-column: 2;
+  grid-row: 2;
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
+.document-library:has(> .interface-layout-sidebar-right) .library-main {
+  grid-column: 1;
+  grid-row: 2;
+}
+.design-workspace.interface-layout-sidebar-right {
+  grid-template-columns: minmax(0, 1fr) 270px 320px;
+}
+.design-workspace.interface-layout-sidebar-right > .design-library {
+  grid-column: 2;
+  grid-row: 1;
+}
+.design-workspace.interface-layout-sidebar-right > .design-canvas-column {
+  grid-column: 1;
+  grid-row: 1;
+}
+.design-workspace.interface-layout-sidebar-right > .design-inspector {
+  grid-column: 3;
+  grid-row: 1;
+}
+.design-workspace.interface-layout-sidebar-right:not(:has(.design-inspector)) {
+  grid-template-columns: minmax(0, 1fr) 270px;
+}
+.editor-mode-content .design-workspace.interface-layout-sidebar-right {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.editor-mode-content .design-workspace.interface-layout-sidebar-right:not(:has(.design-inspector)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.interface-runtime-notice {
+  position: fixed;
+  bottom: 10px;
+  left: 10px;
+  z-index: 180;
+  max-width: min(720px, calc(100vw - 20px));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  background: #211b22;
+  font: 12px/1.5 var(--sans);
+}
+.interface-runtime-notice a,
+.interface-runtime-notice button {
+  color: var(--gold);
+  text-decoration: underline;
+}
+.interface-runtime-notice summary {
+  cursor: pointer;
+}
+.interface-runtime-notice details p {
+  margin: 10px 0;
+}
+.interface-runtime-notice details > button {
+  margin-left: 16px;
+}
+.interface-manager header h1 {
+  font: 600 32px/1.3 var(--sans);
+}
+.site-frame:has(.interface-manager) > .site-header,
+.site-frame:has(.interface-manager) > footer {
+  display: none;
+}
+.interface-manager.inner-page {
+  padding-top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.interface-manager > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 20px 0 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.interface-manager-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 24px 0;
+}
+.interface-manager-steps article {
+  min-width: 0;
+}
+.interface-manager-steps h2 {
+  font: 600 21px/1.4 var(--sans);
+}
+.interface-editing-note {
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-left: 3px solid var(--gold);
+  background: var(--panel);
+}
+.interface-editing-note a {
+  color: var(--gold);
+}
+@media (max-width: 1150px) {
+  .design-workspace.interface-layout-sidebar-right,
+  .design-workspace.interface-layout-sidebar-right:not(:has(.design-inspector)) {
+    grid-template-columns: minmax(0, 1fr) 200px;
+  }
+  .editor-mode-content .design-workspace.interface-layout-sidebar-right {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .document-library:has(> .interface-layout-compact) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .document-library:has(> .interface-layout-sidebar-right) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-library:has(> .interface-layout-sidebar-right) .library-sidebar {
+    grid-column: 1;
+    grid-row: 2;
+    border-left: 0;
+  }
+  .document-library:has(> .interface-layout-sidebar-right) .library-main {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .interface-manager-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { StudioSurface, StudioBinding, useStudioTitle, useStudioTheme } from './studio-interface';
 import { z } from 'zod';
 import Link from 'next/link';
 import { request } from '@/lib/api';
@@ -23,6 +24,8 @@ export function AuthoringHome({
 }: { initialSiteId?: string; initialSourceId?: string } = {}) {
   const commands = useRef<HTMLElement>(null);
   useDismissibleMenus(commands, '.authoring-tools-menu');
+  const entriesTitle = useStudioTitle('entries-commands');
+  const interfaceTheme = useStudioTheme();
   const { setScope } = useWorkspace();
   const standalone = usePathname() === '/studio/write';
   const [loading, setLoading] = useState(true);
@@ -128,164 +131,178 @@ export function AuthoringHome({
   }
   return (
     <div
+      style={interfaceTheme}
       className={
         'container inner-page authoring-workspace' +
         (standalone ? ' standalone-entry-workspace' : '')
       }
     >
-      <header ref={commands} className="authoring-command-bar">
-        <div className="authoring-identity">
-          <Link href="/studio">← Documents</Link>
-          <h1>Entries</h1>
-        </div>
-        <label>
-          Document
-          <select
-            value={site}
-            disabled={busy}
-            onChange={(e) => {
-              if (form && !window.confirm('Discard unsaved writing?')) return;
-              setSite(e.target.value);
-              setSources([]);
-              setLoading(true);
-              setResource(null);
-              setForm(false);
-            }}
-          >
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="actions">
-          {(['write', 'search', 'media'] as const).map((t) => (
-            <button type="button" key={t} aria-pressed={tab === t} onClick={() => changeTool(t)}>
-              {t === 'write' ? 'Entries' : t === 'search' ? 'Search' : 'Media'}
-            </button>
-          ))}
-          <details className="authoring-tools-menu">
-            <summary>More tools</summary>
-            <div className="authoring-tools-options">
-              <button
-                type="button"
-                aria-pressed={tab === 'inbox'}
-                onClick={() => changeTool('inbox')}
-              >
-                Reminders & notifications
-              </button>
-              <button
-                type="button"
-                aria-pressed={tab === 'transfer'}
-                onClick={() => changeTool('transfer')}
-              >
-                Move preview content
-              </button>
-              <Link href={workspaceHref('sites', { siteId: site })}>Website builder ↗</Link>
+      <StudioSurface surface="entries">
+        <StudioBinding name="entries-commands">
+          {' '}
+          <header ref={commands} className="authoring-command-bar">
+            <div className="authoring-identity">
+              <Link href="/studio">← Documents</Link>
+              <h1>{entriesTitle}</h1>
             </div>
-          </details>
-        </div>
-      </header>
-      <div className="authoring-body">
-        {error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-        {tab === 'write' ? (
-          <>
-            <section className="authoring-section-bar" aria-label="Website sections">
-              <label>
-                Section
-                <select
-                  value={resource?.id || ''}
-                  disabled={busy || loading}
-                  onChange={(e) => {
-                    if (form && !window.confirm('Discard unsaved writing?')) return;
-                    setResource(sources.find((s) => s.id === e.target.value) || null);
-                    setForm(false);
-                  }}
-                >
-                  <option value="">{loading ? 'Loading sections…' : 'Choose section'}</option>
-                  {sources.filter(isWritingResource).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                className="button gold"
-                disabled={!resource || busy || loading}
-                onClick={() => setForm(true)}
+            <label>
+              Document
+              <select
+                value={site}
+                disabled={busy}
+                onChange={(e) => {
+                  if (form && !window.confirm('Discard unsaved writing?')) return;
+                  setSite(e.target.value);
+                  setSources([]);
+                  setLoading(true);
+                  setResource(null);
+                  setForm(false);
+                }}
               >
-                Add entry here
-              </button>
-            </section>
-            <details
-              className="panel authoring-start-format"
-              open={!loading && !sources.some(isWritingResource)}
-            >
-              <summary>Start a new kind of entry</summary>
-              <p>
-                Choose a starting format. A matching section will be connected to this document.
-              </p>
-              <div className="actions">
-                {tasks.map(([id, label]) => (
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="actions">
+              {(['write', 'search', 'media'] as const).map((t) => (
+                <button
+                  type="button"
+                  key={t}
+                  aria-pressed={tab === t}
+                  onClick={() => changeTool(t)}
+                >
+                  {t === 'write' ? 'Entries' : t === 'search' ? 'Search' : 'Media'}
+                </button>
+              ))}
+              <details className="authoring-tools-menu">
+                <summary>More tools</summary>
+                <div className="authoring-tools-options">
                   <button
                     type="button"
-                    disabled={busy || loading}
-                    key={id}
-                    onClick={() => void choose(id)}
+                    aria-pressed={tab === 'inbox'}
+                    onClick={() => changeTool('inbox')}
                   >
-                    {label}
+                    Reminders & notifications
                   </button>
-                ))}
-              </div>
-            </details>
-            {resource && (
-              <>
-                <h2>{resource.name}</h2>
-                <div className="actions">
-                  <Link
-                    href={workspaceHref(
-                      'sites',
-                      { siteId: site },
-                      { tool: 'data', source: resource.id },
-                    )}
+                  <button
+                    type="button"
+                    aria-pressed={tab === 'transfer'}
+                    onClick={() => changeTool('transfer')}
                   >
-                    Configure this section in the builder ↗
-                  </Link>
-                  <Link href={`/studio/sites/${site}/preview/`}>Preview this website ↗</Link>
+                    Move preview content
+                  </button>
+                  <Link href={workspaceHref('sites', { siteId: site })}>Website builder ↗</Link>
                 </div>
-                {form && (
-                  <RecordForm
-                    key={resource.id}
-                    resource={resource}
-                    initial={{ title: '', body: '', values: {} }}
-                    busy={busy}
-                    error={error}
-                    onCancel={() => setForm(false)}
-                    onSave={(input) => void save(input)}
-                  />
+              </details>
+            </div>
+          </header>
+        </StudioBinding>
+        <StudioBinding name="entries-body">
+          {' '}
+          <div className="authoring-body">
+            {error && <p role="alert">{error}</p>}
+            {notice && <p role="status">{notice}</p>}
+            {tab === 'write' ? (
+              <>
+                <section className="authoring-section-bar" aria-label="Website sections">
+                  <label>
+                    Section
+                    <select
+                      value={resource?.id || ''}
+                      disabled={busy || loading}
+                      onChange={(e) => {
+                        if (form && !window.confirm('Discard unsaved writing?')) return;
+                        setResource(sources.find((s) => s.id === e.target.value) || null);
+                        setForm(false);
+                      }}
+                    >
+                      <option value="">{loading ? 'Loading sections…' : 'Choose section'}</option>
+                      {sources.filter(isWritingResource).map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="button gold"
+                    disabled={!resource || busy || loading}
+                    onClick={() => setForm(true)}
+                  >
+                    Add entry here
+                  </button>
+                </section>
+                <details
+                  className="panel authoring-start-format"
+                  open={!loading && !sources.some(isWritingResource)}
+                >
+                  <summary>Start a new kind of entry</summary>
+                  <p>
+                    Choose a starting format. A matching section will be connected to this document.
+                  </p>
+                  <div className="actions">
+                    {tasks.map(([id, label]) => (
+                      <button
+                        type="button"
+                        disabled={busy || loading}
+                        key={id}
+                        onClick={() => void choose(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+                {resource && (
+                  <>
+                    <h2>{resource.name}</h2>
+                    <div className="actions">
+                      <Link
+                        href={workspaceHref(
+                          'sites',
+                          { siteId: site },
+                          { tool: 'data', source: resource.id },
+                        )}
+                      >
+                        Configure this section in the builder ↗
+                      </Link>
+                      <Link href={`/studio/sites/${site}/preview/`}>Preview this website ↗</Link>
+                    </div>
+                    {form && (
+                      <RecordForm
+                        key={resource.id}
+                        resource={resource}
+                        initial={{ title: '', body: '', values: {} }}
+                        busy={busy}
+                        error={error}
+                        onCancel={() => setForm(false)}
+                        onSave={(input) => void save(input)}
+                      />
+                    )}
+                    <EntryDrafts
+                      resource={resource}
+                      epoch={epoch}
+                      onPublished={() => setEpoch((v) => v + 1)}
+                    />
+                  </>
                 )}
-                <EntryDrafts
-                  resource={resource}
-                  epoch={epoch}
-                  onPublished={() => setEpoch((v) => v + 1)}
-                />
               </>
+            ) : tab === 'search' ? (
+              <ContentExplorer site={site} />
+            ) : tab === 'transfer' ? (
+              <ContentTransfer site={site} />
+            ) : tab === 'inbox' ? (
+              <PersonalInbox />
+            ) : (
+              <MediaLibrary site={site} />
             )}
-          </>
-        ) : tab === 'search' ? (
-          <ContentExplorer site={site} />
-        ) : tab === 'transfer' ? (
-          <ContentTransfer site={site} />
-        ) : tab === 'inbox' ? (
-          <PersonalInbox />
-        ) : (
-          <MediaLibrary site={site} />
-        )}
-      </div>
+          </div>
+        </StudioBinding>
+      </StudioSurface>{' '}
     </div>
   );
 }

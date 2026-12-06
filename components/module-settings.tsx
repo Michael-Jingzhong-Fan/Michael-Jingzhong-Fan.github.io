@@ -6,7 +6,13 @@ import { MailingListSetup } from './mailing-list';
 import { editorSyntaxes } from '@/lib/project-files';
 import { GamePartPicker } from './game-panel';
 import type { SiteDefinition, SiteBlock } from '@/lib/site-builder';
-import { moduleSettings, type ModuleSettings } from '@/lib/site-modules';
+import studioKernel from '@/lib/studio-kernel.json';
+import {
+  moduleSettings,
+  interfaceFrames,
+  interfaceParts,
+  type ModuleSettings,
+} from '@/lib/site-modules';
 import { uploadImage, uploadVideo, uploadAudio } from '@/lib/media-upload';
 import { ResourceSetup } from './app-records';
 import { columnLabel, parseCsv } from '@/lib/spreadsheet';
@@ -35,6 +41,112 @@ export function ModuleSettingsEditor({
   }
   return (
     <div className="module-settings form-grid">
+      {!contentOnly && kind === 'interface-frame' && (
+        <>
+          <label>
+            Workspace frame
+            <select
+              value={value.interfaceFrame || ''}
+              onChange={(e) =>
+                change({ interfaceFrame: e.target.value as ModuleSettings['interfaceFrame'] })
+              }
+            >
+              <option value="">Choose frame</option>
+              {interfaceFrames.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Panel arrangement
+            <select
+              value={value.interfaceLayout || 'standard'}
+              onChange={(e) =>
+                change({ interfaceLayout: e.target.value as ModuleSettings['interfaceLayout'] })
+              }
+            >
+              <option value="standard">Standard</option>
+              {['documents', 'canvas', 'canvas-panes'].includes(value.interfaceFrame || '') && (
+                <option value="sidebar-right">Navigation / components on the right</option>
+              )}
+              {value.interfaceFrame !== 'canvas-panes' && (
+                <option value="compact">Compact commands</option>
+              )}
+            </select>
+          </label>
+        </>
+      )}
+      {!contentOnly && kind === 'interface-part' && (
+        <label>
+          Working panel
+          <select
+            value={value.interfacePart || ''}
+            onChange={(e) =>
+              change({ interfacePart: e.target.value as ModuleSettings['interfacePart'] })
+            }
+          >
+            <option value="">Choose panel</option>
+            {interfaceParts.map((p) => (
+              <option key={p} value={p}>
+                {studioKernel.parts[p]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {kind === 'journal-feed' && (
+        <>
+          <label>
+            Maximum entries (leave empty for searchable journal)
+            <input
+              type="number"
+              min={1}
+              max={60}
+              value={value.contentLimit || ''}
+              onChange={(e) =>
+                change({ contentLimit: e.target.value ? Number(e.target.value) : undefined })
+              }
+            />
+          </label>
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={value.contentFeatured || false}
+              onChange={(e) => change({ contentFeatured: e.target.checked })}
+            />
+            Featured entries first
+          </label>
+        </>
+      )}
+      {['personal-entry-tools', 'personal-artwork'].includes(kind) && !contentOnly && (
+        <details>
+          <summary>Entry connection</summary>
+          <p>
+            Entry templates follow their current entry automatically. Only change this when
+            embedding a particular entry elsewhere.
+          </p>
+          <label>
+            Collection
+            <select
+              value={value.personalSource || 'journal'}
+              onChange={(e) => change({ personalSource: e.target.value as 'journal' | 'keepsake' })}
+            >
+              <option value="journal">Journal</option>
+              <option value="keepsake">Keepsakes</option>
+            </select>
+          </label>
+          <label>
+            Entry address (or {'{{id}}'} to follow the template)
+            <input
+              value={value.personalId || '{{id}}'}
+              onChange={(e) => change({ personalId: e.target.value || undefined })}
+            />
+          </label>
+        </details>
+      )}
+
       {kind === 'mailing-list' && siteId && (
         <MailingListSetup
           siteId={siteId}
