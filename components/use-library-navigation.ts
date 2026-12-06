@@ -67,13 +67,17 @@ export function useLibraryNavigation(
     history.replaceState({ ...history.state, libraryReturn: saved }, '', saved.href);
   }
   function choose(view: LibraryView, folder = '') {
-    remember();
     const next = {
       view,
       folder,
       query: '',
       sort: view === 'recent' ? ('opened' as const) : ('modified' as const),
+      ...(state.presentation ? { presentation: state.presentation } : {}),
     };
+    navigate(next);
+  }
+  function navigate(next: LibraryLocation) {
+    remember();
     const href = libraryLocationHref(next, location.search);
     pending.current = { href, scroll: 0 };
     history.pushState({ ...history.state, libraryReturn: { href, scroll: 0 } }, '', href);
@@ -82,8 +86,39 @@ export function useLibraryNavigation(
   return {
     state,
     choose,
+    setPresentation: (presentation: NonNullable<LibraryLocation['presentation']>) =>
+      navigate({
+        ...state,
+        presentation,
+        palaceSite: undefined,
+        palacePage: undefined,
+        palaceHall: undefined,
+        palaceRoom: undefined,
+      }),
+    enterPalace: (
+      palaceSite?: string,
+      palacePage?: string,
+      palaceHall?: number,
+      palaceRoom?: string,
+    ) =>
+      navigate({
+        ...state,
+        presentation: 'palace',
+        palaceSite,
+        palacePage,
+        palaceHall,
+        palaceRoom,
+      }),
     remember,
-    setQuery: (query: string) => setState((s) => ({ ...s, query })),
+    setQuery: (query: string) =>
+      setState((s) => ({
+        ...s,
+        query,
+        palaceSite: undefined,
+        palacePage: undefined,
+        palaceHall: undefined,
+        palaceRoom: undefined,
+      })),
     setSort: (sort: string) => setState((s) => ({ ...s, sort: sort as LibraryLocation['sort'] })),
     reset: () => {
       pending.current = null;

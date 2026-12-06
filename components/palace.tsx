@@ -2,11 +2,12 @@
 import { useUnsavedChanges } from './workspace-context';
 import dynamic from 'next/dynamic';
 import { PalaceEditor } from './palace-editor';
+import { PalaceMap } from './palace-map';
 import { request } from '@/lib/api';
 import { palaceLayout, defaultPalace, type PalaceLayout } from '@/lib/palace-layout';
 import type { Resource } from '@/lib/records';
 import { z } from 'zod';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { PalaceItem } from '@/lib/palace-items';
 import type { Memory } from '@/lib/contracts';
 import { MemoryDialog } from './content';
@@ -17,12 +18,30 @@ const Scene = dynamic(() => import('./palace-scene'), {
   loading: () => <p className="palace-gate">Opening the palace…</p>,
 });
 
-type PalaceProps = { nativeLinks?: boolean; providedLayout?: PalaceLayout } & (
+type PalaceProps = {
+  nativeLinks?: boolean;
+  providedLayout?: PalaceLayout;
+  mapFirst?: boolean;
+  itemStyle?: 'object' | 'door';
+  activeRoom?: string;
+  onActiveRoom?: (id: string) => void;
+} & (
   | { memories: Memory[]; resource?: Resource; onSelectPage?: undefined }
   | { memories: PalaceItem[]; resource?: undefined; onSelectPage: (item: PalaceItem) => void }
 );
 export function Palace(props: PalaceProps) {
-  const { memories, nativeLinks = true, resource, providedLayout, onSelectPage } = props;
+  const labelPortal = useRef<HTMLDivElement>(null);
+  const {
+    memories,
+    nativeLinks = true,
+    resource,
+    providedLayout,
+    onSelectPage,
+    mapFirst = false,
+    itemStyle = 'object',
+    activeRoom,
+    onActiveRoom,
+  } = props;
   const [storedLayout, setLayout, layoutEdits] = useEditHistory<PalaceLayout>(
     structuredClone(defaultPalace),
   );
@@ -68,7 +87,16 @@ export function Palace(props: PalaceProps) {
   useUnsavedChanges(dirty, saving);
   const layout = providedLayout || storedLayout;
   const rooms = layout.rooms.map((r) => r.name);
-  const room = Math.max(0, Math.min(roomIndex, rooms.length - 1));
+  const requested = activeRoom ? layout.rooms.findIndex((r) => r.id === activeRoom) : -1;
+  const occupied = layout.rooms.findIndex((r) =>
+    memories.some((m) => layout.placements[m.id]?.room === r.id),
+  );
+  const room =
+    mapFirst && onActiveRoom
+      ? requested >= 0
+        ? requested
+        : Math.max(0, occupied)
+      : Math.max(0, Math.min(roomIndex, rooms.length - 1));
   async function saveLayout(publish = false) {
     setSaving(true);
     setLayoutError('');
@@ -110,7 +138,9 @@ export function Palace(props: PalaceProps) {
   const list = arranged.filter((m) => m.room === room);
   const visible = list.slice(page * 8, page * 8 + 8);
   function change(n: number) {
-    setRoom((n + rooms.length) % rooms.length);
+    const next = (n + rooms.length) % rooms.length;
+    setRoom(next);
+    onActiveRoom?.(layout.rooms[next].id);
     setPage(0);
   }
   return (
@@ -140,6 +170,8 @@ export function Palace(props: PalaceProps) {
           <>
             <Scene
               pageCards={!!onSelectPage}
+              itemStyle={itemStyle}
+              labelPortal={labelPortal}
               reset={reset}
               memories={visible}
               room={room}
@@ -150,13 +182,15 @@ export function Palace(props: PalaceProps) {
               walking={walking}
               move={move}
             />
+            <div ref={labelPortal} className="scene-label-layer" />
             <div className="scene-hud">
               <div className="eyebrow">
                 ROOM {String(room + 1).padStart(3, '0')} OF {String(rooms.length).padStart(3, '0')}
               </div>
               <h2>{rooms[room]}</h2>
               <p className="small scene-memory-count">
-                {list.length} {onSelectPage ? 'pages' : 'memories'} · select an object
+                {list.length} {itemStyle === 'door' ? 'doors' : onSelectPage ? 'pages' : 'memories'}{' '}
+                · {itemStyle === 'door' ? 'choose a door' : 'select an object'}
               </p>
             </div>
             <div className="scene-controls">
@@ -221,6 +255,22 @@ export function Palace(props: PalaceProps) {
               </button>
             </div>
           </>
+        ) : mapFirst ? (
+          <div className="palace-map-stage">
+            <div className="palace-map-actions">
+              <span>Choose a door to step into its contents.</span>
+              <button className="button outline" onClick={() => setInside(true)}>
+                Explore in 3D
+              </button>
+            </div>
+            <PalaceMap
+              layout={layout}
+              items={memories}
+              room={room}
+              onRoom={change}
+              onSelect={inspect}
+            />
+          </div>
         ) : (
           <div className="palace-gate">
             <div className="eyebrow">AN EXPERIMENT IN POSSIBILITY</div>
@@ -236,21 +286,25 @@ export function Palace(props: PalaceProps) {
           </div>
         )}
       </div>
-      <p className="small">
-        Drag or pinch to explore. Focus the 3D scene and use arrow keys to orbit or zoom; Reset view
-        restores your bearings.
-      </p>
-      <div className="scene-items">
-        {(inside ? visible : memories).map((m) => (
-          <button
-            key={m.id}
-            aria-label={`${onSelectPage ? 'Select page' : 'Inspect memory'}: ${m.title}`}
-            onClick={() => inspect(m)}
-          >
-            {m.title} ↗
-          </button>
-        ))}
-      </div>
+      {!mapFirst && (
+        <p className="small">
+          Drag or pinch to explore. Focus the 3D scene and use arrow keys to orbit or zoom; Reset
+          view restores your bearings.
+        </p>
+      )}
+      {!mapFirst && (
+        <div className="scene-items">
+          {(inside ? visible : memories).map((m) => (
+            <button
+              key={m.id}
+              aria-label={`${onSelectPage ? 'Select page' : 'Inspect memory'}: ${m.title}`}
+              onClick={() => inspect(m)}
+            >
+              {m.title} ↗
+            </button>
+          ))}
+        </div>
+      )}
       <MemoryDialog memory={selected} close={() => setSelected(null)} link={nativeLinks} />
       {!onSelectPage && (
         <section className="two-columns">

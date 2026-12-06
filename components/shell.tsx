@@ -95,8 +95,7 @@ export function Footer({ site, base = '' }: { site: SiteChrome; base?: string })
           {site.pages.some((p) => p.path === '/about') && (
             <Link href={siteHref(base, '/about')}>About</Link>
           )}
-          <Link href="/studio">Studio</Link>
-          <Link href="/studio/sites">Website builder</Link>
+          <Link href="/studio">Documents</Link>
           <Link href="/studio/examples">Examples</Link>
           <Link href="/studio/account">Account</Link>
           <a href="/feed.xml">RSS</a>

@@ -4,7 +4,7 @@ import { PalaceWalk } from './palace-walk';
 import { Html } from '@react-three/drei';
 import type { PalaceLayout } from '@/lib/palace-layout';
 import { OrbitControls } from '@react-three/drei';
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { TextureLoader, SRGBColorSpace, Vector3, type Texture, type Group } from 'three';
 import type { PalaceItem } from '@/lib/palace-items';
 function Photo({ memory, inspect }: { memory: PalaceItem; inspect: (m: PalaceItem) => void }) {
@@ -93,8 +93,12 @@ function World({
   move,
   reset,
   pageCards = false,
+  itemStyle = 'object',
+  labelPortal,
 }: {
   pageCards?: boolean;
+  itemStyle?: 'object' | 'door';
+  labelPortal?: RefObject<HTMLDivElement | null>;
   reset?: number;
   layout?: PalaceLayout;
   onRoom?: (room: number) => void;
@@ -106,6 +110,9 @@ function World({
   inspect: (m: PalaceItem) => void;
 }) {
   const orb = useRef<Group>(null);
+  // Drei's portal type predates React's nullable ref objects. Pass a known
+  // mounted host; never rely on a canvas element as the HTML portal target.
+  const portal = labelPortal?.current ? { current: labelPortal.current } : undefined;
   const design = layout?.rooms[room],
     width = design?.width || 10,
     depth = design?.depth || 10;
@@ -157,31 +164,73 @@ function World({
           z = saved?.z ?? Math.cos(angle) * Math.min(3.3, depth / 2 - 1);
         return (
           <group key={m.id} position={[x, 0.9, z]} rotation={[0, saved?.yaw ?? angle, 0]}>
-            <mesh position={[0, -0.4, 0]}>
-              <cylinderGeometry args={[0.2, 0.28, 1, 18]} />
-              <meshStandardMaterial color="#5a4035" />
-            </mesh>
-            {pageCards && (
-              <Html center position={[0, 1.5, 0]} distanceFactor={7}>
-                <button className="palace-page-card" onClick={() => inspect(m)}>
-                  <strong>{m.title}</strong>
-                  <small>{m.note.slice(0, 140)}</small>
-                </button>
-              </Html>
-            )}
-            {m.imageUrl ? (
-              <Photo key={m.imageUrl} memory={m} inspect={inspect} />
+            {itemStyle === 'door' ? (
+              <>
+                <mesh
+                  position={[0, 0.35, 0]}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    inspect(m);
+                  }}
+                >
+                  <boxGeometry args={[1.3, 2.5, 0.18]} />
+                  <meshStandardMaterial color="#825c4d" metalness={0.35} roughness={0.6} />
+                </mesh>
+                {[-0.76, 0.76].map((side) => (
+                  <mesh key={side} position={[side, 0.35, 0]}>
+                    <boxGeometry args={[0.15, 2.75, 0.3]} />
+                    <meshStandardMaterial color="#deb69f" />
+                  </mesh>
+                ))}
+                <mesh position={[0, 1.72, 0]}>
+                  <boxGeometry args={[1.67, 0.15, 0.3]} />
+                  <meshStandardMaterial color="#deb69f" />
+                </mesh>
+                <mesh position={[0.44, 0.2, 0.14]}>
+                  <sphereGeometry args={[0.07, 10, 10]} />
+                  <meshStandardMaterial color="#f6d3a7" metalness={0.8} />
+                </mesh>
+                <Html portal={portal} center position={[0, 0.6, 0.2]} distanceFactor={7}>
+                  <button
+                    className="palace-page-card palace-portal-label"
+                    onClick={() => inspect(m)}
+                    aria-label={'Enter ' + m.title}
+                  >
+                    <strong>{m.title}</strong>
+                    <small>{m.note.slice(0, 100)}</small>
+                    <span>Enter →</span>
+                  </button>
+                </Html>
+              </>
             ) : (
-              <mesh
-                position={[0, 0.5, 0]}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  inspect(m);
-                }}
-              >
-                <octahedronGeometry args={[0.38, 0]} />
-                <meshStandardMaterial color="#dab89b" metalness={0.65} roughness={0.25} />
-              </mesh>
+              <>
+                <mesh position={[0, -0.4, 0]}>
+                  <cylinderGeometry args={[0.2, 0.28, 1, 18]} />
+                  <meshStandardMaterial color="#5a4035" />
+                </mesh>
+                {pageCards && (
+                  <Html portal={portal} center position={[0, 1.5, 0]} distanceFactor={7}>
+                    <button className="palace-page-card" onClick={() => inspect(m)}>
+                      <strong>{m.title}</strong>
+                      <small>{m.note.slice(0, 140)}</small>
+                    </button>
+                  </Html>
+                )}
+                {m.imageUrl ? (
+                  <Photo key={m.imageUrl} memory={m} inspect={inspect} />
+                ) : (
+                  <mesh
+                    position={[0, 0.5, 0]}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      inspect(m);
+                    }}
+                  >
+                    <octahedronGeometry args={[0.38, 0]} />
+                    <meshStandardMaterial color="#dab89b" metalness={0.65} roughness={0.25} />
+                  </mesh>
+                )}
+              </>
             )}
           </group>
         );
@@ -201,7 +250,7 @@ function World({
                 <boxGeometry args={[0.65, 2, 0.15]} />
                 <meshStandardMaterial color="#bd927f" />
               </mesh>
-              <Html center>
+              <Html portal={portal} center>
                 <button type="button" className="palace-door" onClick={() => onRoom?.(target)}>
                   Enter {layout.rooms[target]?.name}
                 </button>
@@ -247,6 +296,8 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
 }
 export default function Scene(props: {
   pageCards?: boolean;
+  itemStyle?: 'object' | 'door';
+  labelPortal?: RefObject<HTMLDivElement | null>;
   layout?: PalaceLayout;
   onRoom?: (room: number) => void;
   walking?: boolean;

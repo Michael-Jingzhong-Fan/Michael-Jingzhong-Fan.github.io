@@ -1,0 +1,327 @@
+import { test, expect, type Page } from '@playwright/test';
+import { ownerKey } from './support/config';
+import { blankSite, newBlock, type SiteDefinition } from '../lib/site-builder';
+const headers = { origin: 'http://127.0.0.1:3000' };
+async function login(page: Page) {
+  page.setDefaultTimeout(12000);
+  expect(
+    (await page.request.post('/api/auth/login', { headers, data: { key: ownerKey } })).ok(),
+  ).toBe(true);
+}
+async function make(page: Page, name: string) {
+  const site = blankSite('spatial-' + crypto.randomUUID().slice(0, 8), name);
+  site.pages[0].blocks = [
+    { ...newBlock('hero'), title: 'Welcome home', text: 'Words on the page.' },
+  ];
+  site.navigation = [{ label: 'Home', path: '/' }];
+  expect((await page.request.post('/api/admin/sites', { headers, data: site })).ok()).toBe(true);
+  return site;
+}
+async function saveDefinition(page: Page, site: SiteDefinition) {
+  const current = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+  const response = await page.request.put('/api/admin/sites/' + site.id, {
+    headers,
+    data: { revision: current.revision, definition: site },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+}
+async function remove(page: Page, site: SiteDefinition) {
+  const r = await page.request.get('/api/admin/sites/' + site.id);
+  if (r.ok())
+    await page.request.delete(`/api/admin/sites/${site.id}?revision=${(await r.json()).revision}`, {
+      headers,
+    });
+}
+test('one visible toolbar and property dock edit content, styling, inherited menu links and page identity in place', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  await login(page);
+  const site = await make(page, 'Property routes');
+  const hero = site.pages[0].blocks[0];
+  const menu = { ...newBlock('navigation'), settings: { navigationEdge: 'top' as const } };
+  site.pages[0].blocks.unshift(menu);
+  site.pages[0].blocks.push(
+    ...Array.from({ length: 8 }, (_, i) => ({
+      ...newBlock('markdown'),
+      title: 'Long section ' + i,
+      text: 'Longer writing.\n\n'.repeat(15),
+    })),
+  );
+  try {
+    await saveDefinition(page, site);
+    await page.goto('/studio/sites?site=' + site.id + '&tool=content&editor=content');
+    const frame = page.frameLocator('iframe');
+    const heroElement = frame.locator(`.canvas-module[data-canvas-component="${hero.id}"]`);
+    await heroElement.getByRole('button', { name: 'Edit heading directly', exact: true }).click();
+    await heroElement
+      .getByRole('textbox', { name: 'Edit heading directly', exact: true })
+      .press('ControlOrMeta+Enter');
+    const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
+    await expect(inspector.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible();
+    await inspector.getByRole('button', { name: 'Layout & style', exact: true }).click();
+    await inspector
+      .getByRole('combobox', { name: 'Text alignment', exact: true })
+      .selectOption('center');
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await frame.locator(`.canvas-module[data-canvas-component="${menu.id}"]`).click();
+    await expect(
+      inspector.getByRole('combobox', { name: 'Menu behavior', exact: true }),
+    ).toBeVisible();
+    await expect(inspector.getByRole('textbox', { name: 'Link label', exact: true })).toHaveCount(
+      0,
+    );
+    await inspector.getByRole('button', { name: 'Content & behavior', exact: true }).click();
+    await expect(
+      inspector.getByRole('combobox', { name: 'Menu behavior', exact: true }),
+    ).toHaveCount(0);
+    await inspector
+      .getByRole('textbox', { name: 'Link label', exact: true })
+      .first()
+      .fill('Start here');
+    await expect(
+      frame.locator('.navigation-dock').getByRole('link', { name: 'Start here', exact: true }),
+    ).toBeVisible();
+    const before = (await page.locator('.design-toolbar').boundingBox())!.y;
+    await page.locator('.design-viewport').evaluate((el) => {
+      el.scrollTop = 220;
+    });
+    await inspector.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(
+      inspector.getByRole('button', { name: 'Content & behavior', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    expect(
+      Math.abs((await page.locator('.design-toolbar').boundingBox())!.y - before),
+    ).toBeLessThan(2);
+    await page.getByRole('button', { name: 'Page properties', exact: true }).click();
+    await inspector
+      .getByRole('textbox', { name: 'Page name', exact: true })
+      .fill('A clearer page name');
+    await inspector
+      .getByRole('textbox', { name: 'Page description', exact: true })
+      .fill('A page description edited without leaving the canvas.');
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    expect(saved.draft.pages[0].title).toBe('A clearer page name');
+    expect(saved.draft.pages[0].description).toContain('without leaving');
+    expect(
+      saved.draft.pages[0].blocks.find((b: { id: string }) => b.id === hero.id).settings.appearance
+        .align,
+    ).toBe('center');
+    expect(
+      saved.draft.pages[0].blocks.find((b: { id: string }) => b.id === menu.id).settings
+        .navigationLinks[0].label,
+    ).toBe('Start here');
+    expect(saved.publishedRevision).toBeNull();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      page.getByRole('button', { name: 'Page properties', exact: true }),
+    ).toBeInViewport();
+    await page.screenshot({ path: info.outputPath('properties-mobile.png') });
+  } finally {
+    await remove(page, site);
+  }
+});
+test('library doors lead into websites, child pages and links; history, reload and editor return retain the same place', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  await login(page);
+  const site = await make(page, 'Door notebook ' + crypto.randomUUID().slice(0, 6));
+  const child = (id: string, path: string, title: string) => ({
+    ...structuredClone(site.pages[0]),
+    id,
+    path,
+    title,
+    description: '',
+    blocks: [{ ...newBlock('markdown'), text: 'Kept words for ' + id }],
+  });
+  site.pages.push(
+    child('journal', '/writing', 'Journal'),
+    child('rain', '/writing/rain', 'Rainy day'),
+    child('films', '/films', 'Films'),
+  );
+  site.pages[1].blocks.push({
+    ...newBlock('button'),
+    href: '/films',
+    settings: { pageId: 'films' },
+  });
+  const folder = 'Palace test ' + site.id;
+  try {
+    await saveDefinition(page, site);
+    await page.request.post(`/api/workspace/library/${site.id}/preferences`, {
+      headers,
+      data: { folder },
+    });
+    const all = await (await page.request.get('/api/workspace/library')).json();
+    const entry = all.documents.find((d: { id: string }) => d.id === site.id);
+    expect(Number.isSafeInteger(entry.palacePosition)).toBe(true);
+    await page.goto('/studio?folder=' + encodeURIComponent(folder));
+    await page.getByRole('button', { name: 'Palace view', exact: true }).click();
+    const palace = page.getByRole('region', { name: 'Document memory palace', exact: true });
+    await expect(palace.locator('canvas')).toHaveCount(0);
+    await palace.getByRole('button', { name: 'Enter ' + site.name, exact: true }).click();
+    await expect(palace.getByRole('heading', { name: site.name, exact: true })).toBeVisible();
+    await palace.getByRole('button', { name: 'Enter Journal', exact: true }).click();
+    await expect(palace.getByText('Kept words for journal', { exact: true })).toBeVisible();
+    await expect(palace.getByRole('button', { name: 'Enter Films', exact: true })).toBeVisible();
+    await palace.getByRole('button', { name: 'Enter Rainy day', exact: true }).click();
+    await expect(palace.getByRole('heading', { name: 'Rainy day', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(palace.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
+    await page.reload();
+    await expect(palace.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
+    await palace.getByRole('link', { name: 'Edit this page', exact: true }).click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await page.getByRole('link', { name: 'Back to document library', exact: true }).click();
+    await expect(palace.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('palacePage')).toBe('journal');
+    const current = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    expect(current.publishedRevision).toBeNull();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      palace.getByRole('link', { name: 'Edit this page', exact: true }),
+    ).toBeInViewport();
+    await page.screenshot({ path: info.outputPath('nested-palace-mobile.png') });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.getByRole('searchbox', { name: 'Search documents', exact: true }).fill(site.name);
+    await expect(
+      palace.getByRole('button', { name: 'Enter ' + site.name, exact: true }),
+    ).toBeVisible();
+    expect(new URL(page.url()).searchParams.has('palaceSite')).toBe(false);
+    await page.getByRole('button', { name: 'List view', exact: true }).click();
+    await expect(page.getByRole('link', { name: site.name, exact: true })).toBeVisible();
+  } finally {
+    await remove(page, site);
+  }
+});
+test('3D doors use the same document destinations as the floor plan', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'The configured headless Firefox environment does not support the 3D renderer.',
+  );
+  test.setTimeout(60000);
+  await login(page);
+  const site = await make(page, '3D doorway ' + crypto.randomUUID().slice(0, 6)),
+    folder = 'Only ' + site.id;
+  try {
+    await page.request.post(`/api/workspace/library/${site.id}/preferences`, {
+      headers,
+      data: { folder },
+    });
+    await page.goto('/studio?display=palace&folder=' + encodeURIComponent(folder));
+    const palace = page.getByRole('region', { name: 'Document memory palace', exact: true });
+    await palace.getByRole('button', { name: 'Explore in 3D', exact: true }).click();
+    await expect(palace.locator('canvas')).toBeVisible();
+    await palace.getByRole('button', { name: 'Enter ' + site.name, exact: true }).click();
+    await expect(palace.getByRole('heading', { name: site.name, exact: true })).toBeVisible();
+  } finally {
+    await remove(page, site);
+  }
+});
+test('a full room has distinct touch targets and changing rooms survives Back and reload', async ({
+  page,
+}, info) => {
+  await login(page);
+  const site = await make(page, 'Room navigation');
+  site.pages.push(
+    ...Array.from({ length: 8 }, (_, i) => ({
+      ...structuredClone(site.pages[0]),
+      id: 'child-' + i,
+      title: 'A longer page title ' + i,
+      path: '/child-' + i,
+    })),
+  );
+  try {
+    await saveDefinition(page, site);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/studio?display=palace&palaceSite=' + site.id);
+    const palace = page.getByRole('region', { name: 'Document memory palace', exact: true });
+    await expect(palace.locator('.spatial-door')).toHaveCount(8);
+    const bounds = await palace.locator('.spatial-door').evaluateAll((nodes) =>
+      nodes.map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          x: r.x,
+          y: r.y,
+          right: r.right,
+          bottom: r.bottom,
+          width: r.width,
+          height: r.height,
+        };
+      }),
+    );
+    await page.screenshot({ path: info.outputPath('full-room-mobile.png'), fullPage: true });
+    for (let i = 0; i < bounds.length; i++) {
+      expect(bounds[i].width).toBeGreaterThanOrEqual(44);
+      expect(bounds[i].height).toBeGreaterThanOrEqual(44);
+      for (const b of bounds.slice(i + 1))
+        expect(
+          bounds[i].right <= b.x ||
+            b.right <= bounds[i].x ||
+            bounds[i].bottom <= b.y ||
+            b.bottom <= bounds[i].y,
+        ).toBe(true);
+    }
+    const rooms = palace.getByRole('navigation', { name: 'Palace rooms', exact: true });
+    await rooms.getByRole('button', { name: 'Room 2', exact: true }).click();
+    expect(new URL(page.url()).searchParams.get('palaceRoom')).toBe('room-1');
+    await expect(palace.locator('.spatial-door')).toHaveCount(1);
+    await page.reload();
+    await expect(palace.locator('.spatial-door')).toHaveCount(1);
+    await page.goBack();
+    await expect(palace.locator('.spatial-door')).toHaveCount(8);
+  } finally {
+    await remove(page, site);
+  }
+});
+test('spatial addresses survive personal organisation, neighbouring deletion and new document creation without changing publications', async ({
+  page,
+}) => {
+  await login(page);
+  const first = await make(page, 'Keep this door'),
+    second = await make(page, 'Neighbour');
+  let third: SiteDefinition | null = null;
+  const address = async (id: string) =>
+    (await (await page.request.get('/api/workspace/library')).json()).documents.find(
+      (d: { id: string }) => d.id === id,
+    ).palacePosition;
+  try {
+    const position = await address(first.id),
+      other = await address(second.id);
+    expect(position).not.toBe(other);
+    await page.request.post(`/api/workspace/library/${first.id}/preferences`, {
+      headers,
+      data: { folder: 'Another room label', starred: true, archived: true },
+    });
+    await remove(page, second);
+    third = await make(page, 'New neighbour');
+    expect(await address(first.id)).toBe(position);
+    expect(await address(third.id)).not.toBe(position);
+    expect(await address(third.id)).not.toBe(other);
+    const record = await (await page.request.get('/api/admin/sites/' + first.id)).json();
+    expect(record.revision).toBe(1);
+    expect(record.publishedRevision).toBeNull();
+    const anon = await page.context().browser()!.newContext({ baseURL: headers.origin });
+    try {
+      expect((await anon.request.get('/api/workspace/library')).status()).toBe(401);
+    } finally {
+      await anon.close();
+    }
+  } finally {
+    await remove(page, first);
+    await remove(page, second);
+    if (third) await remove(page, third);
+  }
+});

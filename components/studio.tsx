@@ -188,7 +188,7 @@ export function Studio() {
         </Link>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="button outline" href="/studio/sites">
-          Website builder ↗
+          Open editor ↗
         </a>
         <button
           className="button outline"
@@ -296,7 +296,7 @@ export function Studio() {
       <div className="studio-layout">
         <aside>
           <label>
-            Filter Studio items
+            Filter content
             <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} />
           </label>
           <div className="studio-item-list">

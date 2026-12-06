@@ -192,8 +192,8 @@ export function TemplateExamples() {
         writing, artwork and audio stay in their own private website and data sources.
       </p>
       <div className="actions">
-        <Link href="/studio">Studio</Link>
-        <Link href="/studio/sites">Website builder</Link>
+        <Link href="/studio">Documents</Link>
+
         {site && (
           <Link className="button gold" href={siteBase(site, true) + '/'}>
             Open complete example website ↗
@@ -202,7 +202,7 @@ export function TemplateExamples() {
       </div>
       {error && (
         <p role="alert">
-          {error} {!role && <Link href="/studio">Sign in to Studio</Link>}
+          {error} {!role && <Link href="/studio">Sign in to Documents</Link>}
         </p>
       )}
       {message && <p role="status">{message}</p>}

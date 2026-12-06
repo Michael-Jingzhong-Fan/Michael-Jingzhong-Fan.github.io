@@ -425,7 +425,7 @@ export function blankSite(id: string, name: string): SiteDefinition {
     id,
     name,
     description: '',
-    footer: 'Made with the site workshop.',
+    footer: 'Made with the document editor.',
     theme: {
       background: '#111113',
       foreground: '#eee8e3',

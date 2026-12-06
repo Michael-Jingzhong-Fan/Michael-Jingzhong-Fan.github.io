@@ -13,6 +13,7 @@ import {
   Plus,
   Search,
   Star,
+  DoorOpen,
   X,
 } from 'lucide-react';
 import { z } from 'zod';
@@ -35,6 +36,7 @@ import { ActionPopover } from './action-popover';
 import './document-library.css';
 import { useLibraryNavigation } from './use-library-navigation';
 import { clearLibraryReturn } from '@/lib/library-navigation';
+import { LibraryPalace } from './library-palace';
 type Record = z.infer<typeof siteRecord>;
 type FileAction = 'rename' | 'copy' | 'merge';
 const date = (value: string) =>
@@ -60,14 +62,34 @@ export function WorkspaceHome() {
     [busy, setBusy] = useState(false),
     [tick, setTick] = useState(0);
   const {
-    state: { view, folder, query, sort },
+    state: {
+      view,
+      folder,
+      query,
+      sort,
+      presentation,
+      palaceSite,
+      palacePage,
+      palaceHall,
+      palaceRoom,
+    },
     choose,
     setQuery,
     setSort,
     remember,
+    setPresentation,
+    enterPalace,
     reset: resetNavigation,
   } = useLibraryNavigation(root, status === 'ready', items.length);
-  const [display, setDisplay] = useState<'list' | 'grid'>('list');
+  const [preferredDisplay, setPreferredDisplay] = useState<'list' | 'grid' | 'palace'>('list');
+  const display = presentation || preferredDisplay;
+  function setDisplay(value: 'list' | 'grid' | 'palace') {
+    setPreferredDisplay(value);
+    setPresentation(value);
+    try {
+      localStorage.setItem('in-between:library-view', value);
+    } catch {}
+  }
   const [gallery, setGallery] = useState(false),
     [group, setGroup] = useState('Personal space');
   const [move, setMove] = useState<LibraryDocument | null>(null),
@@ -82,7 +104,8 @@ export function WorkspaceHome() {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
-        if (localStorage.getItem('in-between:library-view') === 'grid') setDisplay('grid');
+        const value = localStorage.getItem('in-between:library-view');
+        if (value === 'grid' || value === 'palace') setPreferredDisplay(value);
       } catch {}
     });
     return () => cancelAnimationFrame(frame);
@@ -225,7 +248,7 @@ export function WorkspaceHome() {
           {role === 'owner' && (
             <>
               <Link href="/studio/mailing">Mailing lists</Link>
-              <Link href="/studio/interface">Builder interface</Link>
+              <Link href="/studio/interface">Customize editor</Link>
               <Link href="/studio/legacy">Original content editor</Link>
               {/* Full navigation reaches the separate release gateway. */}
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
@@ -395,6 +418,14 @@ export function WorkspaceHome() {
                   >
                     <LayoutGrid size={18} />
                   </button>
+                  <button
+                    aria-label="Palace view"
+                    aria-pressed={display === 'palace'}
+                    onClick={() => setDisplay('palace')}
+                  >
+                    <DoorOpen size={18} />
+                    <span>Palace</span>
+                  </button>
                 </div>
               </div>
               {error && (
@@ -426,128 +457,148 @@ export function WorkspaceHome() {
                 </div>
               )}
               <div className="library-content">
-                {view === 'archived' && !query && (
-                  <p className="library-explanation">
-                    Archived documents are hidden from your main library. Their pages and published
-                    websites are preserved.
-                  </p>
-                )}
-                <ul className={'library-files ' + display + '-view'} aria-label="Documents">
-                  {shown.map((doc) => (
-                    <li key={doc.id}>
-                      <article
-                        className="library-file"
-                        aria-label={doc.name}
-                        data-document-id={doc.id}
-                      >
-                        <FileText className="library-file-icon" size={27} aria-hidden="true" />
-                        <div className="library-file-name">
-                          <Link href={openHref(doc)} onClick={() => visited(doc)}>
-                            {doc.name}
-                          </Link>
-                          <small>
-                            {doc.pageCount} {doc.pageCount === 1 ? 'page' : 'pages'}
-                            {doc.folder && ' · ' + doc.folder}
-                            <span className="library-inline-status"> · {documentStatus(doc)}</span>
-                          </small>
-                        </div>
-                        <span
-                          className={
-                            'library-file-status ' +
-                            (doc.publishedRevision === null ? 'is-private' : 'is-published')
-                          }
-                        >
-                          {documentStatus(doc)}
-                        </span>
-                        <time
-                          dateTime={
-                            sort === 'opened' ? doc.openedAt || doc.updatedAt : doc.updatedAt
-                          }
-                          title={'Modified ' + date(doc.updatedAt)}
-                        >
-                          {date(sort === 'opened' ? doc.openedAt || doc.updatedAt : doc.updatedAt)}
-                        </time>
-                        <button
-                          className="library-star"
-                          aria-label={(doc.starred ? 'Unstar ' : 'Star ') + doc.name}
-                          aria-pressed={doc.starred}
-                          disabled={busy}
-                          onClick={() =>
-                            void perform(() => preference(doc, { starred: !doc.starred }))
-                          }
-                        >
-                          <Star size={18} fill={doc.starred ? 'currentColor' : 'none'} />
-                        </button>
-                        <ActionPopover label={'Actions for ' + doc.name}>
-                          <Link href={openHref(doc)} onClick={() => visited(doc)}>
-                            Open document
-                          </Link>
-                          {role !== 'viewer' && (
-                            <Link href={documentHref(doc, 'layout')}>Edit layout</Link>
-                          )}
-                          <Link
-                            href={`/studio/sites/${doc.id}/preview${doc.resume.pagePath === '/' ? '' : doc.resume.pagePath}`}
+                {display === 'palace' ? (
+                  <LibraryPalace
+                    documents={shown}
+                    siteId={palaceSite}
+                    pageId={palacePage}
+                    hall={palaceHall}
+                    roomId={palaceRoom}
+                    onNavigate={enterPalace}
+                    onOpen={visited}
+                    canEdit={role !== 'viewer'}
+                  />
+                ) : (
+                  <>
+                    {view === 'archived' && !query && (
+                      <p className="library-explanation">
+                        Archived documents are hidden from your main library. Their pages and
+                        published websites are preserved.
+                      </p>
+                    )}
+                    <ul className={'library-files ' + display + '-view'} aria-label="Documents">
+                      {shown.map((doc) => (
+                        <li key={doc.id}>
+                          <article
+                            className="library-file"
+                            aria-label={doc.name}
+                            data-document-id={doc.id}
                           >
-                            Preview saved draft
-                          </Link>
-                          {doc.sourceCount > 0 && (
-                            <Link href={'/studio/write?site=' + doc.id}>Edit entries</Link>
-                          )}
-                          {role !== 'viewer' && (
-                            <button
-                              disabled={busy}
-                              onClick={() => void perform(() => action(doc, 'rename'))}
+                            <FileText className="library-file-icon" size={27} aria-hidden="true" />
+                            <div className="library-file-name">
+                              <Link href={openHref(doc)} onClick={() => visited(doc)}>
+                                {doc.name}
+                              </Link>
+                              <small>
+                                {doc.pageCount} {doc.pageCount === 1 ? 'page' : 'pages'}
+                                {doc.folder && ' · ' + doc.folder}
+                                <span className="library-inline-status">
+                                  {' '}
+                                  · {documentStatus(doc)}
+                                </span>
+                              </small>
+                            </div>
+                            <span
+                              className={
+                                'library-file-status ' +
+                                (doc.publishedRevision === null ? 'is-private' : 'is-published')
+                              }
                             >
-                              Rename…
+                              {documentStatus(doc)}
+                            </span>
+                            <time
+                              dateTime={
+                                sort === 'opened' ? doc.openedAt || doc.updatedAt : doc.updatedAt
+                              }
+                              title={'Modified ' + date(doc.updatedAt)}
+                            >
+                              {date(
+                                sort === 'opened' ? doc.openedAt || doc.updatedAt : doc.updatedAt,
+                              )}
+                            </time>
+                            <button
+                              className="library-star"
+                              aria-label={(doc.starred ? 'Unstar ' : 'Star ') + doc.name}
+                              aria-pressed={doc.starred}
+                              disabled={busy}
+                              onClick={() =>
+                                void perform(() => preference(doc, { starred: !doc.starred }))
+                              }
+                            >
+                              <Star size={18} fill={doc.starred ? 'currentColor' : 'none'} />
                             </button>
-                          )}
-                          {role === 'owner' && (
-                            <>
+                            <ActionPopover label={'Actions for ' + doc.name}>
+                              <Link href={openHref(doc)} onClick={() => visited(doc)}>
+                                Open document
+                              </Link>
+                              {role !== 'viewer' && (
+                                <Link href={documentHref(doc, 'layout')}>Edit layout</Link>
+                              )}
+                              <Link
+                                href={`/studio/sites/${doc.id}/preview${doc.resume.pagePath === '/' ? '' : doc.resume.pagePath}`}
+                              >
+                                Preview saved draft
+                              </Link>
+                              {doc.sourceCount > 0 && (
+                                <Link href={'/studio/write?site=' + doc.id}>Edit entries</Link>
+                              )}
+                              {role !== 'viewer' && (
+                                <button
+                                  disabled={busy}
+                                  onClick={() => void perform(() => action(doc, 'rename'))}
+                                >
+                                  Rename…
+                                </button>
+                              )}
+                              {role === 'owner' && (
+                                <>
+                                  <button
+                                    disabled={busy}
+                                    onClick={() => void perform(() => action(doc, 'copy'))}
+                                  >
+                                    Make a copy…
+                                  </button>
+                                  <button
+                                    disabled={busy}
+                                    onClick={() => void perform(() => action(doc, 'merge'))}
+                                  >
+                                    Merge another document…
+                                  </button>
+                                </>
+                              )}
                               <button
                                 disabled={busy}
-                                onClick={() => void perform(() => action(doc, 'copy'))}
+                                onClick={() => {
+                                  setMove(doc);
+                                  setDestination(doc.folder);
+                                }}
                               >
-                                Make a copy…
+                                Move to folder…
                               </button>
                               <button
                                 disabled={busy}
-                                onClick={() => void perform(() => action(doc, 'merge'))}
+                                onClick={() =>
+                                  void perform(async () => {
+                                    await preference(doc, { archived: !doc.archived });
+                                    setNotice({
+                                      text: doc.archived
+                                        ? 'Restored ' + doc.name
+                                        : 'Archived ' + doc.name + '.',
+                                      undo: doc.archived ? undefined : doc.id,
+                                    });
+                                  })
+                                }
                               >
-                                Merge another document…
+                                {doc.archived ? 'Restore to library' : 'Archive'}
                               </button>
-                            </>
-                          )}
-                          <button
-                            disabled={busy}
-                            onClick={() => {
-                              setMove(doc);
-                              setDestination(doc.folder);
-                            }}
-                          >
-                            Move to folder…
-                          </button>
-                          <button
-                            disabled={busy}
-                            onClick={() =>
-                              void perform(async () => {
-                                await preference(doc, { archived: !doc.archived });
-                                setNotice({
-                                  text: doc.archived
-                                    ? 'Restored ' + doc.name
-                                    : 'Archived ' + doc.name + '.',
-                                  undo: doc.archived ? undefined : doc.id,
-                                });
-                              })
-                            }
-                          >
-                            {doc.archived ? 'Restore to library' : 'Archive'}
-                          </button>
-                        </ActionPopover>
-                      </article>
-                    </li>
-                  ))}
-                </ul>
-                {!shown.length && (
+                            </ActionPopover>
+                          </article>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {!shown.length && display !== 'palace' && (
                   <section className="library-empty">
                     <FileText size={40} aria-hidden="true" />
                     <h2>

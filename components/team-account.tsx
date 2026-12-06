@@ -235,8 +235,8 @@ export function TeamAccount() {
             </button>
           </form>
           <p>
-            The existing owner key still works in <Link href="/studio">Studio</Link>. New accounts
-            require an invitation.
+            The existing owner key still works in <Link href="/studio">Documents</Link>. New
+            accounts require an invitation.
           </p>
         </section>
       )}

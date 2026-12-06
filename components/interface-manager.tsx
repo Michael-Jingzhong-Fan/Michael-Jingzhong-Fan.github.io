@@ -54,7 +54,7 @@ export function InterfaceManager({ recovery = false }: { recovery?: boolean }) {
     <section className="interface-manager container inner-page">
       <header>
         <DocumentsLink />
-        <h1>{recovery ? 'Builder recovery' : 'Builder interface'}</h1>
+        <h1>{recovery ? 'Editor recovery' : 'Customize editor'}</h1>
         <p>
           The library, page organiser, visual editor and entry workspace are pages made from the
           same component format as your websites.
@@ -85,7 +85,7 @@ export function InterfaceManager({ recovery = false }: { recovery?: boolean }) {
                 className="button gold"
                 href={`/studio/sites?site=${studioInterfaceId}&tool=design&editor=layout`}
               >
-                Edit builder interface
+                Design editor interface
               </Link>
             </article>
             <article className="panel">

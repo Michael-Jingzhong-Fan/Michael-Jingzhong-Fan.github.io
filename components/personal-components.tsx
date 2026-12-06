@@ -148,7 +148,7 @@ export function PersonalComponent({
           </div>
           {item.sample && (
             <p className="sample-notice">
-              Sample writing · replace this entry with your own in Studio.
+              Sample writing · replace this entry with your own in Documents.
             </p>
           )}
           <div className="pills">

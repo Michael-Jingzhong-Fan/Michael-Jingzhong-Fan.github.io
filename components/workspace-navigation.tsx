@@ -21,7 +21,7 @@ export function WorkspaceNavigation() {
         ['/', 'Home'],
         ['/studio', 'Documents'],
         [workspaceHref('write', scope), 'Entries'],
-        [workspaceHref('sites', scope), 'Website builder'],
+        [workspaceHref('sites', scope), 'Editor'],
         ['/studio/examples', 'Examples'],
         ['/studio/account', 'Account'],
       ].map(([href, label]) =>

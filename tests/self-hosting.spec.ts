@@ -45,7 +45,7 @@ test('the ordinary visual editor designs the actual builder, with private trial 
   const other = await browser.newContext({ baseURL: origin });
   try {
     await page.goto('/studio/interface');
-    await page.getByRole('link', { name: 'Edit builder interface', exact: true }).click();
+    await page.getByRole('link', { name: 'Design editor interface', exact: true }).click();
     await expect(page.locator('.design-workbench')).toBeVisible();
     const frame = page.frameLocator('iframe');
     await expect(frame.getByText('Document list', { exact: true })).toBeVisible();
@@ -168,9 +168,7 @@ test('unfinished interface drafts cannot lock out the owner and reset never sile
       page.getByRole('status').filter({ hasText: 'built-in interface is available' }),
     ).toBeVisible();
     await page.goto('/studio/recovery');
-    await expect(
-      page.getByRole('heading', { name: 'Builder recovery', exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Editor recovery', exact: true })).toBeVisible();
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Reset interface draft', exact: true }).click();
     await expect(

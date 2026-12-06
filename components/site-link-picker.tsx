@@ -6,7 +6,7 @@ export function SiteLinkPicker({
   pageId,
   onChange,
 }: {
-  site: SiteDefinition;
+  site: Pick<SiteDefinition, 'pages'>;
   value: string;
   pageId?: string;
   onChange: (value: string, pageId?: string) => void;
@@ -20,7 +20,7 @@ export function SiteLinkPicker({
           value={selected}
           onChange={(e) => {
             const page = site.pages.find((p) => p.id === e.target.value);
-            onChange(page?.path || value, page?.id);
+            onChange(page?.path || '', page?.id);
           }}
         >
           <option value="">Custom address or external website</option>

@@ -228,6 +228,13 @@ test('page and stage changes wait for media uploads and explain why they stayed 
       buffer: Buffer.from('test image'),
     });
     await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Page properties', exact: true }).click();
+    await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Layout & style', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Content & behavior', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
     await page.getByRole('button', { name: '4 · Review & publish', exact: true }).click();
     await expect(page.locator('.design-error[role=alert]')).toContainText(
       'Wait for the current save, upload or recording',

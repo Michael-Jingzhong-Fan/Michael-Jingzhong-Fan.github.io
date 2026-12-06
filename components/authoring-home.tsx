@@ -97,7 +97,7 @@ export function AuthoringHome({
       setEpoch((v) => v + 1);
       setNotice(
         prepared.pageAdded
-          ? 'A page for these entries was added to the website draft. Review it in Site workshop before publishing the page.'
+          ? 'A page for these entries was added to the website draft. Review it in the editor before publishing.'
           : '',
       );
       if (prepared.pageError)
@@ -195,7 +195,7 @@ export function AuthoringHome({
                   >
                     Move preview content
                   </button>
-                  <Link href={workspaceHref('sites', { siteId: site })}>Website builder ↗</Link>
+                  <Link href={workspaceHref('sites', { siteId: site })}>Open editor ↗</Link>
                 </div>
               </details>
             </div>

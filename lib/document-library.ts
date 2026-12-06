@@ -15,6 +15,7 @@ export const libraryDocument = z.object({
   starred: z.boolean(),
   folder: z.string(),
   archived: z.boolean(),
+  palacePosition: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   resume: z.object({ pageId: z.string().optional(), pagePath: z.string(), mode: documentMode }),
 });
 export const documentLibrary = z.object({ documents: z.array(libraryDocument) });

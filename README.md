@@ -6,7 +6,7 @@ This is the reconstruction of the application lost from the earlier cloud worksp
 
 The [authoring UX guide](docs/AUTHORING-UX.md) covers the redesigned editing dialogs, navigation, two-stage drag ranking and mixed blog with shared entry embeds.
 
-The [Documents library](docs/DOCUMENT-LIBRARY-UX.md) at `/studio` provides search, recent files, stars, folders and contextual file actions, with one document per editor and saving independent of workflow navigation. See [Workspace flows](docs/WORKSPACE-FLOWS.md) for the task-first Studio, contextual page/section navigation and mobile inspector review.
+The [Documents library](docs/DOCUMENT-LIBRARY-UX.md) at `/studio` provides search, recent files, stars, folders and contextual file actions, with one document per editor and saving independent of workflow navigation. Its [generated palace view and unified properties dock](docs/EDITOR-PROPERTIES-AND-LIBRARY-PALACE.md) add nested document/page doors, on-demand 3D navigation and content/style editing without changing stages. See [Workspace flows](docs/WORKSPACE-FLOWS.md) for contextual page/section navigation and mobile inspector review.
 
 The [workflow follow-up](docs/WORKFLOW-CONTEXT-UX.md) adds return-to-file context, protected browser Back/Forward, named page creation, on-demand mobile component tools and a compact saved-preview/publication review. Page address changes update linked designs without mutating their saved versions.
 
@@ -46,14 +46,14 @@ The [content workbench](docs/CONTENT-WORKBENCH.md) adds task-based writing, priv
 
 The builder also supports [connected blog templates](docs/BLOG-TEMPLATES.md), [playable strategy/RPG templates and reusable page embeddings](docs/GAMES-AND-EMBEDS.md).
 
-Open **Studio → Filled template examples** for an isolated personal-site playground, including writing/publishing, people/matching and a builder embedded in a page. See the [component review](docs/COMPONENT-REVIEW.md) and [editor workspace guide](docs/EDITOR-WORKSPACES.md).
+Open **Documents → Explore template examples** for an isolated personal-site playground, including writing/publishing, people/matching and an editor embedded in a page. See the [component review](docs/COMPONENT-REVIEW.md) and [editor workspace guide](docs/EDITOR-WORKSPACES.md).
 
 - Journal, category/text filters, grid/list views, Markdown article pages, reading bookmarks, eight-visible-second reading tracking, activity charts and exports.
 - Keepsake categories, dialogs and permanent pages; owner photo uploads; daily memory rediscovery.
-- An owner Studio for drafts, publishing, revision-checked edits/deletion, Markdown preview and atomic additive JSON imports/exports. Drafts and unreferenced uploads stay private.
+- An owner editor for drafts, publishing, revision-checked edits/deletion, Markdown preview and atomic additive JSON imports/exports. Drafts and unreferenced uploads stay private.
 - A lazy React Three Fiber/Three.js memory palace with three rooms, paged objects, photo planes, mouse/touch/keyboard orbit and zoom, reset, optional animation and accessible HTML alternatives. It is an orbit-based gallery, not a first-person world editor.
 - Browser-local tasks, notes, time capsules, tool shortcuts, deadline-based focus sessions and completion inbox; validated export/review/replace import. No account sync. Capsules hide text in the view, not cryptographically. Focus completion is checked while open or on return, not scheduled after closing the site.
-- Explicit opt-in standard Web Push and a persistent, bounded PostgreSQL outbox. Local focus reminders work without VAPID. Studio has a reviewed public announcement composer and separate opt-in owner alerts for generic private-inbox updates.
+- Explicit opt-in standard Web Push and a persistent, bounded PostgreSQL outbox. Local focus reminders work without VAPID. The workspace has a reviewed public announcement composer and separate opt-in owner alerts for generic private-inbox updates.
 - A private webhook inbox for tool/build/calendar automations, authenticated by a separate integration key, with idempotent ingestion, filtering, read state and dismissal. This is a generic adapter endpoint, not native OAuth integrations with those services.
 - RSS, sitemap, robots rules, social image, local fonts, error/empty states, legacy `/Programming.html` redirect, mobile navigation and global keyboard search.
 - Non-root application containers, PostgreSQL, automatic HTTPS via Caddy, health checks, matching database/upload backup and restore scripts, validation CI and optional GitHub-to-server container releases.
@@ -130,4 +130,4 @@ The [community recipes guide](docs/COMMUNITY-RECIPES.md) assesses eighteen furth
 
 The [blog templates guide](docs/BLOG-TEMPLATES.md) covers atomic mixed/specialised site creation, relative film/tier ratings, recipe cooking tools, timestamped music/lyric comments, private diaries and ordered art stages.
 
-The [application capability review](docs/APPLICATION-COVERAGE.md) covers every requested product reference, connected starter templates, private conversations, on-demand media/problem lookup, cropping and optional OpenAI dictation. The same guide is available from **Studio → Template capabilities**.
+The [application capability review](docs/APPLICATION-COVERAGE.md) covers every requested product reference, connected starter templates, private conversations, on-demand media/problem lookup, cropping and optional OpenAI dictation. The same guide is available at `/studio/capabilities`.

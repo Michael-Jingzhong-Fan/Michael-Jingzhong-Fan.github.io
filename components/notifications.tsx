@@ -288,7 +288,7 @@ export function OwnerNotifications() {
       <h2 id={heading}>Your inbox, wherever you are</h2>
       <p>
         Generic background alerts for new private tool events. Event titles, sources, details and
-        links stay inside Studio, not on your lock screen.
+        links stay inside your workspace rather than on your lock screen.
       </p>
       {d ? (
         <>

@@ -12,16 +12,19 @@ export function workspaceHref(
   if (options.tool) q.set('tool', options.tool);
   return '/studio/' + tool + '?' + q;
 }
+export function parentPage<T extends { path: string }>(pages: T[], path: string): T | undefined {
+  return pages
+    .filter((p) => p.path !== path && (p.path === '/' || path.startsWith(p.path + '/')))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+}
 export function pageOutline<T extends { path: string }>(
   pages: T[],
 ): { page: T; index: number; depth: number }[] {
   const nodes = pages.map((page, index) => ({ page, index }));
-  const parent = (path: string) =>
-    nodes
-      .filter(
-        (n) => n.page.path !== path && (n.page.path === '/' || path.startsWith(n.page.path + '/')),
-      )
-      .sort((a, b) => b.page.path.length - a.page.path.length)[0];
+  const parent = (path: string) => {
+    const page = parentPage(pages, path);
+    return nodes.find((n) => n.page === page);
+  };
   function visit(p: (typeof nodes)[number], depth: number): ReturnType<typeof pageOutline<T>> {
     return [
       { ...p, depth },

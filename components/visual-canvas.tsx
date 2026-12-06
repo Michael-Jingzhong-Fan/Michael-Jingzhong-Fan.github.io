@@ -1,5 +1,7 @@
 'use client';
 import './visual-canvas.css';
+import { NavigationLinksEditor } from './navigation-links-editor';
+import { componentPropertyFields, type PropertyScope } from '@/lib/editor-properties';
 import {
   createContext,
   useCallback,
@@ -113,10 +115,19 @@ type Root = {
   composition: PageFrame['composition'];
   footerStyle?: PageFrame['footerStyle'];
   navigation?: PageFrame['navigation'];
+  pageName?: string;
+  pageDescription?: string;
 };
+export type CanvasFileActions = (state: {
+  dirty: boolean;
+  busy: boolean;
+  onReview: () => void;
+  onAppearance?: () => void;
+}) => ReactNode;
 export type CanvasResult = {
   blocks: SiteBlock[];
   frame: PageFrame;
+  pageInfo?: { id: string; title: string; description: string };
   preset?: SiteDefinition['templates'][number];
   snippet?: Snippet;
 };
@@ -134,6 +145,8 @@ const CanvasViewContext = createContext<{
   setStructure: (value: boolean) => void;
   navigationIntent: boolean;
   setNavigationIntent: (value: boolean) => void;
+  propertyScope: PropertyScope;
+  setPropertyScope: (value: PropertyScope) => void;
 }>({
   structure: false,
 
@@ -141,6 +154,8 @@ const CanvasViewContext = createContext<{
   setStructure: () => {},
   navigationIntent: false,
   setNavigationIntent: () => {},
+  propertyScope: 'content',
+  setPropertyScope: () => {},
 });
 const ContentsContext = createContext<{ id: string; title: string }[]>([]);
 type CanvasEditorEvent = KeyboardEvent | ClipboardEvent;
@@ -459,6 +474,25 @@ function CanvasModule({
   navigation: SiteDefinition['navigation'];
 } & Omit<SiteBlock, 'kind' | 'children'>) {
   const api = usePuck<DesignConfig>();
+  const getPuck = useGetPuck();
+  const { contentOnly } = useContext(CanvasViewContext);
+  const element = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!contentOnly) return;
+    const host = element.current?.parentElement;
+    if (!host) return;
+    // Puck disables its drag activator when movement is locked. That same node
+    // remains the editable selection surface: do not announce all its content
+    // as disabled. Dragging is still blocked by Puck's internal permission.
+    const selectable = () => {
+      if (host.getAttribute('aria-disabled') === 'true')
+        host.setAttribute('aria-disabled', 'false');
+    };
+    const observer = new MutationObserver(selectable);
+    observer.observe(host, { attributes: true, attributeFilter: ['aria-disabled'] });
+    selectable();
+    return () => observer.disconnect();
+  }, [contentOnly]);
   const zone = api.getSelectorForId(props.id)?.zone;
   const edge = zone?.startsWith('root:') ? zone.slice(5) : '';
   const settings =
@@ -472,9 +506,33 @@ function CanvasModule({
       : props.settings;
   return (
     <div
+      ref={element}
       className={'canvas-module ' + blockClass({ ...props, settings, kind, children: [] })}
       data-canvas-component={props.id}
       data-section-id={props.id}
+      aria-disabled={false}
+      role={contentOnly ? 'group' : undefined}
+      aria-label={contentOnly ? 'Select ' + (props.title || capabilities[kind].name) : undefined}
+      tabIndex={contentOnly ? 0 : undefined}
+      onKeyDown={(event) => {
+        if (
+          contentOnly &&
+          event.target === event.currentTarget &&
+          !textTarget(event.target) &&
+          (event.key === 'Enter' || event.key === ' ')
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          const current = getPuck(),
+            selector = current.getSelectorForId(props.id);
+          if (selector)
+            current.dispatch({
+              type: 'setUi',
+              ui: { itemSelector: selector },
+              recordHistory: false,
+            });
+        }
+      }}
     >
       <ModuleContent
         block={{ ...props, settings, kind, children: [] }}
@@ -528,8 +586,10 @@ export default function VisualCanvas({
   onClose,
   onSave,
   onRename,
+  fileActions,
   onEditLayout,
   onAdvanced,
+  onAppearance,
   recoveryKey,
   templateId = '',
   frame: frameAtEntry = { navigationStyle: 'inherit', composition: 'inherit' },
@@ -548,8 +608,10 @@ export default function VisualCanvas({
   onClose: () => void;
   onSave?: (result: CanvasResult) => Promise<void>;
   onRename?: (name: string) => void;
+  fileActions?: CanvasFileActions;
   onEditLayout?: (result: CanvasResult) => void;
   onAdvanced?: (result: CanvasResult) => void;
+  onAppearance?: (result: CanvasResult) => void;
   recoveryKey?: string;
   templateId?: string;
   frame?: PageFrame;
@@ -571,7 +633,13 @@ export default function VisualCanvas({
       document.body.style.overflow = before;
     };
   }, []);
-  const initial = useMemo(() => toCanvas(blocks, frame), [blocks, frame]);
+  const initial = useMemo(() => {
+    const data = toCanvas(blocks, frame),
+      page = site.pages.find((p) => p.id === pageId);
+    if (!editingTemplate && page)
+      Object.assign(data.root.props!, { pageName: page.title, pageDescription: page.description });
+    return data;
+  }, [blocks, frame, site, pageId, editingTemplate]);
   const keyboard = useRef<((event: CanvasEditorEvent) => void) | null>(null);
   const library = useMemo(() => {
     const items = libraryForSite(site);
@@ -601,8 +669,12 @@ export default function VisualCanvas({
       return mode === 'design' && !editingTemplate;
     }
   });
+  const [propertyScope, setPropertyScope] = useState<PropertyScope>(
+    mode === 'design' && structure ? 'layout' : 'content',
+  );
   const setStructure = useCallback((value: boolean) => {
     setStructureView(value);
+    setPropertyScope(value ? 'layout' : 'content');
     try {
       localStorage.setItem('in-between:canvas-structure', String(value));
     } catch {}
@@ -630,7 +702,6 @@ export default function VisualCanvas({
       void _id;
       void _kind;
       const kind = entry.kind;
-      const metadata = capabilities[kind];
       components[entry.type] = {
         label: entry.name,
         permissions:
@@ -711,25 +782,19 @@ export default function VisualCanvas({
             type: 'custom',
             label: 'Component settings',
             visible: true,
-            render: ({ value, onChange }) =>
-              mode === 'content' ? (
-                <ModuleSettingsEditor
-                  contentOnly
-                  site={site}
-                  siteId={site.id}
-                  kind={kind}
-                  value={value as ModuleSettings}
-                  onChange={onChange}
-                />
-              ) : (
-                <CanvasSettings
-                  site={site}
-                  siteId={site.id}
-                  kind={kind}
-                  value={value as ModuleSettings}
-                  onChange={onChange}
-                />
-              ),
+            render: ({ value, onChange }) => (
+              <CanvasSettings
+                contentOnly={propertyScope === 'content'}
+                layoutOnly={propertyScope === 'layout'}
+                appearanceExpanded={propertyScope === 'layout'}
+                site={site}
+                siteId={site.id}
+                kind={kind}
+                value={value as ModuleSettings}
+                navigation={navigation}
+                onChange={onChange}
+              />
+            ),
           },
           children: { type: 'slot', visible: false },
         },
@@ -737,23 +802,7 @@ export default function VisualCanvas({
           Object.fromEntries(
             Object.entries(fields).filter(
               ([key]) =>
-                key === 'children' ||
-                (editingTemplate || mode === 'advanced'
-                  ? key === 'settings' || (metadata.fields as readonly string[]).includes(key)
-                  : mode === 'content'
-                    ? (key === 'settings' &&
-                        [
-                          'audio',
-                          'video',
-                          'spreadsheet',
-                          'product',
-                          'text-editor',
-                          'instance',
-                        ].includes(kind)) ||
-                      (['title', 'text', 'href', 'imageUrl'].includes(key) &&
-                        (metadata.fields as readonly string[]).includes(key))
-                    : (!structure || !['title', 'text', 'imageUrl'].includes(key)) &&
-                      (key === 'settings' || (metadata.fields as readonly string[]).includes(key))),
+                key === 'children' || componentPropertyFields(kind, propertyScope).includes(key),
             ),
           ) as typeof fields,
         render: ({ children: Children, ...props }) => (
@@ -898,8 +947,7 @@ export default function VisualCanvas({
     frame.footerStyle,
     frame.navigation,
     mode,
-    structure,
-    editingTemplate,
+    propertyScope,
   ]);
   function apply(
     data: Data,
@@ -913,7 +961,11 @@ export default function VisualCanvas({
       if (presetBlocks && !name) return;
       if (name && (name.trim().length < 1 || name.trim().length > 100))
         throw Error('Use a template name from 1 to 100 characters');
-      const result: CanvasResult = { blocks: fromCanvas(data), frame: canvasFrame(data) };
+      const result: CanvasResult = {
+        blocks: fromCanvas(data),
+        frame: canvasFrame(data),
+        ...pageInformation(data, pageId, editingTemplate),
+      };
       if (presetBlocks && scope === 'linked') {
         result.snippet = captureSnippet(presetBlocks[0], name!.trim());
       } else if (presetBlocks) {
@@ -950,6 +1002,8 @@ export default function VisualCanvas({
           setNavigationIntent,
           contentOnly: mode === 'content',
           setStructure,
+          propertyScope,
+          setPropertyScope,
         }}
       >
         <MenuContext.Provider value={menuContext}>
@@ -971,6 +1025,7 @@ export default function VisualCanvas({
                 title={title}
                 documentName={siteAtEntry.name}
                 onRename={onRename}
+                fileActions={fileActions}
                 scopeNotice={scopeNotice}
                 onStep={onStep}
                 pageId={pageId}
@@ -986,6 +1041,7 @@ export default function VisualCanvas({
                 onSave={onSave}
                 onEditLayout={onEditLayout}
                 onAdvanced={onAdvanced}
+                onAppearance={onAppearance}
                 recoveryKey={recoveryKey}
                 mode={mode}
                 site={site}
@@ -1002,6 +1058,7 @@ function Workbench({
   title,
   documentName,
   onRename,
+  fileActions,
   scopeNotice,
   onStep,
   pageId,
@@ -1017,6 +1074,7 @@ function Workbench({
   onSave,
   onEditLayout,
   onAdvanced,
+  onAppearance,
   recoveryKey,
   site,
   mode,
@@ -1024,6 +1082,7 @@ function Workbench({
   title: string;
   documentName: string;
   onRename?: (name: string) => void;
+  fileActions?: CanvasFileActions;
   scopeNotice?: string;
   onStep?: (step: 'pages' | 'design' | 'content' | 'review', result: CanvasResult) => void;
   pageId?: string;
@@ -1039,6 +1098,7 @@ function Workbench({
   onSave?: (result: CanvasResult) => Promise<void>;
   onEditLayout?: (result: CanvasResult) => void;
   onAdvanced?: (result: CanvasResult) => void;
+  onAppearance?: (result: CanvasResult) => void;
   recoveryKey?: string;
   site: SiteDefinition;
   mode: 'design' | 'content' | 'advanced';
@@ -1048,7 +1108,8 @@ function Workbench({
   const interfaceTheme = useStudioTheme(site.id === studioInterfaceId);
   const [baseline, setBaseline] = useState(initial);
   const menuContext = useContext(MenuContext);
-  const { structure, setStructure, setNavigationIntent } = useContext(CanvasViewContext);
+  const { structure, setStructure, setNavigationIntent, propertyScope, setPropertyScope } =
+    useContext(CanvasViewContext);
   const [panel, setPanel] = useState(site.id === studioInterfaceId ? 'components' : 'layouts'),
     [category, setCategory] = useState('structure'),
     [query, setQuery] = useState(''),
@@ -1080,7 +1141,7 @@ function Workbench({
     setMobileLibraryOpen(false);
     mobileLibraryTrigger.current?.focus({ preventScroll: true });
   }
-  useDismissibleMenus(workbench, '.design-more-actions');
+  useDismissibleMenus(workbench, '.design-more-actions, .document-file-menu');
   const savePending = useRef(false);
   const [historyCommands, setHistoryCommands] = useState<('undo' | 'redo')[]>([]);
   const [saveRequested, setSaveRequested] = useState(false);
@@ -1172,7 +1233,9 @@ function Workbench({
         JSON.stringify(fromCanvas(getPuck().appState.data)) !==
           JSON.stringify(fromCanvas(baseline)) ||
         JSON.stringify(canvasFrame(getPuck().appState.data)) !==
-          JSON.stringify(canvasFrame(baseline))
+          JSON.stringify(canvasFrame(baseline)) ||
+        JSON.stringify(pageInformation(getPuck().appState.data, pageId, editingTemplate)) !==
+          JSON.stringify(pageInformation(baseline, pageId, editingTemplate))
       );
     } catch {
       return true;
@@ -1183,6 +1246,7 @@ function Workbench({
     return {
       blocks: fromCanvas(getPuck().appState.data),
       frame: canvasFrame(getPuck().appState.data),
+      ...pageInformation(getPuck().appState.data, pageId, editingTemplate),
     };
   }
   function panelReady() {
@@ -1530,7 +1594,11 @@ function Workbench({
       void (async () => {
         try {
           const savedData = structuredClone(getPuck().appState.data);
-          await onSave({ blocks: fromCanvas(savedData), frame: canvasFrame(savedData) });
+          await onSave({
+            blocks: fromCanvas(savedData),
+            frame: canvasFrame(savedData),
+            ...pageInformation(savedData, pageId, editingTemplate),
+          });
           setBaseline(savedData);
           if (recoveryKey) {
             try {
@@ -1896,11 +1964,33 @@ function Workbench({
                     >
                       {site.pages.map((page) => (
                         <option key={page.id} value={page.id}>
-                          {page.title}
+                          {page.id === pageId ? String(root?.pageName || page.title) : page.title}
                         </option>
                       ))}
                     </select>
                   </label>
+                )}
+                {!editingTemplate && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      if (!panelReady()) return;
+                      api.dispatch({
+                        type: 'setUi',
+                        ui: { itemSelector: null },
+                        recordHistory: false,
+                      });
+                      setInspector(true);
+                      requestAnimationFrame(() =>
+                        workbench.current
+                          ?.querySelector('.design-inspector')
+                          ?.scrollTo({ top: 0, behavior: 'instant' }),
+                      );
+                    }}
+                  >
+                    Page properties
+                  </button>
                 )}
                 <small className="canvas-save-state" role="status" aria-label="Draft save status">
                   {saving
@@ -1912,6 +2002,18 @@ function Workbench({
                 {scopeNotice && <small className="canvas-scope">{scopeNotice}</small>}
               </div>
               <div className="design-toolbar-actions">
+                {fileActions?.({
+                  dirty: hasChanges() || documentDirty,
+                  busy: saving,
+                  onReview: () => {
+                    if (panelReady() && onStep) onStep('review', snapshot());
+                  },
+                  onAppearance: onAppearance
+                    ? () => {
+                        if (!saving && panelReady()) onAppearance(snapshot());
+                      }
+                    : undefined,
+                })}
                 <KeyboardHelp compact />
                 {mode === 'content' && onEditLayout && !onStep && (
                   <button
@@ -1955,6 +2057,22 @@ function Workbench({
                   >
                     {saving ? 'Saving…' : 'Save draft'}
                   </button>
+                )}
+                {!editingTemplate && (
+                  <a
+                    className="design-preview"
+                    href={
+                      site.id === studioInterfaceId
+                        ? '/studio/interface'
+                        : siteBase(site.id, true) +
+                          (site.pages.find((p) => p.id === pageId)?.path || '/')
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Shows your last saved draft. Save first to include current changes."
+                  >
+                    {site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'}
+                  </a>
                 )}
                 {editingTemplate && (
                   <button disabled={saving} onClick={finishEditor}>
@@ -2439,16 +2557,36 @@ function Workbench({
             {inspectorVisible && (
               <aside className="design-inspector" aria-label="Design inspector">
                 <header className="inspector-header">
-                  <h2>
-                    {mode === 'content'
-                      ? 'Edit content'
-                      : selected
-                        ? 'Configure component'
-                        : 'Page frame'}
-                  </h2>
+                  <h2>{selected ? 'Component properties' : 'Page properties'}</h2>
                   <button type="button" onClick={closeInspector}>
                     Close inspector
                   </button>
+                  {selected && (
+                    <div
+                      className="property-scope-tabs"
+                      role="group"
+                      aria-label="Component properties"
+                    >
+                      {(['content', 'layout'] as const).map((scope) => (
+                        <button
+                          key={scope}
+                          aria-pressed={propertyScope === scope}
+                          onClick={() => {
+                            if (!panelReady()) return;
+                            setPropertyScope(scope);
+                            if (scope === 'content' && structure) setStructure(false);
+                            requestAnimationFrame(() =>
+                              workbench.current
+                                ?.querySelector('.design-inspector')
+                                ?.scrollTo({ top: 0, behavior: 'instant' }),
+                            );
+                          }}
+                        >
+                          {scope === 'content' ? 'Content & behavior' : 'Layout & style'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </header>
                 {selected ? (
                   <>
@@ -2468,7 +2606,8 @@ function Workbench({
                         Actions ⋯
                       </button>
                     </div>
-                    {!structure && selected.props.settings?.resourceId && (
+
+                    {selected.props.settings?.resourceId && (
                       <a
                         className="button outline"
                         target="_blank"
@@ -2484,22 +2623,54 @@ function Workbench({
                         Open this section’s entry editor ↗
                       </a>
                     )}
-                    <Puck.Fields />
+                    {selectedKind &&
+                    componentPropertyFields(selectedKind, propertyScope).length === 0 ? (
+                      <p>
+                        This container has no writing of its own. Select text inside it, or choose
+                        Layout &amp; style.
+                      </p>
+                    ) : (
+                      <Puck.Fields />
+                    )}
                     <p className="inspector-note">
                       You can also right-click the component in the frame. Shift+F10 opens Actions.
                     </p>
                   </>
-                ) : mode === 'content' ? (
-                  <p>
-                    Select text or an image in the page. Layout and component placement are
-                    protected in this editor.
-                  </p>
                 ) : (
                   <>
-                    <p>
-                      Start with a layout, then drag in menus and content. Click a component to
-                      select it; right-click for actions.
-                    </p>
+                    {!editingTemplate && (
+                      <>
+                        <label>
+                          Page name
+                          <input
+                            value={String(root?.pageName || '')}
+                            maxLength={180}
+                            onChange={(e) => rootChange({ pageName: e.target.value })}
+                          />
+                        </label>
+                        <label>
+                          Page description
+                          <textarea
+                            value={String(root?.pageDescription || '')}
+                            maxLength={500}
+                            onChange={(e) => rootChange({ pageDescription: e.target.value })}
+                          />
+                        </label>
+                        <p>
+                          Names appear in the page list and browser tab. On-page headings are edited
+                          directly in the canvas.
+                        </p>
+                      </>
+                    )}
+                    {onAppearance && (
+                      <button
+                        onClick={() => {
+                          if (!saving && panelReady()) onAppearance(snapshot());
+                        }}
+                      >
+                        {site.id === studioInterfaceId ? 'Editor' : 'Website'} colors &amp; fonts…
+                      </button>
+                    )}
                     <label>
                       Website menu
                       <select
@@ -2527,6 +2698,23 @@ function Workbench({
                         ))}
                       </select>
                     </label>
+                    <details>
+                      <summary>Menu links</summary>
+                      <NavigationLinksEditor
+                        site={site}
+                        value={root?.navigation}
+                        defaults={
+                          site.templates.find(
+                            (t) => t.id === site.pages.find((p) => p.id === pageId)?.templateId,
+                          )?.navigation.length
+                            ? site.templates.find(
+                                (t) => t.id === site.pages.find((p) => p.id === pageId)?.templateId,
+                              )!.navigation
+                            : site.navigation
+                        }
+                        onChange={(navigation) => rootChange({ navigation })}
+                      />
+                    </details>
                     <label>
                       Page footer
                       <select
@@ -2554,7 +2742,9 @@ function Workbench({
                         <option value="dashboard">Dashboard grid</option>
                       </select>
                     </label>
-                    <button onClick={() => setPanel('layouts')}>Choose a layout preset</button>
+                    {mode !== 'content' && (
+                      <button onClick={() => setPanel('layouts')}>Choose a layout preset</button>
+                    )}
                     <button
                       onClick={() => {
                         if (panelReady())
@@ -2687,9 +2877,29 @@ function CanvasSettings(props: React.ComponentProps<typeof ModuleSettingsEditor>
       .filter((b) => b.kind !== 'button')
       .map((b) => ({ id: b.id, title: b.title || capabilities[b.kind].name }));
   } catch {}
-  return <ModuleSettingsEditor {...props} targets={targets} />;
+  return (
+    <ModuleSettingsEditor
+      {...props}
+      targets={targets}
+      navigation={api.appState.data.root.props?.navigation ?? props.navigation}
+    />
+  );
 }
 
+function pageInformation(
+  data: Data,
+  id?: string,
+  editingTemplate = false,
+): Pick<CanvasResult, 'pageInfo'> {
+  if (!id || editingTemplate || typeof data.root.props?.pageName !== 'string') return {};
+  return {
+    pageInfo: {
+      id,
+      title: data.root.props.pageName,
+      description: String(data.root.props.pageDescription || ''),
+    },
+  };
+}
 function readRecovery(key?: string): null | { base: string; data: Data } {
   if (!key) return null;
   try {

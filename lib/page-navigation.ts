@@ -1,5 +1,20 @@
 import { reservedPath, sitePath, type SiteDefinition } from './site-builder';
 import { rewritePageReferences } from './page-link-rewrite';
+/** Page identity and on-page writing are independent from its name and default menu labels. */
+export function renamePageLabel(site: SiteDefinition, id: string, title: string) {
+  const page = site.pages.find((p) => p.id === id);
+  if (!page) throw Error('The page no longer exists.');
+  const previous = page.title;
+  page.title = title;
+  for (const links of [
+    site.navigation,
+    ...site.pages.map((p) => p.frame.navigation || []),
+    ...site.templates.map((t) => t.navigation),
+  ])
+    for (const link of links)
+      if (link.path === page.path && link.label === previous)
+        link.label = Array.from(title).slice(0, 80).join('');
+}
 /** Human names suggest safe, unoccupied URL namespaces; identifiers stay behind the UI. */
 export function suggestPageFolder(site: SiteDefinition, name: string, fallback = 'pages') {
   const slug =

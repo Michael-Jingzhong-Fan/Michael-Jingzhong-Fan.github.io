@@ -40,7 +40,7 @@ export function PreviewNavigation({
           Edit this page
         </Link>
         <Link href={workspaceHref('write', { siteId })}>Write & publish</Link>
-        <Link href="/studio">Studio</Link>
+        <Link href="/studio">Documents</Link>
       </div>
       <label>
         Go to page

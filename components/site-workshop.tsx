@@ -48,7 +48,7 @@ import { reconcilePagePresentations } from '@/lib/page-presentation';
 import { PageFormatTools } from './page-format-tools';
 import { DocumentActions } from './document-actions';
 import { DocumentTitle } from './document-title';
-import { movePage, removePage } from '@/lib/page-navigation';
+import { movePage, removePage, renamePageLabel } from '@/lib/page-navigation';
 import { PageFormatReview } from './page-format-review';
 import { duplicatePage, reviewFormats, formatBase } from '@/lib/page-formats';
 import { BuilderStageHeading } from './builder-stage-heading';
@@ -536,9 +536,9 @@ export function SiteWorkshop({
   if (!signed)
     return (
       <div className="container studio-login">
-        <div className="eyebrow">SITE WORKSHOP</div>
+        <div className="eyebrow">DOCUMENT EDITOR</div>
         <h1>Build a space of your own.</h1>
-        <p>Use your Studio publishing key to edit websites, pages and templates.</p>
+        <p>Use your publishing key to edit websites, pages and templates.</p>
         <p>
           Invited collaborator?{' '}
           <Link href="/studio/account">Sign in with your personal account</Link>.
@@ -571,7 +571,7 @@ export function SiteWorkshop({
             />
           </label>
           <button className="button gold" disabled={busy}>
-            Sign in to site workshop
+            Sign in to editor
           </button>
         </form>
         {error && (
@@ -655,12 +655,56 @@ export function SiteWorkshop({
     }
     if (result.preset) next.templates.push(result.preset);
     if (result.snippet) next.snippets.push(result.snippet);
+    if (result.pageInfo) {
+      if (result.pageInfo.id !== page?.id)
+        throw Error('The page settings belong to a different page.');
+      renamePageLabel(next, result.pageInfo.id, result.pageInfo.title);
+      next.pages.find((p) => p.id === result.pageInfo!.id)!.description =
+        result.pageInfo.description;
+    }
     return reconcilePagePresentations(next);
+  }
+  function fileActions(disabled: boolean, onReview: () => void, onAppearance?: () => void) {
+    if (role !== 'owner' || !site || !record || site.id === studioInterfaceId) return null;
+    return (
+      <DocumentActions
+        current={record}
+        documents={record ? [record] : []}
+        disabled={disabled}
+        onReview={onReview}
+        onAppearance={
+          onAppearance ||
+          (() => {
+            if (sourceDirty) {
+              setError('Apply source edits before changing appearance.');
+              setTab('source');
+            } else setTab('appearance');
+          })
+        }
+        onOpen={(saved, operation) => {
+          if (operation === 'rename') {
+            choose(saved, true);
+            setNotice('Document name saved privately.');
+            return;
+          }
+          choose(saved);
+          setTab(operation === 'merge' ? 'pages' : 'content');
+          setCanvas(operation === 'merge' ? null : 'content');
+        }}
+      />
+    );
   }
   if (canvas && site && canvasTarget)
     return (
       <>
         <VisualCanvas
+          fileActions={(state) =>
+            fileActions(
+              state.dirty || state.busy || sourceDirty,
+              state.onReview,
+              state.onAppearance,
+            )
+          }
           pageId={page?.id}
           documentDirty={dirty}
           onPageChange={
@@ -733,6 +777,11 @@ export function SiteWorkshop({
           onAdvanced={(result) => {
             setSite(canvasSite(result));
             setCanvas('advanced');
+          }}
+          onAppearance={(result) => {
+            setSite(canvasSite(result));
+            setCanvas(null);
+            setTab('appearance');
           }}
           onEditLayout={(result) => {
             setSite(canvasSite(result));
@@ -924,7 +973,7 @@ export function SiteWorkshop({
 
             <BuilderStageHeading
               level={1}
-              eyebrow="WEBSITE BUILDER"
+              eyebrow="DOCUMENT EDITOR"
               title={
                 (
                   {
@@ -945,7 +994,7 @@ export function SiteWorkshop({
                     source: 'Advanced source',
                     history: 'Saved revisions',
                   } as { [key: string]: string }
-                )[tab] || 'Website builder'
+                )[tab] || 'Document editor'
               }
             >
               {(
@@ -973,29 +1022,12 @@ export function SiteWorkshop({
                     <KeyboardHelp compact />
                     {undoNotice && <small role="status">{undoNotice}</small>}
                   </div>
-                  {role === 'owner' && site.id !== studioInterfaceId && (
-                    <DocumentActions
-                      current={record}
-                      documents={record ? [record] : []}
-                      disabled={dirty || busy || sourceDirty}
-                      onReview={() => {
-                        if (sourceDirty) {
-                          setTab('source');
-                          setError('Apply the source edits before reviewing this document.');
-                        } else setTab('review');
-                      }}
-                      onOpen={(saved, operation) => {
-                        if (operation === 'rename') {
-                          choose(saved, true);
-                          setNotice('Document name saved privately.');
-                          return;
-                        }
-                        choose(saved);
-                        setTab(operation === 'merge' ? 'pages' : 'content');
-                        setCanvas(operation === 'merge' ? null : 'content');
-                      }}
-                    />
-                  )}
+                  {fileActions(dirty || busy || sourceDirty, () => {
+                    if (sourceDirty) {
+                      setTab('source');
+                      setError('Apply the source edits before reviewing this document.');
+                    } else setTab('review');
+                  })}
                   <div className="builder-save-state">
                     <strong>{site.name}</strong>
                     <span>
@@ -1649,19 +1681,7 @@ export function SiteWorkshop({
                               maxLength={180}
                               onChange={(e) =>
                                 edit((s) => {
-                                  const old = s.pages[pageIndex].title,
-                                    path = s.pages[pageIndex].path;
-                                  s.pages[pageIndex].title = e.target.value;
-                                  for (const links of [
-                                    s.navigation,
-                                    ...s.pages.map((p) => p.frame.navigation || []),
-                                    ...s.templates.map((t) => t.navigation),
-                                  ])
-                                    for (const link of links)
-                                      if (link.path === path && link.label === old)
-                                        link.label = Array.from(e.target.value)
-                                          .slice(0, 80)
-                                          .join('');
+                                  renamePageLabel(s, s.pages[pageIndex].id, e.target.value);
                                 })
                               }
                             />

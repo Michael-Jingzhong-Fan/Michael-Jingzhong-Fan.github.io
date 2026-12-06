@@ -18,6 +18,7 @@ export function DocumentActions({
   onOpen,
   disabled = false,
   onReview,
+  onAppearance,
   quickNew = false,
   initialOperation,
   onDismiss,
@@ -30,6 +31,7 @@ export function DocumentActions({
   onOpen: (record: Record, operation?: 'new' | 'copy' | 'merge' | 'rename') => void;
   disabled?: boolean;
   onReview?: () => void;
+  onAppearance?: () => void;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [candidates, setCandidates] = useState(
@@ -162,6 +164,17 @@ export function DocumentActions({
                 }}
               >
                 Review & publish…
+              </button>
+            )}
+            {onAppearance && (
+              <button
+                onClick={() => {
+                  if (!confirmEmbeddedLeave()) return;
+                  if (menu.current) menu.current.open = false;
+                  onAppearance();
+                }}
+              >
+                Website colors & fonts…
               </button>
             )}
             {disabled && <small>Save your current draft before copying or merging.</small>}

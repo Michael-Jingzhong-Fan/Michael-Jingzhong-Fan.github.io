@@ -335,7 +335,7 @@ export function Workshop() {
         <h3>The tools you come back to.</h3>
         <p className="small">
           Shortcuts, not connected accounts. Private tool events can be connected separately in
-          Studio.
+          Documents.
         </p>
         <div className="tool-links">
           {s.tools.map((t) => (

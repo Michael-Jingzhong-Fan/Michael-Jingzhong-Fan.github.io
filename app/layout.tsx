@@ -4,6 +4,7 @@ import { siteChrome } from '@/lib/site-builder';
 import { siteDefinition } from '@/lib/server';
 import './globals.css';
 import '@/components/editor-dialog.css';
+import '@/components/spatial-workspace.css';
 import { Dictation } from '@/components/dictation';
 import { ReleaseControls } from '@/components/release-controls';
 import { WorkspaceContext } from '@/components/workspace-context';

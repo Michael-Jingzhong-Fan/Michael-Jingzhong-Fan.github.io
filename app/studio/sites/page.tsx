@@ -1,6 +1,6 @@
 import { SiteWorkshop } from '@/components/site-workshop';
 import { redirect } from 'next/navigation';
-export const metadata = { title: 'Website builder', robots: { index: false, follow: false } };
+export const metadata = { title: 'Document editor', robots: { index: false, follow: false } };
 export default async function Page({
   searchParams,
 }: {
