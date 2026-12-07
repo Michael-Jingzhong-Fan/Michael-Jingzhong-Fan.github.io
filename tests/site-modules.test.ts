@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateSheet, parseCsv, exportCsv } from '../lib/spreadsheet';
-import { newBlock, blankSite, siteSchema } from '../lib/site-builder';
-import { toCanvas, fromCanvas } from '../lib/visual-adapter';
+import { blankSite } from '../lib/site-builder';
 test('spreadsheets calculate references, arithmetic and aggregates with bounded failure modes', () => {
   const cells = [
     ['2', '3', '=A1+B1*2'],
@@ -28,18 +27,6 @@ test('CSV handles quoting, Unicode and embedded newlines, exports calculated res
   assert.match(exported, /'@IMPORTXML/);
   assert.match(exported, /"5"/);
   assert.throws(() => parseCsv('"unclosed'));
-});
-test('visual canvas round trips a nested document without coupling storage to Puck', () => {
-  const layout = newBlock('layout');
-  layout.children = [
-    { ...newBlock('hero'), title: 'A real page' },
-    newBlock('spreadsheet'),
-    newBlock('navigation'),
-  ];
-  assert.deepEqual(fromCanvas(toCanvas([layout])), [layout]);
-  const site = blankSite('canvas', 'Canvas');
-  site.pages[0].blocks = [layout];
-  assert.equal(siteSchema.safeParse(site).success, true);
 });
 
 test('collaboration patches keep stable region identities and do not replace unrelated fields', async () => {

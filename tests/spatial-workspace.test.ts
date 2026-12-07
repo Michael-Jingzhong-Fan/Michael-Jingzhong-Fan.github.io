@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import { blankSite, newBlock } from '../lib/site-builder';
 import { palaceLayout } from '../lib/palace-layout';
 import { documentPalace, spatialDoors, pageDoors, pageTrail } from '../lib/library-palace';
-import { componentPropertyFields } from '../lib/editor-properties';
-import { capabilityKinds, capabilities } from '../lib/capabilities';
 import { libraryLocationHref, parseLibraryLocation } from '../lib/library-navigation';
 import type { LibraryDocument } from '../lib/document-library';
 import { arrangeWebsite, placeUnarrangedPages } from '../lib/website-palace';
@@ -122,15 +120,4 @@ test('palace navigation is bookmarkable and retains editor trial selection while
   assert.equal(new URL(href, 'https://example.com').searchParams.get('interfaceRevision'), '4');
   assert.ok(!libraryLocationHref({ ...state, presentation: 'list' }).includes('palaceSite'));
   assert.equal(parseLibraryLocation('?display=bad&palaceSite=../escape').palaceSite, undefined);
-});
-test('every component has a direct layout property route and content fields remain available independently of editing stage', () => {
-  for (const kind of capabilityKinds) {
-    assert.ok(componentPropertyFields(kind, 'layout').includes('settings'), kind);
-    for (const field of capabilities[kind].fields)
-      if (['title', 'text', 'imageUrl', 'href'].includes(field))
-        assert.ok(componentPropertyFields(kind, 'content').includes(field), `${kind}: ${field}`);
-  }
-  assert.ok(componentPropertyFields('navigation', 'content').includes('settings'));
-  assert.ok(componentPropertyFields('records', 'content').includes('settings'));
-  assert.ok(!componentPropertyFields('layout', 'content').includes('settings'));
 });

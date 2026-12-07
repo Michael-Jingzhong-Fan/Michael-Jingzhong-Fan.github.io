@@ -6,7 +6,6 @@ import { resourceDefinition } from '../lib/records';
 import { blankSite, newBlock, siteSchema, resolveBlocks } from '../lib/site-builder';
 import { presentationBlocks, namespaceBlocks, externalPageUrl } from '../lib/page-presentation';
 import { walkBlocks } from '../lib/site-library';
-import { libraryForSite, libraryKind } from '../lib/page-design';
 test('game rules share bounded resource/action contracts with Rust', () => {
   for (const fixture of JSON.parse(readFileSync('tests/fixtures/game-cases.json', 'utf8')))
     assert.equal(gameDefinition.safeParse(fixture.definition).success, fixture.valid, fixture.name);
@@ -79,19 +78,4 @@ test('external webpage addresses reject scripts, credentials and malformed frame
     site.pages[0].blocks = [{ ...newBlock('webpage'), href: url }];
     assert.equal(siteSchema.safeParse(site).success, false);
   }
-});
-
-test('saved game and hyphenated embed presets retain their registered canvas types', () => {
-  const site = blankSite('presets', 'Presets');
-  for (const kind of ['game', 'page-embed', 'webpage'] as const)
-    site.templates.push({
-      id: 'preset-' + kind,
-      name: kind,
-      composition: 'stack',
-      navigationStyle: 'inherit',
-      navigation: [],
-      blocks: [newBlock(kind)],
-    });
-  for (const item of libraryForSite(site).filter((i) => i.type.startsWith('preset-')))
-    assert.equal(libraryKind(item.type), item.kind);
 });

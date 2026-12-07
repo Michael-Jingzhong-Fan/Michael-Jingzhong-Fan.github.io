@@ -356,6 +356,13 @@ test('document stage changes reveal their task and clipboard commands are contex
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/studio/sites?site=${site.id}&tool=pages`);
     const outline = page.getByRole('navigation', { name: 'Website pages', exact: true });
+    await expect(
+      outline.getByRole('heading', { name: 'Pages in this website', exact: true }),
+    ).toBeInViewport();
+    await expect(outline.getByText('/notes', { exact: true })).not.toBeVisible();
+    await outline.locator('.page-list-options > summary').click();
+    await outline.getByRole('checkbox', { name: 'Show page details' }).check();
+    await expect(outline.getByText('/notes', { exact: true })).toBeVisible();
     await expect(outline.getByRole('button', { name: 'Copy page', exact: true })).toHaveCount(0);
     await outline.getByRole('button', { name: 'Page actions ⋯', exact: true }).click();
     await expect(page.getByRole('menuitem', { name: 'Copy page', exact: true })).toBeVisible();
@@ -370,6 +377,12 @@ test('document stage changes reveal their task and clipboard commands are contex
     await page.getByRole('button', { name: 'Next: design pages →', exact: true }).click();
     await expect(page.locator('.design-toolbar')).toBeInViewport();
     await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
+    const frame = page.frameLocator('iframe');
+    await page.getByRole('button', { name: 'Structure', exact: true }).click();
+    await expect(frame.getByText('An introduction.', { exact: true })).toHaveCount(0);
+    await expect(frame.locator('[data-structure-component=hero]')).toBeVisible();
+    await page.getByRole('button', { name: 'Content', exact: true }).click();
+    await expect(frame.getByText('An introduction.', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

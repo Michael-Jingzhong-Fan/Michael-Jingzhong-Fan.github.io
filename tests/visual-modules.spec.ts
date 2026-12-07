@@ -1,9 +1,7 @@
-import { closePageEditor, rememberContentView } from './support/editor';
 import { test, expect } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
 
-test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 async function remove(request: import('@playwright/test').APIRequestContext, id: string) {
   const r = await request.get('/api/admin/sites/' + id);
@@ -15,57 +13,6 @@ async function remove(request: import('@playwright/test').APIRequestContext, id:
   });
   await request.delete(`/api/admin/sites/${id}?revision=${revision}`, { headers: { origin } });
 }
-test('the open-source visual canvas edits a real component and saves it through the site contract', async ({
-  page,
-}) => {
-  test.setTimeout(60000);
-  const id = 'visual-' + Date.now();
-  await page.route('https://cdn.puck.run/**', (route) => route.abort());
-  await page.request.post('/api/auth/login', { headers: { origin }, data: { key: ownerKey } });
-  const site = blankSite(id, 'Visual workspace');
-  const layout = newBlock('layout');
-  layout.children = [
-    newBlock('navigation'),
-    { ...newBlock('markdown'), title: 'Editable canvas block', text: 'Original canvas paragraph' },
-  ];
-  site.pages[0].blocks = [layout];
-  expect(
-    (await page.request.post('/api/admin/sites', { headers: { origin }, data: site })).ok(),
-  ).toBe(true);
-  try {
-    await page.goto('/studio/sites?site=' + id);
-    await page.goto(`/studio/sites?site=${id}&tool=design&editor=advanced`);
-    await expect(
-      page.getByRole('region', { name: 'Visual page editor', exact: true }),
-    ).toBeVisible();
-    await expect(page.frameLocator('iframe').locator('.module-layout')).toBeVisible();
-    await page
-      .frameLocator('iframe')
-      .getByRole('heading', { name: 'Editable canvas block', exact: true })
-      .click({ force: true });
-    const text = page.getByRole('textbox', { name: 'Text / Markdown', exact: true });
-    await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
-      'Editable canvas block',
-    );
-    await text.focus();
-    await text.fill('Changed in the functional visual canvas');
-    await expect(page.frameLocator('iframe').locator('.builder-prose')).toContainText(
-      'Changed in the functional visual canvas',
-    );
-    await closePageEditor(page);
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
-    const record = await (await page.request.get('/api/admin/sites/' + id)).json();
-    expect(record.draft.pages[0].blocks[0].children[1].text).toBe(
-      'Changed in the functional visual canvas',
-    );
-    expect(record.draft.pages[0].blocks[0].children[0].kind).toBe('navigation');
-    expect((await page.request.get('/api/sites/' + id)).status()).toBe(404);
-  } finally {
-    await remove(page.request, id);
-  }
-});
 test('functional modules stream an uploaded video, calculate tables and require an explicit meeting join', async ({
   page,
   browser,

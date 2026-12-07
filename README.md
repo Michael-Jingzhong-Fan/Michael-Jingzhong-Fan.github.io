@@ -91,6 +91,8 @@ Save source to GitHub or download the recovery bundle. Back up PostgreSQL **and*
 
 ## Verify
 
+See [Testing](docs/TESTING.md) for coverage ownership and the policy for avoiding redundant tests.
+
 ```sh
 npm run lint
 npm run format:check

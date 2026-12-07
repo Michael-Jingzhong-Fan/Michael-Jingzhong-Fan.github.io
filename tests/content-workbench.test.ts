@@ -4,8 +4,7 @@ import { buildBlogKit } from '../lib/blog-kits';
 import { contentPackageSchema, rewriteContentPackage } from '../lib/content-package';
 import { defaultPalace, palaceLayout } from '../lib/palace-layout';
 import { recordInput } from '../lib/records';
-import { siteSchema, newBlock } from '../lib/site-builder';
-import { libraryForSite } from '../lib/page-design';
+import { siteSchema } from '../lib/site-builder';
 
 test('content transport clones identities, internal navigation, inline uploads, connections and palace placements', () => {
   const kit = buildBlogKit('original', 'My private home', 'personal-space');
@@ -75,21 +74,6 @@ test('palace layouts reject duplicate doors, missing rooms and out-of-room place
       palaceLayout.safeParse({ ...good, placements: { [crypto.randomUUID()]: p } }).success,
       false,
     );
-});
-
-test('authoring and management are atomic reusable builder components in the tool dock', () => {
-  const site = buildBlogKit('self-hosted', 'My tools', 'personal-space').site;
-  for (const kind of [
-    'authoring',
-    'site-workshop',
-    'content-search',
-    'media-library',
-    'personal-inbox',
-  ] as const) {
-    assert.ok(libraryForSite(site).some((i) => i.kind === kind && i.category === 'tools'));
-    site.pages[0].blocks.push(newBlock(kind));
-  }
-  assert.ok(siteSchema.safeParse(site).success);
 });
 
 test('task authoring creates one source-bound draft page and reuses reachable template instances', async () => {

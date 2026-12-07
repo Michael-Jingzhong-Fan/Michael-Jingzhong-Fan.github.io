@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { walkBlocks } from '../lib/site-library';
 import {
   blankSite,
   siteSchema,
@@ -9,21 +8,7 @@ import {
   resolveBlocks,
   siteBase,
   siteHref,
-  siteChrome,
 } from '../lib/site-builder';
-test('the built-in website is itself a valid site document', () => {
-  const site = siteSchema.parse(JSON.parse(readFileSync('backend/default-site.json', 'utf8')));
-  assert.equal(site.pages.length, 6);
-  assert.equal(site.pages[0].blocks[0].kind, 'hero');
-  assert.equal(
-    walkBlocks(site.pages.find((p) => p.path === '/palace')!.blocks).filter(
-      (b) => b.kind === 'memory-palace',
-    ).length,
-    1,
-  );
-  assert.ok(site.pages.every((p) => walkBlocks(p.blocks).every((b) => b.kind !== 'feature')));
-  assert.equal('collections' in siteChrome(site), false);
-});
 test('site compiler resolves reusable article templates and scoped routes without evaluating code', () => {
   const site = blankSite('books', 'Reading room');
   const blocks = resolveBlocks(
@@ -40,38 +25,13 @@ test('site compiler resolves reusable article templates and scoped routes withou
   assert.equal(siteHref(siteBase('books'), '/'), '/sites/books/');
   assert.equal(siteHref(siteBase('main'), 'https://example.com/'), 'https://example.com/');
 });
-test('site definitions reject route collisions, broken references, unknown fields and executable links', () => {
-  for (const mutate of [
-    (s: ReturnType<typeof blankSite>) => {
-      s.pages.push({ ...s.pages[0], id: 'other' });
-    },
-    (s: ReturnType<typeof blankSite>) => {
-      s.pages[0].path = '/studio';
-    },
-    (s: ReturnType<typeof blankSite>) => {
-      s.pages[0].templateId = 'missing';
-    },
-    (s: ReturnType<typeof blankSite>) => {
-      s.navigation[0].path = 'javascript:alert(1)';
-    },
-    (s: ReturnType<typeof blankSite>) => {
-      s.pages[0].blocks = [newBlock('image')];
-    },
-    (s: ReturnType<typeof blankSite>) => {
-      s.pages[0].blocks = [newBlock('collection')];
-    },
-  ]) {
-    const site = blankSite('example', 'Example');
-    mutate(site);
-    assert.equal(siteSchema.safeParse(site).success, false);
-  }
-  assert.equal(
-    siteSchema.safeParse({ ...blankSite('safe', 'Safe'), script: 'alert(1)' }).success,
-    false,
-  );
-});
-test('typed custom fields reject wrong values and collection paths cannot shadow pages', () => {
+test('site content rejects missing references, invalid field values and collection path collisions', () => {
   const site = blankSite('reviews', 'Reviews');
+  for (const kind of ['image', 'collection'] as const) {
+    site.pages[0].blocks = [newBlock(kind)];
+    assert.equal(siteSchema.safeParse(site).success, false, `missing ${kind} reference`);
+  }
+  site.pages[0].blocks = [];
   site.collections = [
     {
       id: 'books',

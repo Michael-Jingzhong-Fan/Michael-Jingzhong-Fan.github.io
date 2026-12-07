@@ -59,24 +59,6 @@ test('merging namespaces page palace objects and retains destination room locati
   assert.ok(siteSchema.safeParse(merged).success);
 });
 
-test('application dock presets remain ordinary reusable modules with valid collections', async () => {
-  const { libraryForSite, libraryKind } = await import('../lib/page-design');
-  const { blockSchema } = await import('../lib/site-builder');
-  const { resourcePresets } = await import('../lib/records');
-  const applications = libraryForSite(blankSite('apps', 'Apps')).filter((a) =>
-    a.type.startsWith('application-'),
-  );
-  assert.ok(applications.length >= 7);
-  for (const item of applications) {
-    const block = item.make();
-    assert.equal(libraryKind(item.type), block.kind);
-    assert.equal(item.kind, block.kind);
-    assert.ok(blockSchema.safeParse(block).success);
-    for (const part of block.children.length ? block.children : [block])
-      assert.ok(resourcePresets.some((p) => p.id === part.settings.resourcePreset));
-  }
-});
-
 test('palace objects use the same presentation resolver as ordinary embeds', async () => {
   const { pagePreview } = await import('../lib/page-presentation');
   const { newBlock } = await import('../lib/site-builder');

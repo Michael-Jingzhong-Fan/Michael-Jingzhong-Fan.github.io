@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { capabilities, capabilityKinds } from '../lib/capabilities';
-import { siteSchema, blankSite, newBlock, resolveBlocks } from '../lib/site-builder';
+import { capabilityKinds } from '../lib/capabilities';
+import { siteSchema, blockSchema, blankSite, newBlock, resolveBlocks } from '../lib/site-builder';
+import { resourcePresets } from '../lib/records';
 import {
   captureSnippet,
   linkedInstance,
@@ -18,7 +19,7 @@ import {
   installLibrary,
   reviewLibrary,
 } from '../lib/library-packs';
-import { libraryForSite, freshBlocks } from '../lib/page-design';
+import { libraryForSite, libraryKind, freshBlocks } from '../lib/page-design';
 test('shared capability documents agree with Rust validation fixtures', () => {
   const cases = JSON.parse(readFileSync('tests/fixtures/capability-sites.json', 'utf8')) as {
     name: string;
@@ -27,9 +28,18 @@ test('shared capability documents agree with Rust validation fixtures', () => {
   }[];
   for (const c of cases) assert.equal(siteSchema.safeParse(c.site).success, c.valid, c.name);
 });
-test('every registered capability is represented by the categorized editor catalog', () => {
+test('editor catalog factories retain canvas types and valid application connections, including saved presets', () => {
   const site = blankSite('registry', 'Registry');
   site.snippets = [captureSnippet({ ...newBlock('markdown'), title: 'Reusable' }, 'Reusable')];
+  for (const kind of ['game', 'page-embed', 'webpage'] as const)
+    site.templates.push({
+      id: 'preset-' + kind,
+      name: kind,
+      composition: 'stack',
+      navigationStyle: 'inherit',
+      navigation: [],
+      blocks: [newBlock(kind)],
+    });
   const library = libraryForSite(site);
   const interfaceLibrary = libraryForSite({ ...site, id: 'studio-interface' });
   for (const kind of capabilityKinds) {
@@ -38,7 +48,22 @@ test('every registered capability is represented by the categorized editor catal
       kind,
     );
     if (kind.startsWith('interface-')) assert.ok(!library.some((i) => i.kind === kind));
-    assert.ok(capabilities[kind].name);
+  }
+  for (const item of [
+    ...library,
+    ...interfaceLibrary.filter((i) => i.kind.startsWith('interface-')),
+  ]) {
+    const block = item.make();
+    assert.equal(libraryKind(item.type), block.kind, item.type);
+    assert.equal(item.kind, block.kind, item.type);
+    if (item.type.startsWith('application-')) {
+      assert.ok(blockSchema.safeParse(block).success, item.type);
+      for (const part of walkBlocks([block]).filter((b) => b.kind === 'records'))
+        assert.ok(
+          resourcePresets.some((p) => p.id === part.settings.resourcePreset),
+          item.type,
+        );
+    }
   }
 });
 test('pinned versions, overrides, detach and duplication preserve independent identities and actions', () => {

@@ -1,4 +1,3 @@
-import { createLibraryDocument, closePageEditor } from './support/editor';
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
@@ -57,33 +56,6 @@ function wav() {
   b.writeUInt32LE(80000, 40);
   return b;
 }
-test('mixed personal blog is provisioned from the website UI with connected specialised pages', async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  let id = '';
-  await login(page);
-  try {
-    id = await createLibraryDocument(page, 'My mixed blog', 'personal-blog');
-    await closePageEditor(page);
-    const sources = await (await page.request.get(`/api/admin/sites/${id}/resources`)).json();
-    expect(sources.resources).toHaveLength(7);
-    await page.goto(`/studio/sites/${id}/preview/`);
-    await page
-      .locator('.page-directory')
-      .getByRole('link', { name: /^Recipes/ })
-      .click();
-    await expect(page).toHaveURL(/preview\/recipes$/);
-    await page.getByRole('button', { name: 'Add entry', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Add ingredient', exact: true })).toBeVisible();
-    page.once('dialog', (d) => d.accept());
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page.goto(`/studio/sites/${id}/preview/films`);
-    await expect(page.getByRole('button', { name: 'Rank entries', exact: true })).toBeVisible();
-  } finally {
-    await cleanup(page, id);
-  }
-});
 test('recipe authoring scales ingredients, keeps method timers and publishes only typed step images', async ({
   page,
   browser,
@@ -165,87 +137,83 @@ test('recipe authoring scales ingredients, keeps method timers and publishes onl
     await cleanup(page, id);
   }
 });
-for (const rankingKit of ['film-ranked', 'ranked-tiers', 'music-review']) {
-  test(`${rankingKit} uses insertion neighbours and a draggable closeness control`, async ({
-    page,
-  }) => {
-    test.setTimeout(90000);
-    const id = 'rank-kit-' + Date.now();
-    const k = await kit(page, id, rankingKit);
-    try {
-      const source = k.resources[0].id;
-      for (const title of ['First', 'Last', 'Middle'])
-        expect(
-          (
-            await page.request.post(`/api/admin/sites/${id}/resources/${source}/records`, {
-              headers: { origin },
-              data: { title, body: 'Review', values: {} },
-            })
-          ).ok(),
-        ).toBe(true);
-      await page.goto(`/studio/sites/${id}/preview/`);
-      await page.getByRole('button', { name: 'Rank entries', exact: true }).click();
-      const dialog = page.getByRole('dialog', { name: 'Relative ranking', exact: true });
-      const gap = (position: number) =>
-        dialog.getByRole('button', {
-          name: `Place selected entry at position ${position}`,
-          exact: true,
-        });
-      await dialog.getByRole('button', { name: 'First · Not ranked', exact: true }).dragTo(gap(1));
-      await expect(dialog.getByRole('region', { name: 'Adjust placement' })).toBeVisible();
-      await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
-      await expect(
-        dialog.getByRole('button', { name: 'First · 2.5/5', exact: true }).first(),
-      ).toBeVisible();
-      await dialog.getByRole('button', { name: 'Last · Not ranked', exact: true }).dragTo(gap(2));
-      await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
-      await expect(
-        dialog.getByRole('button', { name: 'First · 5/5', exact: true }).first(),
-      ).toBeVisible();
-      await dialog.getByRole('button', { name: 'Middle · Not ranked', exact: true }).dragTo(gap(2));
-      const closeness = dialog.getByRole('slider', { name: 'Relative closeness', exact: true });
-      const box = await dialog.locator('.ranking-gap').boundingBox();
-      expect(box).not.toBeNull();
-      await closeness.hover();
-      await page.mouse.down();
-      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 4, { steps: 8 });
-      await page.mouse.up();
-      await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
-      await expect(dialog.getByRole('status', { name: 'Ranking operation' })).toContainText(
-        'recalculated',
-      );
-      await expect
-        .poll(async () => {
-          const data = await (
-            await page.request.get(`/api/sites/${id}/resources/${source}/ranking`)
-          ).json();
-          return data.ranked[1]?.title;
-        })
-        .toBe('Middle');
-      const data = await (
-        await page.request.get(`/api/sites/${id}/resources/${source}/ranking`)
-      ).json();
-      expect(data.ranked[1].score).toBeGreaterThan(3.5);
-      expect(data.ranked[1].score).toBeLessThan(4.1);
-      await page.setViewportSize({ width: 390, height: 844 });
-      expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      await dialog.screenshot({ path: test.info().outputPath('ranking-mobile.png') });
-      await dialog.getByRole('button', { name: 'Close ranking', exact: true }).click();
-      await page.reload();
-      await expect(page.getByText(`${data.ranked[1].score}/5`, { exact: false })).toBeVisible();
-      if (rankingKit === 'ranked-tiers') {
-        await expect(
-          page
-            .locator('.record-lane[aria-label="A"]')
-            .getByRole('heading', { name: 'Middle', exact: true }),
-        ).toBeVisible();
-        await expect(page.getByRole('combobox', { name: /^Move / })).toHaveCount(0);
-      }
-    } finally {
-      await cleanup(page, id);
-    }
-  });
-}
+// The ranking controller is shared. Exercise pointer placement once with the
+// automatic-tier renderer; authoring-ux covers film touch/keyboard placement.
+test('relative ranking supports pointer placement and automatic tiers', async ({ page }) => {
+  test.setTimeout(90000);
+  const id = 'rank-kit-' + Date.now();
+  const k = await kit(page, id, 'ranked-tiers');
+  try {
+    const source = k.resources[0].id;
+    for (const title of ['First', 'Last', 'Middle'])
+      expect(
+        (
+          await page.request.post(`/api/admin/sites/${id}/resources/${source}/records`, {
+            headers: { origin },
+            data: { title, body: 'Review', values: {} },
+          })
+        ).ok(),
+      ).toBe(true);
+    await page.goto(`/studio/sites/${id}/preview/`);
+    await page.getByRole('button', { name: 'Rank entries', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Relative ranking', exact: true });
+    const gap = (position: number) =>
+      dialog.getByRole('button', {
+        name: `Place selected entry at position ${position}`,
+        exact: true,
+      });
+    await dialog.getByRole('button', { name: 'First · Not ranked', exact: true }).dragTo(gap(1));
+    await expect(dialog.getByRole('region', { name: 'Adjust placement' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
+    await expect(
+      dialog.getByRole('button', { name: 'First · 2.5/5', exact: true }).first(),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Last · Not ranked', exact: true }).dragTo(gap(2));
+    await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
+    await expect(
+      dialog.getByRole('button', { name: 'First · 5/5', exact: true }).first(),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Middle · Not ranked', exact: true }).dragTo(gap(2));
+    const closeness = dialog.getByRole('slider', { name: 'Relative closeness', exact: true });
+    const box = await dialog.locator('.ranking-gap').boundingBox();
+    expect(box).not.toBeNull();
+    await closeness.hover();
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 4, { steps: 8 });
+    await page.mouse.up();
+    await dialog.getByRole('button', { name: 'Save position and ratings', exact: true }).click();
+    await expect(dialog.getByRole('status', { name: 'Ranking operation' })).toContainText(
+      'recalculated',
+    );
+    await expect
+      .poll(async () => {
+        const data = await (
+          await page.request.get(`/api/sites/${id}/resources/${source}/ranking`)
+        ).json();
+        return data.ranked[1]?.title;
+      })
+      .toBe('Middle');
+    const data = await (
+      await page.request.get(`/api/sites/${id}/resources/${source}/ranking`)
+    ).json();
+    expect(data.ranked[1].score).toBeGreaterThan(3.5);
+    expect(data.ranked[1].score).toBeLessThan(4.1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await dialog.screenshot({ path: test.info().outputPath('ranking-mobile.png') });
+    await dialog.getByRole('button', { name: 'Close ranking', exact: true }).click();
+    await page.reload();
+    await expect(page.getByText(`${data.ranked[1].score}/5`, { exact: false })).toBeVisible();
+    await expect(
+      page
+        .locator('.record-lane[aria-label="A"]')
+        .getByRole('heading', { name: 'Middle', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /^Move / })).toHaveCount(0);
+  } finally {
+    await cleanup(page, id);
+  }
+});
 test('music timestamps seek uploaded audio, lyrics accept annotations and art stages remain ordered', async ({
   page,
 }) => {

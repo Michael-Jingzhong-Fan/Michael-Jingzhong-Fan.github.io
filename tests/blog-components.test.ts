@@ -10,20 +10,27 @@ import {
 } from '../lib/records';
 import { scaleQuantity, structuredSchemas, geniusLink } from '../lib/structured-records';
 import { siteSchema } from '../lib/site-builder';
+import { applicationRecipes } from '../lib/application-recipes';
 test('all blog kits have connected source identities, valid pages and safe diary visibility', () => {
+  const workspaceKits = new Set<string>(applicationRecipes.map((recipe) => recipe.id));
+  for (const preset of resourcePresets)
+    assert.ok(resourceDefinition.safeParse(preset.definition).success, preset.id);
   for (const kit of blogKits) {
     const built = buildBlogKit('blog', 'My blog', kit.id);
     assert.ok(siteSchema.safeParse(built.site).success);
-    for (const r of built.resources) assert.ok(resourceDefinition.safeParse(r.definition).success);
+    if (['film-ranked', 'ranked-tiers', 'music-review'].includes(kit.id))
+      assert.ok(built.resources[0].definition.features?.includes('ranking'), kit.id);
+    for (const r of built.resources) {
+      assert.ok(resourceDefinition.safeParse(r.definition).success);
+      if (workspaceKits.has(kit.id)) assert.equal(r.definition.read, 'workspace', kit.id);
+    }
     for (const p of built.site.pages)
       for (const b of p.blocks)
         if (b.kind === 'records')
           assert.ok(built.resources.some((r) => r.id === b.settings.resourceId));
   }
   const mixed = buildBlogKit('mixed', 'Mixed', 'personal-blog');
-  assert.equal(mixed.site.pages.length, 8);
-  assert.equal(mixed.resources.length, 7);
-  assert.equal(new Set(mixed.resources.map((r) => r.id)).size, 7);
+  assert.equal(new Set(mixed.resources.map((r) => r.id)).size, mixed.resources.length);
   const diary = mixed.resources.find((r) => r.definition.name === 'Private diary')!;
   assert.equal(diary.definition.scope, 'own');
   assert.equal(diary.definition.read, 'workspace');

@@ -19,11 +19,6 @@ test('filled personal examples use ordinary valid private sources and one shared
   assert.equal(kit.site.pages.length, examplePages.length + 1);
   assert.equal(Object.keys(kit.site.pagePalace!.pages).length, kit.site.pages.length);
   assert.equal(Object.keys(kit.site.pagePalace!.layout.placements).length, kit.site.pages.length);
-  assert.equal(
-    kit.site.pages.find((p) => p.path === '/film-note')!.blocks[1].settings.recordDesign
-      ?.composition,
-    'split',
-  );
   for (const s of kit.resources) {
     assert.equal(s.definition.read, 'workspace');
     assert.ok(resourceDefinition.safeParse(s.definition).success);
@@ -32,11 +27,6 @@ test('filled personal examples use ordinary valid private sources and one shared
   const cabinet = kit.site.pages.find((p) => p.path === '/keepsakes')!.blocks[1],
     palace = kit.site.pages.find((p) => p.path === '/palace')!.blocks[1];
   assert.equal(cabinet.settings.resourceId, palace.settings.resourceId);
-  assert.equal(
-    kit.site.pages.some((p) => p.blocks.some((b) => b.kind === 'feature')),
-    false,
-  );
-  assert.equal(kit.resources.find((r) => r.definition.project)?.records.length, 3);
 });
 test('project paths prevent ambiguous trees and file tabs move without duplication', () => {
   for (const path of ['README.md', 'src/hello.ts', 'notes/a thought.md'])

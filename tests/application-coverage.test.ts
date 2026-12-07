@@ -1,37 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { productCoverage, applicationRecipes } from '../lib/application-recipes';
-import { blogKits, buildBlogKit } from '../lib/blog-kits';
 import { catalogueAttachment, previewAudio, soundcloudTrack } from '../lib/catalogue';
 import { resourceDefinition, resourcePresets, validateRecord } from '../lib/records';
 import { selectRecordPlayback } from '../lib/record-playback';
 import { cropRectangle } from '../lib/image-crop';
-test('every requested application has an honest assessment and a connected starting template', () => {
-  const names =
-    'TierListMaker,Gmail,Google Meet,SoundCloud,Instagram,Twitter/X,WhatsApp,Pinterest,Hinge,Tinder,BeReal,Letterboxd,Goodreads,Discord,Beli,AniList,Backloggd,Etsy,Eventbrite,Omegle,4chan,DeviantArt,Patreon,Kickstarter,Houseparty,Stack Exchange,Genius,Reddit,Archive of Our Own,Vinted,Goodgame Empire,Torn,IDE,LeetCode,Notion,Figma'.split(
-      ',',
-    );
-  assert.deepEqual(productCoverage.map((r) => r[0]).sort(), names.sort());
-  for (const [name, kit, available, gaps] of productCoverage) {
-    assert.ok(
-      blogKits.some((k) => k.id === kit),
-      name,
-    );
-    assert.ok(available.length && gaps.length, name);
-  }
-  for (const recipe of applicationRecipes) {
-    const kit = buildBlogKit('coverage', 'Test', recipe.id);
-    assert.equal(kit.resources.length, recipe.sources.length);
-    for (const source of kit.resources) {
-      assert.ok(resourceDefinition.safeParse(source.definition).success);
-      assert.equal(source.definition.read, 'workspace');
-    }
-    for (const page of kit.site.pages)
-      for (const block of page.blocks)
-        if (block.kind === 'records')
-          assert.ok(kit.resources.some((r) => r.id === block.settings.resourceId));
-  }
-});
 test('private-room and code-field contracts cannot be made public or mixed with record features', () => {
   const definition = resourcePresets.find((p) => p.id === 'private-chat')!.definition;
   for (const patch of [
