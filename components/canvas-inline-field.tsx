@@ -5,12 +5,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { registerOverlayPortal, useGetPuck } from '@puckeditor/core';
 export const InlineEditingContext = createContext<(id: string) => boolean | void>(() => {});
+export const CanvasSelectionContext = createContext<(id: string) => boolean>(() => true);
 export type CanvasFieldTarget = (
   id: string,
   field: 'title' | 'text',
@@ -33,8 +35,10 @@ export function CanvasInlineField({
   const editId = target?.id,
     input = target?.input;
   const editingStarted = useContext(InlineEditingContext);
+  const selectComponent = useContext(CanvasSelectionContext);
   const [editing, setEditing] = useState(false);
   const [initial, setInitial] = useState(value);
+  const [placement, setPlacement] = useState({ height: 0, caret: value.length });
   const portal = useRef<HTMLDivElement>(null);
   const Container = typeof children === 'string' ? 'span' : 'div';
   useEffect(
@@ -47,9 +51,32 @@ export function CanvasInlineField({
         : undefined,
     [editId],
   );
-  function select() {
+  function select(point?: { x: number; y: number }) {
     if (!editId) return;
+    if (!selectComponent(editId)) return;
     if (editingStarted(editId) === false) return;
+    const element = portal.current;
+    let caret = value.length;
+    if (point && element && element.textContent === value) {
+      const document = element.ownerDocument;
+      const position = document.caretPositionFromPoint?.(point.x, point.y);
+      const range = document.createRange();
+      if (position && element.contains(position.offsetNode)) {
+        range.selectNodeContents(element);
+        range.setEnd(position.offsetNode, position.offset);
+        caret = range.toString().length;
+      } else {
+        const at = (
+          document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }
+        ).caretRangeFromPoint?.(point.x, point.y);
+        if (at && element.contains(at.startContainer)) {
+          range.selectNodeContents(element);
+          range.setEnd(at.startContainer, at.startOffset);
+          caret = range.toString().length;
+        }
+      }
+    }
+    setPlacement({ height: element?.getBoundingClientRect().height || 0, caret });
     const api = getPuck(),
       selector = api.getSelectorForId(editId);
     if (selector)
@@ -101,6 +128,7 @@ export function CanvasInlineField({
       {editing ? (
         <NativeCanvasInput
           initial={initial}
+          placement={placement}
           field={field}
           change={change}
           blur={blur}
@@ -115,7 +143,7 @@ export function CanvasInlineField({
           onClickCapture={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            select();
+            select({ x: e.clientX, y: e.clientY });
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -139,27 +167,50 @@ export function CanvasInlineField({
 /** Keep the native input mounted and untouched while the surrounding canvas rerenders. */
 const NativeCanvasInput = memo(function NativeCanvasInput({
   initial,
+  placement,
   field,
   change,
   blur,
   finish,
 }: {
   initial: string;
+  placement: { height: number; caret: number };
   field: 'title' | 'text';
   change: (value: string) => void;
   blur: () => void;
   finish: () => void;
 }) {
+  const input = useRef<HTMLTextAreaElement>(null);
+  const size = useCallback(
+    (element: HTMLTextAreaElement) => {
+      element.style.height = '0px';
+      element.style.height = Math.max(placement.height, element.scrollHeight) + 'px';
+    },
+    [placement.height],
+  );
+  useLayoutEffect(() => {
+    const element = input.current;
+    if (!element) return;
+    size(element);
+    element.focus({ preventScroll: true });
+    element.setSelectionRange(placement.caret, placement.caret);
+    // These entry props stay fixed while the browser owns subsequent typing and selection.
+  }, [placement, size]);
   return (
     <textarea
-      autoFocus
+      ref={input}
       aria-disabled={false}
       aria-label={field === 'title' ? 'Edit heading directly' : 'Edit text directly'}
       defaultValue={initial}
-      rows={field === 'title' ? 2 : Math.min(12, Math.max(3, initial.split('\n').length))}
+      rows={1}
       maxLength={field === 'title' ? 180 : 20000}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => change(e.target.value)}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onChange={(e) => {
+        size(e.currentTarget);
+        change(e.target.value);
+      }}
       onBlur={blur}
       onKeyDown={(e) => {
         if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) {

@@ -1,0 +1,149 @@
+/* These are workspace controls: their position does not change with the current task. */
+.editor-stage-nav,
+.design-workbench .editor-stage-nav,
+.builder-command-bar .editor-stage-nav {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  height: 37px;
+  padding: 3px 10px;
+  background: #171518;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.editor-stage-nav button,
+.design-workbench .editor-stage-nav button,
+.builder-command-bar .editor-stage-nav button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: 600 11px/1.4 var(--sans);
+  white-space: nowrap;
+}
+.editor-stage-nav [aria-current='step'] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #211916;
+}
+.site-workshop .builder-command-bar {
+  padding: 0 12px 8px;
+  gap: 5px 12px;
+  grid-template-columns: minmax(230px, 1fr) auto;
+}
+.builder-command-bar .editor-stage-nav {
+  grid-column: 1/-1;
+  grid-row: 1;
+  margin: 0 -12px;
+  width: calc(100% + 24px);
+}
+.builder-command-bar .builder-workshop-heading {
+  grid-column: 1;
+  grid-row: 2;
+}
+.builder-command-bar .builder-actions {
+  grid-column: 2;
+  grid-row: 2;
+  flex-wrap: nowrap;
+}
+.layout-thumbnail {
+  display: block;
+  width: 100%;
+  height: 110px;
+}
+.thumbnail-frame {
+  fill: #151317;
+  stroke: #65515b;
+}
+.thumbnail-menu {
+  fill: #d8b09b;
+}
+.thumbnail-box {
+  fill: #302b34;
+  stroke: #75616f;
+}
+.thumbnail-hero {
+  fill: #664b50;
+  stroke: #b18677;
+}
+.thumbnail-line {
+  stroke: #c9b9ae;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.canvas-inline-field textarea {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 1px solid var(--gold);
+  outline-offset: 3px;
+  margin: 0;
+  min-height: 1em;
+  overflow: hidden;
+  resize: none;
+  background: #d8b09b08;
+}
+.inspector-empty {
+  padding-block: 16px;
+}
+.design-inspector:focus {
+  outline: none;
+}
+@media (min-width: 1000px) {
+  .design-workbench .design-workspace {
+    grid-template-columns: 225px minmax(0, 1fr) 280px;
+  }
+  .editor-mode-content .design-workspace {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .design-workbench .design-workspace > .design-inspector {
+    position: relative;
+    inset: auto;
+    grid-column: auto;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    border: 0;
+    border-left: 1px solid var(--line);
+    padding-inline: 14px;
+  }
+  .design-workbench .design-workspace.interface-layout-sidebar-right {
+    grid-template-columns: minmax(0, 1fr) 225px 280px;
+  }
+  .editor-mode-content .design-workspace.interface-layout-sidebar-right {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .editor-mode-content .design-workspace.interface-layout-sidebar-right > .design-inspector {
+    grid-column: 2;
+  }
+}
+@media (max-width: 999px) {
+  .builder-command-bar .builder-workshop-heading {
+    grid-column: 1/-1;
+  }
+  .builder-command-bar .builder-actions {
+    grid-column: 1/-1;
+    grid-row: 3;
+  }
+}
+@media (max-width: 680px) {
+  .editor-stage-nav,
+  .design-workbench .editor-stage-nav,
+  .builder-command-bar .editor-stage-nav {
+    padding-inline: 6px;
+  }
+  .editor-stage-nav button,
+  .design-workbench .editor-stage-nav button,
+  .builder-command-bar .editor-stage-nav button {
+    padding-inline: 9px;
+    flex: 1 0 auto;
+  }
+}

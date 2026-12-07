@@ -13,6 +13,8 @@ import type { Memory } from '@/lib/contracts';
 import { MemoryDialog } from './content';
 import { useEditHistory } from './use-edit-history';
 import { sameEditedValue } from '@/lib/edit-history';
+import { usePalaceView } from './use-palace-view';
+import { useDismissibleMenus } from './use-dismissible-menus';
 const Scene = dynamic(() => import('./palace-scene'), {
   ssr: false,
   loading: () => <p className="palace-gate">Opening the palace…</p>,
@@ -21,7 +23,7 @@ const Scene = dynamic(() => import('./palace-scene'), {
 type PalaceProps = {
   nativeLinks?: boolean;
   providedLayout?: PalaceLayout;
-  mapFirst?: boolean;
+  mode?: 'gallery' | 'navigation';
   itemStyle?: 'object' | 'door';
   activeRoom?: string;
   onActiveRoom?: (id: string) => void;
@@ -32,18 +34,21 @@ type PalaceProps = {
 );
 export function Palace(props: PalaceProps) {
   const labelPortal = useRef<HTMLDivElement>(null);
+  const viewBar = useRef<HTMLDivElement>(null);
+  useDismissibleMenus(viewBar, '.palace-door-directory');
   const {
     memories,
     nativeLinks = true,
     resource,
     providedLayout,
     onSelectPage,
-    mapFirst = false,
+    mode = 'gallery',
     itemStyle = 'object',
     activeRoom,
     onActiveRoom,
     locationLabel,
   } = props;
+  const navigating = mode === 'navigation';
   const [storedLayout, setLayout, layoutEdits] = useEditHistory<PalaceLayout>(
     structuredClone(defaultPalace),
   );
@@ -54,7 +59,7 @@ export function Palace(props: PalaceProps) {
     [canEdit, setCanEdit] = useState(false),
     [layoutError, setLayoutError] = useState(''),
     [saving, setSaving] = useState(false),
-    [walking, setWalking] = useState(false),
+    [walking, setWalking] = useState(navigating),
     [move, setMove] = useState({ forward: 0, turn: 0 });
   const [roomIndex, setRoom] = useState(0);
   const [page, setPage] = useState(0);
@@ -94,7 +99,7 @@ export function Palace(props: PalaceProps) {
     memories.some((m) => layout.placements[m.id]?.room === r.id),
   );
   const room =
-    mapFirst && onActiveRoom
+    navigating && onActiveRoom
       ? requested >= 0
         ? requested
         : Math.max(0, occupied)
@@ -123,12 +128,47 @@ export function Palace(props: PalaceProps) {
       setSaving(false);
     }
   }
-  const [inside, setInside] = useState(false);
+  const [gateInside, setGateInside] = useState(false);
+  const { view, setView, reportUnavailable } = usePalaceView(navigating ? 'room' : 'map');
+  const inside = navigating ? view === 'room' : gateInside;
+  function setInside(value: boolean) {
+    if (navigating) setView(value ? 'room' : 'map');
+    else setGateInside(value);
+  }
+  const [unavailable, setUnavailable] = useState(false);
+  const [journey, setJourney] = useState<{ room: string; door: string } | null>(null);
+  const roomIdentity = layout.rooms[room].id;
+  const activeDoor = journey?.room === roomIdentity ? journey.door : '';
+  const travelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (travelTimer.current) clearTimeout(travelTimer.current);
+      travelTimer.current = null;
+    },
+    [roomIdentity],
+  );
+  function travel(id: string, enter: () => void) {
+    if (travelTimer.current) return;
+    if (!inside) {
+      enter();
+      return;
+    }
+    setJourney({ room: roomIdentity, door: id });
+    setMove({ forward: 0, turn: 0 });
+    travelTimer.current = setTimeout(
+      () => {
+        travelTimer.current = null;
+        enter();
+        setJourney(null);
+      },
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320,
+    );
+  }
   const [reset, setReset] = useState(0);
   const [animate, setAnimate] = useState(false);
   const [selected, setSelected] = useState<Memory | null>(null);
   function inspect(memory: PalaceItem) {
-    if (props.onSelectPage) props.onSelectPage(memory);
+    if (props.onSelectPage) travel(memory.id, () => props.onSelectPage?.(memory));
     else setSelected(props.memories.find((item) => item.id === memory.id) || null);
   }
   const arranged = memories.map((m) => ({
@@ -141,9 +181,11 @@ export function Palace(props: PalaceProps) {
   const visible = list.slice(page * 8, page * 8 + 8);
   function change(n: number) {
     const next = (n + rooms.length) % rooms.length;
-    setRoom(next);
-    onActiveRoom?.(layout.rooms[next].id);
-    setPage(0);
+    travel('room:' + layout.rooms[next].id, () => {
+      setRoom(next);
+      onActiveRoom?.(layout.rooms[next].id);
+      setPage(0);
+    });
   }
   return (
     <>
@@ -167,12 +209,83 @@ export function Palace(props: PalaceProps) {
           }}
         />
       )}
-      <div className="palace-stage">
+      {navigating && (
+        <div className="palace-view-bar" ref={viewBar}>
+          <div role="group" aria-label="Palace view">
+            <button
+              aria-pressed={inside}
+              onClick={() => {
+                setUnavailable(false);
+                setInside(true);
+              }}
+            >
+              3D room
+            </button>
+            <button
+              aria-pressed={!inside}
+              onClick={() => {
+                if (!activeDoor) setInside(false);
+              }}
+            >
+              Floor plan
+            </button>
+          </div>
+          <details
+            className="palace-door-directory"
+            onClick={(event) => {
+              if ((event.target as Element).closest('nav button')) event.currentTarget.open = false;
+            }}
+          >
+            <summary>
+              Door list (
+              {list.length +
+                layout.doors.filter(
+                  (d) => d.from === layout.rooms[room].id || d.to === layout.rooms[room].id,
+                ).length}
+              )
+            </summary>
+            <nav aria-label="Room destinations">
+              {list.map((item) => (
+                <button key={item.id} onClick={() => inspect(item)} disabled={!!activeDoor}>
+                  Enter {item.title}
+                </button>
+              ))}
+              {layout.doors
+                .filter((d) => d.from === layout.rooms[room].id || d.to === layout.rooms[room].id)
+                .map((d) => {
+                  const index = layout.rooms.findIndex(
+                    (r) => r.id === (d.from === layout.rooms[room].id ? d.to : d.from),
+                  );
+                  return (
+                    <button key={index} onClick={() => change(index)} disabled={!!activeDoor}>
+                      Enter {rooms[index]}
+                    </button>
+                  );
+                })}
+            </nav>
+          </details>
+        </div>
+      )}
+      {unavailable && (
+        <p role="status" className="small">
+          3D is unavailable here. The floor plan opens the same rooms and pages.
+        </p>
+      )}
+      <div
+        className={'palace-stage' + (navigating ? ' immersive-palace' : '')}
+        data-traveling={!!activeDoor}
+      >
         {inside ? (
           <>
             <Scene
               pageCards={!!onSelectPage}
               itemStyle={itemStyle}
+              activeDoor={activeDoor}
+              onUnavailable={() => {
+                reportUnavailable();
+                setGateInside(false);
+                setUnavailable(true);
+              }}
               labelPortal={labelPortal}
               reset={reset}
               memories={visible}
@@ -192,7 +305,18 @@ export function Palace(props: PalaceProps) {
               </div>
               <h2>{rooms[room]}</h2>
               <p className="small scene-memory-count">
-                {list.length} {itemStyle === 'door' ? 'doors' : onSelectPage ? 'pages' : 'memories'}{' '}
+                {list.length}{' '}
+                {itemStyle === 'door'
+                  ? list.length === 1
+                    ? 'door'
+                    : 'doors'
+                  : onSelectPage
+                    ? list.length === 1
+                      ? 'page'
+                      : 'pages'
+                    : list.length === 1
+                      ? 'memory'
+                      : 'memories'}{' '}
                 · {itemStyle === 'door' ? 'choose a door' : 'select an object'}
               </p>
             </div>
@@ -234,41 +358,59 @@ export function Palace(props: PalaceProps) {
                       }}
                       onPointerUp={() => setMove({ forward: 0, turn: 0 })}
                       onPointerCancel={() => setMove({ forward: 0, turn: 0 })}
+                      onLostPointerCapture={() => setMove({ forward: 0, turn: 0 })}
+                      onKeyDown={(event) => {
+                        if (event.key === ' ' || event.key === 'Enter') {
+                          event.preventDefault();
+                          setMove({ forward: Number(forward), turn: Number(turn) });
+                        }
+                      }}
+                      onKeyUp={() => setMove({ forward: 0, turn: 0 })}
+                      onBlur={() => setMove({ forward: 0, turn: 0 })}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
               )}
-              <button aria-pressed={animate} onClick={() => setAnimate(!animate)}>
-                {animate ? 'Pause' : 'Animate'}
-              </button>
+              {navigating && walking && (
+                <span className="palace-walk-hint">Drag to look · WASD / arrow keys to walk</span>
+              )}
+              {!navigating && (
+                <button aria-pressed={animate} onClick={() => setAnimate(!animate)}>
+                  {animate ? 'Pause' : 'Animate'}
+                </button>
+              )}
               {list.length > 8 && (
                 <>
                   <button disabled={page === 0} onClick={() => setPage(page - 1)}>
-                    Previous objects
+                    Previous {itemStyle === 'door' ? 'doors' : 'objects'}
                   </button>
                   <button
                     disabled={(page + 1) * 8 >= list.length}
                     onClick={() => setPage(page + 1)}
                   >
-                    More objects
+                    More {itemStyle === 'door' ? 'doors' : 'objects'}
                   </button>
                 </>
               )}
               <button onClick={() => setReset(reset + 1)}>Reset view</button>
-              <button aria-label="Leave 3D view" onClick={() => setInside(false)}>
-                ×
-              </button>
+              {!navigating && (
+                <button aria-label="Leave 3D view" onClick={() => setInside(false)}>
+                  ×
+                </button>
+              )}
             </div>
           </>
-        ) : mapFirst ? (
+        ) : navigating || unavailable ? (
           <div className="palace-map-stage">
             <div className="palace-map-actions">
               <span>Choose a door to step into its contents.</span>
-              <button className="button outline" onClick={() => setInside(true)}>
-                Explore in 3D
-              </button>
+              {!navigating && (
+                <button className="button outline" onClick={() => setInside(true)}>
+                  Explore in 3D
+                </button>
+              )}
             </div>
             <PalaceMap
               layout={layout}
@@ -293,13 +435,13 @@ export function Palace(props: PalaceProps) {
           </div>
         )}
       </div>
-      {!mapFirst && (
+      {!navigating && (
         <p className="small">
           Drag or pinch to explore. Focus the 3D scene and use arrow keys to orbit or zoom; Reset
           view restores your bearings.
         </p>
       )}
-      {!mapFirst && (
+      {!navigating && (
         <div className="scene-items">
           {(inside ? visible : memories).map((m) => (
             <button

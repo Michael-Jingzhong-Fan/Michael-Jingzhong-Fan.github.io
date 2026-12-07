@@ -8,6 +8,8 @@ import '@/components/spatial-workspace.css';
 import '@/components/document-library.css';
 import '@/components/workspace-usability.css';
 import '@/components/page-connections.css';
+import '@/components/editor-chrome.css';
+import '@/components/palace-rooms.css';
 import { Dictation } from '@/components/dictation';
 import { ReleaseControls } from '@/components/release-controls';
 import { WorkspaceContext } from '@/components/workspace-context';

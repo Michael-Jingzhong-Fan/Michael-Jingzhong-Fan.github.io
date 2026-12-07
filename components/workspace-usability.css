@@ -156,9 +156,6 @@
   }
 }
 @media (max-width: 680px) {
-  .builder-command-bar .builder-journey button {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .workspace-utility-nav {
     padding: 10px 12px;
     gap: 10px;
@@ -183,18 +180,6 @@
 @media (max-height: 600px) {
   .builder-command-bar .builder-workshop-heading {
     margin-bottom: 4px;
-  }
-  .builder-command-bar .builder-journey {
-    margin-block: 4px;
-    gap: 4px;
-  }
-  .builder-command-bar .builder-journey button {
-    min-height: 32px;
-    padding: 6px 10px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .builder-command-bar .builder-journey button > span {
-    display: none;
   }
   .builder-command-bar .builder-stage-heading h1 {
     font-size: 17px;
@@ -301,25 +286,6 @@
   grid-column: 2;
   grid-row: 1 / span 2;
 }
-.builder-command-bar .builder-journey {
-  grid-column: 2;
-  grid-row: 1;
-  display: flex;
-  gap: 4px;
-  margin: 0;
-}
-.builder-command-bar .builder-journey button {
-  display: block;
-  min-height: 34px;
-  padding: 6px 12px;
-}
-.builder-command-bar .builder-journey button > span,
-.builder-command-bar .builder-journey button > small {
-  display: none;
-}
-.builder-command-bar .builder-journey strong {
-  font-size: 12px;
-}
 .builder-command-bar .builder-actions {
   grid-column: 1/-1;
   grid-row: 2;
@@ -355,19 +321,6 @@
   .builder-command-bar .document-title {
     max-width: 50vw;
     font-size: 14px;
-  }
-  .builder-command-bar .builder-journey {
-    grid-column: 1;
-    grid-row: 2;
-    width: 100%;
-  }
-  .builder-command-bar .builder-journey button {
-    flex: 1;
-    padding-inline: 7px;
-  }
-  .builder-command-bar .builder-journey strong {
-    font-size: 11px;
-    white-space: nowrap;
   }
   .builder-command-bar .builder-actions {
     grid-column: 1;

@@ -308,7 +308,7 @@ test('save keeps focus, scroll and undo; typing during an in-flight save remains
         .evaluate((el) => (el as HTMLIFrameElement).contentWindow!.scrollY),
     ).toBe(scroll);
     await page.screenshot({ path: info.outputPath('editor-saving-context.png') });
-    await page.getByRole('button', { name: '4 · Review & publish', exact: true }).click();
+    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
     ).toBeInViewport();
@@ -410,11 +410,11 @@ test('filled templates create private independent documents and open Content dir
     await frame.getByRole('button', { name: 'Edit heading directly', exact: true }).first().click();
     await expect(
       page.getByRole('complementary', { name: 'Design inspector', exact: true }),
-    ).toHaveCount(0);
+    ).toBeVisible();
     const heading = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
     await heading.fill('My listening notebook');
     await heading.press('ControlOrMeta+Enter');
-    await expect(page.locator('.design-inspector')).toHaveCount(0);
+    await expect(page.locator('.design-inspector')).toBeVisible();
     await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
     await page.getByRole('link', { name: 'Back to document library', exact: true }).click();

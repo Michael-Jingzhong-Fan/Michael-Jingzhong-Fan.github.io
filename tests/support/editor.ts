@@ -13,7 +13,7 @@ export async function rememberContentView(page: Page) {
 }
 export async function saveDesignedPage(page: Page) {
   await savePageDraft(page);
-  await page.getByRole('button', { name: '3 · Content', exact: true }).click();
+  await page.getByRole('button', { name: 'Content', exact: true }).click();
   await expect(page.locator('.editor-mode-content')).toBeVisible();
   await saveContentAndReview(page);
 }
@@ -39,11 +39,11 @@ export async function savePageDraft(page: Page) {
 }
 export async function saveLayoutAndContinue(page: Page) {
   await savePageDraft(page);
-  await page.getByRole('button', { name: '3 · Content', exact: true }).click();
+  await page.getByRole('button', { name: 'Content', exact: true }).click();
 }
 export async function saveContentAndReview(page: Page) {
   await savePageDraft(page);
-  const stage = page.getByRole('button', { name: '4 · Review & publish', exact: true });
+  const stage = page.getByRole('button', { name: 'Review & publish', exact: true });
   if (await stage.isVisible()) await stage.click();
   else {
     await page.getByRole('button', { name: 'Done', exact: true }).click();
@@ -53,7 +53,7 @@ export async function saveContentAndReview(page: Page) {
 export async function closePageEditor(page: Page) {
   const done = page.getByRole('button', { name: 'Done', exact: true });
   if (await done.isVisible()) await done.click();
-  else await page.getByRole('button', { name: '1 · Pages', exact: true }).click();
+  else await page.getByRole('button', { name: 'Pages', exact: true }).click();
 }
 
 /** Exercise the public creation path, including naming a file from its editor header. */

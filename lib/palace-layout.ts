@@ -56,6 +56,9 @@ export const defaultPalace: PalaceLayout = {
     { id: 'memories', name: 'The memory room', width: 10, depth: 10, style: 'library' },
     { id: 'ideas', name: 'The idea garden', width: 10, depth: 10, style: 'garden' },
   ],
-  doors: [],
+  doors: [
+    { from: 'atrium', to: 'memories' },
+    { from: 'memories', to: 'ideas' },
+  ],
   placements: {},
 };

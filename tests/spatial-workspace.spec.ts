@@ -166,6 +166,7 @@ test('library doors lead into websites, child pages and links; history, reload a
     await page.goto('/studio?folder=' + encodeURIComponent(folder));
     await page.getByRole('button', { name: 'Palace view', exact: true }).click();
     const palace = page.getByRole('region', { name: 'Document memory palace', exact: true });
+    await palace.getByRole('button', { name: 'Floor plan', exact: true }).click();
     await expect(palace.locator('canvas')).toHaveCount(0);
     await palace.getByRole('button', { name: 'Enter ' + site.name, exact: true }).click();
     await expect(palace.getByRole('heading', { name: site.name, exact: true })).toBeVisible();
@@ -204,7 +205,7 @@ test('library doors lead into websites, child pages and links; history, reload a
     await remove(page, site);
   }
 });
-test('3D doors use the same document destinations as the floor plan', async ({
+test('3D rooms have working wall doors, retain the selected page and fall back when WebGL is unavailable', async ({
   page,
   browserName,
 }) => {
@@ -212,21 +213,87 @@ test('3D doors use the same document destinations as the floor plan', async ({
     browserName !== 'chromium',
     'The configured headless Firefox environment does not support the 3D renderer.',
   );
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   await login(page);
   const site = await make(page, '3D doorway ' + crypto.randomUUID().slice(0, 6)),
     folder = 'Only ' + site.id;
+  site.pages.push({
+    ...structuredClone(site.pages[0]),
+    id: 'doorway-note',
+    path: '/note',
+    title: 'A room for a note',
+  });
   try {
+    await saveDefinition(page, site);
     await page.request.post(`/api/workspace/library/${site.id}/preferences`, {
       headers,
       data: { folder },
     });
     await page.goto('/studio?display=palace&folder=' + encodeURIComponent(folder));
     const palace = page.getByRole('region', { name: 'Document memory palace', exact: true });
-    await palace.getByRole('button', { name: 'Explore in 3D', exact: true }).click();
     await expect(palace.locator('canvas')).toBeVisible();
-    await palace.getByRole('button', { name: 'Enter ' + site.name, exact: true }).click();
-    await expect(palace.getByRole('heading', { name: site.name, exact: true })).toBeVisible();
+    await palace.locator('.palace-door-directory > summary').click();
+    await palace
+      .getByRole('navigation', { name: 'Room destinations' })
+      .getByRole('button', { name: 'Enter ' + site.name, exact: true })
+      .click();
+    await expect(palace.locator('.page-room-caption')).toContainText(site.name);
+    await expect(palace.locator('canvas')).toBeVisible();
+    const door = palace
+      .locator('.palace-portal-label')
+      .getByText('A room for a note', { exact: true });
+    await expect(door).toBeVisible();
+    await expect(palace.locator('canvas')).toBeInViewport({ ratio: 0.85 });
+    await page.screenshot({ path: test.info().outputPath('three-dimensional-room.png') });
+    await door.click();
+    await expect(palace.locator('.page-room-caption')).toContainText('A room for a note');
+    await expect(palace.locator('canvas')).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('palacePage')).toBe('doorway-note');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      palace.locator('.palace-portal-label').getByText(site.name, { exact: true }),
+    ).toBeVisible();
+    await expect(palace.getByRole('button', { name: 'Forward', exact: true })).toBeVisible();
+    await expect(palace.locator('canvas')).toBeInViewport({ ratio: 0.8 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+      true,
+    );
+    await page.screenshot({ path: test.info().outputPath('three-dimensional-room-mobile.png') });
+    await palace.locator('canvas').focus();
+    await page.keyboard.down('w');
+    try {
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('palacePage'), { timeout: 15000 })
+        .toBe(site.pages[0].id);
+    } finally {
+      await page.keyboard.up('w');
+    }
+    await expect(palace.locator('.page-room-caption')).toContainText(site.name);
+    const fallback = await page.context().newPage();
+    try {
+      await fallback.addInitScript(() => {
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (
+          this: HTMLCanvasElement,
+          type: string,
+          ...args: unknown[]
+        ) {
+          if (type.startsWith('webgl') || type === 'experimental-webgl') return null;
+          return Reflect.apply(original, this, [type, ...args]);
+        } as typeof original;
+      });
+      await fallback.goto('/studio?display=palace&palaceSite=' + site.id);
+      await expect(
+        fallback.getByRole('button', { name: 'Floor plan', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        fallback.getByRole('button', { name: 'Enter A room for a note', exact: true }),
+      ).toBeVisible();
+    } finally {
+      await fallback.close();
+    }
+    const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    expect(saved.publishedRevision).toBeNull();
   } finally {
     await remove(page, site);
   }
@@ -249,6 +316,7 @@ test('a full room has distinct touch targets and changing rooms survives Back an
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/studio?display=palace&palaceSite=' + site.id);
     const palace = page.getByRole('region', { name: 'Document memory palace', exact: true });
+    await palace.getByRole('button', { name: 'Floor plan', exact: true }).click();
     await expect(palace.locator('.spatial-door')).toHaveCount(8);
     const bounds = await palace.locator('.spatial-door').evaluateAll((nodes) =>
       nodes.map((el) => {

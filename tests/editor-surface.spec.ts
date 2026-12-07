@@ -62,8 +62,29 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
   try {
     await open(page, site);
     const frame = page.frameLocator('iframe');
+    const stableFrame = (await page.locator('iframe').boundingBox())!;
+    const stableDock = (await page.locator('.design-inspector').boundingBox())!;
     await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
     const title = frame.getByRole('textbox', { name: 'Edit heading directly' });
+    await title.evaluate((element) => {
+      element.dataset.caretProbe = 'same-input';
+    });
+    const titleSize = (await title.boundingBox())!;
+    await title.click({ position: { x: 3, y: Math.min(20, titleSize.height / 2) } });
+    const start = await title.evaluate((element: HTMLTextAreaElement) => element.selectionStart);
+    await title.click({
+      position: { x: titleSize.width - 3, y: Math.min(20, titleSize.height / 2) },
+    });
+    expect(
+      await title.evaluate((element: HTMLTextAreaElement) => element.selectionStart),
+    ).toBeGreaterThan(start + 5);
+    await expect(title).toHaveAttribute('data-caret-probe', 'same-input');
+    expect(
+      Math.abs((await page.locator('iframe').boundingBox())!.width - stableFrame.width),
+    ).toBeLessThan(2);
+    expect(
+      Math.abs((await page.locator('.design-inspector').boundingBox())!.x - stableDock.x),
+    ).toBeLessThan(2);
     const writingBounds = (await title.boundingBox())!;
     await page.mouse.move(writingBounds.x + 12, writingBounds.y + 12);
     await page.mouse.down();
@@ -126,15 +147,15 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     for (const width of [1100, 980, 1280]) {
       await page.setViewportSize({ width, height: 720 });
       await expect(
-        page.getByRole('button', { name: 'Close inspector', exact: true }),
+        page.getByRole('button', { name: 'Return to canvas', exact: true }),
       ).toBeInViewport();
       await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
     }
-    await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
+    await page.getByRole('button', { name: 'Return to canvas', exact: true }).click();
     await page.keyboard.press('Shift+F10');
     await expect(page.getByRole('menu', { name: 'Component actions', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.design-workbench')).toBeFocused();
+    await expect(page.locator('.component-actions-trigger')).toBeFocused();
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await page.screenshot({ path: info.outputPath('layout-desktop.png') });
     await saveLayoutAndContinue(page);
@@ -249,7 +270,7 @@ test('page and stage changes wait for media uploads and explain why they stayed 
       page.getByRole('button', { name: 'Content & behavior', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: '4 · Review & publish', exact: true }).click();
+    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
     await expect(page.locator('.design-error[role=alert]')).toContainText(
       'Wait for the current save, upload or recording',
     );
@@ -260,7 +281,7 @@ test('page and stage changes wait for media uploads and explain why they stayed 
     );
     releaseUpload();
     await expect(page.getByLabel('Upload photograph', { exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: '4 · Review & publish', exact: true }).click();
+    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
     ).toBeInViewport();
@@ -300,7 +321,7 @@ test('reusable text edits its exposed values while inherited designs have no ine
       .getByRole('textbox', { name: 'Edit heading directly', exact: true })
       .press('ControlOrMeta+Enter');
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
-    await expect(inspector).toBeHidden();
+    await expect(inspector).toBeVisible();
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await expect(inspector.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
       'My own heading',
@@ -371,6 +392,11 @@ test('document stage changes reveal their task and clipboard commands are contex
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/studio/sites?site=${site.id}&tool=pages`);
+    const workflow = page.getByRole('navigation', { name: 'Website workflow' });
+    await expect(workflow.getByRole('button')).toHaveCount(4);
+    const stagePositions = await Promise.all(
+      (await workflow.getByRole('button').all()).map((button) => button.boundingBox()),
+    );
     const outline = page.getByRole('navigation', { name: 'Website pages', exact: true });
     await expect(
       outline.getByRole('heading', { name: 'Pages in this website', exact: true }),
@@ -395,12 +421,22 @@ test('document stage changes reveal their task and clipboard commands are contex
     await page.getByRole('button', { name: 'Structure', exact: true }).click();
     await expect(frame.getByText('An introduction.', { exact: true })).toHaveCount(0);
     await expect(frame.locator('[data-structure-component=hero]')).toBeVisible();
-    await page.getByRole('button', { name: 'Content', exact: true }).click();
+    await page.getByRole('button', { name: 'Page content', exact: true }).click();
     await expect(frame.getByText('An introduction.', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
     await page.screenshot({ path: info.outputPath('layout-mobile.png') });
+    for (const stage of ['Content', 'Review & publish', 'Pages']) {
+      const navigation = page.getByRole('navigation', { name: 'Website workflow' });
+      await navigation.getByRole('button', { name: stage, exact: true }).click();
+      for (const [index, button] of (await navigation.getByRole('button').all()).entries()) {
+        const position = (await button.boundingBox())!,
+          expected = stagePositions[index]!;
+        for (const dimension of ['x', 'y', 'width', 'height'] as const)
+          expect(Math.abs(position[dimension] - expected[dimension])).toBeLessThan(2);
+      }
+    }
   } finally {
     await cleanup(page, site);
   }

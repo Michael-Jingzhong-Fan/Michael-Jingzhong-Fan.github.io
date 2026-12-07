@@ -1,4 +1,5 @@
 'use client';
+import { EditorStageNav } from './editor-stage-nav';
 import { ExternalLink, MoreHorizontal } from 'lucide-react';
 import './builder-workflow.css';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
@@ -910,6 +911,30 @@ export function SiteWorkshop({
         <StudioBinding name="pages-commands">
           {' '}
           <div ref={stageHeading} className="builder-command-bar">
+            {site && record && (
+              <EditorStageNav
+                active={
+                  tab === 'pages'
+                    ? 'pages'
+                    : tab === 'review'
+                      ? 'review'
+                      : tab === 'content'
+                        ? 'content'
+                        : 'design'
+                }
+                disabled={busy}
+                interfaceEditor={site.id === studioInterfaceId}
+                onSelect={(id) => {
+                  if (!confirmEmbeddedLeave()) return;
+                  if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
+                  setSourceDirty(false);
+                  setTab(id);
+                  if (id === 'design') openPageDesign();
+                  else if (id === 'content' && role !== 'viewer') setCanvas('content');
+                }}
+              />
+            )}
+
             <div className="page-heading builder-workshop-heading">
               <div className="builder-document-identity">
                 <DocumentsLink />
@@ -971,53 +996,6 @@ export function SiteWorkshop({
                 )}
               </div>
             </div>
-            {site && record && (
-              <nav className="builder-journey" aria-label="Website workflow">
-                {(
-                  [
-                    ['pages', '1', 'Pages', 'Organise your website'],
-                    ['design', '2', 'Layout', 'Arrange each page'],
-                    ['content', '3', 'Content', 'Write and add pictures'],
-                    [
-                      'review',
-                      '4',
-                      site.id === studioInterfaceId ? 'Try & activate' : 'Review & publish',
-                      'Save, check and share',
-                    ],
-                  ] as const
-                ).map(([id, number, label, hint]) => (
-                  <button
-                    type="button"
-                    key={id}
-                    aria-current={
-                      id ===
-                      (tab === 'pages'
-                        ? 'pages'
-                        : tab === 'review'
-                          ? 'review'
-                          : tab === 'content'
-                            ? 'content'
-                            : 'design')
-                        ? 'step'
-                        : undefined
-                    }
-                    aria-label={label}
-                    onClick={() => {
-                      if (!confirmEmbeddedLeave()) return;
-                      if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
-                      setSourceDirty(false);
-                      setTab(id);
-                      if (id === 'design') openPageDesign();
-                      else if (id === 'content' && role !== 'viewer') setCanvas('content');
-                    }}
-                  >
-                    <span aria-hidden="true">{number}</span>
-                    <strong>{label}</strong>
-                    <small>{hint}</small>
-                  </button>
-                ))}
-              </nav>
-            )}
 
             <div className="builder-actions panel">
               {site && record && (

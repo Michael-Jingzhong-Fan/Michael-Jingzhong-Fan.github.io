@@ -199,7 +199,7 @@ test('mobile canvas opens the selected component inspector in view and saves thr
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
     await expect(inspector).toBeInViewport();
     await expect(
-      inspector.getByRole('button', { name: 'Close inspector', exact: true }),
+      inspector.getByRole('button', { name: 'Return to canvas', exact: true }),
     ).toBeInViewport();
     await inspector.getByRole('textbox', { name: 'Text / Markdown', exact: true }).click();
     await inspector
@@ -209,8 +209,8 @@ test('mobile canvas opens the selected component inspector in view and saves thr
       'Edited on a small screen.',
     );
     await page.screenshot({ path: test.info().outputPath('canvas-inspector-mobile.png') });
-    await inspector.getByRole('button', { name: 'Close inspector', exact: true }).click();
-    await expect(inspector).toHaveCount(0);
+    await inspector.getByRole('button', { name: 'Return to canvas', exact: true }).click();
+    await expect(inspector).toBeVisible();
     await saveContentAndReview(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Private draft saved',

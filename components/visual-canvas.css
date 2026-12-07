@@ -129,18 +129,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.design-workbench .canvas-stage-nav {
-  gap: 4px;
-  padding: 3px 10px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-.design-workbench .canvas-stage-nav button {
-  min-height: 30px;
-  padding: 4px 12px;
-  font-size: 11px;
-  white-space: nowrap;
-}
 .compact-device-toolbar.device-toolbar {
   flex-wrap: wrap;
   align-items: center;
@@ -265,13 +253,6 @@
   .compact-canvas-toolbar .design-more-actions > summary {
     min-height: 36px;
   }
-  .design-workbench .canvas-stage-nav {
-    padding: 3px 6px;
-  }
-  .design-workbench .canvas-stage-nav button {
-    padding-inline: 9px;
-    flex: 1 0 auto;
-  }
   .compact-device-toolbar .canvas-page-context {
     flex-basis: 100%;
   }
@@ -293,13 +274,6 @@
 @media (max-height: 480px) and (min-width: 681px) {
   .design-toolbar.compact-canvas-toolbar {
     min-height: 38px;
-    padding-block: 3px;
-  }
-  .design-workbench .canvas-stage-nav {
-    padding-block: 2px;
-  }
-  .design-workbench .canvas-stage-nav button {
-    min-height: 27px;
     padding-block: 3px;
   }
   .compact-device-toolbar.device-toolbar {

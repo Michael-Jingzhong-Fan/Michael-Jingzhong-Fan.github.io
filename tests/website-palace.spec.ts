@@ -39,6 +39,7 @@ test('rooms and graph edit the same real hierarchy and links; published navigati
     await page.goto('/studio/sites?site=' + id + '&tool=pages');
     await page.getByRole('button', { name: 'Memory palace', exact: true }).click();
     const palace = page.getByRole('region', { name: 'Website memory palace', exact: true });
+    await palace.getByRole('button', { name: 'Floor plan', exact: true }).click();
     await expect(page.locator('.builder-fields')).toBeHidden();
     await palace.getByRole('button', { name: 'Enter Review', exact: true }).click();
     await expect(palace.getByRole('combobox', { name: 'Selected page', exact: true })).toHaveValue(
@@ -92,12 +93,12 @@ test('rooms and graph edit the same real hierarchy and links; published navigati
     await page.getByRole('button', { name: 'Memory palace', exact: true }).click();
     await expect(palace.getByRole('button', { name: 'Enter Review', exact: true })).toBeVisible();
     if (browserName === 'chromium') {
-      await palace.getByRole('button', { name: 'Explore in 3D', exact: true }).click();
+      await palace.getByRole('button', { name: '3D room', exact: true }).click();
       await expect(palace.locator('canvas')).toBeVisible();
       await palace.locator('.palace-portal-label').filter({ hasText: 'Review' }).click();
       await expect(palace.locator('.page-room-caption')).toContainText('Level 2');
       await expect(palace.locator('canvas')).toBeVisible();
-      await palace.getByRole('button', { name: 'Leave 3D view', exact: true }).click();
+      await palace.getByRole('button', { name: 'Floor plan', exact: true }).click();
     } else await palace.getByRole('button', { name: 'Enter Review', exact: true }).click();
     await palace
       .getByText('What this page shows when embedded or placed in the palace', { exact: true })
@@ -170,6 +171,7 @@ test('rooms and graph edit the same real hierarchy and links; published navigati
         .getByText('Explore this website as a memory palace', { exact: true })
         .click();
       await expect(publicPage.locator('.page-room-caption')).toContainText('Level 2');
+      await publicPage.getByRole('button', { name: 'Floor plan', exact: true }).click();
       await publicPage.getByRole('button', { name: 'Enter Notebook', exact: true }).click();
       await expect(publicPage.locator('.page-room-caption')).toContainText('Level 1');
       await expect(publicPage.locator('.page-room-caption')).toBeFocused();
@@ -221,6 +223,7 @@ test('embedded editors retain unsaved work when closing or switching palace view
     await page.goto('/studio/sites?site=' + id + '&tool=pages');
     await page.getByRole('button', { name: 'Memory palace', exact: true }).click();
     const palace = page.getByRole('region', { name: 'Website memory palace' });
+    await palace.getByRole('button', { name: 'Floor plan', exact: true }).click();
     await palace.getByRole('combobox', { name: 'Selected page', exact: true }).selectOption('work');
     await palace.getByText('Embedded preview', { exact: true }).click();
     await page.getByRole('button', { name: 'Open embedded preview', exact: true }).click();

@@ -286,6 +286,7 @@ export function WorkspaceHome() {
   return (
     <div
       className="document-library"
+      data-view={display}
       style={interfaceTheme}
       aria-busy={busy}
       ref={root}
@@ -411,6 +412,7 @@ export function WorkspaceHome() {
                     }}
                   >
                     <List size={18} />
+                    {display === 'palace' && <span>List</span>}
                   </button>
                   <button
                     aria-label="Grid view"
@@ -463,46 +465,50 @@ export function WorkspaceHome() {
                 </div>
               )}
               <div className="library-content">
-                {role === 'owner' && view === 'all' && !folder && !query && (
-                  <section className="library-template-start" aria-label="Start with a template">
-                    <header>
-                      <h2>Start with a template</h2>
-                      <button
-                        disabled={busy}
-                        onClick={() => {
-                          setGroup('Filled templates');
-                          setGallery(true);
-                        }}
-                      >
-                        All templates
-                      </button>
-                      <Link href="/studio/examples">Filled examples ↗</Link>
-                    </header>
-                    <div>
-                      <button disabled={busy} onClick={() => void perform(() => create())}>
-                        <Plus size={22} />
-                        <strong>Blank note</strong>
-                      </button>
-                      {[
-                        ['/mixed-journal', 'Personal blog'],
-                        ['/films', 'Film reviews'],
-                        ['/music', 'Music reviews'],
-                        ['/recipes', 'Recipe book'],
-                        ['/palace', 'Memory palace'],
-                      ].map(([path, name]) => (
+                {role === 'owner' &&
+                  display !== 'palace' &&
+                  view === 'all' &&
+                  !folder &&
+                  !query && (
+                    <section className="library-template-start" aria-label="Start with a template">
+                      <header>
+                        <h2>Start with a template</h2>
                         <button
-                          key={path}
                           disabled={busy}
-                          onClick={() => void perform(() => createFromExample(path))}
+                          onClick={() => {
+                            setGroup('Filled templates');
+                            setGallery(true);
+                          }}
                         >
-                          <FileText size={22} />
-                          <strong>{name}</strong>
-                          <small>Filled template</small>
+                          All templates
                         </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
+                        <Link href="/studio/examples">Filled examples ↗</Link>
+                      </header>
+                      <div>
+                        <button disabled={busy} onClick={() => void perform(() => create())}>
+                          <Plus size={22} />
+                          <strong>Blank note</strong>
+                        </button>
+                        {[
+                          ['/mixed-journal', 'Personal blog'],
+                          ['/films', 'Film reviews'],
+                          ['/music', 'Music reviews'],
+                          ['/recipes', 'Recipe book'],
+                          ['/palace', 'Memory palace'],
+                        ].map(([path, name]) => (
+                          <button
+                            key={path}
+                            disabled={busy}
+                            onClick={() => void perform(() => createFromExample(path))}
+                          >
+                            <FileText size={22} />
+                            <strong>{name}</strong>
+                            <small>Filled template</small>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 {display === 'palace' ? (
                   <LibraryPalace
                     documents={shown}

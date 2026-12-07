@@ -285,7 +285,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
     try {
       // Saving belongs to the stable controller host; the inner pane frame is document data.
       await expect(page.locator('.design-workbench')).toHaveAttribute('aria-busy', 'true');
-      await expect(page.getByRole('button', { name: '1 · Pages', exact: true })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Pages', exact: true })).toBeDisabled();
     } finally {
       releaseSave();
     }

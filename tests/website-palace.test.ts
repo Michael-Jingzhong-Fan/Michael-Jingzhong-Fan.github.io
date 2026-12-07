@@ -13,6 +13,7 @@ import {
 import { movePage } from '../lib/page-navigation';
 import { newBlock } from '../lib/site-builder';
 import { palaceLayout } from '../lib/palace-layout';
+import { roomArchitecture, doorwayWidth } from '../lib/palace-architecture';
 
 test('page graph edits change real links and hierarchy while preserving page identity, writing and shared designs', () => {
   const site = blankSite('rooms', 'Rooms');
@@ -109,6 +110,29 @@ test('automatic rooms and graph positions are deterministic views of the same pa
   assert.equal(room.items.length, 8);
   assert.equal(room.layout.rooms.length, 1);
   assert.ok(palaceLayout.safeParse(room.layout).success);
+  const architecture = roomArchitecture(room.layout, 0, room.items, true);
+  assert.deepEqual(
+    new Set(architecture.portals.map((p) => p.id)),
+    new Set(room.items.map((i) => i.id)),
+  );
+  for (const [index, wall] of architecture.walls.entries()) {
+    const openings = architecture.portals.filter((p) => p.wall === index);
+    for (const segment of wall.segments) {
+      assert.ok(segment.width > 0);
+      for (const door of openings)
+        assert.ok(
+          segment.x + segment.width / 2 <= door.along - doorwayWidth / 2 + 0.001 ||
+            segment.x - segment.width / 2 >= door.along + doorwayWidth / 2 - 0.001,
+        );
+    }
+    assert.ok(
+      Math.abs(
+        wall.segments.reduce((sum, segment) => sum + segment.width, 0) +
+          openings.length * doorwayWidth -
+          wall.length,
+      ) < 0.001,
+    );
+  }
   assert.deepEqual(room, navigationRoom(site));
   const reached = new Set<string>();
   for (let page = 0; page < 3; page++)

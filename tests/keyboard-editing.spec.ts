@@ -213,7 +213,7 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
     await expect(title).toHaveValue('Initial heading');
     await title.press('ControlOrMeta+Shift+z');
     await expect(title).toHaveValue('Initial heading edited');
-    await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
+    await page.getByRole('button', { name: 'Return to canvas', exact: true }).click();
     // Editors such as CodeMirror own unmanaged DOM inside the canvas frame.
     await frame.locator('.canvas-page').evaluate((root) => {
       const field = document.createElement('textarea');
@@ -267,7 +267,7 @@ test('canvas undo queues rapid structural edits and redo without running library
     // Advanced mode may remember structure-only display; explicitly show content for this test.
     await page
       .getByRole('group', { name: 'Page display' })
-      .getByRole('button', { name: 'Content', exact: true })
+      .getByRole('button', { name: 'Page content', exact: true })
       .click();
     await frame
       .locator('[data-puck-component]')
@@ -324,7 +324,7 @@ test('canvas undo queues rapid structural edits and redo without running library
     await page.goto(`/studio/sites?site=${site.id}&tool=design&editor=advanced`);
     await page
       .getByRole('group', { name: 'Page display' })
-      .getByRole('button', { name: 'Content', exact: true })
+      .getByRole('button', { name: 'Page content', exact: true })
       .click();
     await frame
       .locator('[data-puck-component]')

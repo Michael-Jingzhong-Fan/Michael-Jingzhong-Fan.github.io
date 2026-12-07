@@ -2107,59 +2107,6 @@ summary {
   color: #c7bdb8;
   font: 12px/1.5 var(--sans);
 }
-.layout-diagram {
-  display: grid;
-  height: 90px;
-  gap: 5px;
-  padding: 8px;
-  border: 1px solid #5d4a45;
-  background: #141315;
-  border-radius: 5px;
-}
-.layout-diagram i {
-  display: block;
-  background: #604b45;
-  border: 1px solid #956e5d;
-  border-radius: 2px;
-}
-.diagram-story {
-  grid-template-rows: 10px 24px 1fr 1fr;
-}
-.diagram-sidebar {
-  grid-template-columns: 23% 1fr;
-  grid-template-rows: 1fr 1fr;
-}
-.diagram-sidebar i:first-child {
-  grid-row: 1/3;
-}
-.diagram-sidebar i:last-child {
-  display: none;
-}
-.diagram-dashboard {
-  grid-template-columns: 22% 1fr 1fr;
-  grid-template-rows: 12px 1fr;
-}
-.diagram-dashboard i:first-child {
-  grid-column: 1/-1;
-}
-.diagram-magazine {
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 10px 24px 1fr;
-}
-.diagram-magazine i:first-child,
-.diagram-magazine i:nth-child(2) {
-  grid-column: 1/-1;
-}
-.diagram-gallery {
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: 1fr 12px;
-}
-.diagram-gallery i:last-child {
-  grid-column: 1/-1;
-}
-.diagram-blank i {
-  display: none;
-}
 .workshop-layout-gallery {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
@@ -4633,37 +4580,6 @@ button.danger {
 .builder-workshop-heading > .actions {
   margin-top: 12px;
 }
-.builder-journey {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-block: 20px;
-}
-.builder-journey button {
-  text-align: left;
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 3px 10px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-}
-.builder-journey button > span {
-  grid-row: span 2;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-}
-.builder-journey button small {
-  color: var(--muted);
-}
-.builder-journey button[aria-current='step'] {
-  border-color: var(--gold);
-  box-shadow: inset 0 -3px var(--gold);
-}
 .builder-save-state {
   flex: 1 1 230px;
   display: grid;
@@ -4760,18 +4676,6 @@ button.danger {
   width: 60px;
 }
 @media (max-width: 650px) {
-  .builder-journey button {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    padding: 10px;
-    font-size: 12px;
-  }
-  .builder-journey button > span {
-    grid-row: auto;
-  }
-  .builder-journey button small {
-    display: none;
-  }
   .builder-stage-heading {
     padding: 16px;
   }
@@ -4807,9 +4711,6 @@ button.danger {
   .page-outline > ol {
     max-height: 180px;
   }
-}
-.builder-journey {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .editor-mode-content .design-workspace {
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -5513,20 +5414,6 @@ body:has(.canvas-page) {
 .design-toolbar-actions {
   align-items: center;
 }
-.canvas-stage-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line);
-  background: #171518;
-  flex: none;
-}
-.canvas-stage-nav [aria-current='step'] {
-  background: var(--gold);
-  color: #211916;
-  border-color: var(--gold);
-}
 .design-help {
   padding: 6px 16px;
   flex: none;
@@ -5704,13 +5591,6 @@ body:has(.canvas-page) {
 .builder-command-bar .builder-workshop-heading > .actions {
   font-size: 12px;
 }
-.builder-command-bar .builder-journey {
-  margin: 8px 0;
-  position: static;
-}
-.builder-command-bar .builder-journey button {
-  padding: 7px 12px;
-}
 .site-workshop .builder-fields {
   margin-top: 0;
   padding: 20px;
@@ -5725,9 +5605,6 @@ body:has(.canvas-page) {
 .builder-fields > .builder-stage-heading p {
   margin-top: 5px;
   font-size: 12px;
-}
-.builder-command-bar .builder-journey small {
-  display: none;
 }
 .builder-command-bar .builder-actions {
   margin: 0;
@@ -5811,14 +5688,6 @@ body:has(.canvas-page) {
     flex: 1;
     min-height: 0;
   }
-  .canvas-stage-nav {
-    gap: 4px;
-    padding: 6px 8px;
-  }
-  .canvas-stage-nav button {
-    padding: 6px;
-    font-size: 10px;
-  }
   .design-toolbar {
     padding: 8px;
   }
@@ -5860,16 +5729,6 @@ body:has(.canvas-page) {
   }
   .builder-command-bar .builder-workshop-heading > .actions,
   .builder-command-bar .builder-save-state {
-    display: none;
-  }
-  .builder-command-bar .builder-journey button {
-    padding: 6px;
-    font-size: 11px;
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-  }
-  .builder-command-bar .builder-journey button > span {
     display: none;
   }
   .builder-command-bar .builder-actions select {

@@ -198,17 +198,6 @@ export function LibraryPalace({
           {pageId && !page && (
             <p role="status">That page no longer exists. Showing this website’s doors.</p>
           )}
-          {preview && (
-            <article className="palace-page-excerpt">
-              {preview.imageUrl && <img src={preview.imageUrl} alt="" />}
-              <div>
-                <strong>From this page</strong>
-                <p>
-                  {preview.description || 'Open the editor to add writing, images and components.'}
-                </p>
-              </div>
-            </article>
-          )}
           {!site && spatial.halls.length > 1 && (
             <label className="palace-hall-picker">
               Hall
@@ -228,7 +217,7 @@ export function LibraryPalace({
             <PageRooms
               site={site}
               pageId={page?.id}
-              showExcerpt={!preview}
+              showExcerpt={false}
               onEnter={(id) => {
                 if (confirmEmbeddedLeave()) onNavigate(site.id, id);
               }}
@@ -238,7 +227,7 @@ export function LibraryPalace({
               key={(siteId || 'documents') + ':' + (page?.id || '') + ':' + spatial.hall}
               memories={spatial.items}
               providedLayout={spatial.layout}
-              mapFirst
+              mode="navigation"
               activeRoom={roomId}
               onActiveRoom={(room) => onNavigate(siteId, pageId, spatial.hall, room)}
               itemStyle="door"
@@ -250,6 +239,17 @@ export function LibraryPalace({
                 ? 'This page has no child pages or outgoing page links. Use Edit this page, or choose a place in the breadcrumb above.'
                 : 'New documents will appear here automatically.'}
             </p>
+          )}
+          {preview && (
+            <article className="palace-page-excerpt">
+              {preview.imageUrl && <img src={preview.imageUrl} alt="" />}
+              <div>
+                <strong>From this page</strong>
+                <p>
+                  {preview.description || 'Open the editor to add writing, images and components.'}
+                </p>
+              </div>
+            </article>
           )}
           {!!related.size && (
             <section aria-label="Connected websites">

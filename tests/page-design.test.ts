@@ -11,6 +11,7 @@ import {
 import { toCanvas, fromCanvas, canvasFrame, encodeCanvasBlocks } from '../lib/visual-adapter';
 
 test('all quick-start layouts produce valid sites with independent frame choices', () => {
+  const shapes = new Set<string>();
   for (const preset of layoutPresets) {
     const site = blankSite('layout-test', 'Layout test');
     const design = preset.build();
@@ -20,7 +21,17 @@ test('all quick-start layouts produce valid sites with independent frame choices
     const data = toCanvas(design.blocks, design.frame);
     assert.deepEqual(canvasFrame(data), design.frame);
     assert.deepEqual(pageRegions(fromCanvas(data)), pageRegions(design.blocks), preset.id);
+    const shape = (blocks: typeof design.blocks): unknown[] =>
+      blocks.map((b) => ({ kind: b.kind, settings: b.settings, children: shape(b.children) }));
+    shapes.add(JSON.stringify({ frame: design.frame, blocks: shape(design.blocks) }));
+    const independent = preset.build();
+    assert.notEqual(independent.frame, design.frame);
   }
+  assert.equal(
+    shapes.size,
+    layoutPresets.length,
+    'Content changes must not create duplicate page shapes',
+  );
 });
 test('frame edges survive canvas round trips and movement back into content clears docking', () => {
   const nav = {

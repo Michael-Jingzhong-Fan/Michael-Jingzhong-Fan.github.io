@@ -1,52 +1,24 @@
 'use client';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { PalaceRoomShell, PalaceDoor } from './palace-room-shell';
+import { roomArchitecture, type RoomPortal } from '@/lib/palace-architecture';
+import { defaultPalace } from '@/lib/palace-layout';
 import { PalaceWalk } from './palace-walk';
 import { Html } from '@react-three/drei';
 import type { PalaceLayout } from '@/lib/palace-layout';
 import { OrbitControls } from '@react-three/drei';
-import { Component, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { TextureLoader, SRGBColorSpace, Vector3, type Texture, type Group } from 'three';
+import {
+  Component,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { Vector3, type Group } from 'three';
+import { PalaceImage } from './palace-image';
 import type { PalaceItem } from '@/lib/palace-items';
-function Photo({ memory, inspect }: { memory: PalaceItem; inspect: (m: PalaceItem) => void }) {
-  const [texture, setTexture] = useState<Texture | null>(null);
-  const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => {
-    let cancelled = false;
-    const image = new TextureLoader().load(
-      `${memory.imageUrl}?thumb=true`,
-      (loaded) => {
-        if (cancelled) {
-          loaded.dispose();
-          return;
-        }
-        loaded.colorSpace = SRGBColorSpace;
-        setTexture(loaded);
-        invalidate();
-      },
-      undefined,
-      () => {},
-    );
-    return () => {
-      cancelled = true;
-      image.dispose();
-    };
-  }, [memory.imageUrl, invalidate]);
-  const image = texture?.image as HTMLImageElement | undefined;
-  const ratio = image?.height ? image.width / image.height : 1.3;
-  const size: [number, number] = ratio >= 1 ? [1.3, 1.3 / ratio] : [1.3 * ratio, 1.3];
-  return (
-    <mesh
-      position={[0, 0.5, 0]}
-      onClick={(event) => {
-        event.stopPropagation();
-        inspect(memory);
-      }}
-    >
-      <planeGeometry args={size} />
-      <meshBasicMaterial map={texture} color={texture ? 'white' : '#84614f'} side={2} />
-    </mesh>
-  );
-}
 function CameraKeys({ reset }: { reset: number }) {
   const { camera, gl, invalidate } = useThree();
   useEffect(() => {
@@ -87,14 +59,15 @@ function World({
   room,
   animate,
   inspect,
-  layout,
+  layout = defaultPalace,
   onRoom,
-  walking,
+  walking = false,
   move,
-  reset,
+  reset = 0,
   pageCards = false,
   itemStyle = 'object',
   labelPortal,
+  activeDoor = '',
 }: {
   pageCards?: boolean;
   itemStyle?: 'object' | 'door';
@@ -104,174 +77,108 @@ function World({
   onRoom?: (room: number) => void;
   walking?: boolean;
   move?: { forward: number; turn: number };
+  activeDoor?: string;
   memories: PalaceItem[];
   room: number;
   animate: boolean;
   inspect: (m: PalaceItem) => void;
 }) {
-  const orb = useRef<Group>(null);
-  // Drei's portal type predates React's nullable ref objects. Pass a known
-  // mounted host; never rely on a canvas element as the HTML portal target.
+  const light = useRef<Group>(null);
   const portal = labelPortal?.current ? { current: labelPortal.current } : undefined;
-  const design = layout?.rooms[room],
-    width = design?.width || 10,
-    depth = design?.depth || 10;
+  const architecture = useMemo(
+    () => roomArchitecture(layout, room, memories, itemStyle === 'door'),
+    [layout, room, memories, itemStyle],
+  );
+  const design = architecture.room;
   useFrame((_, delta) => {
-    if (animate && orb.current) orb.current.rotation.y += Math.min(delta, 0.05) * 0.3;
+    if (animate && light.current) light.current.rotation.y += Math.min(delta, 0.05) * 0.3;
   });
+  function enter(door: RoomPortal) {
+    if (activeDoor) return;
+    if (door.target.kind === 'room') onRoom?.(door.target.index);
+    else {
+      const id = door.target.id;
+      const item = memories.find((m) => m.id === id);
+      if (item) inspect(item);
+    }
+  }
   return (
     <>
-      <ambientLight intensity={1.5} />
-      <directionalLight position={[4, 8, 5]} intensity={3} color="#f4d0b5" />
-      <mesh position={[0, -0.1, 0]}>
-        <boxGeometry args={[width, 0.18, depth]} />
-        <meshStandardMaterial
-          color={
-            design?.style === 'garden'
-              ? '#38392d'
-              : design?.style === 'library'
-                ? '#28252f'
-                : '#342724'
-          }
-          metalness={0.3}
-          roughness={0.7}
-        />
-      </mesh>
-      <group ref={orb} position={[0, 1.7, 0]}>
-        <mesh>
-          <sphereGeometry args={[0.65, 36, 36]} />
-          <meshStandardMaterial color="#c18e70" metalness={0.75} roughness={0.25} />
+      <PalaceRoomShell architecture={architecture} walking={walking} />
+      <group ref={light} position={[0, 3.35, 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.5, 0.035, 8, 32]} />
+          <meshStandardMaterial color="#d8b09b" metalness={0.7} />
         </mesh>
-        <mesh rotation={[Math.PI / 2.7, 0.2, 0]}>
-          <torusGeometry args={[1, 0.018, 12, 80]} />
-          <meshStandardMaterial color="#d8b09b" metalness={0.6} />
+        <mesh>
+          <sphereGeometry args={[0.13, 12, 12]} />
+          <meshBasicMaterial color="#ffe6bf" />
         </mesh>
       </group>
-      <mesh position={[0, 2, -1.8]} rotation={[0, 0, 0]}>
-        <torusGeometry args={[2, 0.12, 16, 64, Math.PI]} />
-        <meshStandardMaterial color="#91684f" metalness={0.4} />
-      </mesh>
-      {[-2, 2].map((x) => (
-        <mesh key={x} position={[x, 1, -1.8]}>
-          <cylinderGeometry args={[0.12, 0.18, 2, 20]} />
-          <meshStandardMaterial color="#775542" />
-        </mesh>
+      {architecture.portals.map((door) => (
+        <PalaceDoor
+          key={door.id}
+          door={door}
+          active={activeDoor === door.id}
+          enter={() => enter(door)}
+          portal={portal}
+        />
       ))}
-      {memories.map((m, i) => {
-        const angle = (i / Math.max(1, memories.length)) * Math.PI * 2;
-        const saved = layout?.placements[m.id];
-        const x = saved?.x ?? Math.sin(angle) * Math.min(3.3, width / 2 - 1),
-          z = saved?.z ?? Math.cos(angle) * Math.min(3.3, depth / 2 - 1);
-        return (
-          <group key={m.id} position={[x, 0.9, z]} rotation={[0, saved?.yaw ?? angle, 0]}>
-            {itemStyle === 'door' ? (
-              <>
+      {itemStyle !== 'door' &&
+        memories.map((m, i) => {
+          const angle = (i / Math.max(1, memories.length)) * Math.PI * 2;
+          const saved = layout.placements[m.id];
+          const x = saved?.x ?? Math.sin(angle) * Math.min(3.3, design.width / 2 - 1),
+            z = saved?.z ?? Math.cos(angle) * Math.min(3.3, design.depth / 2 - 1);
+          return (
+            <group key={m.id} position={[x, 0.9, z]} rotation={[0, saved?.yaw ?? angle, 0]}>
+              <mesh position={[0, -0.4, 0]}>
+                <cylinderGeometry args={[0.2, 0.28, 1, 12]} />
+                <meshStandardMaterial color="#5a4035" />
+              </mesh>
+              {pageCards && (
+                <Html portal={portal} center position={[0, 1.5, 0]} distanceFactor={7}>
+                  <button className="palace-page-card" onClick={() => inspect(m)}>
+                    <strong>{m.title}</strong>
+                    <small>{m.note.slice(0, 140)}</small>
+                  </button>
+                </Html>
+              )}
+              {m.imageUrl ? (
+                <PalaceImage key={m.imageUrl} url={m.imageUrl} onSelect={() => inspect(m)} />
+              ) : (
                 <mesh
-                  position={[0, 0.35, 0]}
+                  position={[0, 0.5, 0]}
                   onClick={(event) => {
                     event.stopPropagation();
                     inspect(m);
                   }}
                 >
-                  <boxGeometry args={[1.3, 2.5, 0.18]} />
-                  <meshStandardMaterial color="#825c4d" metalness={0.35} roughness={0.6} />
+                  <octahedronGeometry args={[0.38, 0]} />
+                  <meshStandardMaterial color="#dab89b" metalness={0.65} roughness={0.25} />
                 </mesh>
-                {[-0.76, 0.76].map((side) => (
-                  <mesh key={side} position={[side, 0.35, 0]}>
-                    <boxGeometry args={[0.15, 2.75, 0.3]} />
-                    <meshStandardMaterial color="#deb69f" />
-                  </mesh>
-                ))}
-                <mesh position={[0, 1.72, 0]}>
-                  <boxGeometry args={[1.67, 0.15, 0.3]} />
-                  <meshStandardMaterial color="#deb69f" />
-                </mesh>
-                <mesh position={[0.44, 0.2, 0.14]}>
-                  <sphereGeometry args={[0.07, 10, 10]} />
-                  <meshStandardMaterial color="#f6d3a7" metalness={0.8} />
-                </mesh>
-                <Html portal={portal} center position={[0, 0.6, 0.2]} distanceFactor={7}>
-                  <button
-                    className="palace-page-card palace-portal-label"
-                    onClick={() => inspect(m)}
-                    aria-label={'Enter ' + m.title}
-                  >
-                    <strong>{m.title}</strong>
-                    <small>{m.note.slice(0, 100)}</small>
-                    <span>Enter →</span>
-                  </button>
-                </Html>
-              </>
-            ) : (
-              <>
-                <mesh position={[0, -0.4, 0]}>
-                  <cylinderGeometry args={[0.2, 0.28, 1, 18]} />
-                  <meshStandardMaterial color="#5a4035" />
-                </mesh>
-                {pageCards && (
-                  <Html portal={portal} center position={[0, 1.5, 0]} distanceFactor={7}>
-                    <button className="palace-page-card" onClick={() => inspect(m)}>
-                      <strong>{m.title}</strong>
-                      <small>{m.note.slice(0, 140)}</small>
-                    </button>
-                  </Html>
-                )}
-                {m.imageUrl ? (
-                  <Photo key={m.imageUrl} memory={m} inspect={inspect} />
-                ) : (
-                  <mesh
-                    position={[0, 0.5, 0]}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      inspect(m);
-                    }}
-                  >
-                    <octahedronGeometry args={[0.38, 0]} />
-                    <meshStandardMaterial color="#dab89b" metalness={0.65} roughness={0.25} />
-                  </mesh>
-                )}
-              </>
-            )}
-          </group>
-        );
-      })}
-      {layout?.doors
-        .filter((d) => d.from === layout.rooms[room]?.id || d.to === layout.rooms[room]?.id)
-        .map((d, i, all) => {
-          const target = layout.rooms.findIndex(
-            (r) => r.id === (d.from === layout.rooms[room]?.id ? d.to : d.from),
-          );
-          return (
-            <group
-              key={d.from + d.to}
-              position={[((i + 1) / (all.length + 1) - 0.5) * (width - 2), 1.2, -depth / 2 + 0.7]}
-            >
-              <mesh>
-                <boxGeometry args={[0.65, 2, 0.15]} />
-                <meshStandardMaterial color="#bd927f" />
-              </mesh>
-              <Html portal={portal} center>
-                <button type="button" className="palace-door" onClick={() => onRoom?.(target)}>
-                  Enter {layout.rooms[target]?.name}
-                </button>
-              </Html>
+              )}
             </group>
           );
         })}
       {walking ? (
         <PalaceWalk
-          reset={reset || 0}
+          reset={reset}
           room={room}
-          move={move || { forward: 0, turn: 0 }}
-          width={width}
-          depth={depth}
+          roomKey={design.id}
+          move={activeDoor ? { forward: 0, turn: 0 } : move || { forward: 0, turn: 0 }}
+          width={design.width}
+          depth={design.depth}
+          portals={architecture.portals}
+          enter={enter}
+          disabled={!!activeDoor}
         />
       ) : (
         <OrbitControls
           makeDefault
           target={[0, 1, 0]}
-          minDistance={5}
-          maxDistance={15}
+          minDistance={4}
+          maxDistance={19}
           minPolarAngle={0.2}
           maxPolarAngle={Math.PI / 2.05}
         />
@@ -279,7 +186,13 @@ function World({
     </>
   );
 }
-class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
+class Boundary extends Component<
+  { children: ReactNode; onUnavailable?: () => void },
+  { error: boolean }
+> {
+  componentDidCatch() {
+    this.props.onUnavailable?.();
+  }
   state = { error: false };
   static getDerivedStateFromError() {
     return { error: true };
@@ -294,7 +207,21 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
     );
   }
 }
+function ContextLoss({ report }: { report?: () => void }) {
+  const gl = useThree((state) => state.gl);
+  useEffect(() => {
+    const lost = (event: Event) => {
+      event.preventDefault();
+      report?.();
+    };
+    gl.domElement.addEventListener('webglcontextlost', lost);
+    return () => gl.domElement.removeEventListener('webglcontextlost', lost);
+  }, [gl, report]);
+  return null;
+}
 export default function Scene(props: {
+  activeDoor?: string;
+  onUnavailable?: () => void;
   pageCards?: boolean;
   itemStyle?: 'object' | 'door';
   labelPortal?: RefObject<HTMLDivElement | null>;
@@ -315,8 +242,9 @@ export default function Scene(props: {
     return () => document.removeEventListener('visibilitychange', update);
   }, []);
   return (
-    <Boundary>
+    <Boundary onUnavailable={props.onUnavailable}>
       <Canvas
+        fallback={<p>This 3D view requires WebGL. Use the floor plan to visit the same rooms.</p>}
         aria-label="Interactive memory palace"
         tabIndex={0}
         camera={{ position: [7, 5, 8], fov: 45 }}
@@ -324,6 +252,7 @@ export default function Scene(props: {
         frameloop={props.animate && visible ? 'always' : 'demand'}
         gl={{ antialias: true, alpha: true }}
       >
+        <ContextLoss report={props.onUnavailable} />
         {!props.walking && <CameraKeys reset={props.reset} />}
         <World {...props} animate={props.animate && visible} />
       </Canvas>

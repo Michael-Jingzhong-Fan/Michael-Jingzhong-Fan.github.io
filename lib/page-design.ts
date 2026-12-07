@@ -73,7 +73,6 @@ export type LayoutPreset = {
   id: string;
   name: string;
   description: string;
-  diagram: string;
   build: () => { blocks: SiteBlock[]; frame: PageFrame };
 };
 const text = (title: string, body = 'Add your writing here.') => ({
@@ -106,9 +105,8 @@ export const layoutPresets: LayoutPreset[] = [
     id: 'scroll',
     name: 'Scrolling story',
     description: 'One top menu and a clear sequence of full-width sections.',
-    diagram: 'story',
     build: () => ({
-      frame,
+      frame: { ...frame },
       blocks: [
         nav('top'),
         { ...newBlock('hero'), title: 'A space for your story', text: 'Introduce your world.' },
@@ -121,9 +119,8 @@ export const layoutPresets: LayoutPreset[] = [
     id: 'sidebar',
     name: 'Sidebar workspace',
     description: 'A collapsible side menu beside a spacious main column.',
-    diagram: 'sidebar',
     build: () => ({
-      frame,
+      frame: { ...frame },
       blocks: [
         nav('left', true),
         { ...newBlock('hero'), title: 'Your workspace', layout: 'list' },
@@ -135,9 +132,8 @@ export const layoutPresets: LayoutPreset[] = [
     id: 'dashboard',
     name: 'Dashboard',
     description: 'Top navigation, a side dock and boxes for your tools.',
-    diagram: 'dashboard',
     build: () => ({
-      frame,
+      frame: { ...frame },
       blocks: [
         nav('top'),
         nav('left', true),
@@ -150,9 +146,8 @@ export const layoutPresets: LayoutPreset[] = [
     id: 'magazine',
     name: 'Magazine',
     description: 'A headline followed by two columns for stories and keepsakes.',
-    diagram: 'magazine',
     build: () => ({
-      frame,
+      frame: { ...frame },
       blocks: [
         nav('top'),
         { ...newBlock('hero'), title: 'From the margins' },
@@ -164,9 +159,8 @@ export const layoutPresets: LayoutPreset[] = [
     id: 'gallery',
     name: 'Gallery',
     description: 'A quiet introduction, three content boxes and a bottom menu.',
-    diagram: 'gallery',
     build: () => ({
-      frame,
+      frame: { ...frame },
       blocks: [
         { ...newBlock('hero'), title: 'A collection of moments', layout: 'list' },
         columns([text('First collection'), text('Second collection'), text('Third collection')], 3),
@@ -175,136 +169,11 @@ export const layoutPresets: LayoutPreset[] = [
     }),
   },
   {
-    id: 'knowledge',
-    name: 'Knowledge notebook',
-    description: 'A Notion-inspired reading space with contents, callouts and expandable notes.',
-    diagram: 'sidebar',
-    build: () => ({
-      frame,
-      blocks: [
-        nav('left', true),
-        {
-          ...newBlock('hero'),
-          layout: 'list',
-          title: 'A living notebook',
-          text: 'Ideas, references, and things worth keeping.',
-        },
-        newBlock('toc'),
-        { ...newBlock('heading'), title: 'Start here' },
-        {
-          ...newBlock('callout'),
-          title: 'A thought worth keeping',
-          text: 'Use callouts for context, reminders and useful links.',
-        },
-        { ...newBlock('toggle'), title: 'Read the background' },
-        newBlock('pages'),
-      ],
-    }),
-  },
-  {
-    id: 'documentation',
-    name: 'Documentation hub',
-    description: 'Navigation, a page directory and tabbed reference material.',
-    diagram: 'sidebar',
-    build: () => ({
-      frame,
-      blocks: [
-        nav('top'),
-        nav('left', true),
-        { ...newBlock('hero'), layout: 'list', title: 'Find your way around' },
-        newBlock('pages'),
-        { ...newBlock('tabs'), title: 'Quick reference' },
-      ],
-    }),
-  },
-  {
-    id: 'faq',
-    name: 'Questions & answers',
-    description: 'A simple, expandable FAQ with clear sections.',
-    diagram: 'story',
-    build: () => ({
-      frame,
-      blocks: [
-        nav('top'),
-        { ...newBlock('hero'), layout: 'list', title: 'A few useful answers' },
-        ...['How does this work?', 'Where should I begin?', 'What happens next?'].map((title) => ({
-          ...newBlock('toggle'),
-          title,
-        })),
-      ],
-    }),
-  },
-  {
-    id: 'profile',
-    name: 'Personal link page',
-    description: 'A compact introduction and a collection of useful destinations.',
-    diagram: 'story',
-    build: () => ({
-      frame,
-      blocks: [
-        { ...newBlock('hero'), layout: 'list', title: 'Hello, I’m Michael.' },
-        { ...newBlock('button'), title: 'Read my journal', href: '/journal' },
-        { ...newBlock('links'), title: 'A place for things worth keeping', href: '/collections' },
-        { ...newBlock('quote'), title: 'A note to myself', text: 'Pay a little more attention.' },
-        nav('bottom'),
-      ],
-    }),
-  },
-  {
     id: 'blank',
     name: 'Empty canvas',
     description: 'No global menu. Add your own navigation and content regions.',
-    diagram: 'blank',
     build: () => ({ frame: { ...frame, footerStyle: 'none' }, blocks: [] }),
   },
-  ...[
-    ['film-diary', 'Film diary', 'reviews'],
-    ['reading-library', 'Reading library', 'reviews'],
-    ['games-library', 'Games backlog', 'cards'],
-    ['community-forum', 'Community forum', 'feed'],
-    ['questions-answers', 'Questions and answers', 'feed'],
-    ['events-board', 'Events and meetups', 'calendar'],
-    ['marketplace', 'Marketplace listings', 'cards'],
-    ['story-archive', 'Story archive', 'cards'],
-    ['art-community', 'Art community', 'masonry'],
-    ['campaign-showcase', 'Campaign showcase', 'cards'],
-    ['image-board', 'Image board', 'masonry'],
-    ['community-feed', 'Community feed', 'feed'],
-    ['profile-directory', 'Profile directory', 'profiles'],
-    ['listening-room', 'Listening room', 'cards'],
-    ['inbox-workspace', 'Inbox workspace', 'inbox'],
-    ['conversation', 'Conversation room', 'chat'],
-    ['ranking-board', 'Ranking board', 'board'],
-  ].map(([id, name, view]): LayoutPreset => ({
-    id,
-    name,
-    description: 'Connect a data source, then add real entries through its generated form.',
-    diagram: view === 'inbox' ? 'sidebar' : 'dashboard',
-    build: () => ({
-      frame,
-      blocks: [
-        nav(view === 'inbox' ? 'left' : 'top', view === 'inbox'),
-        { ...newBlock('hero'), title: name, layout: 'list' },
-        {
-          ...newBlock('records'),
-          layout: id === 'ranking-board' ? 'list' : 'grid',
-          settings: {
-            recordView: view as NonNullable<SiteBlock['settings']['recordView']>,
-            recordDesign: {
-              preset:
-                id === 'conversation'
-                  ? 'message'
-                  : id === 'ranking-board'
-                    ? 'compact'
-                    : ['image-board', 'listening-room'].includes(id)
-                      ? 'media'
-                      : 'standard',
-            },
-          },
-        },
-      ],
-    }),
-  })),
 ];
 
 export const dockCategories = [

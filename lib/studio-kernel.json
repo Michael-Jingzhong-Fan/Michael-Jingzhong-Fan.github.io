@@ -4,7 +4,7 @@
   "anchors": {
     "documents": ["documents-header"],
     "pages": ["pages-commands", "pages-feedback"],
-    "canvas": ["canvas-commands", "canvas-workflow", "canvas-notices"],
+    "canvas": ["canvas-workflow", "canvas-commands", "canvas-notices"],
     "entries": ["entries-commands"]
   },
   "frames": {

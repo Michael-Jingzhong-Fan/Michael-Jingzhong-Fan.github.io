@@ -105,7 +105,7 @@ test('custom editor documents keep functional commands above the work without re
   for (const [surface, part] of Object.entries({
     documents: 'documents-header',
     pages: 'pages-commands',
-    canvas: 'canvas-commands',
+    canvas: 'canvas-workflow',
     entries: 'entries-commands',
   }))
     assert.equal(

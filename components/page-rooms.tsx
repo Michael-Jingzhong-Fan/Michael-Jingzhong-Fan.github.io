@@ -39,15 +39,18 @@ export function PageRooms({
         </span>
       </div>
       {showExcerpt && (room.current.preview.description || room.current.preview.imageUrl) && (
-        <article className="room-excerpt" aria-label="From this page">
-          {room.current.preview.imageUrl && <img src={room.current.preview.imageUrl} alt="" />}
-          <p>{room.current.preview.description}</p>
-        </article>
+        <details className="room-page-excerpt">
+          <summary>Page excerpt</summary>
+          <article className="room-excerpt" aria-label="From this page">
+            {room.current.preview.imageUrl && <img src={room.current.preview.imageUrl} alt="" />}
+            <p>{room.current.preview.description}</p>
+          </article>
+        </details>
       )}
       <Palace
         memories={room.items}
         providedLayout={room.layout}
-        mapFirst
+        mode="navigation"
         itemStyle="door"
         locationLabel={'LEVEL ' + room.current.depth + ' · WEBSITE ROOM'}
         onSelectPage={(item) => {

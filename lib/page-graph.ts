@@ -159,7 +159,7 @@ export function navigationRoom(site: SiteDefinition, pageId?: string, offset = 0
   const layout: PalaceLayout = {
     rooms: [
       {
-        id: 'page-room',
+        id: 'room-' + doorId(current.page.id),
         name: Array.from(current.page.title).slice(0, 80).join(''),
         width: 12,
         depth: 12,
@@ -184,7 +184,7 @@ export function navigationRoom(site: SiteDefinition, pageId?: string, offset = 0
       [-4, 4, Math.PI],
       [-4, 0, Math.PI / 2],
     ][slot];
-    layout.placements[id] = { room: 'page-room', x, z, yaw };
+    layout.placements[id] = { room: layout.rooms[0].id, x, z, yaw };
     return {
       id,
       title: node.page.title,

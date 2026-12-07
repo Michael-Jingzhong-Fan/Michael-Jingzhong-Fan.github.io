@@ -38,7 +38,7 @@ test('a shop prefab composes real product and private-enquiry applications witho
       await expect(
         inspector.getByRole('combobox', { name: 'Entries for this application', exact: true }),
       ).toHaveValue(/[a-f0-9-]{36}/);
-      await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
+      await page.getByRole('button', { name: 'Return to canvas', exact: true }).click();
     }
     await saveLayoutAndContinue(page);
     await saveContentAndReview(page);

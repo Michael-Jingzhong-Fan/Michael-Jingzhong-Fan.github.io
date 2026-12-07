@@ -1,0 +1,261 @@
+.palace-view-bar {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block: 10px;
+  position: relative;
+  z-index: 5;
+  font-size: 12px;
+}
+.palace-view-bar [role='group'] {
+  display: flex;
+  gap: 4px;
+}
+.palace-view-bar button,
+.palace-door-directory > summary {
+  min-height: 36px;
+  padding: 8px 12px;
+  background: #211c22;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: 12px/1.4 var(--sans);
+  cursor: pointer;
+}
+.palace-view-bar [aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #3a2a2d;
+}
+.palace-door-directory {
+  margin: 0;
+}
+.palace-door-directory nav {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  top: 100%;
+  width: min(320px, 90vw);
+  max-height: 50dvh;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--gold);
+  background: #221b23;
+  box-shadow: 0 10px 30px #0009;
+  display: grid;
+  gap: 4px;
+}
+.palace-door-directory nav button {
+  text-align: left;
+  min-height: 44px;
+}
+.palace-stage.immersive-palace:has(canvas),
+.page-rooms .palace-stage.immersive-palace:has(canvas) {
+  height: clamp(300px, 57dvh, 650px);
+  margin: 8px 0;
+  border-radius: 10px;
+  background: #151216;
+  isolation: isolate;
+}
+.immersive-palace .scene-hud {
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #18141aa6;
+}
+.immersive-palace .scene-hud .eyebrow {
+  font-size: 9px;
+}
+.immersive-palace .scene-hud h2 {
+  font: 600 18px/1.3 var(--sans);
+  margin: 4px 0;
+}
+.immersive-palace .scene-hud p {
+  margin: 0;
+  font-size: 11px;
+}
+.immersive-palace .scene-controls {
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  gap: 5px;
+}
+.immersive-palace .scene-controls > button {
+  padding: 8px;
+  min-height: 34px;
+}
+.immersive-palace .scene-controls .actions {
+  gap: 4px;
+}
+.immersive-palace .scene-controls .actions button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  touch-action: none;
+  user-select: none;
+}
+.palace-portal-label {
+  padding: 9px;
+  width: 155px;
+  border: 1px solid #b18b77;
+  border-radius: 5px;
+  background: #211923ee;
+}
+.palace-portal-label strong {
+  display: block;
+  font-weight: 650;
+}
+.palace-portal-label small {
+  display: block;
+  color: #d5c2b4;
+  font-size: 10px;
+  margin-top: 3px;
+}
+.palace-portal-label span {
+  display: block;
+  color: #edc3a2;
+  font-size: 10px;
+  margin-top: 4px;
+}
+.immersive-palace[data-traveling='true'] {
+  cursor: progress;
+}
+.room-page-excerpt {
+  font-size: 12px;
+  margin-block: 6px;
+}
+.room-page-excerpt summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.room-page-excerpt .room-excerpt {
+  margin-top: 8px;
+}
+.palace-walk-hint {
+  font: 11px/1.4 var(--sans);
+  color: #e0cbbd;
+}
+.document-library[data-view='palace'] .library-toolbar {
+  padding: 10px 24px;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.document-library[data-view='palace'] .library-toolbar h1 {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.document-library[data-view='palace'] .library-toolbar > label {
+  display: none;
+}
+.document-library[data-view='palace'] .library-content {
+  padding: 0 24px 16px;
+}
+.document-library[data-view='palace'] .library-view-switch {
+  flex: none;
+}
+.document-library[data-view='palace'] .library-view-switch button {
+  gap: 5px;
+}
+.library-palace > header {
+  padding: 6px 0;
+}
+.library-palace > header > nav {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.library-palace > header > nav > * {
+  flex: none;
+}
+.library-palace .palace-location-heading {
+  gap: 8px;
+  flex-wrap: nowrap;
+  margin-top: 4px;
+}
+.library-palace .palace-location-heading > div:first-child {
+  min-width: 0;
+}
+.library-palace .palace-location-heading h2 {
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.library-palace .palace-location-heading p {
+  display: none;
+}
+.library-palace .palace-location-heading .actions {
+  flex: none;
+  width: auto;
+  margin: 0;
+  gap: 10px;
+}
+.library-palace .palace-location-heading .button {
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.library-palace .page-room-caption {
+  padding: 5px 0;
+  font-size: 11px;
+}
+.library-palace .page-room-caption strong {
+  display: none;
+}
+@media (pointer: fine) and (min-width: 1000px) {
+  .immersive-palace .scene-controls .actions {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .document-library[data-view='palace'] {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .document-library[data-view='palace'] .library-sidebar {
+    display: none;
+  }
+  .document-library[data-view='palace'] .library-main {
+    grid-row: 2;
+  }
+  .document-library[data-view='palace'] .library-toolbar {
+    padding: 8px 12px;
+  }
+  .document-library[data-view='palace'] .library-content {
+    padding-inline: 12px;
+  }
+  .library-palace .palace-location-heading .actions {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .library-palace .palace-location-heading .button {
+    padding: 8px;
+  }
+  .document-library[data-view='palace'] .palace-stage.immersive-palace:has(canvas) {
+    height: clamp(280px, 57dvh, 650px);
+  }
+  .palace-view-bar button,
+  .palace-door-directory > summary {
+    min-height: 44px;
+    padding: 10px;
+  }
+  .immersive-palace .scene-controls {
+    background: #171219cc;
+    border-radius: 7px;
+    padding: 6px;
+  }
+  .immersive-palace .scene-controls > button {
+    min-height: 44px;
+  }
+  .immersive-palace .scene-hud {
+    padding: 6px 8px;
+  }
+  .palace-walk-hint {
+    display: none;
+  }
+}
