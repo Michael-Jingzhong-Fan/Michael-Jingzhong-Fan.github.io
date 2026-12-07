@@ -28,6 +28,8 @@ import {
   type LibraryDocument,
 } from '@/lib/document-library';
 import { createWorkspaceDocument } from '@/lib/new-document';
+import { createExampleDocument } from '@/lib/example-documents';
+import { examplePages } from '@/lib/template-examples';
 import { blogKits, templateGroup } from '@/lib/blog-kits';
 import { DocumentActions } from './document-actions';
 import { EditorDialog } from './editor-dialog';
@@ -194,9 +196,14 @@ export function WorkspaceHome() {
     router.push(
       documentHref({
         id: saved.id,
-        resume: { pagePath: '/', mode: website || template ? 'layout' : 'content' },
+        resume: { pagePath: '/', mode: template ? 'content' : website ? 'layout' : 'content' },
       }),
     );
+  }
+  async function createFromExample(path: string) {
+    const saved = await createExampleDocument(path);
+    remember(saved.id);
+    router.push(documentHref({ id: saved.id, resume: { pagePath: '/', mode: 'content' } }));
   }
   async function action(doc: LibraryDocument, operation: FileAction) {
     const record = siteRecord.parse(await request('admin/sites/' + doc.id));
@@ -456,6 +463,46 @@ export function WorkspaceHome() {
                 </div>
               )}
               <div className="library-content">
+                {role === 'owner' && view === 'all' && !folder && !query && (
+                  <section className="library-template-start" aria-label="Start with a template">
+                    <header>
+                      <h2>Start with a template</h2>
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          setGroup('Filled templates');
+                          setGallery(true);
+                        }}
+                      >
+                        All templates
+                      </button>
+                      <Link href="/studio/examples">Filled examples ↗</Link>
+                    </header>
+                    <div>
+                      <button disabled={busy} onClick={() => void perform(() => create())}>
+                        <Plus size={22} />
+                        <strong>Blank note</strong>
+                      </button>
+                      {[
+                        ['/mixed-journal', 'Personal blog'],
+                        ['/films', 'Film reviews'],
+                        ['/music', 'Music reviews'],
+                        ['/recipes', 'Recipe book'],
+                        ['/palace', 'Memory palace'],
+                      ].map(([path, name]) => (
+                        <button
+                          key={path}
+                          disabled={busy}
+                          onClick={() => void perform(() => createFromExample(path))}
+                        >
+                          <FileText size={22} />
+                          <strong>{name}</strong>
+                          <small>Filled template</small>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
                 {display === 'palace' ? (
                   <LibraryPalace
                     documents={shown}
@@ -720,6 +767,7 @@ export function WorkspaceHome() {
             {error && <p role="alert">{error}</p>}
             <nav className="library-template-groups" aria-label="Template categories">
               {[
+                'Filled templates',
                 'Personal space',
                 'Reviews & interests',
                 'Community',
@@ -732,6 +780,18 @@ export function WorkspaceHome() {
               ))}
             </nav>
             <div className="library-template-grid">
+              {group === 'Filled templates' &&
+                examplePages.map(([path, title, description]) => (
+                  <button
+                    key={path}
+                    disabled={busy}
+                    onClick={() => void perform(() => createFromExample('/' + path))}
+                  >
+                    <strong>{title}</strong>
+                    <span>{description}</span>
+                    <small>Private copy · opens in Content</small>
+                  </button>
+                ))}
               {group === 'Personal space' && (
                 <>
                   <button disabled={busy} onClick={() => void perform(() => create())}>

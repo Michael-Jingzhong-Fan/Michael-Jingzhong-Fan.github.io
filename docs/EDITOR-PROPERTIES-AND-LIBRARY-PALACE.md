@@ -1,19 +1,21 @@
 # Editor properties and the document palace
 
-Reviewed 6 December 2026. This is a source and local browser review; it does not establish which release the VPS serves.
+Updated 7 December 2026. This is a source and local browser review; it does not establish which release the VPS serves.
 
 ## Finding and editing work
 
 **Documents** (`/studio`) is the file library. **Editor** is the workspace opened for one document. “Studio” remains in existing URLs and internal identifiers for compatibility; it is no longer a separate user-facing destination alongside a competing “website builder”. Workspace tools contain entries, examples, accounts and editor customization.
 
-The editor occupies the viewport. Its document identity, File menu, save state, undo/redo, Save draft, saved preview and stage navigation remain above the scrolling canvas. The component library and properties scroll independently. On a phone, the properties sheet stays inside the work area so it cannot cover the toolbar or the buttons for adding components.
+The editor occupies the viewport. Its document identity, File menu, save state, undo/redo, Save, saved preview and stage navigation remain above the scrolling canvas. Commands share one compact desktop row; page/device controls share another. Preview, Page properties and Properties use labelled icons. Instructions, keyboard help and less frequent actions live in the ellipsis menu. The component library and properties scroll independently. On a phone, the properties sheet stays inside the work area so it cannot cover the toolbar or the buttons for adding components.
 
-Select a component to open the same properties dock in either editing stage:
+Click writing to edit it on the page, without opening the properties dock. Selecting a picture, menu or other non-text component opens its properties. The explicit **Properties** button and right-click configuration remain available for every component in either editing stage:
 
 - **Content & behavior**: writing, images, destinations, menu links and the component’s existing functional configuration.
 - **Layout & style**: presentation, appearance, responsive visibility, spacing and applicable container controls.
 
 The stage chooses a sensible initial tab, rather than prohibiting access to another category. Content mode still locks structural insertion, dragging, duplication and deletion. An editor-library compatibility adapter separates that drag lock from selection accessibility: an editable menu or picture is selectable and is not announced as disabled merely because it cannot move.
+
+**Documents → Start with a template** offers filled examples alongside Blank note. One click creates an independent private document, sources and sample entries, then opens Content editing. **All templates → Filled templates** and **Examples → Use this template** use the same creation path. A mixed-blog copy retains the pages its embeds and links need. Previewing or creating the separate example playground is optional. The new copy has fresh page/source/entry identities; it does not modify that playground or an earlier copy.
 
 **Page properties** is always available and exposes the page name, description, menu, footer and arrangement. Its metadata participates in canvas undo and the normal revision-checked save. Names are distinct from on-page headings. **Website colors & fonts…** in File or Page properties opens the existing appearance workspace after retaining current canvas edits in the local document draft. File operations reuse the same copy/merge/export/review flows as the page organiser.
 
@@ -28,9 +30,11 @@ The default is a lightweight floor plan with ordinary keyboard-accessible button
 Implementation boundaries:
 
 - Migration `0033_library_palace.sql` assigns an immutable, non-reused document address. Sorting, filtering, folders, renaming and deleting neighbours do not move a remaining document’s door. Metadata does not revise or publish websites.
-- Eight generated doors fit in a room; twelve rooms fit in a hall. Only the selected hall and room are rendered. Large libraries remain navigable without mounting every document or page.
-- Page relationships use the same nearest-parent rule as the ordinary outline, plus existing typed, menu and Markdown page links. Page content, hierarchy and publication remain canonical; the generated palace never saves a second hierarchy.
-- Saved website arrangements are reused when every currently displayed page has a saved placement. Otherwise that view is generated. Unsaved generated page placements derive from page order and are not permanent architectural addresses; custom arrangements remain editable through the existing page-palace organiser.
+- Document browsing uses eight doors per room and twelve rooms per hall. Only the selected hall and room are rendered.
+- Inside a document, **one page is one room**. Doors lead to its parent, children and outgoing page links. Larger rooms paginate their doors in groups of eight without dropping destinations. Entering a door changes the current room while retaining map/3D mode.
+- The organiser's **Hierarchy**, **Memory palace** and **Connection graph** use the same nearest-parent rule and real typed, page-menu and Markdown links. Markdown code examples, images and unused reference definitions are not navigation links. Shared global menus are not repeated as all-to-all graph edges.
+- Graph nodes follow hierarchy levels. Drag a node onto its new parent, or use **Parent page** in either spatial view. This moves its subtree and rewrites page links through the existing document operations. Adding/removing a page link edits the actual page; removing a shared-design link requires editing that shared design. Save and publication retain their usual review boundaries.
+- Automatic rooms and graph positions regenerate deterministically from the document, with no second saved navigation graph. **Custom gallery arrangement** preserves the older decorative geometry editor separately; decorative placements do not override navigation.
 - Cross-website page embeds offer a connection to the corresponding document when that document is available in the current library view. Content is fetched only for the selected document through existing authenticated endpoints. No public onboarding or permissions are broadened.
 - The 3D view is the existing room/navigation renderer with door objects, not a new architectural modeller or multiplayer system.
 

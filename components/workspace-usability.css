@@ -203,10 +203,6 @@
   .design-workbench > .studio-surface-root {
     min-height: 0;
   }
-  .design-workbench .design-help:not([role='status']),
-  .design-workbench .canvas-bottom-help {
-    display: none;
-  }
   .design-toolbar {
     padding: 6px 10px;
     gap: 5px 12px;
@@ -252,5 +248,160 @@
   }
   .design-toolbar .canvas-page-picker select {
     max-width: 180px;
+  }
+}
+
+/* File identity, task and workflow share a row; commands use one separate row. */
+.builder-command-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 8px 12px;
+}
+.builder-command-bar .builder-workshop-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 0;
+  grid-column: 1;
+  grid-row: 1;
+}
+.builder-command-bar .builder-document-identity {
+  grid-column: 1;
+  grid-row: 1;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.builder-command-bar .document-title {
+  max-width: min(28vw, 320px);
+  font-size: 15px;
+  padding: 3px 6px;
+}
+.builder-command-bar .builder-workshop-heading > .builder-stage-heading {
+  grid-column: 1;
+  grid-row: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.builder-command-bar .builder-workshop-heading > .builder-stage-heading h1 {
+  margin: 0;
+  font: 600 12px/1.4 var(--sans);
+  color: var(--gold);
+}
+.builder-command-bar .builder-workshop-heading > .builder-stage-heading > .eyebrow,
+.builder-command-bar .builder-workshop-heading > .builder-stage-heading > p {
+  display: none;
+}
+.builder-command-bar .builder-workshop-heading > .actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.builder-command-bar .builder-journey {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+}
+.builder-command-bar .builder-journey button {
+  display: block;
+  min-height: 34px;
+  padding: 6px 12px;
+}
+.builder-command-bar .builder-journey button > span,
+.builder-command-bar .builder-journey button > small {
+  display: none;
+}
+.builder-command-bar .builder-journey strong {
+  font-size: 12px;
+}
+.builder-command-bar .builder-actions {
+  grid-column: 1/-1;
+  grid-row: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.builder-command-bar .builder-preview-command {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+}
+.builder-command-bar .builder-utility-menu > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 8px;
+}
+.builder-command-bar .builder-utility-menu > summary::marker {
+  content: '';
+}
+@media (max-width: 680px) {
+  .builder-command-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .builder-command-bar .builder-workshop-heading {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .builder-command-bar .document-title {
+    max-width: 50vw;
+    font-size: 14px;
+  }
+  .builder-command-bar .builder-journey {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+  }
+  .builder-command-bar .builder-journey button {
+    flex: 1;
+    padding-inline: 7px;
+  }
+  .builder-command-bar .builder-journey strong {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .builder-command-bar .builder-actions {
+    grid-column: 1;
+    grid-row: 3;
+    grid-template-columns: auto auto auto 36px minmax(60px, 1fr) 32px;
+  }
+  .builder-command-bar .builder-actions > [aria-label='Document undo history'] {
+    flex-wrap: nowrap;
+    min-width: max-content;
+  }
+  .builder-command-bar .builder-actions .builder-next-command {
+    display: none;
+  }
+  .builder-command-bar .builder-actions .builder-save-command {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .builder-command-bar .builder-actions .builder-preview-command {
+    grid-column: 4;
+    grid-row: 1;
+    min-width: 32px;
+    width: 36px;
+  }
+  .builder-command-bar .builder-actions .builder-save-state {
+    grid-column: 5;
+    grid-row: 1;
+    font-size: 10px;
+  }
+  .builder-command-bar .builder-actions .builder-utility-menu {
+    grid-column: 6;
+    grid-row: 1;
+  }
+  .builder-command-bar .builder-actions .builder-publish-command {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }

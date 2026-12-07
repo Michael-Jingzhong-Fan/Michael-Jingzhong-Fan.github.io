@@ -1,35 +1,42 @@
 'use client';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
-import { useRevealEditor } from './use-reveal-editor';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PalacePagePreview } from './palace-page-preview';
-import { Palace } from './palace';
-import { palacePages } from '@/lib/website-palace';
+import { PageRooms } from './page-rooms';
 import type { SiteDefinition } from '@/lib/site-builder';
 export function WebsitePalaceNavigator({
   site,
   base = '',
+  initialPageId = '',
 }: {
   site: SiteDefinition;
   base?: string;
+  initialPageId?: string;
 }) {
-  const [pageId, setPageId] = useState('');
-  const selectionPanel = useRevealEditor(pageId);
-  if (!site.pagePalace) return null;
+  const [pageId, setPageId] = useState(initialPageId);
+  const [opened, setOpened] = useState(false);
+  if (site.pages.length < 2 && !site.pagePalace) return null;
   const page = site.pages.find((p) => p.id === pageId);
   return (
-    <details className="panel">
+    <details
+      className="panel"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setOpened(true);
+      }}
+    >
       <summary>Explore this website as a memory palace</summary>
-      <Palace
-        memories={palacePages(site, site.pagePalace)}
-        providedLayout={site.pagePalace.layout}
-        onSelectPage={(memory) => {
-          if (confirmEmbeddedLeave()) setPageId(site.pagePalace!.pages[memory.id]);
-        }}
-      />
+      {opened && (
+        <PageRooms
+          site={site}
+          pageId={pageId}
+          onEnter={(id) => {
+            if (confirmEmbeddedLeave()) setPageId(id);
+          }}
+        />
+      )}
       {page && (
-        <section ref={selectionPanel} aria-live="polite">
+        <section aria-live="polite">
           <h2>{page.title}</h2>
           <PalacePagePreview
             key={page.id + JSON.stringify(page.presentation)}

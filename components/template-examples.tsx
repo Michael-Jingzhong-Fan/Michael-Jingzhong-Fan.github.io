@@ -1,9 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { z } from 'zod';
 import { request } from '@/lib/api';
-import { uploadImage, uploadAudio } from '@/lib/media-upload';
+import { createExampleMedia } from '@/lib/example-media';
+import { createExampleDocument } from '@/lib/example-documents';
+import { documentHref } from '@/lib/document-library';
 import { siteRecord, siteBase } from '@/lib/site-builder';
 import {
   exampleMarker,
@@ -12,6 +15,7 @@ import {
   buildExampleSite,
 } from '@/lib/template-examples';
 export function TemplateExamples() {
+  const router = useRouter();
   const [site, setSite] = useState(''),
     [paths, setPaths] = useState<string[]>([]),
     [role, setRole] = useState(''),
@@ -54,87 +58,23 @@ export function TemplateExamples() {
       });
     return () => c.abort();
   }, []);
+  async function makeFromTemplate(path?: string) {
+    if (busy || role !== 'owner') return;
+    setBusy(true);
+    setError('');
+    try {
+      const saved = await createExampleDocument(path, setMessage);
+      router.push(documentHref({ id: saved.id, resume: { pagePath: '/', mode: 'content' } }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The template could not be copied.');
+      setBusy(false);
+    }
+  }
   async function create() {
     setBusy(true);
     setError('');
     try {
-      setMessage('Drawing original sample artwork…');
-      const images: string[] = [];
-      for (let stage = 0; stage < 3; stage++) {
-        const canvas = document.createElement('canvas');
-        canvas.width = 720;
-        canvas.height = 480;
-        const g = canvas.getContext('2d')!;
-        const gradient = g.createLinearGradient(0, 0, 720, 480);
-        gradient.addColorStop(0, ['#30242e', '#143032', '#34223b'][stage]);
-        gradient.addColorStop(1, '#111113');
-        g.fillStyle = gradient;
-        g.fillRect(0, 0, 720, 480);
-        g.fillStyle = ['#775568', '#bb927c', '#deb9a1'][stage];
-        g.beginPath();
-        g.arc(490, 145, 70 + stage * 8, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = '#62525d';
-        g.beginPath();
-        g.moveTo(0, 350);
-        g.lineTo(150, 180);
-        g.lineTo(380, 390);
-        g.lineTo(550, 240);
-        g.lineTo(720, 410);
-        g.lineTo(720, 480);
-        g.lineTo(0, 480);
-        g.fill();
-        if (stage > 0) {
-          g.strokeStyle = '#e5c4b1';
-          g.lineWidth = 3;
-          for (let i = 0; i < 5; i++) {
-            g.beginPath();
-            g.moveTo(0, 410 + i * 12);
-            g.lineTo(720, 400 + i * 14);
-            g.stroke();
-          }
-        }
-        const blob = await new Promise<Blob>((resolve, reject) =>
-          canvas.toBlob(
-            (b) => (b ? resolve(b) : reject(Error('Could not draw sample image'))),
-            'image/png',
-          ),
-        );
-        images.push(
-          await uploadImage(
-            new File([blob], `sample-stage-${stage + 1}.png`, { type: 'image/png' }),
-          ),
-        );
-      }
-      setMessage('Preparing original sample audio…');
-      const rate = 8000,
-        length = rate * 5,
-        buffer = new ArrayBuffer(44 + length * 2),
-        v = new DataView(buffer);
-      const str = (at: number, s: string) => {
-        for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i));
-      };
-      str(0, 'RIFF');
-      v.setUint32(4, 36 + length * 2, true);
-      str(8, 'WAVEfmt ');
-      v.setUint32(16, 16, true);
-      v.setUint16(20, 1, true);
-      v.setUint16(22, 1, true);
-      v.setUint32(24, rate, true);
-      v.setUint32(28, rate * 2, true);
-      v.setUint16(32, 2, true);
-      v.setUint16(34, 16, true);
-      str(36, 'data');
-      v.setUint32(40, length * 2, true);
-      for (let i = 0; i < length; i++)
-        v.setInt16(
-          44 + i * 2,
-          Math.sin((i / rate) * Math.PI * 2 * 220) * Math.sin((Math.PI * i) / length) * 3500,
-          true,
-        );
-      const audio = await uploadAudio(
-        new File([buffer], 'original-test-tone.wav', { type: 'audio/wav' }),
-      );
+      const { images, audio } = await createExampleMedia(setMessage);
       setMessage('Creating the private example website and sample entries…');
       const id = 'examples-' + crypto.randomUUID().slice(0, 8),
         kit = buildExampleSite(id, { images, audio });
@@ -188,11 +128,17 @@ export function TemplateExamples() {
       <div className="eyebrow">YOUR PRIVATE PLAYGROUND</div>
       <h1>Try a space before making it yours.</h1>
       <p>
-        Filled examples built from the same templates and components as your website. Sample
-        writing, artwork and audio stay in their own private website and data sources.
+        Choose Use this template to make an independent copy in Documents and start editing
+        immediately. Sample writing, artwork and audio are yours to replace. Previewing an example
+        is optional.
       </p>
       <div className="actions">
         <Link href="/studio">Documents</Link>
+        {ready && role === 'owner' && (
+          <button className="button gold" disabled={busy} onClick={() => void makeFromTemplate()}>
+            Use complete example website
+          </button>
+        )}
 
         {site && (
           <Link className="button gold" href={siteBase(site, true) + '/'}>
@@ -239,6 +185,16 @@ export function TemplateExamples() {
                 <article className="panel" key={path}>
                   <h2>{title}</h2>
                   <p>{description}</p>
+                  {ready && role === 'owner' && (
+                    <button
+                      className="button gold"
+                      disabled={busy}
+                      aria-label={'Use template: ' + title}
+                      onClick={() => void makeFromTemplate('/' + path)}
+                    >
+                      Use this template
+                    </button>
+                  )}
                   {site && paths.includes('/' + path) ? (
                     <Link className="button outline" href={siteBase(site, true) + '/' + path}>
                       Try {title} ↗

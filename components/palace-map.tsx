@@ -43,6 +43,7 @@ export function PalaceMap({
                 key={item.id}
                 className="spatial-door"
                 aria-label={'Enter ' + item.title}
+                title={item.title}
                 style={{
                   left: `${50 + (place.x / current.width) * 90}%`,
                   top: `${50 + (place.z / current.depth) * 90}%`,

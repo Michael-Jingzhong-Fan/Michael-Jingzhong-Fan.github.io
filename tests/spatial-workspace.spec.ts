@@ -58,6 +58,7 @@ test('one visible toolbar and property dock edit content, styling, inherited men
       .getByRole('textbox', { name: 'Edit heading directly', exact: true })
       .press('ControlOrMeta+Enter');
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
+    await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await expect(inspector.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible();
     await inspector.getByRole('button', { name: 'Layout & style', exact: true }).click();
     await inspector
@@ -274,9 +275,8 @@ test('a full room has distinct touch targets and changing rooms survives Back an
             b.bottom <= bounds[i].y,
         ).toBe(true);
     }
-    const rooms = palace.getByRole('navigation', { name: 'Palace rooms', exact: true });
-    await rooms.getByRole('button', { name: 'Room 2', exact: true }).click();
-    expect(new URL(page.url()).searchParams.get('palaceRoom')).toBe('room-1');
+    await palace.getByRole('button', { name: 'Enter A longer page title 0', exact: true }).click();
+    expect(new URL(page.url()).searchParams.get('palacePage')).toBe('child-0');
     await expect(palace.locator('.spatial-door')).toHaveCount(1);
     await page.reload();
     await expect(palace.locator('.spatial-door')).toHaveCount(1);

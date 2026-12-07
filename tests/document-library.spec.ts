@@ -381,3 +381,83 @@ test('failed library loading offers retry; missing editor routes recover to docu
     await remove(page, site.id);
   }
 });
+
+test('filled templates create private independent documents and open Content directly from Documents or the example gallery', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.request.post('/api/auth/login', { headers, data: { key: ownerKey } });
+  const ids: string[] = [];
+  try {
+    await page.goto('/studio');
+    const starters = page.getByRole('region', { name: 'Start with a template', exact: true });
+    await starters.getByRole('button', { name: /Music reviews/ }).click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible({ timeout: 60000 });
+    const first = new URL(page.url()).searchParams.get('site')!;
+    ids.push(first);
+    const saved = await (await page.request.get('/api/admin/sites/' + first)).json();
+    expect(saved.draft.pages[0].path).toBe('/');
+    expect(saved.publishedRevision).toBeNull();
+    const sources = (await (await page.request.get(`/api/admin/sites/${first}/resources`)).json())
+      .resources;
+    expect(sources).toHaveLength(1);
+    expect(sources[0].read).toBe('workspace');
+    const entries = (
+      await (await page.request.get(`/api/sites/${first}/resources/${sources[0].id}`)).json()
+    ).records;
+    expect(entries.length).toBeGreaterThan(0);
+    const frame = page.frameLocator('iframe');
+    await frame.getByRole('button', { name: 'Edit heading directly', exact: true }).first().click();
+    await expect(
+      page.getByRole('complementary', { name: 'Design inspector', exact: true }),
+    ).toHaveCount(0);
+    const heading = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
+    await heading.fill('My listening notebook');
+    await heading.press('ControlOrMeta+Enter');
+    await expect(page.locator('.design-inspector')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.getByRole('link', { name: 'Back to document library', exact: true }).click();
+    await expect(
+      page
+        .locator(`[data-document-id="${first}"]`)
+        .getByRole('link', { name: saved.draft.name, exact: true }),
+    ).toBeVisible();
+    await page.goto('/studio/examples');
+    await page.getByRole('button', { name: 'Use template: Music reviews', exact: true }).click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible({ timeout: 60000 });
+    const second = new URL(page.url()).searchParams.get('site')!;
+    ids.push(second);
+    expect(second).not.toBe(first);
+    const copy = await (await page.request.get('/api/admin/sites/' + second)).json();
+    expect(copy.publishedRevision).toBeNull();
+    const secondSources = (
+      await (await page.request.get(`/api/admin/sites/${second}/resources`)).json()
+    ).resources;
+    expect(secondSources[0].id).not.toBe(sources[0].id);
+    expect(copy.draft.pages[0].blocks[0].title).toBe('Music reviews');
+    const original = await (await page.request.get('/api/admin/sites/' + first)).json();
+    expect(original.draft.pages[0].blocks[0].title).toBe('My listening notebook');
+    for (const [width, height] of [
+      [1280, 720],
+      [844, 390],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const toolbar = (await page.locator('.design-toolbar').boundingBox())!;
+      expect(toolbar.height).toBeLessThan(width > 680 ? 56 : 100);
+      expect((await page.locator('.design-viewport').boundingBox())!.height).toBeGreaterThan(
+        height * 0.54,
+      );
+      await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport({
+        ratio: 1,
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      ).toBe(true);
+      await page.screenshot({ path: test.info().outputPath(`content-${width}.png`) });
+    }
+  } finally {
+    for (const id of ids) await remove(page, id);
+  }
+});

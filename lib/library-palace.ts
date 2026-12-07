@@ -2,8 +2,7 @@ import type { LibraryDocument } from './document-library';
 import type { PalaceLayout } from './palace-layout';
 import type { PalaceItem } from './palace-items';
 import type { SiteDefinition, SitePage } from './site-builder';
-import { expandSnippets, walkBlocks } from './site-library';
-import { pagePreview } from './page-presentation';
+import { navigationRoom } from './page-graph';
 import { parentPage } from './workspace-navigation';
 
 const doorsPerRoom = 8,
@@ -106,95 +105,9 @@ export function documentPalace(documents: LibraryDocument[], hall?: number) {
 export function pageParent(site: SiteDefinition, page: SitePage) {
   return parentPage(site.pages, page.path);
 }
-export function pageDoors(site: SiteDefinition, id?: string, hall?: number) {
-  const current = site.pages.find((p) => p.id === id);
-  const blocks = current
-    ? expandSnippets(site, [
-        ...(site.templates.find((t) => t.id === current.templateId)?.blocks || []),
-        ...current.blocks,
-      ])
-    : [];
-  const linked = new Set(
-    walkBlocks(blocks)
-      .filter((b) => !b.settings.embedSite || b.settings.embedSite === site.id)
-      .map((b) => b.settings.pageId),
-  );
-  for (const block of walkBlocks(blocks)) {
-    if (block.settings.embedSite && block.settings.embedSite !== site.id) continue;
-    const paths = [
-      block.href,
-      ...(block.settings.navigationLinks || []).map((n) => n.path),
-      ...Array.from(block.text.matchAll(/\]\((\/[^\s)]*)\)/g), (match) => match[1]),
-    ];
-    for (const path of paths) {
-      const target = site.pages.find((p) => p.path === path.split(/[?#]/)[0]);
-      if (target) linked.add(target.id);
-    }
-  }
-  const selected = site.pages.filter(
-    (p) =>
-      p.id !== current?.id &&
-      (current
-        ? pageParent(site, p)?.id === current.id || linked.has(p.id)
-        : p.path === '/' || pageParent(site, p)?.path === '/'),
-  );
-  const generated = spatialDoors(
-    selected.map((p) => {
-      const blocks = expandSnippets(site, [
-        ...(site.templates.find((t) => t.id === p.templateId)?.blocks || []),
-        ...p.blocks,
-      ]);
-      const preview = pagePreview(p, blocks);
-      return {
-        key: p.id,
-        position: site.pages.indexOf(p),
-        title: p.title,
-        subtitle: p.path,
-        note: preview.description.slice(0, 1000),
-        imageUrl: preview.imageUrl,
-      };
-    }),
-    hall,
-  );
-  // A saved arrangement remains authoritative. Generating a library view never writes it.
-  if (
-    site.pagePalace &&
-    selected.length &&
-    selected.every((p) => Object.values(site.pagePalace!.pages).includes(p.id))
-  ) {
-    const ids = new Map(
-      Object.entries(site.pagePalace.pages).map(([object, page]) => [page, object]),
-    );
-    // Apply saved placement coordinates while retaining the generated address space.
-    // Room layouts with custom geometry are used only when every visible page is placed.
-    const chosen = selected
-      .map((p) => ({ p, object: ids.get(p.id)! }))
-      .filter(({ object }) => site.pagePalace!.layout.placements[object]);
-    if (chosen.length === selected.length) {
-      generated.targets = {};
-      generated.layout = structuredClone(site.pagePalace.layout);
-      generated.halls = [0];
-      generated.hall = 0;
-      generated.items = chosen.map(({ p, object }) => {
-        const blocks = expandSnippets(site, [
-          ...(site.templates.find((t) => t.id === p.templateId)?.blocks || []),
-          ...p.blocks,
-        ]);
-        const preview = pagePreview(p, blocks),
-          placement = generated.layout.placements[object];
-        generated.targets[object] = p.id;
-        return {
-          id: object,
-          title: p.title,
-          note: preview.description.slice(0, 1000),
-          imageUrl: preview.imageUrl,
-          subtitle: p.path,
-          room: generated.layout.rooms.findIndex((r) => r.id === placement.room),
-        };
-      });
-    }
-  }
-  return generated;
+/** Compatibility entry point: page browsing uses the same canonical rooms as the editor. */
+export function pageDoors(site: SiteDefinition, id?: string, doorPage = 0) {
+  return navigationRoom(site, id, doorPage);
 }
 export function pageTrail(site: SiteDefinition, page?: SitePage): SitePage[] {
   return page ? [...pageTrail(site, pageParent(site, page)), page] : [];

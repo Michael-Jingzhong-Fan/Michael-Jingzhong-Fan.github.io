@@ -94,7 +94,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     const text = page.getByTestId('drawer-item:markdown');
     await drag(page, text, frame.locator('.module-layout [data-puck-dropzone]').first());
     await expect(frame.locator('.module-layout .builder-prose')).toHaveCount(3);
-    await page.getByText('Page actions', { exact: true }).click();
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click();
     await page.getByRole('button', { name: 'Customise this page’s layout…', exact: true }).click();
     const added = frame.locator('.module-layout .builder-prose').last();
     await added.click({ button: 'right' });

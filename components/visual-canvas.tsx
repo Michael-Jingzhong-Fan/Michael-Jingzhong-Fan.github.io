@@ -1,5 +1,16 @@
 'use client';
 import './visual-canvas.css';
+import {
+  ArrowLeft,
+  ExternalLink,
+  MoreHorizontal,
+  Settings2,
+  Monitor,
+  Tablet,
+  Smartphone,
+  PanelRight,
+  X,
+} from 'lucide-react';
 import { NavigationLinksEditor } from './navigation-links-editor';
 import { componentPropertyFields, type PropertyScope } from '@/lib/editor-properties';
 import {
@@ -1790,7 +1801,7 @@ function Workbench({
     workbench.current?.focus({ preventScroll: true });
   }
   const scale = Math.min(1, available / device);
-  const frameHeight = Math.max(300, (viewportHeight - 32) / scale);
+  const frameHeight = Math.max(180, (viewportHeight - 16) / scale);
   const root = api.appState.data.root.props;
   const shown = library.filter(
     (i) =>
@@ -1911,10 +1922,10 @@ function Workbench({
   return (
     <InlineEditingContext.Provider
       value={(id) => {
-        if (window.innerWidth < 1000) {
-          setInspector(false);
-          setDismissedSelection(id);
-        }
+        if (!panelReady()) return false;
+        setInspector(false);
+        setDismissedSelection(id);
+        return true;
       }}
     >
       <div
@@ -1951,64 +1962,14 @@ function Workbench({
         <StudioSurface surface="canvas" builtin={site.id === studioInterfaceId}>
           <StudioBinding name="canvas-commands">
             {' '}
-            <header className="design-toolbar">
+            <header className="design-toolbar compact-canvas-toolbar">
               <div className="canvas-document-identity">
-                <DocumentsLink aria-label="Back to document library">← Documents</DocumentsLink>
+                <DocumentsLink aria-label="Back to document library" title="Documents">
+                  <ArrowLeft size={18} aria-hidden="true" />
+                </DocumentsLink>
                 <DocumentTitle name={documentName} onChange={onRename} disabled={saving} />
               </div>
-              <div>
-                <span className="eyebrow">
-                  {mode === 'content'
-                    ? 'STEP 3 · CONTENT'
-                    : mode === 'advanced'
-                      ? 'LAYOUT · THIS PAGE'
-                      : editingTemplate
-                        ? 'TEMPLATE DESIGNER'
-                        : 'STEP 2 · LAYOUT'}
-                </span>
-                <h1 tabIndex={-1} className={onPageChange ? 'sr-only' : undefined}>
-                  {title}
-                </h1>
-                {onPageChange && (
-                  <label className="canvas-page-picker">
-                    <span>Current page</span>
-                    <select
-                      value={pageId}
-                      disabled={saving}
-                      onChange={(e) => {
-                        if (panelReady()) onPageChange(e.target.value, snapshot());
-                      }}
-                    >
-                      {site.pages.map((page) => (
-                        <option key={page.id} value={page.id}>
-                          {page.id === pageId ? String(root?.pageName || page.title) : page.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {!editingTemplate && (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => {
-                      if (!panelReady()) return;
-                      api.dispatch({
-                        type: 'setUi',
-                        ui: { itemSelector: null },
-                        recordHistory: false,
-                      });
-                      setInspector(true);
-                      requestAnimationFrame(() =>
-                        workbench.current
-                          ?.querySelector('.design-inspector')
-                          ?.scrollTo({ top: 0, behavior: 'instant' }),
-                      );
-                    }}
-                  >
-                    Page properties
-                  </button>
-                )}
+              <div className="design-toolbar-actions">
                 <small className="canvas-save-state" role="status" aria-label="Draft save status">
                   {saving
                     ? 'Saving…'
@@ -2016,9 +1977,6 @@ function Workbench({
                       ? 'Unsaved changes'
                       : 'Saved private draft'}
                 </small>
-                {scopeNotice && <small className="canvas-scope">{scopeNotice}</small>}
-              </div>
-              <div className="design-toolbar-actions">
                 {fileActions?.({
                   dirty: hasChanges() || documentDirty,
                   busy: saving,
@@ -2031,7 +1989,7 @@ function Workbench({
                       }
                     : undefined,
                 })}
-                <KeyboardHelp compact />
+
                 {mode === 'content' && onEditLayout && !onStep && (
                   <button
                     disabled={saving}
@@ -2051,7 +2009,7 @@ function Workbench({
                   }}
                   disabled={saving || !api.history.hasPast || !historyReady}
                 >
-                  ↶ <span className="canvas-history-word">Undo</span>
+                  ↶ <span className="sr-only">Undo</span>
                 </button>
                 <button
                   aria-label="↷ Redo"
@@ -2062,22 +2020,26 @@ function Workbench({
                   }}
                   disabled={saving || !api.history.hasFuture || !historyReady}
                 >
-                  ↷ <span className="canvas-history-word">Redo</span>
+                  ↷ <span className="sr-only">Redo</span>
                 </button>
                 {onSave && (
                   <button
                     className="design-primary"
+                    aria-label="Save draft"
                     disabled={
                       saving || historyCommands.length > 0 || (!hasChanges() && !documentDirty)
                     }
                     onClick={saveChanges}
                   >
-                    {saving ? 'Saving…' : 'Save draft'}
+                    {saving ? 'Saving…' : 'Save'}
                   </button>
                 )}
                 {!editingTemplate && (
                   <a
                     className="design-preview"
+                    aria-label={
+                      site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'
+                    }
                     href={
                       site.id === studioInterfaceId
                         ? '/studio/interface'
@@ -2088,7 +2050,7 @@ function Workbench({
                     rel="noreferrer"
                     title="Shows your last saved draft. Save first to include current changes."
                   >
-                    {site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'}
+                    <ExternalLink size={17} aria-hidden="true" />
                   </a>
                 )}
                 {editingTemplate && (
@@ -2097,8 +2059,38 @@ function Workbench({
                   </button>
                 )}
                 <details className="design-more-actions">
-                  <summary>Page actions</summary>
-                  <div className="design-menu-panel">
+                  <summary role="button" aria-label="Page actions" title="Page actions">
+                    <MoreHorizontal size={18} aria-hidden="true" />
+                  </summary>
+                  <div
+                    className="design-menu-panel"
+                    onClickCapture={(event) => {
+                      if (
+                        !(event.target as Element).closest(
+                          'button[aria-label="Keyboard shortcuts"]',
+                        )
+                      )
+                        return;
+                      const menu = event.currentTarget.closest('details');
+                      if (menu) {
+                        menu.open = false;
+                        menu
+                          .querySelector<HTMLElement>(':scope > summary')
+                          ?.focus({ preventScroll: true });
+                      }
+                    }}
+                  >
+                    <KeyboardHelp compact />
+                    <div className="design-help">
+                      {site.id === studioInterfaceId
+                        ? 'Arrange workspace frames and working panels. Save, then choose Try & activate to use the real interface.'
+                        : mode === 'content'
+                          ? 'Click text to type directly. Select a picture or component for its properties.'
+                          : panel === 'layouts'
+                            ? 'Choose the page shape. Next, add components.'
+                            : 'Drag components into the frame. Content view lets you edit words directly; right-click for more actions.'}
+                    </div>
+
                     <button disabled={saving} onClick={finishEditor}>
                       Close page editor
                     </button>
@@ -2159,6 +2151,7 @@ function Workbench({
                 ).map(([step, label]) => (
                   <button
                     key={step}
+                    aria-label={label}
                     aria-current={
                       step === (mode === 'content' ? 'content' : 'design') ? 'step' : undefined
                     }
@@ -2167,7 +2160,7 @@ function Workbench({
                       if (panelReady()) onStep(step, snapshot());
                     }}
                   >
-                    {label}
+                    <span aria-hidden="true">{label.split(' · ').slice(1).join(' · ')}</span>
                   </button>
                 ))}
               </nav>
@@ -2175,15 +2168,7 @@ function Workbench({
           </StudioBinding>
           <StudioBinding name="canvas-notices">
             {' '}
-            <div className="design-help">
-              {site.id === studioInterfaceId
-                ? 'Arrange workspace frames and working panels. Save, then choose Try & activate to use the real interface.'
-                : mode === 'content'
-                  ? 'Click text to type directly. Select a picture or component for its properties.'
-                  : panel === 'layouts'
-                    ? 'Choose the page shape. Next, add components.'
-                    : 'Drag components into the frame. Content view lets you edit words directly; right-click for more actions.'}
-            </div>
+            {scopeNotice && <small className="canvas-scope">{scopeNotice}</small>}
             {clipboardNotice && (
               <p role="status" className="design-help">
                 {clipboardNotice}
@@ -2482,7 +2467,64 @@ function Workbench({
           <StudioBinding name="canvas-page">
             {' '}
             <div className="design-canvas-column">
-              <div className="device-toolbar">
+              <div className="device-toolbar compact-device-toolbar">
+                <div className="canvas-page-context" data-template={editingTemplate}>
+                  <span className="eyebrow">
+                    {mode === 'content'
+                      ? 'STEP 3 · CONTENT'
+                      : mode === 'advanced'
+                        ? 'LAYOUT · THIS PAGE'
+                        : editingTemplate
+                          ? 'TEMPLATE DESIGNER'
+                          : 'STEP 2 · LAYOUT'}
+                  </span>
+                  <h1 tabIndex={-1} className={onPageChange ? 'sr-only' : undefined}>
+                    {title}
+                  </h1>
+                  {onPageChange && (
+                    <label className="canvas-page-picker">
+                      <span>Current page</span>
+                      <select
+                        value={pageId}
+                        disabled={saving}
+                        onChange={(e) => {
+                          if (panelReady()) onPageChange(e.target.value, snapshot());
+                        }}
+                      >
+                        {site.pages.map((page) => (
+                          <option key={page.id} value={page.id}>
+                            {page.id === pageId ? String(root?.pageName || page.title) : page.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {!editingTemplate && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        if (!panelReady()) return;
+                        api.dispatch({
+                          type: 'setUi',
+                          ui: { itemSelector: null },
+                          recordHistory: false,
+                        });
+                        setInspector(true);
+                        requestAnimationFrame(() =>
+                          workbench.current
+                            ?.querySelector('.design-inspector')
+                            ?.scrollTo({ top: 0, behavior: 'instant' }),
+                        );
+                      }}
+                      aria-label="Page properties"
+                      title="Page properties"
+                    >
+                      <Settings2 size={17} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
                 {mode !== 'content' ? (
                   <div className="canvas-view-toggle" role="group" aria-label="Page display">
                     <span>View:</span>
@@ -2493,24 +2535,26 @@ function Workbench({
                       Content
                     </button>
                   </div>
-                ) : (
-                  <strong>Page content</strong>
-                )}
+                ) : null}
                 <div aria-label="Canvas viewport">
-                  {[
-                    [1120, 'Desktop'],
-                    [768, 'Tablet'],
-                    [390, 'Mobile'],
-                  ].map(([width, label]) => (
+                  {(
+                    [
+                      [1120, 'Desktop', Monitor],
+                      [768, 'Tablet', Tablet],
+                      [390, 'Mobile', Smartphone],
+                    ] as const
+                  ).map(([width, label, Icon]) => (
                     <button
-                      key={width}
+                      key={String(width)}
+                      aria-label={String(label)}
+                      title={String(label)}
                       aria-pressed={device === width}
                       onClick={() => {
                         explicitDevice.current = true;
                         setDevice(Number(width));
                       }}
                     >
-                      {label}
+                      <Icon size={17} aria-hidden="true" />
                     </button>
                   ))}
                 </div>
@@ -2520,8 +2564,10 @@ function Workbench({
                     else setInspector(true);
                   }}
                   aria-expanded={inspectorVisible}
+                  aria-label="Properties"
+                  title="Properties"
                 >
-                  Properties
+                  <PanelRight size={17} aria-hidden="true" />
                 </button>
               </div>
               <div className="design-viewport" ref={viewport}>
@@ -2550,13 +2596,6 @@ function Workbench({
                   </div>
                 </div>
               </div>
-              {mode !== 'content' && (
-                <div className="canvas-bottom-help">
-                  {site.id === studioInterfaceId
-                    ? 'Panels are schematic while editing the builder itself. Test their working behaviour in a saved interface trial.'
-                    : 'Menus snap to labelled frame edges. Content snaps between components or inside a section. Use + or Actions for keyboard/touch placement.'}
-                </div>
-              )}
             </div>
           </StudioBinding>
           <StudioBinding name="canvas-properties">
@@ -2564,9 +2603,19 @@ function Workbench({
             {inspectorVisible && (
               <aside className="design-inspector" aria-label="Design inspector">
                 <header className="inspector-header">
-                  <h2>{selected ? 'Component properties' : 'Page properties'}</h2>
-                  <button type="button" onClick={closeInspector}>
-                    Close inspector
+                  <h2>
+                    {selected
+                      ? library.find((i) => i.type === selected.type)?.name ||
+                        (selectedKind ? capabilities[selectedKind].name : 'Component properties')
+                      : 'Page properties'}
+                  </h2>
+                  <button
+                    type="button"
+                    aria-label="Close inspector"
+                    title="Close properties"
+                    onClick={closeInspector}
+                  >
+                    <X size={17} aria-hidden="true" />
                   </button>
                   {selected && (
                     <div
@@ -2598,10 +2647,6 @@ function Workbench({
                 {selected ? (
                   <>
                     <div className="inspector-selection">
-                      <strong>
-                        {library.find((i) => i.type === selected.type)?.name ||
-                          (selectedKind ? capabilities[selectedKind].name : selected.type)}
-                      </strong>
                       <button
                         className="component-actions-trigger"
                         aria-haspopup="menu"
@@ -2614,6 +2659,39 @@ function Workbench({
                       </button>
                     </div>
 
+                    {selectedKind &&
+                      [
+                        'hero',
+                        'markdown',
+                        'heading',
+                        'quote',
+                        'callout',
+                        'links',
+                        'button',
+                      ].includes(selectedKind) && (
+                        <button
+                          className="canvas-writing-shortcut"
+                          onClick={() => {
+                            if (!panelReady()) return;
+                            setStructure(false);
+                            const id = selected.props.id;
+                            requestAnimationFrame(() => {
+                              const frame =
+                                viewport.current?.querySelector('iframe')?.contentDocument;
+                              const component = frame?.querySelector(
+                                `[data-canvas-component="${CSS.escape(id)}"]`,
+                              );
+                              const trigger = component?.querySelector<HTMLElement>(
+                                '[data-inline-field] [role=button]',
+                              );
+                              trigger?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                              trigger?.click();
+                            });
+                          }}
+                        >
+                          Edit text on the page
+                        </button>
+                      )}
                     {selected.props.settings?.resourceId && (
                       <a
                         className="button outline"

@@ -327,7 +327,7 @@ export async function RenderSite({
   if (page)
     return (
       <>
-        <WebsitePalaceNavigator site={site} base={base} />
+        <WebsitePalaceNavigator key={page.id} site={site} base={base} initialPageId={page.id} />
         <PageBreadcrumbs site={site} path={path} base={base} />
         <FramedBlocks
           site={site}

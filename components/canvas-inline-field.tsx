@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { registerOverlayPortal, useGetPuck } from '@puckeditor/core';
-export const InlineEditingContext = createContext<(id: string) => void>(() => {});
+export const InlineEditingContext = createContext<(id: string) => boolean | void>(() => {});
 export type CanvasFieldTarget = (
   id: string,
   field: 'title' | 'text',
@@ -49,12 +49,12 @@ export function CanvasInlineField({
   );
   function select() {
     if (!editId) return;
+    if (editingStarted(editId) === false) return;
     const api = getPuck(),
       selector = api.getSelectorForId(editId);
     if (selector)
       api.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
     setInitial(value);
-    editingStarted(editId);
     setEditing(true);
   }
   const change = useCallback(

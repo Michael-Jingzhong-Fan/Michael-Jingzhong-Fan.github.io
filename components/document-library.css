@@ -607,3 +607,56 @@ details > .library-popover {
     min-height: 175px;
   }
 }
+
+.library-template-start {
+  padding: 0 0 20px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.library-template-start > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.library-template-start h2 {
+  margin: 0 auto 0 0;
+  font: 600 16px/1.4 var(--sans);
+}
+.library-template-start header button,
+.library-template-start header a {
+  font-size: 12px;
+}
+.library-template-start > div {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px;
+}
+.library-template-start > div > button {
+  flex: 0 0 128px;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 8px;
+  min-height: 112px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  text-align: left;
+  background: var(--panel);
+}
+.library-template-start strong {
+  font: 600 12px/1.4 var(--sans);
+}
+.library-template-start small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.library-template-start button:hover {
+  border-color: var(--gold);
+}
+.template-examples .example-catalog article > .button {
+  margin: 6px 8px 0 0;
+}

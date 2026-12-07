@@ -69,3 +69,241 @@
     min-width: 0;
   }
 }
+
+/* Compact document chrome. Essential commands remain visible; guidance lives in Help. */
+.design-toolbar.compact-canvas-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 12px;
+  min-height: 44px;
+  padding: 5px 10px;
+}
+.compact-canvas-toolbar .canvas-document-identity {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  grid-area: auto;
+}
+.compact-canvas-toolbar .canvas-document-identity > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 32px;
+}
+.compact-canvas-toolbar .document-title {
+  max-width: min(30vw, 320px);
+  font-size: 14px;
+  padding: 4px 8px;
+}
+.compact-canvas-toolbar .design-toolbar-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  grid-area: auto;
+  width: auto;
+  align-items: center;
+  gap: 5px;
+}
+.compact-canvas-toolbar .design-toolbar-actions > button,
+.compact-canvas-toolbar .design-preview,
+.compact-canvas-toolbar .design-more-actions > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 32px;
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.compact-canvas-toolbar .design-more-actions > summary::marker {
+  content: '';
+}
+.compact-canvas-toolbar .design-more-actions > summary::-webkit-details-marker {
+  display: none;
+}
+.compact-canvas-toolbar .canvas-save-state {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.design-workbench .canvas-stage-nav {
+  gap: 4px;
+  padding: 3px 10px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.design-workbench .canvas-stage-nav button {
+  min-height: 30px;
+  padding: 4px 12px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.compact-device-toolbar.device-toolbar {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 4px 8px;
+  min-height: 38px;
+}
+.compact-device-toolbar .canvas-page-context {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+  flex: 1;
+}
+.compact-device-toolbar .canvas-page-context > .eyebrow {
+  display: none;
+}
+.compact-device-toolbar .canvas-page-context[data-template='true'] > .eyebrow {
+  display: block;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.compact-device-toolbar .canvas-page-context > h1:not(.sr-only) {
+  margin: 0;
+  font: 600 14px/1.4 var(--sans);
+}
+.compact-device-toolbar .canvas-page-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.compact-device-toolbar .canvas-page-picker > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.compact-device-toolbar .canvas-page-picker select {
+  max-width: min(240px, 22vw);
+  padding: 4px 22px 4px 6px;
+  margin: 0;
+  font-size: 12px;
+}
+.compact-device-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  min-width: 30px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.compact-device-toolbar .canvas-view-toggle > span {
+  display: none;
+}
+.design-workbench .design-viewport {
+  padding: 8px;
+}
+.design-workbench .browser-address {
+  display: none;
+}
+.design-workbench .browser-frame iframe,
+.design-workbench .browser-frame [data-puck-preview] {
+  height: var(--canvas-frame-height, 880px);
+}
+.design-workbench .canvas-scope {
+  flex: none;
+  padding: 5px 12px;
+  background: #33282a;
+  font-size: 11px;
+  margin: 0;
+}
+.design-inspector .inspector-header {
+  gap: 8px;
+  padding: 8px 0;
+}
+.design-inspector .inspector-header h2 {
+  font: 600 14px/1.4 var(--sans);
+}
+.design-inspector .inspector-header > button {
+  font-size: 11px;
+  padding: 5px 8px;
+}
+.design-inspector .property-scope-tabs button {
+  font-size: 11px;
+  padding: 6px;
+}
+.canvas-writing-shortcut {
+  margin-bottom: 10px;
+}
+@media (max-width: 680px) {
+  .design-toolbar.compact-canvas-toolbar {
+    gap: 5px 8px;
+    flex-wrap: wrap;
+  }
+  .compact-canvas-toolbar .canvas-document-identity {
+    flex: 1 1 130px;
+  }
+  .compact-canvas-toolbar .document-title {
+    max-width: min(44vw, 220px);
+    font-size: 13px;
+  }
+  .compact-canvas-toolbar .canvas-save-state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .compact-canvas-toolbar .design-toolbar-actions {
+    flex: 1;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .compact-canvas-toolbar .design-toolbar-actions .design-primary {
+    margin-left: 0;
+  }
+  .compact-canvas-toolbar .design-toolbar-actions > button,
+  .compact-canvas-toolbar .design-preview,
+  .compact-canvas-toolbar .design-more-actions > summary {
+    min-height: 36px;
+  }
+  .design-workbench .canvas-stage-nav {
+    padding: 3px 6px;
+  }
+  .design-workbench .canvas-stage-nav button {
+    padding-inline: 9px;
+    flex: 1 0 auto;
+  }
+  .compact-device-toolbar .canvas-page-context {
+    flex-basis: 100%;
+  }
+  .compact-device-toolbar .canvas-page-picker {
+    flex: 1;
+  }
+  .compact-device-toolbar .canvas-page-picker select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .compact-device-toolbar.device-toolbar > div[aria-label='Canvas viewport'] {
+    margin-left: auto;
+  }
+  .compact-device-toolbar button {
+    min-height: 36px;
+    min-width: 36px;
+  }
+}
+@media (max-height: 480px) and (min-width: 681px) {
+  .design-toolbar.compact-canvas-toolbar {
+    min-height: 38px;
+    padding-block: 3px;
+  }
+  .design-workbench .canvas-stage-nav {
+    padding-block: 2px;
+  }
+  .design-workbench .canvas-stage-nav button {
+    min-height: 27px;
+    padding-block: 3px;
+  }
+  .compact-device-toolbar.device-toolbar {
+    min-height: 34px;
+    padding-block: 2px;
+  }
+}

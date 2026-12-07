@@ -1,31 +1,18 @@
 'use client';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { useRevealEditor } from './use-reveal-editor';
 import { PagePresentationEditor } from './page-presentation-editor';
 import { PalacePagePreview } from './palace-page-preview';
-import { Palace } from './palace';
 import { PalaceEditor } from './palace-editor';
-import {
-  arrangeWebsite,
-  palacePages,
-  placeUnarrangedPages,
-  type WebsitePalace,
-} from '@/lib/website-palace';
-import { movePage, disconnectPageLink } from '@/lib/page-navigation';
+import { arrangeWebsite, palacePages, placeUnarrangedPages } from '@/lib/website-palace';
+import { movePage } from '@/lib/page-navigation';
 import { canNestDocumentPage } from '@/lib/page-creation';
-import { newBlock, siteBase, type SiteDefinition } from '@/lib/site-builder';
-import { walkBlocks } from '@/lib/site-library';
-export function WebsitePalaceView({
-  site,
-  onChange,
-  onSelect,
-  onSave,
-  busy = false,
-  dirty = false,
-  canEdit = true,
-}: {
+import { siteBase, type SiteDefinition } from '@/lib/site-builder';
+import { pageGraph, connectPages, disconnectPages } from '@/lib/page-graph';
+import { PageRooms } from './page-rooms';
+import { PageConnectionGraph } from './page-connection-graph';
+type PageConnectionsProps = {
   site: SiteDefinition;
   onChange: (site: SiteDefinition) => void;
   onSelect: (index: number) => void;
@@ -33,203 +20,292 @@ export function WebsitePalaceView({
   busy?: boolean;
   dirty?: boolean;
   canEdit?: boolean;
-}) {
-  const palace = useMemo(() => arrangeWebsite(site), [site]);
-  const [selected, setSelected] = useState(site.pages[0].id);
-  const [target, setTarget] = useState('');
-  const [moveError, setMoveError] = useState('');
-  const [selectionTick, setSelectionTick] = useState(0);
-  const selectionPanel = useRevealEditor(selectionTick);
-
-  const memories = palacePages(site, palace);
-  const page = site.pages.find((p) => p.id === selected) || site.pages[0];
-  function change(value: WebsitePalace) {
-    onChange({ ...site, pagePalace: value });
+  view?: 'palace' | 'graph';
+  pageId?: string;
+  onPageChange?: (id: string) => void;
+  onAddPage?: (parentId: string) => void;
+};
+export function WebsitePalaceView(props: PageConnectionsProps) {
+  const {
+    site,
+    onChange,
+    onSelect,
+    busy = false,
+    dirty = false,
+    canEdit = true,
+    view = 'palace',
+    onAddPage,
+  } = props;
+  const [selected, setSelected] = useState(
+    props.pageId || site.pages.find((p) => p.path === '/')!.id,
+  );
+  const [target, setTarget] = useState(''),
+    [error, setError] = useState(''),
+    [custom, setCustom] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsTrigger = useRef<HTMLButtonElement>(null);
+  const graph = useMemo(() => pageGraph(site), [site]);
+  const node = graph.nodes.find((n) => n.page.id === (props.pageId || selected)) || graph.nodes[0],
+    page = node.page;
+  const links = graph.edges.filter((e) => e.from === page.id && e.kind === 'link');
+  const children = graph.nodes.filter((n) => n.parentId === page.id);
+  function choosePage(id: string) {
+    setSelected(id);
+    props.onPageChange?.(id);
   }
-  const outgoing = walkBlocks(page.blocks).filter((b) => b.settings.pageId);
+  function enter(id: string) {
+    if (confirmEmbeddedLeave()) {
+      choosePage(id);
+      setTarget('');
+      setError('');
+    }
+  }
+  function edit(action: () => SiteDefinition) {
+    if (!canEdit || busy) return false;
+    try {
+      onChange(action());
+      setError('');
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'The connection could not be changed.');
+      return false;
+    }
+  }
   return (
-    <section className="panel form-grid" aria-label="Website memory palace">
-      <h2>Your website as a place</h2>
-      <p>
-        The same pages as your outline. Arrange their locations, explore in 3D, or select a page to
-        edit its relationships. Moving an object keeps its address and links unchanged.
-      </p>
-      {canEdit && (
-        <button disabled={busy} onClick={() => change(placeUnarrangedPages(palace))}>
-          Place unarranged pages
-        </button>
-      )}
-      <Palace
-        key={site.id + ':' + palace.layout.rooms.map((r) => r.id).join(',')}
-        memories={memories}
-        providedLayout={palace.layout}
-        onSelectPage={(m) => {
-          if (!confirmEmbeddedLeave()) return;
-          setSelected(palace.pages[m.id]);
-          setSelectionTick((t) => t + 1);
-        }}
-      />
-      <label ref={selectionPanel as React.RefObject<HTMLLabelElement>}>
-        Selected page
-        <select
-          value={page.id}
-          onChange={(e) => {
-            if (confirmEmbeddedLeave()) setSelected(e.target.value);
-          }}
-        >
-          {site.pages.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <PalacePagePreview
-        key={page.id + JSON.stringify(page.presentation)}
-        site={site}
-        page={page}
-        base={siteBase(site.id, true)}
-        draftDirty={dirty}
-      />
-      <div className="actions">
+    <section className="page-connections" aria-label="Website memory palace">
+      <header>
+        <h2>{view === 'graph' ? 'Pages & connections' : 'Your website as rooms'}</h2>
         <button
+          className="room-details-trigger"
+          ref={detailsTrigger}
+          aria-expanded={detailsOpen}
           onClick={() => {
-            if (confirmEmbeddedLeave()) onSelect(site.pages.indexOf(page));
+            if (!detailsOpen || confirmEmbeddedLeave()) setDetailsOpen(!detailsOpen);
           }}
         >
-          Edit this page
+          Page details
         </button>
-        <Link href={siteBase(site.id, true) + (page.path === '/' ? '' : page.path)} target="_blank">
-          Open page preview ↗
-        </Link>
-      </div>
-      <fieldset disabled={!canEdit || busy}>
-        <details>
-          <summary>What this page shows when embedded or placed in the palace</summary>
-          <PagePresentationEditor
+        <label>
+          Selected page
+          <select value={page.id} onChange={(e) => enter(e.target.value)}>
+            {site.pages.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
+      <p className="graph-legend">
+        Each page is a room. Parent rooms define the website hierarchy; page links create doors.
+        Both views use the same document.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <div className="page-connections-workspace">
+        {view === 'graph' ? (
+          <PageConnectionGraph
             site={site}
-            page={page}
-            onChange={(presentation) => {
-              if (!confirmEmbeddedLeave()) return;
-              onChange({
-                ...site,
-                pages: site.pages.map((p) => (p.id === page.id ? { ...p, presentation } : p)),
-              });
+            selected={page.id}
+            onSelect={enter}
+            disabled={busy || !canEdit}
+            onMove={(id, parent) => {
+              if (confirmEmbeddedLeave() && edit(() => movePage(site, id, parent))) choosePage(id);
             }}
           />
-        </details>
-        <label>
-          Parent page
-          <select
-            value={
-              site.pages
-                .filter((p) => page.path.startsWith(p.path + '/'))
-                .sort((a, b) => b.path.length - a.path.length)[0]?.id || ''
-            }
-            disabled={page.path === '/'}
-            onChange={(e) => {
-              try {
-                onChange(movePage(site, page.id, e.target.value));
-                setMoveError('');
-              } catch (error) {
-                setMoveError(
-                  error instanceof Error ? error.message : 'The page could not be moved.',
-                );
+        ) : (
+          <PageRooms site={site} pageId={page.id} onEnter={enter} />
+        )}
+        <aside
+          className="page-connections-properties"
+          aria-label="Page connections"
+          data-mobile-open={detailsOpen}
+        >
+          <button
+            className="close-room-details"
+            onClick={() => {
+              if (confirmEmbeddedLeave()) {
+                setDetailsOpen(false);
+                detailsTrigger.current?.focus({ preventScroll: true });
               }
             }}
           >
-            <option value="">Top level</option>
-            {site.pages
-              .filter(
-                (p) =>
-                  p.id !== page.id &&
-                  p.path !== '/' &&
-                  canNestDocumentPage(site, p.path) &&
-                  !p.path.startsWith(page.path + '/'),
-              )
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-          </select>
-        </label>
-        {moveError && <p role="alert">{moveError}</p>}
-        <label>
-          Link this page to
-          <select value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="">Choose a destination</option>
-            {site.pages
-              .filter((p) => p.id !== page.id)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-          </select>
-        </label>
-        <button
-          disabled={!target || outgoing.some((b) => b.settings.pageId === target)}
-          onClick={() => {
-            const destination = site.pages.find((p) => p.id === target)!;
-            onChange({
-              ...site,
-              pages: site.pages.map((p) =>
-                p.id === page.id
-                  ? {
-                      ...p,
-                      blocks: [
-                        ...p.blocks,
-                        {
-                          ...newBlock('button'),
-                          title: destination.title,
-                          href: destination.path,
-                          settings: { pageId: destination.id },
-                        },
-                      ],
-                    }
-                  : p,
-              ),
-            });
-          }}
-        >
-          Add page link
+            Close page details
+          </button>
+          <span className="eyebrow">SELECTED ROOM · LEVEL {node.depth}</span>
+          <h3>{page.title}</h3>
+          <button
+            className="button gold"
+            disabled={!canEdit}
+            onClick={() => {
+              if (confirmEmbeddedLeave()) onSelect(site.pages.indexOf(page));
+            }}
+          >
+            Edit this page
+          </button>
+          <Link
+            href={siteBase(site.id, true) + (page.path === '/' ? '' : page.path)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open page preview ↗
+          </Link>
+          <fieldset disabled={!canEdit || busy}>
+            <label>
+              Parent page
+              <select
+                value={node.parentId}
+                disabled={page.path === '/'}
+                onChange={(e) => edit(() => movePage(site, page.id, e.target.value))}
+              >
+                <option value="">{page.path === '/' ? 'Home · top level' : 'Top level'}</option>
+                {site.pages
+                  .filter(
+                    (p) =>
+                      p.id !== page.id &&
+                      canNestDocumentPage(site, p.path) &&
+                      !(page.path !== '/' && p.path.startsWith(page.path + '/')),
+                  )
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <small>Moving a room moves its child pages and updates their website links.</small>
+            {onAddPage && (
+              <button
+                disabled={!canNestDocumentPage(site, page.path)}
+                onClick={() => onAddPage(page.id)}
+              >
+                Add a child page
+              </button>
+            )}
+            {!!children.length && (
+              <details>
+                <summary>Child pages ({children.length})</summary>
+                <ul className="connection-links">
+                  {children.map((child) => (
+                    <li key={child.page.id}>
+                      <button onClick={() => enter(child.page.id)}>{child.page.title} →</button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <details open>
+              <summary>Additional page links</summary>
+              {links.length ? (
+                <ul className="connection-links">
+                  {links.map((edge) => (
+                    <li key={edge.id}>
+                      <span>
+                        {site.pages.find((p) => p.id === edge.to)?.title}
+                        {edge.sources.some((s) => !s.owned) && <small> · Shared design</small>}
+                      </span>
+                      <button
+                        disabled={edge.sources.some((s) => !s.owned)}
+                        aria-label={
+                          'Remove link to ' + site.pages.find((p) => p.id === edge.to)?.title
+                        }
+                        onClick={() => edit(() => disconnectPages(site, page.id, edge.to))}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No additional page links.</p>
+              )}
+              <label>
+                Link this page to
+                <select value={target} onChange={(e) => setTarget(e.target.value)}>
+                  <option value="">Choose a destination</option>
+                  {site.pages
+                    .filter((p) => p.id !== page.id && !links.some((e) => e.to === p.id))
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <button
+                disabled={!target}
+                onClick={() => {
+                  edit(() => connectPages(site, page.id, target));
+                  setTarget('');
+                }}
+              >
+                Add page link
+              </button>
+            </details>
+            <details>
+              <summary>What this page shows when embedded or placed in the palace</summary>
+              <PagePresentationEditor
+                site={site}
+                page={page}
+                onChange={(presentation) => {
+                  if (confirmEmbeddedLeave())
+                    edit(() => ({
+                      ...site,
+                      pages: site.pages.map((p) => (p.id === page.id ? { ...p, presentation } : p)),
+                    }));
+                }}
+              />
+            </details>
+          </fieldset>
+          <details>
+            <summary>Embedded preview</summary>
+            <PalacePagePreview
+              key={page.id}
+              site={site}
+              page={page}
+              base={siteBase(site.id, true)}
+              draftDirty={dirty}
+            />
+          </details>
+        </aside>
+      </div>
+      <details onToggle={(e) => setCustom(e.currentTarget.open)}>
+        <summary>Custom gallery arrangement · advanced</summary>
+        <p>
+          This decorative gallery is separate from navigation. Rooms and connections above always
+          follow the website.
+        </p>
+        {custom && <CustomWebsiteGallery {...props} />}
+      </details>
+    </section>
+  );
+}
+function CustomWebsiteGallery({
+  site,
+  onChange,
+  onSave,
+  busy = false,
+  dirty = false,
+  canEdit = true,
+}: PageConnectionsProps) {
+  const palace = useMemo(() => arrangeWebsite(site), [site]);
+  const memories = palacePages(site, palace);
+  return (
+    <section className="panel form-grid" aria-label="Decorative page gallery">
+      <fieldset disabled={!canEdit || busy}>
+        <button onClick={() => onChange({ ...site, pagePalace: placeUnarrangedPages(palace) })}>
+          Place unarranged pages
         </button>
-        <section aria-label="Page links">
-          <h3>Links from this page</h3>
-          {outgoing.length ? (
-            <ul>
-              {outgoing.map((block) => {
-                const target = site.pages.find((p) => p.id === block.settings.pageId);
-                return (
-                  <li key={block.id}>
-                    {target?.title || 'Unavailable page'}{' '}
-                    <button onClick={() => onChange(disconnectPageLink(site, page.id, block.id))}>
-                      Remove link to {target?.title || 'page'}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p>No page links yet.</p>
-          )}
-        </section>
         <PalaceEditor
           itemLabel="page"
           value={palace.layout}
           memories={memories}
-          change={(layout) => change({ ...palace, layout })}
+          change={(layout) => onChange({ ...site, pagePalace: { ...palace, layout } })}
           busy={busy}
           onSave={onSave}
           error=""
           dirty={dirty}
         />
       </fieldset>
-      <p>
-        Save privately in the workshop. Publishing this website publishes its saved page arrangement
-        with its design.
-      </p>
     </section>
   );
 }

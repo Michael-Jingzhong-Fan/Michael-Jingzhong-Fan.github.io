@@ -85,7 +85,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       .first();
     const toolbar = page.locator('.design-toolbar');
     const toolbarHeight = (await toolbar.boundingBox())!.height;
-    await page.getByText('Page actions', { exact: true }).click();
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click();
     expect(Math.abs((await toolbar.boundingBox())!.height - toolbarHeight)).toBeLessThan(2);
     // Drive a physical click in the scaled iframe. Firefox's locator auto-scrolling can
     // calculate an off-frame point for content that starts below its initial viewport.
@@ -222,12 +222,26 @@ test('page and stage changes wait for media uploads and explain why they stayed 
       .getByRole('button', { name: 'Edit heading directly' })
       .first()
       .click();
+    await page
+      .frameLocator('iframe')
+      .getByRole('textbox', { name: 'Edit heading directly' })
+      .press('ControlOrMeta+Enter');
+    await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await page.getByLabel('Upload photograph', { exact: true }).setInputFiles({
       name: 'test.png',
       mimeType: 'image/png',
       buffer: Buffer.from('test image'),
     });
     await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
+    await page
+      .frameLocator('iframe')
+      .getByRole('button', { name: 'Edit heading directly' })
+      .first()
+      .click();
+    await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
+    await expect(
+      page.frameLocator('iframe').getByRole('textbox', { name: 'Edit heading directly' }),
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Page properties', exact: true }).click();
     await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Layout & style', exact: true }).click();
@@ -286,6 +300,8 @@ test('reusable text edits its exposed values while inherited designs have no ine
       .getByRole('textbox', { name: 'Edit heading directly', exact: true })
       .press('ControlOrMeta+Enter');
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
+    await expect(inspector).toBeHidden();
+    await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await expect(inspector.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
       'My own heading',
     );
@@ -371,10 +387,8 @@ test('document stage changes reveal their task and clipboard commands are contex
     await page.keyboard.press('Escape');
     await expect(page.locator('.builder-utility-menu')).toHaveJSProperty('open', false);
     await page.locator('.site-workshop').evaluate((el) => el.scrollTo(0, 900));
-    await expect(
-      page.getByRole('button', { name: 'Next: design pages →', exact: true }),
-    ).toBeInViewport();
-    await page.getByRole('button', { name: 'Next: design pages →', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Layout', exact: true })).toBeInViewport();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await expect(page.locator('.design-toolbar')).toBeInViewport();
     await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
     const frame = page.frameLocator('iframe');

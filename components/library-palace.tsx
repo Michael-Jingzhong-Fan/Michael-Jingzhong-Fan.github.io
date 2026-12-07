@@ -5,7 +5,9 @@ import { Palace } from './palace';
 import { request } from '@/lib/api';
 import { siteRecord, siteBase, type SiteDefinition } from '@/lib/site-builder';
 import { documentHref, type LibraryDocument } from '@/lib/document-library';
-import { documentPalace, pageDoors, pageTrail } from '@/lib/library-palace';
+import { documentPalace, pageTrail } from '@/lib/library-palace';
+import { PageRooms } from './page-rooms';
+import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import { expandSnippets, walkBlocks } from '@/lib/site-library';
 import { pagePreview } from '@/lib/page-presentation';
 export function LibraryPalace({
@@ -52,10 +54,7 @@ export function LibraryPalace({
   }, [siteId, selectedDocumentId, retry]);
   const site = loaded && loaded.id === siteId && document ? loaded.site : null;
   const page = site?.pages.find((p) => p.id === pageId);
-  const spatial = useMemo(
-    () => (site ? pageDoors(site, page?.id, hall) : documentPalace(documents, hall)),
-    [site, page?.id, documents, hall],
-  );
+  const spatial = useMemo(() => documentPalace(documents, hall), [documents, hall]);
   const trail = site ? pageTrail(site, page) : [];
   const preview =
     site && page
@@ -210,7 +209,7 @@ export function LibraryPalace({
               </div>
             </article>
           )}
-          {spatial.halls.length > 1 && (
+          {!site && spatial.halls.length > 1 && (
             <label className="palace-hall-picker">
               Hall
               <select
@@ -225,7 +224,16 @@ export function LibraryPalace({
               </select>
             </label>
           )}
-          {spatial.items.length ? (
+          {site ? (
+            <PageRooms
+              site={site}
+              pageId={page?.id}
+              showExcerpt={!preview}
+              onEnter={(id) => {
+                if (confirmEmbeddedLeave()) onNavigate(site.id, id);
+              }}
+            />
+          ) : spatial.items.length ? (
             <Palace
               key={(siteId || 'documents') + ':' + (page?.id || '') + ':' + spatial.hall}
               memories={spatial.items}
@@ -234,11 +242,7 @@ export function LibraryPalace({
               activeRoom={roomId}
               onActiveRoom={(room) => onNavigate(siteId, pageId, spatial.hall, room)}
               itemStyle="door"
-              onSelectPage={(item) =>
-                site
-                  ? onNavigate(site.id, spatial.targets[item.id])
-                  : onNavigate(spatial.targets[item.id])
-              }
+              onSelectPage={(item) => onNavigate(spatial.targets[item.id])}
             />
           ) : (
             <p className="palace-path-end">

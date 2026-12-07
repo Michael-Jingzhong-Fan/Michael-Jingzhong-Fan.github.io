@@ -1,5 +1,6 @@
 import type { SiteDefinition, SiteBlock } from './site-builder';
 import { nextSnippetVersion } from './site-library';
+import { rewriteMarkdownLinks } from './markdown-links';
 
 /** Update an owned draft, preserving saved component snapshots and repinning their consumers. */
 export function rewritePageReferences(
@@ -10,11 +11,7 @@ export function rewritePageReferences(
   const original = new Map(site.snippets.map((s) => [s.id, [...s.versions]]));
   const revised = new Map<string, number>(),
     visiting = new Set<string>();
-  const markdown = (value: string) =>
-    value.replace(/(?<!!)\[([^\]]*)\]\((\/[^\s)]*)\)/g, (full, label: string, url: string) => {
-      const target = link(url);
-      return target === url ? full : target ? `[${label}](${target})` : label;
-    });
+  const markdown = (value: string) => rewriteMarkdownLinks(value, link);
   function block(source: SiteBlock): SiteBlock {
     const b = structuredClone(source);
     b.href = link(b.href);

@@ -998,10 +998,13 @@ export function ModuleImagePicker({
   useUnsavedChanges(false, busy, true);
   return (
     <div className="module-settings">
-      <label>
-        Uploaded image URL
-        <input value={value || ''} onChange={(e) => onChange(e.target.value || null)} />
-      </label>
+      <details>
+        <summary>Image address · advanced</summary>
+        <label>
+          Uploaded image URL
+          <input value={value || ''} onChange={(e) => onChange(e.target.value || null)} />
+        </label>
+      </details>
       <label>
         Upload photograph
         <input

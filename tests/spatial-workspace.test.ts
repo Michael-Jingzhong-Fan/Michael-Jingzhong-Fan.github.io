@@ -86,7 +86,7 @@ test('page doors follow real hierarchy and typed or legacy links, while previews
   const children = pageDoors(site, 'journal');
   assert.deepEqual(
     new Set(Object.values(children.targets)),
-    new Set(['chapter', 'elsewhere', 'hidden']),
+    new Set(['chapter', 'elsewhere', 'hidden', site.pages[0].id]),
   );
   assert.equal(
     children.items.find((m) => children.targets[m.id] === 'chapter')!.note,
@@ -97,11 +97,12 @@ test('page doors follow real hierarchy and typed or legacy links, while previews
     [site.pages[0].id, 'journal', 'chapter'],
   );
   assert.deepEqual(site, before);
-  assert.equal(pageDoors(site, 'chapter').items.length, 0);
+  assert.deepEqual(Object.values(pageDoors(site, 'chapter').targets), ['journal']);
+  const automatic = pageDoors(site, 'journal');
   site.pagePalace = placeUnarrangedPages(arrangeWebsite(site));
   const saved = pageDoors(site, 'journal');
-  assert.deepEqual(saved.layout, site.pagePalace.layout);
-  assert.ok(saved.items.every((m) => site.pagePalace!.pages[m.id] === saved.targets[m.id]));
+  assert.deepEqual(saved.layout, automatic.layout);
+  assert.deepEqual(saved.targets, automatic.targets);
 });
 test('palace navigation is bookmarkable and retains editor trial selection while ordinary list URLs stay compatible', () => {
   const state = {

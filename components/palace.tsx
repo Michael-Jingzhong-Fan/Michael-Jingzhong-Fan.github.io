@@ -25,6 +25,7 @@ type PalaceProps = {
   itemStyle?: 'object' | 'door';
   activeRoom?: string;
   onActiveRoom?: (id: string) => void;
+  locationLabel?: string;
 } & (
   | { memories: Memory[]; resource?: Resource; onSelectPage?: undefined }
   | { memories: PalaceItem[]; resource?: undefined; onSelectPage: (item: PalaceItem) => void }
@@ -41,6 +42,7 @@ export function Palace(props: PalaceProps) {
     itemStyle = 'object',
     activeRoom,
     onActiveRoom,
+    locationLabel,
   } = props;
   const [storedLayout, setLayout, layoutEdits] = useEditHistory<PalaceLayout>(
     structuredClone(defaultPalace),
@@ -185,7 +187,8 @@ export function Palace(props: PalaceProps) {
             <div ref={labelPortal} className="scene-label-layer" />
             <div className="scene-hud">
               <div className="eyebrow">
-                ROOM {String(room + 1).padStart(3, '0')} OF {String(rooms.length).padStart(3, '0')}
+                {locationLabel ||
+                  `ROOM ${String(room + 1).padStart(3, '0')} OF ${String(rooms.length).padStart(3, '0')}`}
               </div>
               <h2>{rooms[room]}</h2>
               <p className="small scene-memory-count">
@@ -194,12 +197,16 @@ export function Palace(props: PalaceProps) {
               </p>
             </div>
             <div className="scene-controls">
-              <button aria-label="Previous room" onClick={() => change(room - 1)}>
-                ←
-              </button>
-              <button aria-label="Next room" onClick={() => change(room + 1)}>
-                Next room →
-              </button>
+              {rooms.length > 1 && (
+                <>
+                  <button aria-label="Previous room" onClick={() => change(room - 1)}>
+                    ←
+                  </button>
+                  <button aria-label="Next room" onClick={() => change(room + 1)}>
+                    Next room →
+                  </button>
+                </>
+              )}
               <button
                 aria-pressed={walking}
                 onClick={() => {

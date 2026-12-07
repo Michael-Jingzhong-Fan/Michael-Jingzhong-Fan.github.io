@@ -10,6 +10,35 @@ import {
   moveFileTab,
 } from '../lib/project-files';
 import { siteSchema } from '../lib/site-builder';
+import { exampleDocument } from '../lib/example-documents';
+import { walkBlocks } from '../lib/site-library';
+
+test('using an example as a template retains its embedded pages and sources without changing the playground', () => {
+  const kit = buildExampleSite('template-source'),
+    before = structuredClone(kit);
+  const copy = exampleDocument(kit, '/mixed-journal');
+  assert.equal(copy.site.pages[0].path, '/');
+  for (const path of ['/film-note', '/song-note', '/recipe-note'])
+    assert.ok(copy.site.pages.some((p) => p.path === path));
+  assert.ok(!copy.site.pages.some((p) => p.path === '/castle'));
+  const sources = new Set(copy.resources.map((r) => r.id));
+  for (const block of walkBlocks(copy.site.pages.flatMap((p) => p.blocks)))
+    if (block.settings.resourceId) assert.ok(sources.has(block.settings.resourceId));
+  assert.ok(copy.resources.every((r) => r.definition.read === 'workspace'));
+  assert.ok(siteSchema.safeParse(copy.site).success);
+  assert.deepEqual(kit, before);
+  const fresh = exampleDocument(buildExampleSite('another-copy'), '/mixed-journal');
+  assert.ok(fresh.resources.every((r) => !sources.has(r.id)));
+  for (const page of kit.site.pages) {
+    const selected = exampleDocument(kit, page.path);
+    assert.equal(selected.site.pages[0].id, page.id);
+    assert.equal(selected.site.pages[0].path, '/');
+    const retained = new Set(selected.resources.map((resource) => resource.id));
+    for (const block of walkBlocks(selected.site.pages.flatMap((p) => p.blocks)))
+      if (block.settings.resourceId) assert.ok(retained.has(block.settings.resourceId), page.path);
+    assert.ok(siteSchema.safeParse(selected.site).success, page.path);
+  }
+});
 test('filled personal examples use ordinary valid private sources and one shared cabinet/palace', () => {
   const kit = buildExampleSite('examples-test', {
     images: ['/api/media/00000000-0000-4000-8000-000000000001'],

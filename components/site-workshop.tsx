@@ -1,4 +1,5 @@
 'use client';
+import { ExternalLink, MoreHorizontal } from 'lucide-react';
 import './builder-workflow.css';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import builderLimits from '@/lib/builder-limits.json';
@@ -79,7 +80,7 @@ export function SiteWorkshop({
   initialEditor?: string;
 } = {}) {
   const { setScope } = useWorkspace();
-  const [pageView, setPageView] = useState<'hierarchy' | 'palace'>('hierarchy');
+  const [pageView, setPageView] = useState<'hierarchy' | 'palace' | 'graph'>('hierarchy');
   const [publicationReady, setPublicationReady] = useState(false);
   const [undoNotice, setUndoNotice] = useState('');
   const autoOpened = useRef(false);
@@ -925,6 +926,43 @@ export function SiteWorkshop({
                   }
                 />
               </div>
+              <BuilderStageHeading
+                level={1}
+                eyebrow="DOCUMENT EDITOR"
+                title={
+                  (
+                    {
+                      design: 'Design your pages',
+                      content: 'Add and edit content',
+                      pages: 'Pages & hierarchy',
+                      review:
+                        site.id === studioInterfaceId
+                          ? 'Try & activate the interface'
+                          : 'Review & publish',
+                      navigation: 'Website menus',
+                      appearance: 'Website appearance',
+                      templates: 'Page templates',
+                      library: 'Reusable sections',
+                      reuse: 'Reuse this design',
+                      data: 'Sections & apps',
+                      collections: 'Page collections',
+                      source: 'Advanced source',
+                      history: 'Saved revisions',
+                    } as { [key: string]: string }
+                  )[tab] || 'Document editor'
+                }
+              >
+                {(
+                  {
+                    design:
+                      'Choose a page, then open its canvas to arrange the layout and components.',
+                    pages:
+                      'Organise your website: add pages, set their addresses and group subpages.',
+                    review: 'Save a private draft, check it, then choose when to make it visible.',
+                  } as { [key: string]: string }
+                )[tab] ||
+                  'Configure this part of your website. Changes stay private until published.'}
+              </BuilderStageHeading>
               <div className="actions">
                 {record && (
                   <Link href={workspaceHref('write', { siteId: record.id, sourceId })}>
@@ -981,43 +1019,6 @@ export function SiteWorkshop({
               </nav>
             )}
 
-            <BuilderStageHeading
-              level={1}
-              eyebrow="DOCUMENT EDITOR"
-              title={
-                (
-                  {
-                    design: 'Design your pages',
-                    content: 'Add and edit content',
-                    pages: 'Pages & hierarchy',
-                    review:
-                      site.id === studioInterfaceId
-                        ? 'Try & activate the interface'
-                        : 'Review & publish',
-                    navigation: 'Website menus',
-                    appearance: 'Website appearance',
-                    templates: 'Page templates',
-                    library: 'Reusable sections',
-                    reuse: 'Reuse this design',
-                    data: 'Sections & apps',
-                    collections: 'Page collections',
-                    source: 'Advanced source',
-                    history: 'Saved revisions',
-                  } as { [key: string]: string }
-                )[tab] || 'Document editor'
-              }
-            >
-              {(
-                {
-                  design:
-                    'Choose a page, then open its canvas to arrange the layout and components.',
-                  pages:
-                    'Organise your website: add pages, set their addresses and group subpages.',
-                  review: 'Save a private draft, check it, then choose when to make it visible.',
-                } as { [key: string]: string }
-              )[tab] ||
-                'Configure this part of your website. Changes stay private until published.'}
-            </BuilderStageHeading>
             <div className="builder-actions panel">
               {site && record && (
                 <>
@@ -1052,13 +1053,17 @@ export function SiteWorkshop({
                   </div>
                   <button
                     className="button outline builder-save-command"
+                    aria-label="Save draft"
                     disabled={busy || !dirty || sourceDirty || role === 'viewer'}
                     onClick={() => void perform(save)}
                   >
-                    Save draft
+                    Save
                   </button>
                   <a
                     className="button outline builder-preview-command"
+                    aria-label={
+                      site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'
+                    }
                     href={
                       site.id === studioInterfaceId
                         ? '/studio/interface'
@@ -1072,7 +1077,7 @@ export function SiteWorkshop({
                         : 'Open the saved draft in a new tab'
                     }
                   >
-                    {site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'}
+                    <ExternalLink size={17} aria-hidden="true" />
                   </a>
                   {tab !== 'review' && (
                     <button
@@ -1149,7 +1154,9 @@ export function SiteWorkshop({
                     event.currentTarget.open = false;
                 }}
               >
-                <summary aria-label="Website tools">Website tools</summary>
+                <summary role="button" aria-label="Website tools" title="Website tools">
+                  <MoreHorizontal size={18} aria-hidden="true" />
+                </summary>
                 <div className="builder-utility-panel">
                   <div className="builder-saved-tools">
                     <strong>Saved work</strong>
@@ -1400,13 +1407,29 @@ export function SiteWorkshop({
                     >
                       Memory palace
                     </button>
+                    <button
+                      aria-pressed={pageView === 'graph'}
+                      onClick={() => {
+                        if (confirmEmbeddedLeave()) setPageView('graph');
+                      }}
+                    >
+                      Connection graph
+                    </button>
                   </div>
                 )}
                 {(tab === 'design' || tab === 'pages' || tab === 'content') &&
-                  pageView === 'palace' && (
+                  pageView !== 'hierarchy' && (
                     <WebsitePalaceView
                       key={site.id}
                       site={site}
+                      view={pageView}
+                      pageId={site.pages[pageIndex]?.id}
+                      onPageChange={(id) => setPageIndex(site.pages.findIndex((p) => p.id === id))}
+                      onAddPage={
+                        site.id === studioInterfaceId
+                          ? undefined
+                          : (parentId) => setCreatingPage({ parentId })
+                      }
                       onChange={(next) => {
                         if (!busy) edit((s) => Object.assign(s, next));
                       }}
@@ -1414,6 +1437,8 @@ export function SiteWorkshop({
                         setPageIndex(index);
                         setPageView('hierarchy');
                         setPageSelection((v) => v + 1);
+                        setTab('content');
+                        setCanvas('content');
                       }}
                       onSave={() => void perform(save)}
                       busy={busy}
@@ -1491,7 +1516,7 @@ export function SiteWorkshop({
                 <fieldset
                   ref={pageEditor as React.RefObject<HTMLFieldSetElement>}
                   className="panel form-grid builder-fields"
-                  hidden={pageView === 'palace' && ['pages', 'design', 'content'].includes(tab)}
+                  hidden={pageView !== 'hierarchy' && ['pages', 'design', 'content'].includes(tab)}
                   disabled={busy || role === 'viewer'}
                 >
                   {tab === 'reuse' && (

@@ -102,9 +102,8 @@ test('design and content are separate, content cannot remove layout, and publish
     await inspector
       .getByRole('textbox', { name: 'Starting text', exact: true })
       .fill('Saved code note');
-    await expect(inspector.getByRole('checkbox', { name: 'Read only', exact: true })).toHaveCount(
-      0,
-    );
+    // Functional behavior stays configurable; structural movement/removal remains locked above.
+    await expect(inspector.getByRole('checkbox', { name: 'Read only', exact: true })).toBeVisible();
     await reviewAndSaveContent(page);
     const saved = await (await page.request.get(`/api/admin/sites/${id}`)).json();
     expect(saved.draft.pages[0].blocks).toHaveLength(2);

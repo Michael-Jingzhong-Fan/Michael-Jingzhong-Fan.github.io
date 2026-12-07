@@ -252,7 +252,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       await expect(page.locator('.editor-mode-advanced')).toBeVisible();
     }
     await openCanvas();
-    await page.getByText('Page actions', { exact: true }).click();
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click();
     await page.locator('.canvas-recovery summary').click();
     await page
       .getByLabel('Keep a private recovery copy on this browser for up to seven days')

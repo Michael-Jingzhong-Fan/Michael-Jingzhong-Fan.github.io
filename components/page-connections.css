@@ -1,0 +1,229 @@
+.page-connections {
+  min-width: 0;
+}
+.page-connections > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.page-connections > header h2 {
+  margin: 0;
+  font: 650 20px/1.4 var(--sans);
+}
+.page-connections-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 18px;
+  align-items: start;
+}
+.page-connections-properties {
+  position: sticky;
+  top: calc(var(--builder-command-height, 180px) + 12px);
+  max-height: calc(100dvh - var(--builder-command-height, 180px) - 30px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.page-connections-properties > h3 {
+  margin: 8px 0;
+  font: 650 18px/1.4 var(--sans);
+}
+.page-connections-properties details {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.page-connections-properties details > :not(summary) {
+  margin-top: 10px;
+}
+.page-connections-properties details .form-grid {
+  gap: 10px;
+}
+.page-connections-properties summary {
+  cursor: pointer;
+  font: 600 13px/1.4 var(--sans);
+}
+.page-graph-scroll {
+  height: min(60dvh, 600px);
+  min-height: 270px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #131114;
+}
+.page-graph-map {
+  position: relative;
+}
+.page-graph-map svg {
+  position: absolute;
+  inset: 0;
+}
+.page-graph-edge {
+  fill: none;
+  stroke: #d8b09b;
+  stroke-width: 2;
+}
+.page-graph-edge.edge-link {
+  stroke: #929ab4;
+  stroke-dasharray: 6 5;
+}
+.page-graph-map marker path {
+  fill: var(--gold);
+}
+.page-graph-node {
+  position: absolute;
+  width: 180px;
+  height: 64px;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  background: #282129;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 10px;
+  cursor: grab;
+}
+.page-graph-node strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 13px/1.4 var(--sans);
+}
+.page-graph-node small {
+  font: 11px/1.4 var(--sans);
+  color: var(--muted);
+}
+.page-graph-node[aria-pressed='true'],
+.page-graph-node.is-drop-target {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.graph-legend {
+  font-size: 12px;
+  color: var(--muted);
+}
+.page-room-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  font: 13px/1.4 var(--sans);
+}
+.page-room-caption span {
+  color: var(--muted);
+}
+.room-excerpt {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-height: 100px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.room-excerpt img {
+  width: 64px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.room-excerpt p {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+}
+.page-rooms .spatial-map > nav[aria-label='Palace rooms'] {
+  display: none;
+}
+.page-connections .page-rooms .palace-stage {
+  margin-block: 12px;
+}
+.page-connections .page-rooms .spatial-room {
+  max-width: 540px;
+}
+.connection-links {
+  padding-left: 0;
+  list-style: none;
+}
+.connection-links li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-block: 6px;
+  font-size: 12px;
+}
+.connection-links button {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+@media (max-width: 950px) {
+  .page-connections-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page-connections-properties {
+    position: static;
+    max-height: none;
+  }
+}
+.room-details-trigger,
+.close-room-details {
+  display: none;
+}
+@media (max-width: 950px) {
+  .room-details-trigger,
+  .close-room-details {
+    display: inline-flex;
+  }
+  .page-connections-properties {
+    display: none;
+  }
+  .page-connections-properties[data-mobile-open='true'] {
+    display: block;
+    position: fixed;
+    inset: auto 8px 8px;
+    max-height: min(70dvh, calc(100dvh - var(--builder-command-height, 180px) - 16px));
+    z-index: 130;
+    box-shadow: 0 -12px 40px #000a;
+  }
+  .page-connections-properties .close-room-details {
+    position: sticky;
+    top: -16px;
+    display: flex;
+    width: 100%;
+    justify-content: flex-end;
+    background: var(--panel);
+    z-index: 2;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+.page-connections-properties > a {
+  display: block;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.page-rooms .spatial-room {
+  min-height: 320px;
+  height: clamp(320px, 48dvh, 480px);
+  max-width: 540px;
+}
+.page-rooms .spatial-door {
+  height: 90px;
+  overflow: hidden;
+}
+.page-rooms .spatial-door strong {
+  -webkit-line-clamp: 1;
+}
+.page-rooms .palace-stage:has(canvas) {
+  height: clamp(320px, 48dvh, 500px);
+}
+.page-graph-scroll {
+  height: clamp(270px, 48dvh, 550px);
+}

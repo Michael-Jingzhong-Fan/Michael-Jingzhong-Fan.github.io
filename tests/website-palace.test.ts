@@ -3,6 +3,134 @@ import assert from 'node:assert/strict';
 import { blankSite, siteSchema } from '../lib/site-builder';
 import { arrangeWebsite, palacePages } from '../lib/website-palace';
 import { renamePage, removePage } from '../lib/page-navigation';
+import {
+  pageGraph,
+  navigationRoom,
+  connectPages,
+  disconnectPages,
+  graphPositions,
+} from '../lib/page-graph';
+import { movePage } from '../lib/page-navigation';
+import { newBlock } from '../lib/site-builder';
+import { palaceLayout } from '../lib/palace-layout';
+
+test('page graph edits change real links and hierarchy while preserving page identity, writing and shared designs', () => {
+  const site = blankSite('rooms', 'Rooms');
+  site.pages[0].blocks = [];
+  for (const [id, path] of [
+    ['notes', '/notes'],
+    ['film', '/film'],
+    ['child', '/film/notes'],
+  ])
+    site.pages.push({
+      ...structuredClone(site.pages[0]),
+      id,
+      path,
+      title: id,
+      blocks: [{ ...newBlock('markdown'), text: 'Kept writing' }],
+    });
+  const before = structuredClone(site);
+  const connected = connectPages(site, 'notes', 'film');
+  assert.equal(connected.pages[1].blocks.at(-1)!.settings.pageId, 'film');
+  const moved = movePage(connected, 'film', 'notes');
+  assert.equal(moved.pages[2].path, '/notes/film');
+  assert.equal(moved.pages[3].path, '/notes/film/notes');
+  assert.equal(moved.pages[1].blocks.at(-1)!.href, '/notes/film');
+  const graph = pageGraph(moved);
+  assert.equal(graph.nodes.find((n) => n.page.id === 'child')!.depth, 3);
+  assert.ok(graph.edges.some((e) => e.kind === 'child' && e.from === 'notes' && e.to === 'film'));
+  assert.ok(graph.edges.some((e) => e.kind === 'link' && e.from === 'notes' && e.to === 'film'));
+  const disconnected = disconnectPages(moved, 'notes', 'film');
+  assert.ok(
+    !pageGraph(disconnected).edges.some(
+      (e) => e.kind === 'link' && e.from === 'notes' && e.to === 'film',
+    ),
+  );
+  assert.equal(disconnected.pages[1].blocks[0].text, 'Kept writing');
+  assert.ok(siteSchema.safeParse(disconnected).success);
+  assert.deepEqual(site, before);
+  assert.throws(() => movePage(moved, 'notes', 'child'), /own parent/);
+  const shared = structuredClone(before);
+  shared.pages[1].templateId = 'article';
+  shared.templates[0].blocks = [{ ...newBlock('button'), href: '/film' }];
+  assert.throws(() => disconnectPages(shared, 'notes', 'film'), /shared design/);
+  const text = structuredClone(before);
+  text.pages[1].blocks[0].text =
+    'See [film](/film#part), keep [elsewhere](https://example.com/film) and ![photo](/film).';
+  const unlinked = disconnectPages(text, 'notes', 'film');
+  assert.equal(
+    unlinked.pages[1].blocks[0].text,
+    'See film, keep [elsewhere](https://example.com/film) and ![photo](/film).',
+  );
+  const reference = structuredClone(before);
+  reference.pages[1].blocks[0].text =
+    'Read [**this review**][film]. `Example [code](/film/notes)`\n\n[film]: </film#section> "Keep the title"\n\n```md\n[example](/film/notes)\n```';
+  assert.deepEqual(
+    pageGraph(reference)
+      .edges.filter((e) => e.kind === 'link' && e.from === 'notes')
+      .map((e) => e.to),
+    ['film'],
+  );
+  const rewritten = renamePage(reference, 'film', '/reviews');
+  assert.ok(
+    rewritten.pages[1].blocks[0].text.includes('[film]: </reviews#section> "Keep the title"'),
+  );
+  assert.ok(rewritten.pages[1].blocks[0].text.includes('`Example [code](/film/notes)`'));
+  assert.ok(rewritten.pages[1].blocks[0].text.includes('```md\n[example](/film/notes)\n```'));
+  assert.ok(
+    disconnectPages(reference, 'notes', 'film').pages[1].blocks[0].text.startsWith(
+      'Read **this review**.',
+    ),
+  );
+  reference.pages[1].blocks[0].text = '[Review][film] and ![Poster][film]\n\n[film]: /film';
+  assert.equal(
+    renamePage(reference, 'film', '/reviews').pages[1].blocks[0].text,
+    '[Review](</reviews>) and ![Poster][film]\n\n[film]: /film',
+  );
+  assert.equal(
+    disconnectPages(reference, 'notes', 'film').pages[1].blocks[0].text,
+    'Review and ![Poster][film]\n\n[film]: /film',
+  );
+});
+
+test('automatic rooms and graph positions are deterministic views of the same page connections, with bounded door rendering', () => {
+  const site = blankSite('room-map', 'Rooms');
+  site.pages[0].blocks = [];
+  for (let i = 0; i < 20; i++)
+    site.pages.push({
+      ...structuredClone(site.pages[0]),
+      id: 'p' + i,
+      path: '/page-' + i,
+      title: 'Page ' + i,
+    });
+  const before = structuredClone(site);
+  const room = navigationRoom(site);
+  assert.equal(room.count, 20);
+  assert.equal(room.items.length, 8);
+  assert.equal(room.layout.rooms.length, 1);
+  assert.ok(palaceLayout.safeParse(room.layout).success);
+  assert.deepEqual(room, navigationRoom(site));
+  const reached = new Set<string>();
+  for (let page = 0; page < 3; page++)
+    for (const id of Object.values(navigationRoom(site, undefined, page).targets)) reached.add(id);
+  assert.equal(reached.size, 20);
+  const child = navigationRoom(site, 'p1');
+  assert.deepEqual(Object.values(child.targets), [site.pages[0].id]);
+  const moved = movePage(site, 'p1', 'p0');
+  assert.equal(navigationRoom(moved, 'p1').current.depth, 2);
+  assert.ok(Object.values(navigationRoom(moved, 'p0').targets).includes('p1'));
+  const positions = graphPositions(pageGraph(moved));
+  assert.ok(positions.get('p1')!.y > positions.get('p0')!.y);
+  assert.equal(
+    new Set([...positions.values()].map((p) => p.x + ':' + p.y)).size,
+    moved.pages.length,
+  );
+  assert.deepEqual(
+    [...positions],
+    [...graphPositions(pageGraph(siteSchema.parse(JSON.parse(JSON.stringify(moved)))))],
+  );
+  assert.deepEqual(site, before);
+});
 test('palace page identity survives moving URLs and deletion cleans placements', () => {
   const site = blankSite('spatial', 'Spatial');
   site.pages.push({
