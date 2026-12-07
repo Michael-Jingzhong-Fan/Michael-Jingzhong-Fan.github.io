@@ -1,6 +1,7 @@
 'use client';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { ActionPopover } from './action-popover';
 import { EditorDialog } from './editor-dialog';
 import { request } from '@/lib/api';
 import { siteRecord } from '@/lib/site-builder';
@@ -33,7 +34,6 @@ export function DocumentActions({
   onReview?: () => void;
   onAppearance?: () => void;
 }) {
-  const menu = useRef<HTMLDetailsElement>(null);
   const [candidates, setCandidates] = useState(
       documents.map((d) => ({ id: d.id, name: d.draft.name })),
     ),
@@ -57,7 +57,6 @@ export function DocumentActions({
     [error, setError] = useState('');
   const start = (mode: typeof operation) => {
     if (!confirmEmbeddedLeave()) return;
-    if (menu.current) menu.current.open = false;
     setOperation(mode);
     setError('');
     setPack(null);
@@ -140,46 +139,46 @@ export function DocumentActions({
         </button>
       )}
       {!initialOperation && (
-        <details className="document-file-menu" ref={menu}>
-          <summary>File</summary>
-          <div className="document-file-actions">
-            <button disabled={disabled} onClick={() => start('new')}>
-              New document
+        <ActionPopover
+          label="File"
+          triggerContent="File"
+          className="document-file-menu"
+          align="start"
+        >
+          <button disabled={disabled} onClick={() => start('new')}>
+            New document
+          </button>
+          <button disabled={disabled || !current} onClick={() => start('copy')}>
+            Make a copy
+          </button>
+          <button disabled={disabled || !current} onClick={() => start('rename')}>
+            Rename document…
+          </button>
+          <button disabled={disabled || !current} onClick={() => start('merge')}>
+            Merge another document…
+          </button>
+          {onReview && (
+            <button
+              onClick={() => {
+                if (!confirmEmbeddedLeave()) return;
+                onReview();
+              }}
+            >
+              Review & publish…
             </button>
-            <button disabled={disabled || !current} onClick={() => start('copy')}>
-              Make a copy
+          )}
+          {onAppearance && (
+            <button
+              onClick={() => {
+                if (!confirmEmbeddedLeave()) return;
+                onAppearance();
+              }}
+            >
+              Website colors & fonts…
             </button>
-            <button disabled={disabled || !current} onClick={() => start('rename')}>
-              Rename document…
-            </button>
-            <button disabled={disabled || !current} onClick={() => start('merge')}>
-              Merge another document…
-            </button>
-            {onReview && (
-              <button
-                onClick={() => {
-                  if (!confirmEmbeddedLeave()) return;
-                  if (menu.current) menu.current.open = false;
-                  onReview();
-                }}
-              >
-                Review & publish…
-              </button>
-            )}
-            {onAppearance && (
-              <button
-                onClick={() => {
-                  if (!confirmEmbeddedLeave()) return;
-                  if (menu.current) menu.current.open = false;
-                  onAppearance();
-                }}
-              >
-                Website colors & fonts…
-              </button>
-            )}
-            {disabled && <small>Save your current draft before copying or merging.</small>}
-          </div>
-        </details>
+          )}
+          {disabled && <small>Save your current draft before copying or merging.</small>}
+        </ActionPopover>
       )}
       {operation && (
         <EditorDialog

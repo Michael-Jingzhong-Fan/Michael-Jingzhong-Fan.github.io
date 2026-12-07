@@ -258,6 +258,9 @@ export function RecordView({
   base,
   layout = 'grid',
   design,
+  management = false,
+  refreshKey = 0,
+  onReviewDrafts,
 }: {
   siteId: string;
   resourceId?: string;
@@ -267,6 +270,10 @@ export function RecordView({
   base?: string;
   layout?: 'grid' | 'list';
   design?: RecordDesign;
+  /** A focused entry list reuses the same editing and draft contracts as published collections. */
+  management?: boolean;
+  refreshKey?: number;
+  onReviewDrafts?: () => void;
 }) {
   const [notice, setNotice] = useState('');
   const noticeRef = useRevealEditor(notice);
@@ -292,7 +299,7 @@ export function RecordView({
     resourceId,
     query,
     offset,
-    epoch,
+    epoch + refreshKey,
     new URLSearchParams(
       Object.fromEntries(
         Object.entries({ ...filters, ...(recordId ? { record: recordId } : {}) }).filter(
@@ -314,11 +321,12 @@ export function RecordView({
     setBusy(true);
     setError('');
     try {
-      if (data?.resource.read === 'public') await stageEntry(data.resource, input, form?.record);
+      if (data && (management || data.resource.read === 'public'))
+        await stageEntry(data.resource, input, form?.record);
       else await saveRecord(path, input, form?.record);
       setForm(null);
       setNotice(
-        data?.resource.read === 'public'
+        management || data?.resource.read === 'public'
           ? 'Private draft saved. Review Drafts & publishing before updating the visible entry.'
           : 'Entry saved.',
       );
@@ -440,6 +448,11 @@ export function RecordView({
       role="status"
     >
       <p>{notice}</p>
+      {management && onReviewDrafts && (
+        <button type="button" onClick={onReviewDrafts}>
+          Review drafts
+        </button>
+      )}
       <button type="button" onClick={() => setNotice('')}>
         Dismiss message
       </button>
@@ -468,7 +481,7 @@ export function RecordView({
     return <ConversationRooms key={resource.id} resource={resource} heading={title} />;
   return (
     <section
-      className={`container live-records view-${view} layout-${layout}`}
+      className={`container live-records view-${view} layout-${layout}${management ? ' management-records' : ''}`}
       aria-label={title || resource.name}
     >
       {feedback}
@@ -485,7 +498,7 @@ export function RecordView({
           {resource.features?.includes('ranking') && (
             <RelativeRanking resource={resource} onSaved={() => setEpoch((v) => v + 1)} />
           )}
-          {data.canCreate && (
+          {data.canCreate && !management && (
             <button
               className="button gold"
               disabled={busy || !!form}
@@ -508,7 +521,7 @@ export function RecordView({
             <summary>More tools</summary>
             <div className="form-grid">
               <button type="button" onClick={() => setEpoch((v) => v + 1)}>
-                Refresh records
+                Refresh entries
               </button>{' '}
               <button
                 onClick={() =>
@@ -528,7 +541,7 @@ export function RecordView({
         </div>
       </header>
       <label>
-        Search records
+        Search entries
         <input
           type="search"
           value={query}
@@ -653,6 +666,7 @@ export function RecordView({
         </Link>
       )}
       {data.canCreate &&
+        !management &&
         !resource.project &&
         !resource.game &&
         (view !== 'chat' || resource.read === 'public') && (
@@ -703,6 +717,7 @@ export function RecordView({
       )}
       <RecordCollection
         resource={resource}
+        summary={management}
         automaticTiers={design?.automaticTiers}
         records={records}
         view={view}

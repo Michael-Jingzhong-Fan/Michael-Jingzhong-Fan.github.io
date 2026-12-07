@@ -22,6 +22,8 @@ The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design,
 
 The [editor workspace review](docs/EDITOR-WORKSPACE-UX.md) documents persistent commands, contextual properties, direct page-text editing, drag-only navigation guides and the Pages → Layout → Content → Review workflow.
 
+The [workspace usability audit](docs/WORKSPACE-USABILITY-AUDIT.md) covers compact pinned commands, visible task changes, direct shared-template editing, current-entry management, consistent workspace names and keyboard-accessible file tools. Existing entries can be reopened in **Entries → Current entries**; changes remain private drafts until reviewed.
+
 ## Run locally
 
 Install Node 24, Rust 1.100 (rustfmt and Clippy), Docker Engine and Compose v2. No paid services or external account credentials are needed for local use.

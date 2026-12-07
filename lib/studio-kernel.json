@@ -1,6 +1,12 @@
 {
   "documentId": "studio-interface",
   "version": 1,
+  "anchors": {
+    "documents": ["documents-header"],
+    "pages": ["pages-commands", "pages-feedback"],
+    "canvas": ["canvas-commands", "canvas-workflow", "canvas-notices"],
+    "entries": ["entries-commands"]
+  },
   "frames": {
     "documents": ["documents-header", "documents-navigation", "documents-browser"],
     "pages": ["pages-commands", "pages-feedback", "pages-body"],

@@ -18,11 +18,18 @@ const draftSchema = z.object({
 });
 type Draft = z.infer<typeof draftSchema>;
 export async function stageEntry(resource: Resource, input: RecordInput, live?: AppRecord) {
-  return request(`admin/sites/${resource.siteId}/resources/${resource.id}/drafts`, {
+  const saved = await request(`admin/sites/${resource.siteId}/resources/${resource.id}/drafts`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ record: input, recordId: live?.id, baseRevision: live?.revision }),
   });
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(
+      new CustomEvent('in-between:drafts', {
+        detail: { siteId: resource.siteId, resourceId: resource.id },
+      }),
+    );
+  return saved;
 }
 export function EntryDrafts({
   resource,
@@ -63,10 +70,14 @@ export function EntryDrafts({
     return () => controller.abort();
   }, [path, epoch, tick, recordId]);
   useEffect(() => {
-    const refresh = () => setTick((v) => v + 1);
+    const refresh = (event: Event) => {
+      const source = (event as CustomEvent<{ siteId: string; resourceId: string }>).detail;
+      if (!source || (source.siteId === resource.siteId && source.resourceId === resource.id))
+        setTick((v) => v + 1);
+    };
     window.addEventListener('in-between:drafts', refresh);
     return () => window.removeEventListener('in-between:drafts', refresh);
-  }, []);
+  }, [resource.siteId, resource.id]);
   async function perform(fn: () => Promise<unknown>) {
     setBusy(true);
     setError('');

@@ -221,7 +221,8 @@ test('IDE workspace preserves buffers across tabs and reload, shares split edito
     await expect(page.locator('.ide-workspace [role=alert]')).toContainText('changed');
     await expect(editor()).toContainText('Keep this local conflict draft');
     page.once('dialog', (d) => d.accept());
-    await page.getByRole('button', { name: 'Reload saved file', exact: true }).click();
+    await page.getByRole('button', { name: 'File actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Reload saved file', exact: true }).click();
     await expect(editor()).toContainText('A remote revision');
     await page.getByRole('button', { name: 'New file', exact: true }).click();
     await page.getByRole('textbox', { name: 'File path', exact: true }).fill('notes/new.md');
@@ -229,6 +230,22 @@ test('IDE workspace preserves buffers across tabs and reload, shares split edito
     await expect(page.getByRole('status', { name: 'File operation' })).toHaveText(
       'Created notes/new.md',
     );
+    const work = page.locator('.ide-workspace');
+    await work.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const toolbar = await work.locator('.workspace-toolbar').boundingBox(),
+      bounds = await work.boundingBox();
+    expect(toolbar!.y).toBeGreaterThanOrEqual(bounds!.y);
+    expect(toolbar!.y).toBeLessThan(bounds!.y + 30);
+    await work.getByRole('button', { name: 'Quick open', exact: true }).click();
+    const quick = page.getByRole('dialog', { name: 'Quick open file', exact: true });
+    await quick.getByRole('searchbox', { name: 'Find a file', exact: true }).fill('README.md');
+    await quick.getByRole('searchbox', { name: 'Find a file', exact: true }).press('ArrowDown');
+    await expect(quick.getByRole('button', { name: 'README.md', exact: true })).toBeFocused();
+    await quick.getByRole('button', { name: 'README.md', exact: true }).press('ArrowUp');
+    await expect(quick.getByRole('searchbox', { name: 'Find a file', exact: true })).toBeFocused();
+    await quick.getByRole('searchbox', { name: 'Find a file', exact: true }).press('Enter');
+    await expect(quick).not.toBeVisible();
+    await expect(editor()).toContainText('A remote revision');
     const separator = page.getByRole('separator').first();
     await separator.focus();
     const old = Number(await separator.getAttribute('aria-valuenow'));

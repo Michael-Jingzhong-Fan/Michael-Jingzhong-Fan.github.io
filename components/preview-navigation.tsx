@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useWorkspace } from './workspace-context';
 import { workspaceHref, pageOutline } from '@/lib/workspace-navigation';
+import { DocumentsLink } from './documents-link';
 export function PreviewNavigation({
   base,
   name,
@@ -31,7 +32,7 @@ export function PreviewNavigation({
       </div>
       <div className="actions">
         <Link href={base + '/'}>Website home</Link>
-        <Link href="/studio/examples">All examples</Link>
+        <Link href="/studio/examples">Template examples</Link>
         <Link
           href={
             workspaceHref('sites', { siteId, pagePath }, { tool: 'content' }) + '&editor=content'
@@ -39,8 +40,8 @@ export function PreviewNavigation({
         >
           Edit this page
         </Link>
-        <Link href={workspaceHref('write', { siteId })}>Write & publish</Link>
-        <Link href="/studio">Documents</Link>
+        <Link href={workspaceHref('write', { siteId })}>Edit entries</Link>
+        <DocumentsLink>Documents</DocumentsLink>
       </div>
       <label>
         Go to page

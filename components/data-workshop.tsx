@@ -124,7 +124,7 @@ export function DataWorkshop({
   }
   return (
     <div className="form-grid data-workshop">
-      <h2>Data and applications</h2>
+      <h2>Sections &amp; apps</h2>
       <p>
         Create data once, then connect any number of page modules to it. Records stay separate from
         page drafts and design history. Your code preview has its own isolated database.

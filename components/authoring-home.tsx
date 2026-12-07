@@ -8,13 +8,21 @@ import { DocumentsLink } from './documents-link';
 import { request } from '@/lib/api';
 import { resourceSchema, type Resource, type RecordInput } from '@/lib/records';
 import { RecordForm } from './record-form';
+import { RecordView } from './app-records';
+import { useTaskSurface, revealTaskSurface } from './use-task-surface';
 import { EntryDrafts, stageEntry } from './entry-drafts';
 import { PersonalInbox } from './personal-inbox';
 import { ContentTransfer } from './content-transfer';
 import { MediaLibrary } from './media-library';
 import { ContentExplorer } from './content-explorer';
 import { documentLibrary } from '@/lib/document-library';
-import { prepareWritingSource, writingTasks, isWritingResource } from '@/lib/writing-source';
+import {
+  prepareWritingSource,
+  writingTasks,
+  isWritingResource,
+  authoringTools,
+  type AuthoringTool,
+} from '@/lib/writing-source';
 import { useWorkspace } from './workspace-context';
 import { workspaceHref } from '@/lib/workspace-navigation';
 import { useDismissibleMenus } from './use-dismissible-menus';
@@ -22,8 +30,10 @@ const tasks = writingTasks;
 export function AuthoringHome({
   initialSiteId = 'main',
   initialSourceId,
-}: { initialSiteId?: string; initialSourceId?: string } = {}) {
+  initialTool = 'write',
+}: { initialSiteId?: string; initialSourceId?: string; initialTool?: AuthoringTool } = {}) {
   const commands = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   useDismissibleMenus(commands, '.authoring-tools-menu');
   const entriesTitle = useStudioTitle('entries-commands');
   const interfaceTheme = useStudioTheme();
@@ -39,7 +49,8 @@ export function AuthoringHome({
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [epoch, setEpoch] = useState(0),
-    [tab, setTab] = useState('write');
+    [tab, setTab] = useState<AuthoringTool>(initialTool);
+  useTaskSurface([tab, site, resource?.id || ''].join(':'), body);
   useEffect(() => {
     const c = new AbortController();
     void request('workspace/library', { signal: c.signal })
@@ -83,9 +94,11 @@ export function AuthoringHome({
       url.searchParams.set('site', site);
       if (resource) url.searchParams.set('source', resource.id);
       else url.searchParams.delete('source');
+      if (tab === 'write') url.searchParams.delete('view');
+      else url.searchParams.set('view', tab);
       window.history.replaceState(window.history.state, '', url);
     }
-  }, [site, resource, setScope]);
+  }, [site, resource, tab, setScope]);
   async function choose(preset: string) {
     if (form && !window.confirm('Discard unsaved writing?')) return;
     setBusy(true);
@@ -117,16 +130,20 @@ export function AuthoringHome({
       setForm(false);
       setNotice('Private draft saved. Review it below and publish when ready.');
       setEpoch((v) => v + 1);
+      requestAnimationFrame(() => revealTaskSurface(body.current, false));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed');
     } finally {
       setBusy(false);
     }
   }
-  function changeTool(next: string) {
+  function changeTool(next: AuthoringTool) {
+    if (busy || next === tab) return;
     if (form && next !== tab && !window.confirm('Discard unsaved writing?')) return;
     setForm(false);
     setTab(next);
+    setNotice('');
+    setError('');
     const menu = commands.current?.querySelector<HTMLDetailsElement>('.authoring-tools-menu');
     if (menu) menu.open = false;
   }
@@ -144,29 +161,33 @@ export function AuthoringHome({
           <header ref={commands} className="authoring-command-bar">
             <div className="authoring-identity">
               <DocumentsLink />
-              <h1>{entriesTitle}</h1>
+              <h1>{tab === 'write' ? entriesTitle : authoringTools[tab]}</h1>
             </div>
-            <label>
-              Document
-              <select
-                value={site}
-                disabled={busy}
-                onChange={(e) => {
-                  if (form && !window.confirm('Discard unsaved writing?')) return;
-                  setSite(e.target.value);
-                  setSources([]);
-                  setLoading(true);
-                  setResource(null);
-                  setForm(false);
-                }}
-              >
-                {sites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {tab !== 'inbox' && (
+              <label>
+                Document
+                <select
+                  value={site}
+                  disabled={busy}
+                  onChange={(e) => {
+                    if (form && !window.confirm('Discard unsaved writing?')) return;
+                    setNotice('');
+                    setError('');
+                    setSite(e.target.value);
+                    setSources([]);
+                    setLoading(true);
+                    setResource(null);
+                    setForm(false);
+                  }}
+                >
+                  {sites.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="actions">
               {(['write', 'search', 'media'] as const).map((t) => (
                 <button
@@ -196,47 +217,111 @@ export function AuthoringHome({
                     Move preview content
                   </button>
                   <Link href={workspaceHref('sites', { siteId: site })}>Open editor ↗</Link>
+                  {!standalone && (
+                    <Link
+                      href={workspaceHref('write', { siteId: site, sourceId: resource?.id })}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open Entries in a new tab ↗
+                    </Link>
+                  )}
                 </div>
               </details>
             </div>
+            {tab === 'write' && (
+              <section className="authoring-section-bar" aria-label="Website sections">
+                <label>
+                  Section
+                  <select
+                    value={resource?.id || ''}
+                    disabled={busy || loading}
+                    onChange={(e) => {
+                      if (form && !window.confirm('Discard unsaved writing?')) return;
+                      setNotice('');
+                      setError('');
+                      setResource(sources.find((s) => s.id === e.target.value) || null);
+                      setForm(false);
+                    }}
+                  >
+                    <option value="">{loading ? 'Loading sections…' : 'Choose section'}</option>
+                    {sources.filter(isWritingResource).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="button gold"
+                  disabled={!resource || busy || loading}
+                  onClick={() => setForm(true)}
+                >
+                  Add entry here
+                </button>
+              </section>
+            )}
           </header>
         </StudioBinding>
         <StudioBinding name="entries-body">
           {' '}
-          <div className="authoring-body">
+          <div className="authoring-body" ref={body}>
             {error && <p role="alert">{error}</p>}
             {notice && <p role="status">{notice}</p>}
             {tab === 'write' ? (
               <>
-                <section className="authoring-section-bar" aria-label="Website sections">
-                  <label>
-                    Section
-                    <select
-                      value={resource?.id || ''}
-                      disabled={busy || loading}
-                      onChange={(e) => {
-                        if (form && !window.confirm('Discard unsaved writing?')) return;
-                        setResource(sources.find((s) => s.id === e.target.value) || null);
-                        setForm(false);
+                {resource && (
+                  <>
+                    <h2>{resource.name}</h2>
+                    <div className="actions">
+                      <Link
+                        href={workspaceHref(
+                          'sites',
+                          { siteId: site },
+                          { tool: 'data', source: resource.id },
+                        )}
+                      >
+                        Section settings ↗
+                      </Link>
+                      <Link href={`/studio/sites/${site}/preview/`}>Preview this website ↗</Link>
+                    </div>
+                    {form && (
+                      <RecordForm
+                        key={'new-entry:' + resource.id}
+                        resource={resource}
+                        initial={{ title: '', body: '', values: {} }}
+                        busy={busy}
+                        error={error}
+                        onCancel={() => setForm(false)}
+                        onSave={(input) => void save(input)}
+                      />
+                    )}
+                    <EntryDrafts
+                      resource={resource}
+                      epoch={epoch}
+                      onPublished={() => setEpoch((v) => v + 1)}
+                    />
+                    <RecordView
+                      key={'saved-entries:' + resource.id}
+                      siteId={site}
+                      resourceId={resource.id}
+                      view="table"
+                      title="Current entries"
+                      management
+                      refreshKey={epoch}
+                      onReviewDrafts={() => {
+                        const drafts =
+                          body.current?.querySelector<HTMLDetailsElement>('.entry-drafts');
+                        if (!drafts) return;
+                        drafts.open = true;
+                        drafts.scrollIntoView({ block: 'start', behavior: 'instant' });
+                        drafts.querySelector('summary')?.focus({ preventScroll: true });
                       }}
-                    >
-                      <option value="">{loading ? 'Loading sections…' : 'Choose section'}</option>
-                      {sources.filter(isWritingResource).map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    type="button"
-                    className="button gold"
-                    disabled={!resource || busy || loading}
-                    onClick={() => setForm(true)}
-                  >
-                    Add entry here
-                  </button>
-                </section>
+                      base={`/studio/sites/${site}/preview`}
+                    />
+                  </>
+                )}
                 <details
                   className="panel authoring-start-format"
                   open={!loading && !sources.some(isWritingResource)}
@@ -258,48 +343,18 @@ export function AuthoringHome({
                     ))}
                   </div>
                 </details>
-                {resource && (
-                  <>
-                    <h2>{resource.name}</h2>
-                    <div className="actions">
-                      <Link
-                        href={workspaceHref(
-                          'sites',
-                          { siteId: site },
-                          { tool: 'data', source: resource.id },
-                        )}
-                      >
-                        Configure this section in the builder ↗
-                      </Link>
-                      <Link href={`/studio/sites/${site}/preview/`}>Preview this website ↗</Link>
-                    </div>
-                    {form && (
-                      <RecordForm
-                        key={resource.id}
-                        resource={resource}
-                        initial={{ title: '', body: '', values: {} }}
-                        busy={busy}
-                        error={error}
-                        onCancel={() => setForm(false)}
-                        onSave={(input) => void save(input)}
-                      />
-                    )}
-                    <EntryDrafts
-                      resource={resource}
-                      epoch={epoch}
-                      onPublished={() => setEpoch((v) => v + 1)}
-                    />
-                  </>
-                )}
               </>
             ) : tab === 'search' ? (
-              <ContentExplorer site={site} />
+              <>
+                <h2>Search this document</h2>
+                <ContentExplorer key={site} site={site} />
+              </>
             ) : tab === 'transfer' ? (
               <ContentTransfer site={site} />
             ) : tab === 'inbox' ? (
               <PersonalInbox />
             ) : (
-              <MediaLibrary site={site} />
+              <MediaLibrary key={site} site={site} />
             )}
           </div>
         </StudioBinding>

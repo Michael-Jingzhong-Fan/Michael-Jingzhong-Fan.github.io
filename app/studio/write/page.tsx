@@ -1,4 +1,5 @@
 import { AuthoringHome } from '@/components/authoring-home';
+import { authoringTool } from '@/lib/writing-source';
 export const metadata = {
   title: 'Your writing workspace',
   robots: { index: false, follow: false },
@@ -6,7 +7,7 @@ export const metadata = {
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ site?: string; source?: string }>;
+  searchParams: Promise<{ site?: string; source?: string; view?: string }>;
 }) {
   const q = await searchParams;
   const site =
@@ -15,6 +16,7 @@ export default async function Page({
     <AuthoringHome
       key={site + ':' + (q.source || '')}
       initialSiteId={site}
+      initialTool={authoringTool(q.view)}
       initialSourceId={typeof q.source === 'string' ? q.source : undefined}
     />
   );

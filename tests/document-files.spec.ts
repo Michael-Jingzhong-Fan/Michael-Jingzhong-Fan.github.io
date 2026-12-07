@@ -3,8 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 const origin = 'http://127.0.0.1:3000';
 async function file(page: Page, label: string) {
-  await page.locator('.document-file-menu > summary').click();
-  await page.getByRole('button', { name: label, exact: true }).click();
+  await page.locator('.document-file-menu > button').click();
+  await page.getByRole('menuitem', { name: label, exact: true }).click();
 }
 async function nameDocument(page: Page, id: string, name: string) {
   const dialog = page.getByRole('dialog');

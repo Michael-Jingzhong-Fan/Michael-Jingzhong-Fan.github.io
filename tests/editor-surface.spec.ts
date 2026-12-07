@@ -85,7 +85,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       .first();
     const toolbar = page.locator('.design-toolbar');
     const toolbarHeight = (await toolbar.boundingBox())!.height;
-    await page.getByText('More actions', { exact: true }).click();
+    await page.getByText('Page actions', { exact: true }).click();
     expect(Math.abs((await toolbar.boundingBox())!.height - toolbarHeight)).toBeLessThan(2);
     // Drive a physical click in the scaled iframe. Firefox's locator auto-scrolling can
     // calculate an off-frame point for content that starts below its initial viewport.

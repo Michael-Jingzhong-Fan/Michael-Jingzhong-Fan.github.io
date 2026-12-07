@@ -125,7 +125,7 @@ test('section settings keep save, cancel and close visible and preview remains a
       page.getByRole('link', { name: 'Preview saved draft ↗', exact: true }),
     ).toBeVisible();
     await openBuilderTools(page);
-    await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
+    await page.getByRole('button', { name: 'Sections & apps', exact: true }).click();
     await page.getByRole('button', { name: 'Configure data source', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Configure section', exact: true });
     await expect(dialog).toBeVisible();
@@ -178,7 +178,7 @@ test('mixed blog embeds individual shared entries and offers home and page navig
     await expect(
       page.getByRole('heading', { name: 'Start with your personal space', exact: true }),
     ).toBeVisible();
-    await nav.getByRole('link', { name: 'All examples', exact: true }).click();
+    await nav.getByRole('link', { name: 'Template examples', exact: true }).click();
     await expect(page).toHaveURL(/\/studio\/examples$/);
   } finally {
     await remove(page, kit.id);

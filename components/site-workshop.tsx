@@ -68,12 +68,14 @@ export function SiteWorkshop({
   initialPage,
   initialTool = 'design',
   initialSourceId = '',
+  initialTemplateId = '',
   initialEditor,
 }: {
   initialSiteId?: string;
   initialPage?: string;
   initialTool?: string;
   initialSourceId?: string;
+  initialTemplateId?: string;
   initialEditor?: string;
 } = {}) {
   const { setScope } = useWorkspace();
@@ -164,7 +166,14 @@ export function SiteWorkshop({
         );
         setCollectionIndex(0);
         setItemIndex(0);
-        setTemplateIndex(0);
+        setTemplateIndex(
+          first
+            ? Math.max(
+                0,
+                r.draft.templates.findIndex((t) => t.id === initialTemplateId),
+              )
+            : 0,
+        );
       } else {
         setPageIndex((i) => Math.max(0, Math.min(i, r.draft.pages.length - 1)));
         setCollectionIndex((i) => Math.max(0, Math.min(i, r.draft.collections.length - 1)));
@@ -176,10 +185,11 @@ export function SiteWorkshop({
       setSource(JSON.stringify(r.draft, null, 2));
       setSourceDirty(false);
     },
-    [initialPage, initialSourceId, resetSite, checkpointSite],
+    [initialPage, initialSourceId, initialTemplateId, resetSite, checkpointSite],
   );
   useUnsavedChanges(dirty || sourceDirty, busy);
   const selectedPath = site?.pages[pageIndex]?.path;
+  const selectedTemplateId = site?.templates[templateIndex]?.id;
   const pageEditor = useRevealEditor(pageSelection, false);
   const feedbackRef = useRevealEditor(error);
 
@@ -192,13 +202,16 @@ export function SiteWorkshop({
       url.searchParams.set('tool', tab);
       if (sourceId) url.searchParams.set('source', sourceId);
       else url.searchParams.delete('source');
+      if (tab === 'templates' && selectedTemplateId)
+        url.searchParams.set('template', selectedTemplateId);
+      else url.searchParams.delete('template');
       if (selectedPath) url.searchParams.set('page', selectedPath);
       if (canvas === 'content' || canvas === 'advanced' || canvas === 'page')
         url.searchParams.set('editor', canvas === 'page' ? 'layout' : canvas);
       else url.searchParams.delete('editor');
       window.history.replaceState(window.history.state, '', url);
     }
-  }, [record, selectedPath, tab, sourceId, canvas, setScope]);
+  }, [record, selectedPath, selectedTemplateId, tab, sourceId, canvas, setScope]);
   const hasSite = !!site;
   const visitPage = site?.pages[pageIndex]?.id;
   const visitSite = site?.id;
@@ -918,9 +931,6 @@ export function SiteWorkshop({
                     Entries
                   </Link>
                 )}
-                <Link className="button outline" href="/studio/examples">
-                  Explore filled examples ↗
-                </Link>
               </div>
             </div>
             {site && record && (
@@ -989,7 +999,7 @@ export function SiteWorkshop({
                     templates: 'Page templates',
                     library: 'Reusable sections',
                     reuse: 'Reuse this design',
-                    data: 'Entries & applications',
+                    data: 'Sections & apps',
                     collections: 'Page collections',
                     source: 'Advanced source',
                     history: 'Saved revisions',
@@ -1139,9 +1149,7 @@ export function SiteWorkshop({
                     event.currentTarget.open = false;
                 }}
               >
-                <summary aria-label="Website settings & tools">
-                  <span className="builder-tools-full-label">Website settings &amp; </span>Tools
-                </summary>
+                <summary aria-label="Website tools">Website tools</summary>
                 <div className="builder-utility-panel">
                   <div className="builder-saved-tools">
                     <strong>Saved work</strong>
@@ -1199,7 +1207,7 @@ export function SiteWorkshop({
                     <nav className="builder-tool-groups" aria-label="Site editor sections">
                       {[
                         { label: 'Pages & layout', tabs: ['navigation', 'appearance'] },
-                        { label: 'Entries & applications', tabs: ['data'] },
+                        { label: 'Content', tabs: ['data'] },
                         {
                           label: 'Reuse',
                           tabs: [
@@ -1231,14 +1239,18 @@ export function SiteWorkshop({
                                 {t === 'reuse'
                                   ? 'Reuse this design'
                                   : t === 'data'
-                                    ? 'Data & apps'
+                                    ? 'Sections & apps'
                                     : t === 'design'
                                       ? 'Layout'
                                       : t === 'collections'
                                         ? 'Page collections'
                                         : t === 'source'
                                           ? 'Advanced source'
-                                          : t[0].toUpperCase() + t.slice(1)}
+                                          : t === 'library'
+                                            ? 'Reusable sections'
+                                            : t === 'templates'
+                                              ? 'Page templates'
+                                              : t[0].toUpperCase() + t.slice(1)}
                               </button>
                             ))}
                           </div>
@@ -1514,10 +1526,10 @@ export function SiteWorkshop({
                         </p>
                         <div className="actions">
                           <button type="button" onClick={() => setTab('library')}>
-                            Library
+                            Reusable sections
                           </button>
                           <button type="button" onClick={() => setTab('templates')}>
-                            Templates
+                            Page templates
                           </button>
                         </div>
                       </details>
@@ -1526,7 +1538,7 @@ export function SiteWorkshop({
                   {tab === 'content' && (
                     <>
                       <BuilderStageHeading eyebrow="CONTENT" title={page?.title || 'Choose a page'}>
-                        Write and replace pictures here. Use Design only when you want to change the
+                        Write and replace pictures here. Use Layout only when you want to change the
                         layout.
                       </BuilderStageHeading>
                       <button className="button gold" onClick={() => setCanvas('content')}>

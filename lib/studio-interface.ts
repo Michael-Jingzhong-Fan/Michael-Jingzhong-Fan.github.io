@@ -53,7 +53,21 @@ export function compileStudioInterface(input: unknown) {
     for (const part of required)
       if (counts.get(part) !== 1)
         throw Error(`Keep exactly one ${kernel.parts[part as StudioPartName] || part} panel`);
-    surfaces[name as StudioSurfaceName] = blocks;
+    // Functional commands have a fixed workspace role, unlike authored page content.
+    // Keep them above the work even when a custom interface reorders its document.
+    const anchors = kernel.anchors[name as keyof typeof kernel.anchors];
+    const children = blocks[0].children;
+    surfaces[name as StudioSurfaceName] = [
+      {
+        ...blocks[0],
+        children: [
+          ...anchors.map((part) => children.find((b) => b.settings.interfacePart === part)!),
+          ...children.filter(
+            (b) => !(anchors as string[]).includes(b.settings.interfacePart || ''),
+          ),
+        ],
+      },
+    ];
   }
   return { site, surfaces };
 }

@@ -73,7 +73,7 @@ export function TeamAccount() {
           Invited editors work on shared site drafts. Owners review and publish. Deployment and the
           private integration inbox remain owner-controlled.
         </p>
-        <Link href="/studio/sites">Open the site workshop ↗</Link>
+        <Link href="/studio">Open Documents ↗</Link>
       </div>
       {error && (
         <p role="alert" className="error">
@@ -181,7 +181,7 @@ export function TeamAccount() {
                 setInvite('');
                 window.history.replaceState(null, '', '/studio/account');
                 await refresh();
-                setNotice('Signed in. Open the site workshop to collaborate.');
+                setNotice('Signed in. Open Documents to choose your work.');
               });
             }}
           >

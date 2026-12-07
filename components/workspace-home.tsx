@@ -33,7 +33,6 @@ import { DocumentActions } from './document-actions';
 import { EditorDialog } from './editor-dialog';
 import { useDismissibleMenus } from './use-dismissible-menus';
 import { ActionPopover } from './action-popover';
-import './document-library.css';
 import { useLibraryNavigation } from './use-library-navigation';
 import { clearLibraryReturn } from '@/lib/library-navigation';
 import { LibraryPalace } from './library-palace';

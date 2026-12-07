@@ -286,7 +286,7 @@ test('a game world is created and its rules customised through the normal worksh
     id = await createLibraryDocument(page, 'My castle', 'castle-strategy');
     await closePageEditor(page);
     await openBuilderTools(page);
-    await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
+    await page.getByRole('button', { name: 'Sections & apps', exact: true }).click();
     await page.getByRole('button', { name: 'Configure data source', exact: true }).click();
     await page.getByText('Game rules and world design', { exact: true }).click();
     await page.getByLabel('World name', { exact: true }).fill('Custom keep');

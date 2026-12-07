@@ -122,9 +122,12 @@ test('writing uses the selected section and its configuration link opens that sa
     await form.getByRole('textbox', { name: 'Writing', exact: true }).fill('A song worth keeping.');
     await form.getByRole('button', { name: 'Save entry', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Private draft saved' })).toBeVisible();
-    await page
-      .getByRole('link', { name: 'Configure this section in the builder ↗', exact: true })
-      .click();
+    await page.getByRole('link', { name: 'Section settings ↗', exact: true }).click();
+    await expect(
+      page
+        .locator('.builder-command-bar')
+        .getByRole('heading', { name: 'Sections & apps', exact: true }),
+    ).toBeVisible();
     await expect(
       page.locator('.data-workshop').getByRole('combobox', { name: 'Data source', exact: true }),
     ).toHaveValue(source.id);

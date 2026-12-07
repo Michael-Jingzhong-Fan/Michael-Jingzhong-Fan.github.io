@@ -96,3 +96,25 @@ test('personal detail templates bind data while keeping writing and structure se
     '{{id}}',
   );
 });
+test('custom editor documents keep functional commands above the work without rewriting authored data', () => {
+  const site = builtinStudioInterface();
+  for (const page of site.pages) page.blocks[0].children.reverse();
+  site.pages[1].blocks[0].children.unshift({ ...newBlock('markdown'), text: 'Workspace guidance' });
+  const before = structuredClone(site),
+    result = compileStudioInterface(site);
+  for (const [surface, part] of Object.entries({
+    documents: 'documents-header',
+    pages: 'pages-commands',
+    canvas: 'canvas-commands',
+    entries: 'entries-commands',
+  }))
+    assert.equal(
+      result.surfaces[surface as keyof typeof result.surfaces][0].children[0].settings
+        .interfacePart,
+      part,
+    );
+  assert.equal(result.surfaces.pages[0].children[1].settings.interfacePart, 'pages-feedback');
+  assert.ok(result.surfaces.pages[0].children.some((b) => b.text === 'Workspace guidance'));
+  assert.deepEqual(site, before);
+  assert.deepEqual(result.site, before);
+});

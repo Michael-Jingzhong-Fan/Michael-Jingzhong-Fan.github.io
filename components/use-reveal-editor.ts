@@ -1,8 +1,11 @@
 'use client';
 import { useEffect, useRef } from 'react';
 /** Inline inspectors must visibly acknowledge opening, including below a long list. */
-export function useRevealEditor(identity: unknown, focus = true) {
-  const ref = useRef<HTMLElement>(null);
+export function useRevealEditor<T extends HTMLElement = HTMLElement>(
+  identity: unknown,
+  focus = true,
+) {
+  const ref = useRef<T>(null);
   useEffect(() => {
     if (!identity) return;
     const node = ref.current;

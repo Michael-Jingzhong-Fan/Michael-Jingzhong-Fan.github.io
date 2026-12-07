@@ -24,7 +24,7 @@ async function setup(page: Page, id: string) {
 async function open(page: Page, id: string) {
   await page.goto('/studio/sites?site=' + id);
   await openBuilderTools(page);
-  await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
+  await page.getByRole('button', { name: 'Sections & apps', exact: true }).click();
 }
 async function cleanup(page: Page, id: string) {
   test.info().setTimeout(test.info().timeout + 10000);
@@ -88,7 +88,7 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
     );
     await page.reload();
     await openBuilderTools(page);
-    await page.getByRole('button', { name: 'Data & apps', exact: true }).click();
+    await page.getByRole('button', { name: 'Sections & apps', exact: true }).click();
     await expect(
       page.getByRole('heading', { name: 'A memory worth keeping', exact: true }),
     ).toBeVisible();

@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useUnsavedChanges } from './workspace-context';
+import { EditorDialog } from './editor-dialog';
+import { ActionPopover } from './action-popover';
+import { useRevealEditor } from './use-reveal-editor';
 import Markdown from 'react-markdown';
 import { z } from 'zod';
 import { request, download } from '@/lib/api';
@@ -95,46 +98,83 @@ function QuickOpen({
   onOpen: (id: string) => void;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null),
-    [query, setQuery] = useState('');
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
+  const [query, setQuery] = useState('');
+  const matches = files.filter((f) =>
+    String(f.values.path).toLowerCase().includes(query.toLowerCase()),
+  );
+  const results = useRef<HTMLUListElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  function choose(id: string) {
+    onOpen(id);
+    onClose();
+  }
   return (
-    <dialog
-      ref={dialog}
-      className="quick-open panel"
-      aria-label="Quick open file"
-      onCancel={onClose}
-      onClose={onClose}
-    >
-      <form method="dialog">
-        <label>
-          Find a file
-          <input autoFocus type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        <button type="submit">Close quick open</button>
-      </form>
-      <ul>
-        {files
-          .filter((f) => String(f.values.path).toLowerCase().includes(query.toLowerCase()))
-          .map((f) => (
-            <li key={f.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  onOpen(f.id);
-                  onClose();
-                }}
-              >
-                {String(f.values.path)}
-              </button>
-            </li>
-          ))}
-      </ul>
-    </dialog>
+    <EditorDialog compact label="Quick open file" close={onClose}>
+      <div className="editor-dialog-form">
+        <header className="editor-toolbar">
+          <h3>Find a file</h3>
+          <button type="button" onClick={onClose}>
+            Close quick open
+          </button>
+        </header>
+        <div className="editor-body">
+          <label>
+            Find a file
+            <input
+              ref={searchInput}
+              autoFocus
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (matches[0]) choose(matches[0].id);
+                }
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  results.current?.querySelector('button')?.focus();
+                }
+              }}
+            />
+          </label>
+          <ul
+            ref={results}
+            onKeyDown={(event) => {
+              if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
+              const at = buttons.indexOf(
+                event.currentTarget.ownerDocument.activeElement as HTMLButtonElement,
+              );
+              const next =
+                event.key === 'Home'
+                  ? 0
+                  : event.key === 'End'
+                    ? buttons.length - 1
+                    : event.key === 'ArrowDown'
+                      ? Math.min(buttons.length - 1, at + 1)
+                      : at - 1;
+              if (next < 0) searchInput.current?.focus();
+              else buttons[next]?.focus();
+            }}
+          >
+            {matches.map((f) => (
+              <li key={f.id}>
+                <button type="button" onClick={() => choose(f.id)}>
+                  {String(f.values.path)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!matches.length && <p>No files match this search.</p>}
+        </div>
+      </div>
+    </EditorDialog>
   );
 }
+
 export function EditorWorkspace(props: {
   siteId: string;
   resourceId?: string;
@@ -190,6 +230,9 @@ function ProjectWorkspace({
     [events, setEvents] = useState<string[]>([]);
   const dirty = files.filter((f) => changed(f, drafts[f.id])),
     orphans = Object.values(drafts).filter((d) => !files.some((f) => f.id === d.id));
+  const fileImport = useRef<HTMLInputElement>(null);
+  const formRef = useRevealEditor<HTMLFormElement>(form ? form.rename || 'new' : '');
+  const errorRef = useRevealEditor<HTMLParagraphElement>(error, false);
   const id = useId();
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -585,7 +628,7 @@ function ProjectWorkspace({
         </p>
       </header>
       {error && (
-        <p role="alert">
+        <p role="alert" ref={errorRef}>
           {error} {!ready && <Link href="/studio/account">Sign in</Link>}
         </p>
       )}
@@ -647,38 +690,39 @@ function ProjectWorkspace({
             >
               New file
             </button>
-            <label className="file-import-control">
-              Import text files
-              <input
-                type="file"
-                multiple
-                disabled={busy || !canCreate}
-                accept=".txt,.md,.json,.ts,.tsx,.js,.jsx,.css,.html,.py,.rs,.sh,.yml,.toml"
-                onChange={(e) => {
-                  const selected = Array.from(e.target.files || []);
-                  e.target.value = '';
-                  if (!selected.length) return;
-                  void perform(async () => {
-                    if (selected.length > 10 || selected.some((f) => f.size > 80000))
-                      throw Error(
-                        'Import up to 10 text files, each at most 80 KB and 20,000 characters.',
-                      );
-                    const records = await Promise.all(
-                      selected.map(async (f) =>
-                        fileInput(f.webkitRelativePath || f.name, await f.text()),
-                      ),
+            <input
+              hidden
+              ref={fileImport}
+              aria-label="Import text files"
+              type="file"
+              multiple
+              disabled={busy || !canCreate}
+              accept=".txt,.md,.json,.ts,.tsx,.js,.jsx,.css,.html,.py,.rs,.sh,.yml,.toml"
+              onChange={(e) => {
+                const selected = Array.from(e.target.files || []);
+                e.target.value = '';
+                if (!selected.length) return;
+                void perform(async () => {
+                  if (selected.length > 10 || selected.some((f) => f.size > 80000))
+                    throw Error(
+                      'Import up to 10 text files, each at most 80 KB and 20,000 characters.',
                     );
-                    await request(api + '/import', {
-                      method: 'POST',
-                      headers: { 'content-type': 'application/json' },
-                      body: JSON.stringify({ records }),
-                    });
-                    await load();
-                    report('Imported ' + records.length + ' files. Existing files were preserved.');
+                  const records = await Promise.all(
+                    selected.map(async (f) =>
+                      fileInput(f.webkitRelativePath || f.name, await f.text()),
+                    ),
+                  );
+                  await request(api + '/import', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ records }),
                   });
-                }}
-              />
-            </label>
+                  await load();
+                  report('Imported ' + records.length + ' files. Existing files were preserved.');
+                });
+              }}
+            />
+
             <button type="button" onClick={() => setQuick(true)}>
               Quick open
             </button>
@@ -700,69 +744,82 @@ function ProjectWorkspace({
             >
               Save all
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void perform(async () => {
-                  await load();
-                  report('Saved files refreshed; local drafts retained.');
-                })
-              }
+            <ActionPopover
+              label="File actions"
+              triggerContent="File actions"
+              className="project-file-actions"
             >
-              Refresh files
-            </button>
-            <button
-              type="button"
-              disabled={!selected || busy}
-              onClick={() => void perform(reloadSelected)}
-            >
-              Reload saved file
-            </button>
-            <button
-              type="button"
-              disabled={!editable || busy}
-              onClick={() =>
-                selected &&
-                setForm({
-                  path: drafts[selected.id]?.path || String(selected.values.path),
-                  rename: selected.id,
-                })
-              }
-            >
-              Rename file
-            </button>
-            <button
-              type="button"
-              disabled={!selected}
-              onClick={() =>
-                selected &&
-                downloadFile(
-                  drafts[selected.id]?.path || String(selected.values.path),
-                  drafts[selected.id]?.body ?? selected.body,
-                )
-              }
-            >
-              Download file
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                download((resource?.name || 'project') + '.json', {
-                  format: 'in-between-files',
-                  version: 1,
-                  files: files.map((f) =>
-                    fileInput(
-                      drafts[f.id]?.path || String(f.values.path),
-                      drafts[f.id]?.body ?? f.body,
-                      drafts[f.id]?.syntax || String(f.values.syntax),
+              <button
+                type="button"
+                disabled={busy || !canCreate}
+                onClick={() => fileImport.current?.click()}
+              >
+                Import text files…
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    await load();
+                    report('Saved files refreshed; local drafts retained.');
+                  })
+                }
+              >
+                Refresh files
+              </button>
+              <button
+                type="button"
+                disabled={!selected || busy}
+                onClick={() => void perform(reloadSelected)}
+              >
+                Reload saved file
+              </button>
+              <button
+                type="button"
+                disabled={!editable || busy}
+                onClick={() =>
+                  selected &&
+                  setForm({
+                    path: drafts[selected.id]?.path || String(selected.values.path),
+                    rename: selected.id,
+                  })
+                }
+              >
+                Rename file
+              </button>
+              <button
+                type="button"
+                disabled={!selected}
+                onClick={() =>
+                  selected &&
+                  downloadFile(
+                    drafts[selected.id]?.path || String(selected.values.path),
+                    drafts[selected.id]?.body ?? selected.body,
+                  )
+                }
+              >
+                Download file
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  download((resource?.name || 'project') + '.json', {
+                    format: 'in-between-files',
+                    version: 1,
+                    files: files.map((f) =>
+                      fileInput(
+                        drafts[f.id]?.path || String(f.values.path),
+                        drafts[f.id]?.body ?? f.body,
+                        drafts[f.id]?.syntax || String(f.values.syntax),
+                      ),
                     ),
-                  ),
-                })
-              }
-            >
-              Export files
-            </button>
+                  })
+                }
+              >
+                Export files
+              </button>
+            </ActionPopover>
           </div>
           <details className="workspace-layout-controls">
             <summary>Arrange workspace</summary>
@@ -855,6 +912,7 @@ function ProjectWorkspace({
           </details>
           {form && (
             <form
+              ref={formRef}
               className="file-create-form"
               onSubmit={(e) => {
                 e.preventDefault();

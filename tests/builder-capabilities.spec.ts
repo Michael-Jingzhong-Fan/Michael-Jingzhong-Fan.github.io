@@ -180,7 +180,7 @@ test('library design editing and direct canvas saves persist through Rust withou
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
     await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
-    await page.getByRole('button', { name: 'Library', exact: true }).click();
+    await page.getByRole('button', { name: 'Reusable sections', exact: true }).click();
     await page.getByRole('button', { name: 'Create reusable component', exact: true }).click();
     await page
       .getByRole('button', { name: 'Edit shared design as next version', exact: true })
@@ -252,7 +252,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       await expect(page.locator('.editor-mode-advanced')).toBeVisible();
     }
     await openCanvas();
-    await page.getByText('More actions', { exact: true }).click();
+    await page.getByText('Page actions', { exact: true }).click();
     await page.locator('.canvas-recovery summary').click();
     await page
       .getByLabel('Keep a private recovery copy on this browser for up to seven days')
@@ -309,7 +309,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
     await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
-    await page.getByRole('button', { name: 'Library', exact: true }).click();
+    await page.getByRole('button', { name: 'Reusable sections', exact: true }).click();
     const source = blankSite('source', 'Source');
     const component = captureSnippet(
       { ...newBlock('markdown'), title: 'Portable section' },

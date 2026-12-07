@@ -10,6 +10,7 @@ export default async function Page({
     tool?: string;
     source?: string;
     editor?: string;
+    template?: string;
   }>;
 }) {
   const q = await searchParams;
@@ -23,6 +24,7 @@ export default async function Page({
       initialPage={q.page}
       initialTool={q.tool}
       initialSourceId={q.source}
+      initialTemplateId={typeof q.template === 'string' ? q.template : undefined}
     />
   );
 }

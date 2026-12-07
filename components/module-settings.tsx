@@ -765,6 +765,10 @@ function ModuleLayoutSettings({
       )}
       {kind === 'interface-frame' && (
         <>
+          <p>
+            Document commands stay pinned above the work area. Arrange the working panels and change
+            their appearance here.
+          </p>
           <label>
             Workspace frame
             <select

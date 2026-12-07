@@ -28,7 +28,7 @@ test('create an independent website, section and template in the UI; preview, pu
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Reuse this design', exact: true }).click();
     await page.getByText('Reusable sections and starting layouts', { exact: true }).click();
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Page templates', exact: true }).click();
     await page.getByLabel('Template name', { exact: true }).fill('Reusable review');
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Page collections', exact: true }).click();

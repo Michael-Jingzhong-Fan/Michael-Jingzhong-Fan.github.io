@@ -249,7 +249,8 @@ function CanvasFrameEvents({
           } as CSSProperties
         }
         onClickCapture={(e) => {
-          if ((e.target as HTMLElement).closest('a')) e.preventDefault();
+          const link = (e.target as HTMLElement).closest('a');
+          if (link && !link.hasAttribute('data-editor-link')) e.preventDefault();
         }}
         onContextMenuCapture={(e) => {
           const component = (e.target as HTMLElement).closest(
@@ -917,7 +918,22 @@ export default function VisualCanvas({
                 >
                   {inherited && inherited.blocks.length > 0 && (
                     <div className="inherited-design">
-                      <span>Shared template: {inherited.name} · edit in Templates</span>
+                      <span>Shared page template: {inherited.name}</span>
+                      <a
+                        data-editor-link="true"
+                        href={
+                          '/studio/sites?' +
+                          new URLSearchParams({
+                            site: site.id,
+                            tool: 'templates',
+                            template: inherited.id,
+                          })
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Edit shared template ↗
+                      </a>
                       <InheritedContent
                         blocks={inherited.blocks}
                         site={site}
@@ -1770,7 +1786,8 @@ function Workbench({
   function closeInspector() {
     setInspector(false);
     setDismissedSelection(selectionId);
-    requestAnimationFrame(() => workbench.current?.focus({ preventScroll: true }));
+    // Restore focus before another shortcut can arrive after the close button unmounts.
+    workbench.current?.focus({ preventScroll: true });
   }
   const scale = Math.min(1, available / device);
   const frameHeight = Math.max(300, (viewportHeight - 32) / scale);
@@ -1944,7 +1961,7 @@ function Workbench({
                   {mode === 'content'
                     ? 'STEP 3 · CONTENT'
                     : mode === 'advanced'
-                      ? 'FULL PAGE EDITOR'
+                      ? 'LAYOUT · THIS PAGE'
                       : editingTemplate
                         ? 'TEMPLATE DESIGNER'
                         : 'STEP 2 · LAYOUT'}
@@ -2080,7 +2097,7 @@ function Workbench({
                   </button>
                 )}
                 <details className="design-more-actions">
-                  <summary>More actions</summary>
+                  <summary>Page actions</summary>
                   <div className="design-menu-panel">
                     <button disabled={saving} onClick={finishEditor}>
                       Close page editor
@@ -2092,17 +2109,7 @@ function Workbench({
                           if (panelReady()) onAdvanced(snapshot());
                         }}
                       >
-                        Full page editor…
-                      </button>
-                    )}
-                    {mode === 'content' && onEditLayout && (
-                      <button
-                        disabled={saving}
-                        onClick={() => {
-                          if (panelReady()) onEditLayout(snapshot());
-                        }}
-                      >
-                        Edit detailed layout…
+                        Customise this page’s layout…
                       </button>
                     )}
                     <button disabled={saving} onClick={close}>

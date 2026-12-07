@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { z } from 'zod';
 import { request } from '@/lib/api';
 const schema = z.object({
@@ -28,8 +28,20 @@ export function MediaLibrary({
     [error, setError] = useState(''),
     [labels, setLabels] = useState<Record<string, string>>({}),
     [epoch, setEpoch] = useState(0),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [settled, setSettled] = useState({ key: '', failed: false });
+  const root = useRef<HTMLElement>(null),
+    revealPage = useRef(false);
+  const requestKey = JSON.stringify([query, offset, site, epoch]);
+  const loading = settled.key !== requestKey;
+  const loadFailed = !loading && settled.failed;
   useEffect(() => {
+    const reveal = () => {
+      if (!revealPage.current) return;
+      root.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      root.current?.querySelector('h2')?.focus({ preventScroll: true });
+      revealPage.current = false;
+    };
     const c = new AbortController(),
       timer = setTimeout(() => {
         void request(
@@ -40,20 +52,26 @@ export function MediaLibrary({
             if (!c.signal.aborted) {
               setData(schema.parse(v));
               setError('');
+              setSettled({ key: requestKey, failed: false });
+              reveal();
             }
           })
           .catch((e) => {
-            if (!c.signal.aborted) setError(e.message);
+            if (!c.signal.aborted) {
+              setError(e.message);
+              setSettled({ key: requestKey, failed: true });
+              reveal();
+            }
           });
       }, 200);
     return () => {
       clearTimeout(timer);
       c.abort();
     };
-  }, [query, offset, site, epoch]);
+  }, [query, offset, site, epoch, requestKey]);
   return (
-    <section>
-      <h2>Media library</h2>
+    <section ref={root} aria-busy={loading}>
+      <h2 tabIndex={-1}>Media library</h2>
       <label>
         Find labelled images
         <input
@@ -66,68 +84,95 @@ export function MediaLibrary({
           maxLength={200}
         />
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && !loading && <p role="alert">{error}</p>}
+      {loadFailed && (
+        <button
+          type="button"
+          onClick={() => {
+            revealPage.current = true;
+            setEpoch((v) => v + 1);
+          }}
+        >
+          Retry loading images
+        </button>
+      )}
+      {loading && <p role="status">Loading images…</p>}
+      {!loading && !error && data?.media.length === 0 && <p>No images match this search.</p>}
       <div className="catalogue-results">
-        {data?.media.map((m) => (
-          <article key={m.id} className="panel">
-            <img
-              src={m.imageUrl + '?thumb=true'}
-              alt={m.label || 'Uploaded image'}
-              loading="lazy"
-            />
-            {m.canRename ? (
-              <>
-                <label>
-                  Image label
-                  <input
-                    value={labels[m.id] ?? m.label}
-                    maxLength={100}
-                    onChange={(e) => setLabels({ ...labels, [m.id]: e.target.value })}
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setBusy(true);
-                    void request('admin/media-library/' + m.id, {
-                      method: 'PUT',
-                      headers: { 'content-type': 'application/json' },
-                      body: JSON.stringify({ label: labels[m.id] ?? m.label }),
-                    })
-                      .then(() => setEpoch((e) => e + 1))
-                      .catch((e) => setError(e.message))
-                      .finally(() => setBusy(false));
-                  }}
-                >
-                  Save label
+        {!loadFailed &&
+          data?.media.map((m) => (
+            <article key={m.id} className="panel">
+              <img
+                src={m.imageUrl + '?thumb=true'}
+                alt={m.label || 'Uploaded image'}
+                loading="lazy"
+              />
+              {m.canRename ? (
+                <>
+                  <label>
+                    Image label
+                    <input
+                      value={labels[m.id] ?? m.label}
+                      maxLength={100}
+                      onChange={(e) => setLabels({ ...labels, [m.id]: e.target.value })}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setBusy(true);
+                      void request('admin/media-library/' + m.id, {
+                        method: 'PUT',
+                        headers: { 'content-type': 'application/json' },
+                        body: JSON.stringify({ label: labels[m.id] ?? m.label }),
+                      })
+                        .then(() => setEpoch((e) => e + 1))
+                        .catch((e) => {
+                          setError(e.message);
+                          root.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+                        })
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    Save label
+                  </button>
+                </>
+              ) : (
+                <p>{m.label || 'Uploaded image'}</p>
+              )}
+              {m.uses !== null && <small>Referenced by {m.uses} live entries</small>}
+              {onSelect ? (
+                <button type="button" onClick={() => onSelect(m.imageUrl)}>
+                  Use this image
                 </button>
-              </>
-            ) : (
-              <p>{m.label || 'Uploaded image'}</p>
-            )}
-            {m.uses !== null && <small>Referenced by {m.uses} live entries</small>}
-            {onSelect ? (
-              <button type="button" onClick={() => onSelect(m.imageUrl)}>
-                Use this image
-              </button>
-            ) : (
-              <a href={m.imageUrl} target="_blank" rel="noreferrer">
-                Open image ↗
-              </a>
-            )}
-          </article>
-        ))}
+              ) : (
+                <a href={m.imageUrl} target="_blank" rel="noreferrer">
+                  Open image ↗
+                </a>
+              )}
+            </article>
+          ))}
       </div>
       <div className="actions">
         <button
           type="button"
-          disabled={!offset}
-          onClick={() => setOffset((v) => Math.max(0, v - 50))}
+          disabled={loading || !offset}
+          onClick={() => {
+            revealPage.current = true;
+            setOffset((v) => Math.max(0, v - 50));
+          }}
         >
           Previous images
         </button>
-        <button type="button" disabled={!data?.hasMore} onClick={() => setOffset((v) => v + 50)}>
+        <button
+          type="button"
+          disabled={loading || loadFailed || !data?.hasMore}
+          onClick={() => {
+            revealPage.current = true;
+            setOffset((v) => v + 50);
+          }}
+        >
           More images
         </button>
       </div>

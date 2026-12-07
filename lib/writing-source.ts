@@ -14,6 +14,19 @@ export const writingTasks = [
   ['coding-conventions', 'Update coding conventions'],
   ['diary-blog', 'Write in my diary'],
 ] as const;
+export const authoringTools = {
+  write: 'Entries',
+  search: 'Search',
+  media: 'Media library',
+  inbox: 'Notifications',
+  transfer: 'Content transfer',
+} as const;
+export type AuthoringTool = keyof typeof authoringTools;
+export function authoringTool(value: unknown): AuthoringTool {
+  return typeof value === 'string' && Object.hasOwn(authoringTools, value)
+    ? (value as AuthoringTool)
+    : 'write';
+}
 export function isWritingResource(r: Resource) {
   return !r.project && !r.game && !r.telemetry && !r.people && !r.conversations;
 }

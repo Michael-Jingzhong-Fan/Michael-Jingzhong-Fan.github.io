@@ -9,6 +9,7 @@ import type { Resource, AppRecord, recordViews } from '@/lib/records';
 export function RecordCollection({
   resource,
   automaticTiers = false,
+  summary = false,
   records,
   view,
   busy,
@@ -25,6 +26,7 @@ export function RecordCollection({
 }: {
   resource: Resource;
   automaticTiers?: boolean;
+  summary?: boolean;
   records: AppRecord[];
   view: (typeof recordViews)[number];
   busy: boolean;
@@ -86,7 +88,8 @@ export function RecordCollection({
         <thead>
           <tr>
             <th>Title</th>
-            {resource.fields.map((f) => (
+            {summary && <th>Updated</th>}
+            {(summary ? [] : resource.fields).map((f) => (
               <th key={f.id}>{f.label}</th>
             ))}
             <th>Actions</th>
@@ -96,7 +99,14 @@ export function RecordCollection({
           {records.map((r) => (
             <tr key={r.id}>
               <th>{r.title}</th>
-              {resource.fields.map((f) => (
+              {summary && (
+                <td>
+                  <time dateTime={r.updatedAt}>
+                    {new Date(r.updatedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                  </time>
+                </td>
+              )}
+              {(summary ? [] : resource.fields).map((f) => (
                 <td key={f.id}>
                   {f.type === 'image' && r.values[f.id] ? (
                     <img

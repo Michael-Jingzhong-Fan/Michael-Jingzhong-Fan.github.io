@@ -94,8 +94,8 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     const text = page.getByTestId('drawer-item:markdown');
     await drag(page, text, frame.locator('.module-layout [data-puck-dropzone]').first());
     await expect(frame.locator('.module-layout .builder-prose')).toHaveCount(3);
-    await page.getByText('More actions', { exact: true }).click();
-    await page.getByRole('button', { name: 'Full page editor…', exact: true }).click();
+    await page.getByText('Page actions', { exact: true }).click();
+    await page.getByRole('button', { name: 'Customise this page’s layout…', exact: true }).click();
     const added = frame.locator('.module-layout .builder-prose').last();
     await added.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
@@ -211,7 +211,7 @@ test('templates have a visual editor and touch-friendly insertion can create reu
       'reusable preset',
     );
     await openBuilderTools(page);
-    await expect(page.getByRole('button', { name: 'Templates', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Page templates', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
