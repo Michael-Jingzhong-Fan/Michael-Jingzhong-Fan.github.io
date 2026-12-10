@@ -6,7 +6,7 @@ test('create an independent website, section and template in the UI; preview, pu
   page,
   browser,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   let id = '';
   let revision = 1;
   await page.request.post('/api/auth/login', {
@@ -62,12 +62,62 @@ test('create an independent website, section and template in the UI; preview, pu
     await expect(preview.locator('.builder-preview-banner')).toContainText('PRIVATE SITE DRAFT');
     await other.goto(`/studio/sites/${id}/preview/reviews`);
     await expect(other).toHaveURL(/\/studio$/);
+    await page
+      .getByRole('textbox', { name: 'Post summary', exact: true })
+      .fill('Saved by Publish website');
+    let failSave = true,
+      failPublish = true;
+    await page.route('**/api/admin/sites/' + id, async (route) => {
+      if (route.request().method() === 'PUT' && failSave) {
+        failSave = false;
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Save interrupted for verification' }),
+        });
+      } else await route.continue();
+    });
+    await page.route('**/api/admin/sites/' + id + '/publish', async (route) => {
+      if (failPublish) {
+        failPublish = false;
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Publication interrupted for verification' }),
+        });
+      } else await route.continue();
+    });
     await page.getByRole('button', { name: /Continue to review/ }).click();
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Publish website', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Site published',
+    await expect(page.getByRole('alert', { name: 'Site operation error' })).toContainText(
+      'Save interrupted',
     );
+    expect((await (await page.request.get('/api/admin/sites/' + id)).json()).revision).toBe(
+      revision,
+    );
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Publish website', exact: true }).click();
+    await expect(page.getByRole('alert', { name: 'Site operation error' })).toContainText(
+      'Your draft is saved, but publication did not finish.',
+    );
+    await expect(
+      page.getByText('The saved website changed. Reload the website before publishing.', {
+        exact: false,
+      }),
+    ).toHaveCount(0);
+    const savedByPublish = await (await page.request.get('/api/admin/sites/' + id)).json();
+    expect(savedByPublish.revision).toBe(revision + 1);
+    expect(savedByPublish.publishedRevision).toBeNull();
+    expect(savedByPublish.draft.collections[0].items[0].summary).toBe('Saved by Publish website');
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Publish website', exact: true }).click();
+    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
+      'Website saved and published',
+    );
+    const published = await (await page.request.get('/api/admin/sites/' + id)).json();
+    expect(published.revision).toBe(savedByPublish.revision);
+    expect(published.publishedRevision).toBe(published.revision);
     await other.goto(`/sites/${id}/reviews/first-book`);
     await expect(
       other.getByRole('heading', { name: 'A book worth keeping', exact: true }),

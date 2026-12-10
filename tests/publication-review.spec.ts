@@ -122,7 +122,7 @@ test('one publication review exposes section visibility and edits entry drafts w
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Publish website', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Site published',
+      'Website saved and published',
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await review.scrollIntoViewIfNeeded();

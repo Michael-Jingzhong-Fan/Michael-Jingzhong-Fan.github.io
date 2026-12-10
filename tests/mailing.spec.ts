@@ -86,7 +86,7 @@ test('canvas mailing list, double opt-in, reviewed email and unsubscribe work th
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Publish website', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Site published',
+      'Website saved and published',
     );
     const ready = await (
       await page.request.get(`/api/admin/sites/${id}/mailing-lists/${list.id}`)

@@ -5,6 +5,7 @@ import { pagePreview, pagePresentationLabels } from '@/lib/page-presentation';
 import { expandSnippets } from '@/lib/site-library';
 import { siteHref } from '@/lib/site-links';
 import type { SiteDefinition, SitePage } from '@/lib/site-builder';
+import { PagePresentationFrame } from './page-presentation-frame';
 export function PalacePagePreview({
   site,
   page,
@@ -52,15 +53,14 @@ export function PalacePagePreview({
         </small>
       )}
       {opened && presentation.mode !== 'link' && (
-        <iframe
-          data-page-presentation
+        <PagePresentationFrame
+          href={opened.url}
+          siteId={site.id}
+          path={page.path}
+          base={base}
           key={page.id}
           className="palace-page-preview"
-          title={opened.title + ' embedded preview'}
-          src={opened.url}
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
-          allow="camera; microphone; fullscreen"
-          referrerPolicy="same-origin"
+          title={opened.title}
         />
       )}
     </section>

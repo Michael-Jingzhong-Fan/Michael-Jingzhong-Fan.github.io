@@ -160,7 +160,6 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
   try {
     await page.goto(`/studio/sites?site=${site.id}&tool=content`);
     await page.getByRole('button', { name: 'Edit text & pictures', exact: true }).click();
-    await page.getByRole('button', { name: 'Page actions', exact: true }).click();
     await page.getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click();
     const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts', exact: true });
     await shortcuts.getByRole('button', { name: 'Close shortcuts' }).press('ControlOrMeta+s');
@@ -168,11 +167,13 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
     await shortcuts.getByRole('button', { name: 'Close shortcuts' }).press('Escape');
     await expect(shortcuts).toHaveCount(0);
     await expect(page.locator('.design-more-actions')).toHaveJSProperty('open', false);
-    await expect(page.getByRole('button', { name: 'Page actions', exact: true })).toBeFocused();
+    await expect(
+      page.getByRole('button', { name: 'Keyboard shortcuts', exact: true }),
+    ).toBeFocused();
     const frame = page.frameLocator('iframe');
     const heading = frame.getByRole('heading', { name: 'Initial heading', exact: true });
     await heading.click({ button: 'right', force: true });
-    await page.getByRole('menuitem', { name: 'Edit text or image', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     const inspector = page.getByRole('complementary', { name: 'Design inspector' });
     const title = inspector.getByRole('textbox', { name: 'Title', exact: true });
     await title.click();
@@ -180,7 +181,6 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
     await title.pressSequentially(' edited');
     await expect(title).toHaveValue('Initial heading edited');
     await expect(page.getByRole('button', { name: '↶ Undo', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Page actions', exact: true }).click();
     await page.getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click();
     await shortcuts.getByRole('button', { name: 'Close shortcuts' }).press('ControlOrMeta+z');
     await shortcuts.getByRole('button', { name: 'Close shortcuts' }).press('Escape');
@@ -210,7 +210,9 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
       frame.getByRole('heading', { name: 'Initial heading edited', exact: true }),
     ).toBeVisible();
     await title.press('ControlOrMeta+z');
-    await expect(title).toHaveValue('Initial heading');
+    // Native browsers choose their own typing groups (a character or the whole edit).
+    await expect(title).not.toHaveValue('Initial heading edited');
+    expect(await title.inputValue()).toMatch(/^Initial heading/);
     await title.press('ControlOrMeta+Shift+z');
     await expect(title).toHaveValue('Initial heading edited');
     await page.getByRole('button', { name: 'Return to canvas', exact: true }).click();

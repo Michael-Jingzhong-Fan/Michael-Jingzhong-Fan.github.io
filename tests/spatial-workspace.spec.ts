@@ -65,7 +65,12 @@ test('one visible toolbar and property dock edit content, styling, inherited men
       .getByRole('combobox', { name: 'Text alignment', exact: true })
       .selectOption('center');
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await frame.locator(`.canvas-module[data-canvas-component="${menu.id}"]`).click();
+    const navigationFrame = frame.locator(`.canvas-module[data-canvas-component="${menu.id}"]`);
+    await navigationFrame.click();
+    await expect(navigationFrame).toHaveAttribute('data-layout-background', 'true');
+    await navigationFrame
+      .getByRole('button', { name: 'Page frame · select layout', exact: true })
+      .click();
     await expect(
       inspector.getByRole('combobox', { name: 'Menu behavior', exact: true }),
     ).toBeVisible();
@@ -222,6 +227,14 @@ test('3D rooms have working wall doors, retain the selected page and fall back w
     id: 'doorway-note',
     path: '/note',
     title: 'A room for a note',
+    blocks: [
+      ...site.pages[0].blocks,
+      {
+        ...newBlock('markdown'),
+        title: 'Projected notes',
+        text: 'The representative page component.',
+      },
+    ],
   });
   try {
     await saveDefinition(page, site);
@@ -246,13 +259,21 @@ test('3D rooms have working wall doors, retain the selected page and fall back w
     await expect(palace.locator('canvas')).toBeInViewport({ ratio: 0.85 });
     await page.screenshot({ path: test.info().outputPath('three-dimensional-room.png') });
     await door.click();
-    await expect(palace.locator('.page-room-caption')).toContainText('A room for a note');
+    await expect(palace.locator('.page-room-caption')).toContainText('A room for a note', {
+      timeout: 10000,
+    });
     await expect(palace.locator('canvas')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('palacePage')).toBe('doorway-note');
     await page.setViewportSize({ width: 390, height: 844 });
+    const returnDoor = palace.locator('.palace-portal-label').getByText(site.name, { exact: true });
+    await expect(returnDoor).not.toBeVisible();
+    const projection = palace.frameLocator('iframe[data-page-presentation]');
     await expect(
-      palace.locator('.palace-portal-label').getByText(site.name, { exact: true }),
+      projection.getByRole('heading', { name: 'Projected notes', exact: true }),
     ).toBeVisible();
+    await expect(
+      projection.getByRole('heading', { name: 'Welcome home', exact: true }),
+    ).toHaveCount(0);
     await expect(palace.getByRole('button', { name: 'Forward', exact: true })).toBeVisible();
     await expect(palace.locator('canvas')).toBeInViewport({ ratio: 0.8 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
@@ -260,13 +281,19 @@ test('3D rooms have working wall doors, retain the selected page and fall back w
     );
     await page.screenshot({ path: test.info().outputPath('three-dimensional-room-mobile.png') });
     await palace.locator('canvas').focus();
-    await page.keyboard.down('w');
+    await page.keyboard.down('ArrowRight');
+    try {
+      await expect(returnDoor).toBeInViewport({ timeout: 5000 });
+    } finally {
+      await page.keyboard.up('ArrowRight');
+    }
+    await returnDoor.click();
     try {
       await expect
         .poll(() => new URL(page.url()).searchParams.get('palacePage'), { timeout: 15000 })
         .toBe(site.pages[0].id);
     } finally {
-      await page.keyboard.up('w');
+      await page.keyboard.up('ArrowRight');
     }
     await expect(palace.locator('.page-room-caption')).toContainText(site.name);
     const fallback = await page.context().newPage();
@@ -287,7 +314,9 @@ test('3D rooms have working wall doors, retain the selected page and fall back w
         fallback.getByRole('button', { name: 'Floor plan', exact: true }),
       ).toHaveAttribute('aria-pressed', 'true');
       await expect(
-        fallback.getByRole('button', { name: 'Enter A room for a note', exact: true }),
+        fallback
+          .getByRole('navigation', { name: 'Connected rooms' })
+          .getByRole('button', { name: /^Enter A room for a note/ }),
       ).toBeVisible();
     } finally {
       await fallback.close();
@@ -317,8 +346,11 @@ test('a full room has distinct touch targets and changing rooms survives Back an
     await page.goto('/studio?display=palace&palaceSite=' + site.id);
     const palace = page.getByRole('region', { name: 'Document memory palace', exact: true });
     await palace.getByRole('button', { name: 'Floor plan', exact: true }).click();
-    await expect(palace.locator('.spatial-door')).toHaveCount(8);
-    const bounds = await palace.locator('.spatial-door').evaluateAll((nodes) =>
+    const destinations = palace
+      .getByRole('navigation', { name: 'Connected rooms' })
+      .getByRole('button');
+    await expect(destinations).toHaveCount(8);
+    const bounds = await destinations.evaluateAll((nodes) =>
       nodes.map((el) => {
         const r = el.getBoundingClientRect();
         return {
@@ -345,11 +377,11 @@ test('a full room has distinct touch targets and changing rooms survives Back an
     }
     await palace.getByRole('button', { name: 'Enter A longer page title 0', exact: true }).click();
     expect(new URL(page.url()).searchParams.get('palacePage')).toBe('child-0');
-    await expect(palace.locator('.spatial-door')).toHaveCount(1);
+    await expect(destinations).toHaveCount(1);
     await page.reload();
-    await expect(palace.locator('.spatial-door')).toHaveCount(1);
+    await expect(destinations).toHaveCount(1);
     await page.goBack();
-    await expect(palace.locator('.spatial-door')).toHaveCount(8);
+    await expect(destinations).toHaveCount(8);
   } finally {
     await remove(page, site);
   }

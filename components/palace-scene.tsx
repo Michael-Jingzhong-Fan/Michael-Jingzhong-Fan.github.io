@@ -19,6 +19,7 @@ import {
 import { Vector3, type Group } from 'three';
 import { PalaceImage } from './palace-image';
 import type { PalaceItem } from '@/lib/palace-items';
+import { PalaceBuilding, type BuildingNavigation } from './palace-building';
 function CameraKeys({ reset }: { reset: number }) {
   const { camera, gl, invalidate } = useThree();
   useEffect(() => {
@@ -68,6 +69,7 @@ function World({
   itemStyle = 'object',
   labelPortal,
   activeDoor = '',
+  building,
 }: {
   pageCards?: boolean;
   itemStyle?: 'object' | 'door';
@@ -78,6 +80,7 @@ function World({
   walking?: boolean;
   move?: { forward: number; turn: number };
   activeDoor?: string;
+  building?: BuildingNavigation;
   memories: PalaceItem[];
   room: number;
   animate: boolean;
@@ -102,6 +105,16 @@ function World({
       if (item) inspect(item);
     }
   }
+  if (building)
+    return (
+      <PalaceBuilding
+        navigation={building}
+        walking={walking}
+        move={move || { forward: 0, turn: 0 }}
+        reset={reset}
+        portal={portal}
+      />
+    );
   return (
     <>
       <PalaceRoomShell architecture={architecture} walking={walking} />
@@ -220,6 +233,7 @@ function ContextLoss({ report }: { report?: () => void }) {
   return null;
 }
 export default function Scene(props: {
+  building?: BuildingNavigation;
   activeDoor?: string;
   onUnavailable?: () => void;
   pageCards?: boolean;
@@ -253,7 +267,7 @@ export default function Scene(props: {
         gl={{ antialias: true, alpha: true }}
       >
         <ContextLoss report={props.onUnavailable} />
-        {!props.walking && <CameraKeys reset={props.reset} />}
+        {!props.walking && !props.building && <CameraKeys reset={props.reset} />}
         <World {...props} animate={props.animate && visible} />
       </Canvas>
     </Boundary>

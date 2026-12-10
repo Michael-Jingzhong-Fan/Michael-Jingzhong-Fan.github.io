@@ -259,3 +259,112 @@
     display: none;
   }
 }
+.palace-wall-page {
+  overflow: hidden;
+  background: #151216;
+  color: var(--text);
+  border: 3px solid #a88370;
+}
+.palace-wall-page > section,
+.palace-wall-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  margin: 0;
+}
+.palace-wall-page[data-traveling='true'] {
+  pointer-events: none;
+}
+.palace-passage-choice {
+  width: 260px;
+  max-height: 350px;
+  overflow: auto;
+  padding: 16px;
+  background: #211b24;
+  border: 1px solid var(--gold);
+  display: grid;
+  gap: 8px;
+}
+.palace-wall-document {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+.palace-wall-document > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  min-height: 38px;
+  font: 12px/1.4 var(--sans);
+  background: #241d26;
+}
+.palace-wall-document > header span {
+  font-size: 10px;
+}
+.palace-wall-document > .palace-wall-frame {
+  flex: 1;
+  min-height: 0;
+}
+.palace-passage-choice {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.building-floor-plan > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+.building-floor-plan > header label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.building-plan-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+  gap: 12px;
+  margin-block: 12px;
+}
+.building-plan-workspace svg {
+  width: 100%;
+  height: 330px;
+  background: #18141c;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.building-plan-workspace nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 330px;
+  overflow: auto;
+}
+.building-plan-workspace nav button {
+  min-height: 44px;
+  text-align: left;
+  padding: 8px;
+  font: 12px/1.4 var(--sans);
+}
+.building-plan-workspace nav small {
+  display: block;
+  color: var(--gold);
+}
+@media (max-width: 680px) {
+  .building-plan-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .building-plan-workspace svg {
+    height: 240px;
+  }
+  .building-plan-workspace nav {
+    max-height: 180px;
+  }
+}

@@ -12,7 +12,9 @@ import {
 } from 'react';
 import { registerOverlayPortal, useGetPuck } from '@puckeditor/core';
 export const InlineEditingContext = createContext<(id: string) => boolean | void>(() => {});
-export const CanvasSelectionContext = createContext<(id: string) => boolean>(() => true);
+export const CanvasSelectionContext = createContext<
+  (id: string, options?: { direct?: boolean; promote?: boolean }) => boolean
+>(() => true);
 export type CanvasFieldTarget = (
   id: string,
   field: 'title' | 'text',
@@ -40,6 +42,13 @@ export function CanvasInlineField({
   const [initial, setInitial] = useState(value);
   const [placement, setPlacement] = useState({ height: 0, caret: value.length });
   const portal = useRef<HTMLDivElement>(null);
+  const restoreFieldFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!editing && restoreFieldFocus.current) {
+      restoreFieldFocus.current = false;
+      portal.current?.querySelector<HTMLElement>('[role=button]')?.focus({ preventScroll: true });
+    }
+  }, [editing]);
   const Container = typeof children === 'string' ? 'span' : 'div';
   useEffect(
     // Inline writing owns pointer selection immediately. Puck's default waits
@@ -51,9 +60,9 @@ export function CanvasInlineField({
         : undefined,
     [editId],
   );
-  function select(point?: { x: number; y: number }) {
+  function select(point?: { x: number; y: number }, direct = false) {
     if (!editId) return;
-    if (!selectComponent(editId)) return;
+    if (!selectComponent(editId, { direct })) return;
     if (editingStarted(editId) === false) return;
     const element = portal.current;
     let caret = value.length;
@@ -113,10 +122,8 @@ export function CanvasInlineField({
   );
   const blur = useCallback(() => setEditing(false), []);
   const finish = useCallback(() => {
+    restoreFieldFocus.current = true;
     setEditing(false);
-    requestAnimationFrame(() =>
-      portal.current?.querySelector<HTMLElement>('[role=button]')?.focus({ preventScroll: true }),
-    );
   }, []);
   if (!target) return <>{children}</>;
   return (
@@ -143,7 +150,14 @@ export function CanvasInlineField({
           onClickCapture={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            select({ x: e.clientX, y: e.clientY });
+            // Let dblclick own the second click. Replacing its target before that
+            // event arrives can briefly focus, then blur, the new native input.
+            if (e.detail <= 1) select({ x: e.clientX, y: e.clientY });
+          }}
+          onDoubleClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            select({ x: e.clientX, y: e.clientY }, true);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {

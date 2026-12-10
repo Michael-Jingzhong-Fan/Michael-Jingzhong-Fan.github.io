@@ -15,12 +15,15 @@ import { useEditHistory } from './use-edit-history';
 import { sameEditedValue } from '@/lib/edit-history';
 import { usePalaceView } from './use-palace-view';
 import { useDismissibleMenus } from './use-dismissible-menus';
+import type { BuildingNavigation } from './palace-building';
+import { PalaceBuildingPlan } from './palace-building-plan';
 const Scene = dynamic(() => import('./palace-scene'), {
   ssr: false,
   loading: () => <p className="palace-gate">Opening the palace…</p>,
 });
 
 type PalaceProps = {
+  building?: BuildingNavigation;
   nativeLinks?: boolean;
   providedLayout?: PalaceLayout;
   mode?: 'gallery' | 'navigation';
@@ -47,6 +50,7 @@ export function Palace(props: PalaceProps) {
     activeRoom,
     onActiveRoom,
     locationLabel,
+    building,
   } = props;
   const navigating = mode === 'navigation';
   const [storedLayout, setLayout, layoutEdits] = useEditHistory<PalaceLayout>(
@@ -168,8 +172,10 @@ export function Palace(props: PalaceProps) {
   const [animate, setAnimate] = useState(false);
   const [selected, setSelected] = useState<Memory | null>(null);
   function inspect(memory: PalaceItem) {
-    if (props.onSelectPage) travel(memory.id, () => props.onSelectPage?.(memory));
-    else setSelected(props.memories.find((item) => item.id === memory.id) || null);
+    if (props.onSelectPage) {
+      if (building && inside) props.onSelectPage(memory);
+      else travel(memory.id, () => props.onSelectPage?.(memory));
+    } else setSelected(props.memories.find((item) => item.id === memory.id) || null);
   }
   const arranged = memories.map((m) => ({
     ...m,
@@ -278,6 +284,7 @@ export function Palace(props: PalaceProps) {
         {inside ? (
           <>
             <Scene
+              building={building}
               pageCards={!!onSelectPage}
               itemStyle={itemStyle}
               activeDoor={activeDoor}
@@ -412,13 +419,17 @@ export function Palace(props: PalaceProps) {
                 </button>
               )}
             </div>
-            <PalaceMap
-              layout={layout}
-              items={memories}
-              room={room}
-              onRoom={change}
-              onSelect={inspect}
-            />
+            {building ? (
+              <PalaceBuildingPlan navigation={building} />
+            ) : (
+              <PalaceMap
+                layout={layout}
+                items={memories}
+                room={room}
+                onRoom={change}
+                onSelect={inspect}
+              />
+            )}
           </div>
         ) : (
           <div className="palace-gate">

@@ -6,6 +6,7 @@ import { pagePreview } from './page-presentation';
 import { disconnectPageLink } from './page-navigation';
 import type { PalaceLayout } from './palace-layout';
 import { markdownLinks, rewriteMarkdownLinks } from './markdown-links';
+import { solvePalaceSpace, anchorPalaceSpace } from './palace-space';
 
 type LinkSource = { blockId: string; field: 'link' | 'text' | 'menu'; owned: boolean };
 export type PageEdge = {
@@ -95,6 +96,14 @@ export function connectPages(site: SiteDefinition, from: string, to: string): Si
   return next;
 }
 
+/** Layout anchors travel with the document, while navigation remains paths and links. */
+export function stabilizePageSpace(before: SiteDefinition, after: SiteDefinition) {
+  return anchorPalaceSpace(
+    after,
+    solvePalaceSpace(pageGraph(after), solvePalaceSpace(pageGraph(before))),
+  );
+}
+
 /** Remove the actual link, keeping a linked picture/text's content and immutable shared designs. */
 export function disconnectPages(site: SiteDefinition, from: string, to: string): SiteDefinition {
   const edge = pageGraph(site).edges.find(
@@ -144,15 +153,20 @@ function doorId(id: string) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
 }
 
-/** One page is one room. Doors follow parents, children and directed links; only eight render at once. */
+/** Canonical page rooms and reciprocal passages; the legacy card adapter retains eight-item batches. */
 export function navigationRoom(site: SiteDefinition, pageId?: string, offset = 0) {
   const graph = pageGraph(site);
+  const space = solvePalaceSpace(graph);
   const current =
     graph.nodes.find((n) => n.page.id === pageId) || graph.nodes.find((n) => n.page.path === '/')!;
   const related = new Map<string, 'parent' | 'child' | 'link'>();
   if (current.parentId) related.set(current.parentId, 'parent');
-  for (const edge of graph.edges.filter((e) => e.from === current.page.id))
-    if (!related.has(edge.to)) related.set(edge.to, edge.kind);
+  for (const edge of graph.edges) {
+    const other =
+      edge.from === current.page.id ? edge.to : edge.to === current.page.id ? edge.from : '';
+    if (other && !related.has(other))
+      related.set(other, edge.kind === 'child' && edge.from === current.page.id ? 'child' : 'link');
+  }
   const doors = graph.nodes.filter((n) => related.has(n.page.id));
   const at = Math.min(Math.max(0, offset), Math.max(0, Math.ceil(doors.length / 8) - 1));
   const selected = doors.slice(at * 8, at * 8 + 8);
@@ -199,7 +213,7 @@ export function navigationRoom(site: SiteDefinition, pageId?: string, offset = 0
       room: 0,
     };
   });
-  return { current, graph, layout, items, targets, offset: at, count: doors.length };
+  return { current, graph, space, layout, items, targets, offset: at, count: doors.length };
 }
 
 /** A deterministic tree layout for the same rooms; cross-links do not change parentage. */

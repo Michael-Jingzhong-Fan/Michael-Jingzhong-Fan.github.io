@@ -15,9 +15,13 @@ import {
 export function PalaceRoomShell({
   architecture,
   walking,
+  lighting = true,
+  origin,
 }: {
   architecture: ReturnType<typeof roomArchitecture>;
   walking: boolean;
+  lighting?: boolean;
+  origin?: { x: number; z: number };
 }) {
   const { room, walls } = architecture;
   const wallGroups = useRef<(Group | null)[]>([]);
@@ -28,10 +32,10 @@ export function PalaceRoomShell({
         group.visible =
           walking ||
           [
-            camera.position.z < 0,
-            camera.position.x > 0,
-            camera.position.z > 0,
-            camera.position.x < 0,
+            camera.position.z < (origin?.z || 0),
+            camera.position.x > (origin?.x || 0),
+            camera.position.z > (origin?.z || 0),
+            camera.position.x < (origin?.x || 0),
           ][i] === false;
     }),
   );
@@ -39,10 +43,14 @@ export function PalaceRoomShell({
     room.style === 'garden' ? '#28352f' : room.style === 'library' ? '#302831' : '#352a29';
   return (
     <>
-      <color attach="background" args={['#151216']} />
-      <ambientLight intensity={1.3} />
-      <hemisphereLight args={['#ffe5d0', '#30232d', 1.6]} />
-      <pointLight position={[0, 3.3, 0]} intensity={18} distance={22} color="#ffd4ad" />
+      {lighting && (
+        <>
+          <color attach="background" args={['#151216']} />
+          <ambientLight intensity={1.3} />
+          <hemisphereLight args={['#ffe5d0', '#30232d', 1.6]} />
+          <pointLight position={[0, 3.3, 0]} intensity={18} distance={22} color="#ffd4ad" />
+        </>
+      )}
       <mesh position={[0, -0.08, 0]}>
         <boxGeometry args={[room.width + 0.25, 0.16, room.depth + 0.25]} />
         <meshStandardMaterial color="#40312e" roughness={0.78} />
@@ -104,11 +112,15 @@ export function PalaceDoor({
   active,
   enter,
   portal,
+  showLabel = true,
+  backdrop = true,
 }: {
   door: RoomPortal;
   active: boolean;
   enter: () => void;
   portal?: { current: HTMLElement };
+  showLabel?: boolean;
+  backdrop?: boolean;
 }) {
   const leaf = useRef<Group>(null);
   const { invalidate } = useThree();
@@ -123,10 +135,12 @@ export function PalaceDoor({
   });
   return (
     <group position={[door.x, 0, door.z]} rotation={[0, door.yaw, 0]}>
-      <mesh position={[0, 1.4, -0.08]}>
-        <planeGeometry args={[doorwayWidth, doorwayHeight]} />
-        <meshBasicMaterial color="#101017" />
-      </mesh>
+      {backdrop && (
+        <mesh position={[0, 1.4, -0.08]}>
+          <planeGeometry args={[doorwayWidth, doorwayHeight]} />
+          <meshBasicMaterial color="#101017" />
+        </mesh>
+      )}
       {[-1, 1].map((sign) => (
         <mesh key={sign} position={[sign * (doorwayWidth / 2 + 0.05), doorwayHeight / 2, 0.12]}>
           <boxGeometry args={[0.13, doorwayHeight + 0.12, 0.28]} />
@@ -174,18 +188,20 @@ export function PalaceDoor({
           </mesh>
         </group>
       </group>
-      <Html portal={portal} center position={[0, 3.1, 0.26]} distanceFactor={6} occlude>
-        <button
-          className="palace-page-card palace-portal-label"
-          onClick={enter}
-          aria-label={'Enter ' + door.title}
-          disabled={active}
-        >
-          <strong>{door.title}</strong>
-          <small>{door.note.slice(0, 70)}</small>
-          <span>{active ? 'Opening…' : 'Enter →'}</span>
-        </button>
-      </Html>
+      {showLabel && (
+        <Html portal={portal} center position={[0, 1.9, 0.26]} occlude>
+          <button
+            className="palace-page-card palace-portal-label"
+            onClick={enter}
+            aria-label={'Enter ' + door.title}
+            disabled={active}
+          >
+            <strong>{door.title}</strong>
+            <small>{door.note.slice(0, 70)}</small>
+            <span>{active ? 'Opening…' : 'Enter →'}</span>
+          </button>
+        </Html>
+      )}
     </group>
   );
 }

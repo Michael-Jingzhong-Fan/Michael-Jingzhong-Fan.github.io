@@ -113,6 +113,12 @@ export function mergeDocument(
           : {}),
       },
     };
+    if (copy.spatial)
+      copy.spatial.ports = Object.fromEntries(
+        Object.entries(copy.spatial.ports).flatMap(([id, port]) =>
+          pageIds.has(id) ? [[pageIds.get(id)!, port]] : [],
+        ),
+      );
     if (copy.presentation?.blockId)
       copy.presentation.blockId =
         c.map.get(copy.presentation.blockId) ||

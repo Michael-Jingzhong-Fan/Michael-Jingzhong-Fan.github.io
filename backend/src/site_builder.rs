@@ -70,6 +70,8 @@ struct Nav {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Page {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    spatial: Option<SpatialAnchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     format_link: Option<FormatLink>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     presentation: Option<Presentation>,
@@ -81,6 +83,14 @@ struct Page {
     description: String,
     template_id: String,
     blocks: Vec<Block>,
+}
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
+struct SpatialAnchor {
+    x: i32,
+    z: i32,
+    #[serde(default)]
+    ports: std::collections::BTreeMap<String, u8>,
 }
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -206,6 +216,8 @@ struct RecordDesign {
 #[derive(Default, Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    authoring_layer: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     personal_source: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -603,6 +615,12 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
     require(
+        s.authoring_layer
+            .as_ref()
+            .is_none_or(|v| ["layout", "content"].contains(&v.as_str())),
+        "Invalid authoring layer",
+    )?;
+    require(
         s.personal_source
             .as_deref()
             .is_none_or(|v| ["journal", "keepsake"].contains(&v))
@@ -992,6 +1010,18 @@ fn validate(value: Value) -> ApiResult<Definition> {
         )?;
     }
     for p in &d.pages {
+        if let Some(anchor) = &p.spatial {
+            require(
+                (-2048..=2048).contains(&anchor.x)
+                    && (-2048..=2048).contains(&anchor.z)
+                    && anchor.ports.len() <= 100
+                    && anchor
+                        .ports
+                        .iter()
+                        .all(|(id, port)| content::address(id) && *port < 12),
+                "Invalid room placement anchor",
+            )?;
+        }
         if let Some(nav) = &p.frame.navigation {
             require(
                 nav.len() <= 16 && nav.iter().all(|n| text(&n.label, 1, 80) && link(&n.path)),

@@ -17,7 +17,12 @@ export function PublicationReview({
   onReady: (ready: boolean) => void;
   onReload: () => void;
 }) {
-  const [review, setReview] = useState<z.infer<typeof reviewSchema> | null>(null);
+  const [checked, setChecked] = useState<{
+    siteId: string;
+    requestedRevision: number;
+    review: z.infer<typeof reviewSchema>;
+  } | null>(null);
+  const review = checked?.siteId === siteId ? checked.review : null;
   const [error, setError] = useState(''),
     [tick, setTick] = useState(0),
     [selected, setSelected] = useState('');
@@ -31,7 +36,7 @@ export function PublicationReview({
       .then((value) => {
         if (controller.signal.aborted) return;
         const next = reviewSchema.parse(value);
-        setReview(next);
+        setChecked({ siteId, requestedRevision: revision, review: next });
         setError('');
         ready(next.revision === revision);
       })
@@ -79,17 +84,20 @@ export function PublicationReview({
               )}
             </div>
           )}
-          {review.revision !== revision && (
-            <div>
-              <p role="alert">
-                The saved website changed. Reload the website before publishing. Pending local edits
-                are kept until you explicitly discard them.
-              </p>
-              <button type="button" onClick={onReload}>
-                Reload saved website
-              </button>
-            </div>
-          )}
+          {review.revision !== revision &&
+            (checked?.requestedRevision !== revision ? (
+              <p role="status">Checking the newly saved draft…</p>
+            ) : (
+              <div>
+                <p role="alert">
+                  The saved website changed. Reload the website before publishing. Pending local
+                  edits are kept until you explicitly discard them.
+                </p>
+                <button type="button" onClick={onReload}>
+                  Reload saved website
+                </button>
+              </div>
+            ))}
           {!!review.sections.length && (
             <details>
               <summary>Content visibility and separate drafts</summary>

@@ -1,16 +1,12 @@
 'use client';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorDialog } from './editor-dialog';
 import { historyKey, modifierKey } from '@/lib/editor-shortcuts';
 export function KeyboardHelp({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
-  const returnTo = useRef<HTMLElement | null>(null);
   function close() {
     setOpen(false);
-    requestAnimationFrame(() => {
-      if (returnTo.current?.isConnected) returnTo.current.focus({ preventScroll: true });
-    });
   }
   return (
     <>
@@ -18,13 +14,7 @@ export function KeyboardHelp({ compact = false }: { compact?: boolean }) {
         type="button"
         aria-label="Keyboard shortcuts"
         title="Keyboard shortcuts"
-        onClick={(event) => {
-          returnTo.current =
-            document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : event.currentTarget;
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
       >
         {compact ? '?' : 'Keyboard shortcuts'}
       </button>

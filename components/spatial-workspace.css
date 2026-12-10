@@ -24,31 +24,14 @@
 .design-inspector .inspector-header h2 {
   margin: 0;
 }
-.design-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-}
 .design-workspace {
   position: relative;
-}
-.design-toolbar .document-file-menu {
-  margin: 0;
-  padding: 0;
 }
 .design-toolbar .document-file-actions {
   max-height: 65dvh;
   overflow: auto;
   width: min(260px, 85vw);
   z-index: 100;
-}
-.design-toolbar .design-preview {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid #594a46;
-  border-radius: 6px;
-  font: 500 11px/1.4 var(--sans);
-  padding: 9px 10px;
 }
 .navigation-link-row {
   border: 1px solid var(--line);

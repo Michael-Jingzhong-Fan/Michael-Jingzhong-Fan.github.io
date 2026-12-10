@@ -42,7 +42,7 @@ async function reviewAndSaveContent(page: Page) {
   await expect(page.getByRole('heading', { name: 'Review & publish', exact: true })).toBeVisible();
 }
 
-test('design and content are separate, content cannot remove layout, and published editing opens only content tools', async ({
+test('layout and content retain their own tools, content edits undo and published editing opens Content', async ({
   page,
   browser,
 }) => {
@@ -75,11 +75,11 @@ test('design and content are separate, content cannot remove layout, and publish
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveCount(0);
     await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(1);
     await frame
       .getByRole('heading', { name: 'Original heading', exact: true })
       .click({ button: 'right', force: true });
-    await page.getByRole('menuitem', { name: 'Edit text or image', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     const inspector = page.getByRole('complementary', { name: 'Design inspector' });
     await inspector.getByRole('textbox', { name: 'Title', exact: true }).click();
     await inspector
@@ -93,16 +93,20 @@ test('design and content are separate, content cannot remove layout, and publish
     await page.keyboard.press('Delete');
     await expect(
       frame.getByRole('heading', { name: 'Edited in the content stage', exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(
+      frame.getByRole('heading', { name: 'Edited in the content stage', exact: true }),
     ).toBeVisible();
     await frame
       .locator(`[data-canvas-component="${site.pages[0].blocks[1].id}"]`)
       .click({ button: 'right', force: true });
-    await page.getByRole('menuitem', { name: 'Edit text or image', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await inspector.getByRole('textbox', { name: 'Starting text', exact: true }).click();
     await inspector
       .getByRole('textbox', { name: 'Starting text', exact: true })
       .fill('Saved code note');
-    // Functional behavior stays configurable; structural movement/removal remains locked above.
+    // Functional behavior remains available beside the content-level structural operations above.
     await expect(inspector.getByRole('checkbox', { name: 'Read only', exact: true })).toBeVisible();
     await reviewAndSaveContent(page);
     const saved = await (await page.request.get(`/api/admin/sites/${id}`)).json();
@@ -113,7 +117,7 @@ test('design and content are separate, content cannot remove layout, and publish
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Publish website', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Site published',
+      'Website saved and published',
     );
     const visitor = await visitorContext.newPage();
     await visitor.goto('/sites/' + id);
@@ -129,7 +133,7 @@ test('design and content are separate, content cannot remove layout, and publish
       .getByRole('link', { name: 'Edit content', exact: true })
       .click();
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,

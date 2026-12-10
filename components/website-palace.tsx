@@ -113,7 +113,13 @@ export function WebsitePalaceView(props: PageConnectionsProps) {
             }}
           />
         ) : (
-          <PageRooms site={site} pageId={page.id} onEnter={enter} />
+          <PageRooms
+            site={site}
+            pageId={page.id}
+            onEnter={enter}
+            base={siteBase(site.id, true)}
+            draftDirty={dirty}
+          />
         )}
         <aside
           className="page-connections-properties"

@@ -54,9 +54,11 @@ import { movePage, removePage, renamePageLabel } from '@/lib/page-navigation';
 import { PageFormatReview } from './page-format-review';
 import { duplicatePage, reviewFormats, formatBase } from '@/lib/page-formats';
 import { BuilderStageHeading } from './builder-stage-heading';
-import { workspaceHref } from '@/lib/workspace-navigation';
 import { WebsitePalaceView } from './website-palace';
 import { PublicationReview } from './publication-review';
+import { EditorCommandBar } from './editor-command-bar';
+import { stabilizePageSpace } from '@/lib/page-graph';
+import { publicationReview as publicationReviewSchema } from '@/lib/publication-review';
 import { useEditHistory } from './use-edit-history';
 import { KeyboardHelp } from './keyboard-help';
 import { historyKey, modifierKey, nativeUndoTarget, breakTextGroup } from '@/lib/editor-shortcuts';
@@ -284,7 +286,7 @@ export function SiteWorkshop({
     );
   }
 
-  const perform = useCallback(async (fn: () => Promise<void>) => {
+  const perform = useCallback(async (fn: () => Promise<unknown>) => {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
@@ -473,7 +475,7 @@ export function SiteWorkshop({
       copy.schemaVersion = 2;
       fn(copy);
       reconcilePagePresentations(copy);
-      return copy;
+      return stabilizePageSpace(current, copy);
     });
   }
   function discard() {
@@ -497,7 +499,9 @@ export function SiteWorkshop({
   async function save() {
     const currentSite = siteEdits.read();
     if (!currentSite || !record) return;
-    const definition = siteSchema.parse(await reviewed(siteSchema.parse(currentSite)));
+    const definition = siteSchema.parse(
+      await reviewed(siteSchema.parse(stabilizePageSpace(record.draft, currentSite))),
+    );
     const saved = siteRecord.parse(
       await request('admin/sites/' + currentSite.id, {
         method: 'PUT',
@@ -507,6 +511,41 @@ export function SiteWorkshop({
     );
     choose(saved, true);
     setNotice('Draft saved. Published pages are unchanged.');
+    return saved;
+  }
+
+  async function publishWebsite() {
+    if (!site || !record || sourceDirty || role !== 'owner') return;
+    if (!confirmEmbeddedLeave()) return;
+    if (
+      !window.confirm(
+        'Save and publish this website? Your current pages, layout and menus will replace the published website. Separate entry drafts remain private.',
+      )
+    )
+      return;
+    const saved = dirty ? await save() : record;
+    if (!saved) return;
+    try {
+      const review = publicationReviewSchema.parse(
+        await request(`admin/sites/${saved.id}/publication-review`),
+      );
+      if (review.revision !== saved.revision)
+        throw Error(
+          'The saved website changed during publication. Reload and review the latest revision.',
+        );
+      await request(`admin/sites/${saved.id}/publish`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ revision: saved.revision }),
+      });
+      await load(saved.id);
+      setNotice('Website saved and published.');
+    } catch (error) {
+      throw Error(
+        'Your draft is saved, but publication did not finish. ' +
+          (error instanceof Error ? error.message : 'Try publishing again.'),
+      );
+    }
   }
   function documentHistory(direction: 'undo' | 'redo', focusOutline = false) {
     if (busy || role === 'viewer' || sourceDirty) return;
@@ -812,7 +851,9 @@ export function SiteWorkshop({
           onSave={async (result) => {
             if (!record) throw Error('Reload the saved site before saving');
             const definition = siteSchema.parse(
-              await reviewed(siteSchema.parse(canvasSite(result))),
+              await reviewed(
+                siteSchema.parse(stabilizePageSpace(record.draft, canvasSite(result))),
+              ),
             );
             const saved = siteRecord.parse(
               await request('admin/sites/' + site.id, {
@@ -935,71 +976,36 @@ export function SiteWorkshop({
               />
             )}
 
-            <div className="page-heading builder-workshop-heading">
-              <div className="builder-document-identity">
-                <DocumentsLink />
-                <DocumentTitle
-                  name={site.name}
-                  disabled={busy}
-                  onChange={
-                    role === 'viewer'
-                      ? undefined
-                      : (name) =>
-                          edit((s) => {
-                            s.name = name;
-                          })
-                  }
-                />
-              </div>
-              <BuilderStageHeading
-                level={1}
-                eyebrow="DOCUMENT EDITOR"
-                title={
-                  (
-                    {
-                      design: 'Design your pages',
-                      content: 'Add and edit content',
-                      pages: 'Pages & hierarchy',
-                      review:
-                        site.id === studioInterfaceId
-                          ? 'Try & activate the interface'
-                          : 'Review & publish',
-                      navigation: 'Website menus',
-                      appearance: 'Website appearance',
-                      templates: 'Page templates',
-                      library: 'Reusable sections',
-                      reuse: 'Reuse this design',
-                      data: 'Sections & apps',
-                      collections: 'Page collections',
-                      source: 'Advanced source',
-                      history: 'Saved revisions',
-                    } as { [key: string]: string }
-                  )[tab] || 'Document editor'
-                }
-              >
-                {(
-                  {
-                    design:
-                      'Choose a page, then open its canvas to arrange the layout and components.',
-                    pages:
-                      'Organise your website: add pages, set their addresses and group subpages.',
-                    review: 'Save a private draft, check it, then choose when to make it visible.',
-                  } as { [key: string]: string }
-                )[tab] ||
-                  'Configure this part of your website. Changes stay private until published.'}
-              </BuilderStageHeading>
-              <div className="actions">
-                {record && (
-                  <Link href={workspaceHref('write', { siteId: record.id, sourceId })}>
-                    Entries
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            <div className="builder-actions panel">
+            <EditorCommandBar
+              commandsClassName="builder-actions"
+              identity={
+                <>
+                  <DocumentsLink aria-label="Back to document library" title="Documents">
+                    ←
+                  </DocumentsLink>
+                  <DocumentTitle
+                    name={site.name}
+                    disabled={busy}
+                    onChange={
+                      role === 'viewer'
+                        ? undefined
+                        : (name) =>
+                            edit((s) => {
+                              s.name = name;
+                            })
+                    }
+                  />
+                </>
+              }
+            >
               {site && record && (
                 <>
+                  {fileActions(dirty || busy || sourceDirty, () => {
+                    if (sourceDirty) {
+                      setTab('source');
+                      setError('Apply the source edits before reviewing this document.');
+                    } else setTab('review');
+                  })}
                   <div className="actions" aria-label="Document undo history">
                     <EditHistoryControls
                       compact
@@ -1009,14 +1015,12 @@ export function SiteWorkshop({
                       step={documentHistory}
                     />
                     <KeyboardHelp compact />
-                    {undoNotice && <small role="status">{undoNotice}</small>}
+                    {undoNotice && (
+                      <small role="status" className="sr-only">
+                        {undoNotice}
+                      </small>
+                    )}
                   </div>
-                  {fileActions(dirty || busy || sourceDirty, () => {
-                    if (sourceDirty) {
-                      setTab('source');
-                      setError('Apply the source edits before reviewing this document.');
-                    } else setTab('review');
-                  })}
                   <div className="builder-save-state">
                     <strong>{site.name}</strong>
                     <span>
@@ -1057,72 +1061,6 @@ export function SiteWorkshop({
                   >
                     <ExternalLink size={17} aria-hidden="true" />
                   </a>
-                  {tab !== 'review' && (
-                    <button
-                      type="button"
-                      className="button gold builder-next-command"
-                      disabled={busy || sourceDirty || role === 'viewer'}
-                      onClick={() => {
-                        if (!confirmEmbeddedLeave()) return;
-                        if (tab === 'pages' || tab === 'design') {
-                          setDesignPageId(formatBase(site, page!).id);
-                          setTab('design');
-                          setCanvas('page');
-                        } else if (tab === 'content') {
-                          setCanvas('content');
-                        } else setTab('review');
-                      }}
-                    >
-                      {tab === 'pages'
-                        ? 'Next: design pages →'
-                        : tab === 'design'
-                          ? 'Edit page layout →'
-                          : tab === 'content'
-                            ? 'Edit page content →'
-                            : 'Continue to review →'}
-                    </button>
-                  )}
-                  {tab === 'review' && site.id !== studioInterfaceId && (
-                    <button
-                      className="button gold builder-publish-command"
-                      disabled={
-                        busy ||
-                        dirty ||
-                        sourceDirty ||
-                        role !== 'owner' ||
-                        !publicationReady ||
-                        record.publishedRevision === record.revision
-                      }
-                      title={
-                        dirty
-                          ? 'Save your draft before publishing'
-                          : !publicationReady
-                            ? 'Complete the publication check below'
-                            : record.publishedRevision === record.revision
-                              ? 'This saved version is already published'
-                              : undefined
-                      }
-                      onClick={() => {
-                        if (
-                          !window.confirm(
-                            `Publish website revision ${record.revision}? It will replace the published layout, navigation and content for this website.`,
-                          )
-                        )
-                          return;
-                        void perform(async () => {
-                          await request(`admin/sites/${site.id}/publish`, {
-                            method: 'POST',
-                            headers: { 'content-type': 'application/json' },
-                            body: JSON.stringify({ revision: record.revision }),
-                          });
-                          await load(site.id);
-                          setNotice('Site published. Refresh the website to see the new revision.');
-                        });
-                      }}
-                    >
-                      Publish website
-                    </button>
-                  )}
                 </>
               )}
               <details
@@ -1245,6 +1183,78 @@ export function SiteWorkshop({
                   )}
                 </div>
               </details>
+            </EditorCommandBar>
+            <div className="editor-task-bar">
+              <h1 tabIndex={-1}>
+                {(
+                  {
+                    design: 'Design your pages',
+                    content: 'Add and edit content',
+                    pages: 'Pages & hierarchy',
+                    review:
+                      site.id === studioInterfaceId
+                        ? 'Try & activate the interface'
+                        : 'Review & publish',
+                    navigation: 'Website menus',
+                    appearance: 'Website appearance',
+                    templates: 'Page templates',
+                    library: 'Reusable sections',
+                    reuse: 'Reuse this design',
+                    data: 'Sections & apps',
+                    collections: 'Page collections',
+                    source: 'Advanced source',
+                    history: 'Saved revisions',
+                  } as { [key: string]: string }
+                )[tab] || 'Document editor'}
+              </h1>
+              <div>
+                {' '}
+                {tab !== 'review' && (
+                  <button
+                    type="button"
+                    className="button gold builder-next-command"
+                    disabled={busy || sourceDirty || role === 'viewer'}
+                    onClick={() => {
+                      if (!confirmEmbeddedLeave()) return;
+                      if (tab === 'pages' || tab === 'design') {
+                        setDesignPageId(formatBase(site, page!).id);
+                        setTab('design');
+                        setCanvas('page');
+                      } else if (tab === 'content') {
+                        setCanvas('content');
+                      } else setTab('review');
+                    }}
+                  >
+                    {tab === 'pages'
+                      ? 'Next: design pages →'
+                      : tab === 'design'
+                        ? 'Edit page layout →'
+                        : tab === 'content'
+                          ? 'Edit page content →'
+                          : 'Continue to review →'}
+                  </button>
+                )}
+                {tab === 'review' && record && site.id !== studioInterfaceId && (
+                  <button
+                    className="button gold builder-publish-command"
+                    disabled={
+                      busy ||
+                      sourceDirty ||
+                      role !== 'owner' ||
+                      (!dirty &&
+                        (!publicationReady || record.publishedRevision === record.revision))
+                    }
+                    title={
+                      !publicationReady
+                        ? 'Save current changes, check the latest revision and publish it.'
+                        : 'Save and publish the current website.'
+                    }
+                    onClick={() => void perform(publishWebsite)}
+                  >
+                    Publish website
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </StudioBinding>
@@ -1259,7 +1269,7 @@ export function SiteWorkshop({
           <div ref={feedbackRef as React.RefObject<HTMLDivElement>} className="workshop-feedback">
             {' '}
             {error && (
-              <p role="alert" className="error">
+              <p role="alert" aria-label="Site operation error" className="error">
                 {error}
               </p>
             )}
@@ -1301,12 +1311,12 @@ export function SiteWorkshop({
                   previewing.
                 </p>
               )}
-              {tab === 'review' && site.id !== studioInterfaceId && (
+              {tab === 'review' && record && site.id !== studioInterfaceId && (
                 <section className="builder-review panel" aria-label="Review website publication">
                   <h2>Publish this website</h2>
                   <p>
                     {dirty
-                      ? 'Save your changes to include them in the preview and publication.'
+                      ? 'Publish website saves your latest changes and publishes them in one action. Save keeps a private draft.'
                       : record.publishedRevision === record.revision
                         ? 'This saved version is already published. Make changes in Layout or Content to update it.'
                         : 'Check the saved preview, then publish when you are ready.'}
@@ -1315,7 +1325,9 @@ export function SiteWorkshop({
                     <span>
                       <strong>{dirty ? 'Unsaved changes' : 'Draft saved'}</strong>
                       <small>
-                        {dirty ? 'Use Save draft above.' : 'Your work is stored privately.'}
+                        {dirty
+                          ? 'Saved automatically when you publish.'
+                          : 'Your work is stored privately.'}
                       </small>
                     </span>
                     <span>

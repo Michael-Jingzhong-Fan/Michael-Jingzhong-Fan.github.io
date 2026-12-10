@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { modifierKey } from '@/lib/editor-shortcuts';
 /** Native modal focus containment and restoration, shared by entry authoring surfaces. */
 export function EditorDialog({
@@ -14,7 +14,7 @@ export function EditorDialog({
   compact?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
     return () => el.close();

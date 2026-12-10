@@ -19,4 +19,8 @@ test('selection enters groups progressively, changes siblings at the current dep
   assert.equal(nextCanvasSelection('sibling', 'text', parent), 'sibling');
   assert.equal(nextCanvasSelection('text', 'menu', parent), 'group');
   assert.equal(nextCanvasSelection('menu', 'text', parent), 'menu');
+  const background = (id: string) => id === 'group';
+  assert.equal(nextCanvasSelection('text', undefined, parent, background), 'nested');
+  assert.equal(nextCanvasSelection('text', 'nested', parent, background), 'text');
+  assert.equal(nextCanvasSelection('group', undefined, parent, background), undefined);
 });

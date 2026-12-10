@@ -35,7 +35,7 @@ For shared page layouts, choose a template in **Pages → Page template**. Use *
 
 ## 4. Review and publish
 
-**Save draft → Review & publish → Open saved preview → Publish website.** Both editors save directly through the Rust API. **More actions → Close page editor → Save site draft** remains available for staging local changes. Applying or saving a design never publishes it. Owners retain publication control; invited editors can co-edit saved drafts, and viewers can preview them. Existing conflict protection and history apply to page frames and navigation too.
+**Review & publish → Publish website** saves current document changes before publishing. **Save draft** and **Open saved preview** remain available for a private review. Both editors save directly through the Rust API. **More actions → Close page editor → Save site draft** remains available for staging local changes. Applying or saving a design never publishes it. Owners retain publication control; invited editors can co-edit saved drafts, and viewers can preview them. Existing conflict protection and history apply to page frames and navigation too.
 
 Site data belongs to the environment you are viewing. Experiments made in a code-release preview stay in that preview database. Return to the published code environment for real content changes, or deliberately transfer a reviewed exported document.
 

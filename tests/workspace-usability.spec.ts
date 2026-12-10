@@ -60,7 +60,9 @@ test('short screens retain useful work space and pinned commands; File and prope
     await page.goto(`/studio/sites?site=${kit.id}&tool=content&editor=content`);
     await expect(page.locator('.design-toolbar')).toBeVisible();
     expect((await page.locator('.design-toolbar').boundingBox())!.height).toBeLessThan(115);
-    expect((await page.locator('.design-viewport').boundingBox())!.height).toBeGreaterThan(140);
+    await expect
+      .poll(async () => (await page.locator('.design-viewport').boundingBox())?.height || 0)
+      .toBeGreaterThan(140);
     const frame = page.frameLocator('iframe');
     await frame.getByRole('button', { name: 'Edit heading directly', exact: true }).first().click();
     await frame

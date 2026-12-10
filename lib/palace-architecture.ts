@@ -76,6 +76,16 @@ export function roomArchitecture(
       target: { kind: 'room', index: target },
     });
   });
+  return architecturalRoom(room, portals);
+}
+
+export function architecturalRoom(room: PalaceLayout['rooms'][number], portals: RoomPortal[]) {
+  const walls = [
+    { x: 0, z: -room.depth / 2, yaw: 0, length: room.width },
+    { x: room.width / 2, z: 0, yaw: -Math.PI / 2, length: room.depth },
+    { x: 0, z: room.depth / 2, yaw: Math.PI, length: room.width },
+    { x: -room.width / 2, z: 0, yaw: Math.PI / 2, length: room.depth },
+  ];
   return {
     room,
     portals,

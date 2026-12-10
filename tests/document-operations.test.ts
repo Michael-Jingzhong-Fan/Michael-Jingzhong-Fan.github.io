@@ -8,6 +8,7 @@ import { renamePage, removePage, movePage } from '../lib/page-navigation';
 import { rewriteContentPackage, type ContentPackage } from '../lib/content-package';
 function packageFixture(): ContentPackage {
   const site = blankSite('source', 'Source');
+  site.pages[0].spatial = { x: 0, z: 0, ports: { article: 1 } };
   site.pages[0].blocks = [
     {
       ...newBlock('markdown'),
@@ -50,6 +51,7 @@ test('merging namespaces internal identities and links while preserving the dest
   assert.equal(added.path, '/notes');
   assert.equal(article.path, '/notes/article');
   assert.equal(added.blocks[1].settings.pageId, article.id);
+  assert.deepEqual(added.spatial?.ports, { [article.id]: 1 });
   assert.equal(added.blocks[1].href, '/notes/article');
   assert.match(added.blocks[0].text, /\]\(\/notes\/article\)/);
   assert.match(added.blocks[0].text, /https:\/\/example.com\/article/);

@@ -73,6 +73,16 @@ export const snippetSchema = z.strictObject({
 export type Snippet = z.infer<typeof snippetSchema>;
 export type SnippetVersion = z.infer<typeof snippetVersionSchema>;
 export const pageSchema = z.strictObject({
+  spatial: z
+    .strictObject({
+      x: z.number().int().min(-2048).max(2048),
+      z: z.number().int().min(-2048).max(2048),
+      ports: z
+        .record(address, z.number().int().min(0).max(11))
+        .refine((v) => Object.keys(v).length <= 100)
+        .default({}),
+    })
+    .optional(),
   formatLink: z
     .strictObject({
       parentId: address,

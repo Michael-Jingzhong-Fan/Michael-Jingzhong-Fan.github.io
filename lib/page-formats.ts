@@ -27,7 +27,7 @@ const contentSettings = new Set<string>([
   'amount',
   'checkoutUrl',
 ] satisfies (keyof ModuleSettings)[]);
-type Flat = { block: SiteBlock; parent: string | null; order: number };
+type Flat = { block: SiteBlock; parent: string | null; order: number; content?: boolean };
 function flatten(blocks: SiteBlock[], parent: string | null = null): Flat[] {
   return blocks.flatMap((block, order) => [
     { block, parent, order },
@@ -40,8 +40,8 @@ function signature(node: Flat) {
     kind: block.kind,
     layout: block.layout,
     version: block.version,
-    parent,
-    order,
+    parent: node.content ? null : parent,
+    order: node.content ? 0 : order,
     settings: Object.fromEntries(
       Object.entries(block.settings)
         .filter(([k]) => !contentSettings.has(k))
@@ -49,14 +49,31 @@ function signature(node: Flat) {
     ),
   });
 }
+function designNodes(
+  blocks: SiteBlock[],
+  parent: string | null = null,
+  insideContent = false,
+): Flat[] {
+  let order = 0;
+  return blocks.flatMap((block) => {
+    const content = insideContent || block.settings.authoringLayer === 'content';
+    return [
+      { block, parent, order: content ? 0 : order++, content },
+      ...designNodes(block.children, block.id, content),
+    ];
+  });
+}
 export type FormatUnit = { id: string; label: string; change: 'added' | 'removed' | 'changed' };
 export function changedFormat(before: SitePage, after: SitePage): FormatUnit[] {
-  const old = new Map(flatten(before.blocks).map((n) => [n.block.id, n])),
-    next = new Map(flatten(after.blocks).map((n) => [n.block.id, n]));
+  const old = new Map(designNodes(before.blocks).map((n) => [n.block.id, n])),
+    next = new Map(designNodes(after.blocks).map((n) => [n.block.id, n]));
   const units: FormatUnit[] = [];
   for (const id of new Set([...old.keys(), ...next.keys()])) {
     const a = old.get(id),
       b = next.get(id);
+    // Adding, removing or arranging writing is local. Existing copied content
+    // still participates in reviewed typography, appearance and behaviour changes.
+    if ((!a || !b) && (a?.content || b?.content)) continue;
     if (!a || !b || signature(a) !== signature(b))
       units.push({
         id,
@@ -114,6 +131,7 @@ export function duplicatePage(site: SiteDefinition, page: SitePage): SitePage {
   if (site.pages.length >= builderLimits.pages)
     throw Error('This document has reached its page limit');
   const copy = structuredClone(page);
+  delete copy.spatial;
   copy.id = 'page-' + crypto.randomUUID();
   copy.title = Array.from(page.title + ' copy')
     .slice(0, 180)
@@ -165,6 +183,11 @@ function applyToChild(
   const accept = new Set(choice.units),
     records = new Map(flatten(copy.blocks).map((n) => [n.block.id, n]));
   const parentNext = new Map(flatten(after.blocks).map((n) => [n.block.id, n]));
+  const localContent = new Set(
+    designNodes(after.blocks)
+      .filter((n) => n.content)
+      .map((n) => n.block.id),
+  );
   for (const u of units) if (!accept.has(u.id)) link.fragments.push(u.id);
   link.fragments = [...new Set(link.fragments)];
   // Allocate all new identities before remapping references between added components.
@@ -205,8 +228,13 @@ function applyToChild(
       b.settings.targetId = link.map[b.settings.targetId] || b.settings.targetId;
     records.set(local, {
       block: b,
-      parent: source.parent ? link.map[source.parent] || null : null,
-      order: source.order,
+      parent:
+        existing && localContent.has(u.id)
+          ? existing.parent
+          : source.parent
+            ? link.map[source.parent] || null
+            : null,
+      order: existing && localContent.has(u.id) ? existing.order : source.order,
     });
   }
   // A kept local exception survives even if its former parent was removed.

@@ -29,6 +29,7 @@ export function WebsitePalaceNavigator({
       {opened && (
         <PageRooms
           site={site}
+          base={base}
           pageId={pageId}
           onEnter={(id) => {
             if (confirmEmbeddedLeave()) setPageId(id);

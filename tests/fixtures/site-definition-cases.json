@@ -379,5 +379,54 @@
       }
     ],
     "valid": true
+  },
+  {
+    "name": "persistent room anchor",
+    "path": ["pages", 0, "spatial"],
+    "value": {
+      "x": -2,
+      "z": 4,
+      "ports": {
+        "home": 1
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "room anchor coordinate bounds",
+    "path": ["pages", 0, "spatial"],
+    "value": {
+      "x": 2147483647,
+      "z": 0
+    },
+    "valid": false
+  },
+  {
+    "name": "room door port bounds",
+    "path": ["pages", 0, "spatial"],
+    "value": {
+      "x": 0,
+      "z": 0,
+      "ports": {
+        "home": 12
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "content authoring layer",
+    "path": ["pages", 0, "blocks", 0, "settings"],
+    "value": {
+      "authoringLayer": "content"
+    },
+    "valid": true
+  },
+  {
+    "name": "unknown authoring layer",
+    "path": ["pages", 0, "blocks", 0, "settings"],
+    "value": {
+      "authoringLayer": "something"
+    },
+    "valid": false
   }
 ]

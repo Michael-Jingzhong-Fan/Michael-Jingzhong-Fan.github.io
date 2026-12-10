@@ -2,7 +2,9 @@
 import './visual-canvas.css';
 import { EditorStageNav } from './editor-stage-nav';
 import { LayoutPresetCard } from './layout-picker';
+import { EditorCommandBar } from './editor-command-bar';
 import { nextCanvasSelection } from '@/lib/editor-selection';
+import { layoutBackground, layerForInsertion } from '@/lib/editor-layers';
 import {
   ArrowLeft,
   ExternalLink,
@@ -161,6 +163,8 @@ const CanvasViewContext = createContext<{
   setNavigationIntent: (value: boolean) => void;
   propertyScope: PropertyScope;
   setPropertyScope: (value: PropertyScope) => void;
+  promoted: string;
+  setPromoted: (id: string) => void;
 }>({
   structure: false,
 
@@ -170,6 +174,8 @@ const CanvasViewContext = createContext<{
   setNavigationIntent: () => {},
   propertyScope: 'content',
   setPropertyScope: () => {},
+  promoted: '',
+  setPromoted: () => {},
 });
 const ContentsContext = createContext<{ id: string; title: string }[]>([]);
 type CanvasEditorEvent = KeyboardEvent | ClipboardEvent;
@@ -237,6 +243,66 @@ function CanvasFrameEvents({
   const left = Array.isArray(root?.left) && root.left.length > 0;
   const right = Array.isArray(root?.right) && root.right.length > 0;
   const selectCanvas = useContext(CanvasSelectionContext);
+  const selectionPointer = useEffectEvent((event: PointerEvent) => {
+    if (event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.layout-selection-hint')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (textTarget(target) || target.closest('[data-editor-action], [data-puck-drag-handle]'))
+      return;
+    const component = target.closest('[data-canvas-component], [data-puck-component]');
+    const id =
+      component?.getAttribute('data-canvas-component') ||
+      component?.getAttribute('data-puck-component');
+    if (!id) return;
+    const pending = pendingEditorWork();
+    if (pending.busy || pending.dirty) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      selectCanvas(id);
+      return;
+    }
+    // The browser must not focus a preview span (and let Puck preselect its leaf)
+    // before our group selection handles the ensuing click. Native inputs keep their events.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  });
+  const selectionClick = useEffectEvent((event: MouseEvent) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('.layout-selection-hint')) {
+      const id = target.closest('[data-canvas-component]')?.getAttribute('data-canvas-component');
+      if (id) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        selectCanvas(id, { direct: true, promote: true });
+      }
+      return;
+    }
+    if (textTarget(target) || target.closest('[data-editor-action], [data-inline-field]')) return;
+    const component = target.closest('[data-canvas-component], [data-puck-component]');
+    const id =
+      component?.getAttribute('data-canvas-component') ||
+      component?.getAttribute('data-puck-component');
+    if (!id) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    selectCanvas(id);
+  });
+  useEffect(() => {
+    const doc = frameRoot.current?.ownerDocument;
+    if (!doc) return;
+    const pointer = (e: PointerEvent) => selectionPointer(e),
+      click = (e: MouseEvent) => selectionClick(e);
+    doc.addEventListener('pointerdown', pointer, true);
+    doc.addEventListener('click', click, true);
+    return () => {
+      doc.removeEventListener('pointerdown', pointer, true);
+      doc.removeEventListener('click', click, true);
+    };
+  }, []);
   return (
     <ContentsContext.Provider value={outline}>
       <div
@@ -274,6 +340,7 @@ function CanvasFrameEvents({
         }
         onClickCapture={(e) => {
           const target = e.target as HTMLElement;
+          if (target.closest('[data-editor-action]')) return;
           if (!textTarget(target) && !target.closest('[data-inline-field]')) {
             const id = target
               .closest('[data-canvas-component]')
@@ -316,6 +383,17 @@ function CanvasFrameEvents({
 }
 function ContextOverlay({ children, componentId }: { children: ReactNode; componentId: string }) {
   const menu = useContext(MenuContext);
+  const { contentOnly } = useContext(CanvasViewContext);
+  const api = usePuck<DesignConfig>();
+  const item = api.getItemById(componentId);
+  const background =
+    contentOnly &&
+    item &&
+    api.selectedItem?.props.id !== componentId &&
+    layoutBackground(
+      { kind: libraryKind(item.type), settings: item.props.settings },
+      api.getSelectorForId(componentId)?.zone?.split(':')[0],
+    );
   function open(e: React.MouseEvent<HTMLDivElement>) {
     e.preventDefault();
     e.stopPropagation();
@@ -332,11 +410,53 @@ function ContextOverlay({ children, componentId }: { children: ReactNode; compon
   return (
     <div
       className="canvas-component-overlay"
+      data-layout-background={!!background}
       data-canvas-component={componentId}
       onContextMenu={open}
     >
       {children}
     </div>
+  );
+}
+
+/** Attach Puck's supported handle to the real selection border, which moves with its content. */
+function CanvasActionBar({
+  label,
+  dragHandleRef,
+}: {
+  label?: string;
+  dragHandleRef?: (element: Element | null) => void;
+}) {
+  const marker = useRef<HTMLSpanElement>(null);
+  const selectedId = usePuck<DesignConfig>().selectedItem?.props.id;
+  useEffect(() => {
+    const overlay = marker.current?.closest('[data-puck-overlay]');
+    const id = overlay
+      ?.querySelector('[data-canvas-component]')
+      ?.getAttribute('data-canvas-component');
+    if (!dragHandleRef || !overlay || !id || id !== selectedId) return;
+    let bound: Element | null = null;
+    const bind = () => {
+      const next = overlay.ownerDocument.querySelector(
+        `.canvas-module[data-canvas-component="${CSS.escape(id)}"] > .selection-drag-border`,
+      );
+      if (next !== bound) {
+        bound = next;
+        dragHandleRef(next);
+      }
+    };
+    bind();
+    const observer = new MutationObserver(bind);
+    observer.observe(overlay.ownerDocument.body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      dragHandleRef(null);
+    };
+  }, [selectedId, dragHandleRef]);
+  return (
+    <span ref={marker} className="canvas-selection-label">
+      {label}
+    </span>
   );
 }
 function ModuleContent({
@@ -513,6 +633,12 @@ function CanvasModule({
   const api = usePuck<DesignConfig>();
   const getPuck = useGetPuck();
   const { contentOnly } = useContext(CanvasViewContext);
+  const parent = api.getSelectorForId(props.id)?.zone?.split(':')[0];
+  const background =
+    contentOnly &&
+    layoutBackground({ kind, settings: props.settings }, parent) &&
+    api.selectedItem?.props.id !== props.id;
+  const selected = api.selectedItem?.props.id === props.id;
   const element = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!contentOnly) return;
@@ -547,10 +673,11 @@ function CanvasModule({
       className={'canvas-module ' + blockClass({ ...props, settings, kind, children: [] })}
       data-canvas-component={props.id}
       data-section-id={props.id}
+      data-layout-background={background}
       aria-disabled={false}
       role={contentOnly ? 'group' : undefined}
       aria-label={contentOnly ? 'Select ' + (props.title || capabilities[kind].name) : undefined}
-      tabIndex={contentOnly ? 0 : undefined}
+      tabIndex={contentOnly && !background ? 0 : undefined}
       onKeyDown={(event) => {
         if (
           contentOnly &&
@@ -571,6 +698,20 @@ function CanvasModule({
         }
       }}
     >
+      {background && (
+        <button className="layout-selection-hint" data-editor-action>
+          Page frame · select layout
+        </button>
+      )}
+      {selected && api.getPermissions({ item: api.selectedItem! }).drag && (
+        <div
+          className="selection-drag-border"
+          data-editor-action
+          aria-label="Drag selected component"
+          title="Drag the selection border to move"
+          onClick={(event) => event.stopPropagation()}
+        />
+      )}
       <ModuleContent
         block={{ ...props, settings, kind, children: [] }}
         site={site}
@@ -717,6 +858,7 @@ export default function VisualCanvas({
     } catch {}
   }, []);
   const [navigationIntent, setNavigationIntent] = useState(false);
+  const [promoted, setPromoted] = useState('');
   const [menu, setMenu] = useState<MenuState | null>(null),
     [error, setError] = useState('');
   const menuContext = useMemo(() => ({ open: setMenu, close: () => setMenu(null) }), []);
@@ -741,10 +883,19 @@ export default function VisualCanvas({
       const kind = entry.kind;
       components[entry.type] = {
         label: entry.name,
-        permissions:
-          mode === 'content'
-            ? { drag: false, delete: false, duplicate: false, insert: false, edit: true }
-            : undefined,
+        resolvePermissions: (data, { parent }) => {
+          const background =
+            mode === 'content' &&
+            layoutBackground({ kind, settings: data.props.settings }, parent?.props.id) &&
+            promoted !== data.props.id;
+          return {
+            drag: !background,
+            delete: !background,
+            duplicate: !background,
+            insert: kind !== 'navigation' || mode !== 'content',
+            edit: true,
+          };
+        },
         defaultProps: { ...defaults, children: encodeCanvasBlocks(defaults.children) },
         fields: {
           title: { type: 'text', label: 'Title' },
@@ -857,10 +1008,11 @@ export default function VisualCanvas({
             props: {
               ...data.props,
               children: encodeCanvasBlocks(freshBlocks(children)),
-              settings:
-                kind === 'call'
-                  ? { ...data.props.settings, callRoom: 'room-' + data.props.id }
-                  : data.props.settings,
+              settings: {
+                ...data.props.settings,
+                authoringLayer: layerForInsertion(kind, mode),
+                ...(kind === 'call' ? { callRoom: 'room-' + data.props.id } : {}),
+              },
             },
           };
         },
@@ -1000,6 +1152,7 @@ export default function VisualCanvas({
     frame.navigation,
     mode,
     propertyScope,
+    promoted,
   ]);
   function apply(
     data: Data,
@@ -1056,6 +1209,8 @@ export default function VisualCanvas({
           setStructure,
           propertyScope,
           setPropertyScope,
+          promoted,
+          setPromoted,
         }}
       >
         <MenuContext.Provider value={menuContext}>
@@ -1071,7 +1226,7 @@ export default function VisualCanvas({
               iframe={{ enabled: true }}
               height="100%"
               dnd={{ behavior: 'static', enableDragHandle: true }}
-              overrides={{ componentOverlay: ContextOverlay }}
+              overrides={{ componentOverlay: ContextOverlay, actionBar: CanvasActionBar }}
             >
               <Workbench
                 title={title}
@@ -1160,10 +1315,19 @@ function Workbench({
   const interfaceTheme = useStudioTheme(site.id === studioInterfaceId);
   const [baseline, setBaseline] = useState(initial);
   const menuContext = useContext(MenuContext);
-  const { structure, setStructure, setNavigationIntent, propertyScope, setPropertyScope } =
-    useContext(CanvasViewContext);
-  const [panel, setPanel] = useState(site.id === studioInterfaceId ? 'components' : 'layouts'),
-    [category, setCategory] = useState('structure'),
+  const {
+    structure,
+    setStructure,
+    setNavigationIntent,
+    propertyScope,
+    setPropertyScope,
+    promoted,
+    setPromoted,
+  } = useContext(CanvasViewContext);
+  const [panel, setPanel] = useState(
+      mode === 'content' || site.id === studioInterfaceId ? 'components' : 'layouts',
+    ),
+    [category, setCategory] = useState(mode === 'content' ? 'writing' : 'structure'),
     [query, setQuery] = useState(''),
     [persistentInspector, setPersistentInspector] = useState(() => window.innerWidth >= 1000),
     [inspector, setInspector] = useState(false),
@@ -1195,11 +1359,13 @@ function Workbench({
   }
   useDismissibleMenus(workbench, '.design-more-actions, .document-file-menu');
   const savePending = useRef(false);
-  const [historyCommands, setHistoryCommands] = useState<('undo' | 'redo')[]>([]);
+  const [historyCommands, setHistoryCommands] = useState<
+    ('undo' | 'redo' | { action: string; id: string })[]
+  >([]);
   const [saveRequested, setSaveRequested] = useState(false);
   const clipboard = useBuilderPaste(
     (packet) => {
-      if (mode !== 'content' && packet.format === 'in-between-component') {
+      if (packet.format === 'in-between-component') {
         pasteComponent(packet);
         setClipboardNotice('Pasted the last builder copy; the system clipboard was unavailable.');
       }
@@ -1379,18 +1545,32 @@ function Workbench({
   function insert(entry: LibraryItem) {
     const current = getPuck();
     const selected = current.selectedItem;
+    const siblingZone = selected && current.getSelectorForId(selected.props.id)?.zone;
+    const frameTarget =
+      mode === 'content' &&
+      current.appState.data.content.find(
+        (item) =>
+          layoutBackground(
+            { kind: libraryKind(item.type), settings: item.props.settings },
+            'root',
+          ) && canContain(libraryKind(item.type)),
+      );
     const zone =
       entry.kind === 'navigation'
         ? 'root:top'
         : selected && canContain(libraryKind(selected.type))
           ? selected.props.id + ':children'
-          : 'root:default-zone';
+          : mode === 'content' && siblingZone && siblingZone !== 'root:default-zone'
+            ? siblingZone
+            : frameTarget
+              ? frameTarget.props.id + ':children'
+              : 'root:default-zone';
     const count =
       zone === 'root:top'
         ? current.appState.data.root.props?.top?.length || 0
         : zone === 'root:default-zone'
           ? current.appState.data.content.length
-          : selected?.props.children?.length || 0;
+          : current.getItemById(zone.split(':')[0])?.props.children?.length || 0;
     const id = 'part-' + crypto.randomUUID();
     api.dispatch({
       type: 'insert',
@@ -1418,6 +1598,10 @@ function Workbench({
     return JSON.stringify(packet);
   }
   function pasteComponent(packet: { siteId: string; block: SiteBlock }) {
+    if (mode === 'content' && packet.block.kind === 'navigation') {
+      setClipboardNotice('Add page navigation in Layout.');
+      return;
+    }
     if (packet.siteId !== site.id) {
       setClipboardNotice(
         'Use File → Merge when copying components and entry sources between documents.',
@@ -1427,6 +1611,7 @@ function Workbench({
     const current = getPuck(),
       blocks = fromCanvas(current.appState.data),
       copy = freshBlocks([blockSchema.parse(packet.block)])[0];
+    if (mode === 'content') copy.settings.authoringLayer = 'content';
     const selected = current.selectedItem?.props.id;
     const walk = (items: SiteBlock[]): boolean => {
       for (let i = 0; i < items.length; i++) {
@@ -1474,17 +1659,42 @@ function Workbench({
           );
       });
   }
-  function target() {
+  function target(requestedId?: string) {
     const current = getPuck();
-    const id = menu?.id || current.selectedItem?.props.id;
+    const id = requestedId || menu?.id || current.selectedItem?.props.id;
     if (!id) return null;
     const selector = current.getSelectorForId(id);
     const node = current.getItemById(id);
     return selector && node ? { current, id, selector, node } : null;
   }
-  function action(name: string) {
-    const t = target();
-    if (!t || (mode === 'content' && name !== 'configure')) return;
+  function action(name: string, requestedId?: string, fromQueue = false) {
+    const t = target(requestedId);
+    if (!t) return;
+    if (
+      mode === 'content' &&
+      name !== 'configure' &&
+      layoutBackground(
+        { kind: libraryKind(t.node.type), settings: t.node.props.settings },
+        t.selector.zone?.split(':')[0],
+      ) &&
+      promoted !== t.id
+    )
+      return;
+    const structural =
+      ['duplicate', 'delete', 'up', 'down', 'detach'].includes(name) ||
+      name.startsWith('turn-') ||
+      name.startsWith('snap-');
+    if (
+      structural &&
+      !fromQueue &&
+      (historyCommands.length ||
+        JSON.stringify(t.current.history.histories[t.current.history.index]?.state?.data) !==
+          JSON.stringify(t.current.appState.data))
+    ) {
+      setHistoryCommands((commands) => [...commands, { action: name, id: t.id }].slice(-10));
+      closeMenu();
+      return;
+    }
     const { selector, node, current } = t;
     const zone = selector.zone || 'root:default-zone';
     if (name === 'configure') {
@@ -1497,7 +1707,10 @@ function Workbench({
         0,
       );
     }
-    if (name === 'duplicate' || name === 'delete')
+    if (
+      (name === 'duplicate' || name === 'delete') &&
+      (!fromQueue || current.selectedItem?.props.id === t.id)
+    )
       workbench.current?.focus({ preventScroll: true });
     if (name === 'duplicate')
       api.dispatch({ type: 'duplicate', sourceZone: zone, sourceIndex: selector.index });
@@ -1563,17 +1776,21 @@ function Workbench({
           destinationIndex: Array.isArray(existing) ? existing.length : 0,
         });
     }
-    closeMenu();
+    if (!fromQueue) closeMenu();
   }
   const historyReady =
     JSON.stringify(api.history.histories[api.history.index]?.state?.data) ===
     JSON.stringify(api.appState.data);
+  const executeHistoryCommand = useEffectEvent((command: (typeof historyCommands)[number]) => {
+    const current = getPuck();
+    if (command === 'undo') current.history.back();
+    else if (command === 'redo') current.history.forward();
+    else action(command.action, command.id, true);
+  });
   useEffect(() => {
     if (!historyCommands.length || !historyReady || saving) return;
     const frame = requestAnimationFrame(() => {
-      const current = getPuck();
-      if (historyCommands[0] === 'undo') current.history.back();
-      else current.history.forward();
+      executeHistoryCommand(historyCommands[0]);
       setHistoryCommands((commands) => commands.slice(1));
     });
     return () => cancelAnimationFrame(frame);
@@ -1585,9 +1802,18 @@ function Workbench({
     if (!(event.target as HTMLElement).closest('.design-inspector') || !textTarget(event.target))
       return;
     if ((event.target as HTMLElement).closest('dialog')) return;
-    event.stopPropagation();
-    if (event.defaultPrevented || event.isComposing) return;
     if (modifierKey(event, 'c') || modifierKey(event, 'x')) clearBuilderClipboard();
+    const key = event.key.toLowerCase();
+    const historyShortcut =
+      (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(key);
+    const saveShortcut =
+      (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === 's';
+    if (!historyShortcut && !saveShortcut) return;
+    // Puck's document listener also handles already-prevented and composing
+    // history keys. Capture this boundary before those unscoped handlers while
+    // leaving browser typing history and ordinary field/editor key events intact.
+    event.stopImmediatePropagation();
+    if (event.defaultPrevented || event.isComposing) return;
     const direction = historyKey(event);
     if (direction) {
       if (nativeUndoTarget(event.target)) breakTextGroup();
@@ -1608,8 +1834,12 @@ function Workbench({
     const root = workbench.current;
     if (!root) return;
     const key = (event: KeyboardEvent) => inspectorKey(event);
-    root.addEventListener('keydown', key);
-    return () => root.removeEventListener('keydown', key);
+    const doc = root.ownerDocument;
+    const scopedKey = (event: KeyboardEvent) => {
+      if (root.contains(event.target as Node)) key(event);
+    };
+    doc.addEventListener('keydown', scopedKey, true);
+    return () => doc.removeEventListener('keydown', scopedKey, true);
   }, []);
   useEffect(() => {
     if (!saveRequested || historyCommands.length || saving) return;
@@ -1685,7 +1915,7 @@ function Workbench({
       clearBuilderClipboard();
       return;
     }
-    if (mode === 'content' || !event.clipboardData) return;
+    if (!event.clipboardData) return;
     const payload = copyComponent();
     if (payload) {
       event.preventDefault();
@@ -1697,7 +1927,7 @@ function Workbench({
   }
   function pasteEvent(event: ClipboardEvent) {
     clipboard.cancel();
-    if (saving || mode === 'content' || textTarget(event.target) || !event.clipboardData) return;
+    if (saving || textTarget(event.target) || !event.clipboardData) return;
     const raw = event.clipboardData.getData('text/plain');
     if (raw.length > 900000) return;
     try {
@@ -1766,7 +1996,7 @@ function Workbench({
       return;
     }
     if (e.key === 'Escape') closeMenu();
-    if (mode !== 'content' && !textTarget(e.target)) {
+    if (!textTarget(e.target)) {
       if (modifierKey(e, 'c') && !selectedText(e.target)) copyToClipboard();
       if (modifierKey(e, 'v')) clipboard.schedule();
       if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Delete' || e.key === 'Backspace')) {
@@ -1782,7 +2012,6 @@ function Workbench({
     }
 
     if (
-      mode !== 'content' &&
       e.key === '/' &&
       !(e.target as HTMLElement).closest('input,textarea,[contenteditable=true]')
     ) {
@@ -1835,130 +2064,141 @@ function Workbench({
   const root = api.appState.data.root.props;
   const shown = library.filter(
     (i) =>
+      (mode !== 'content' || i.kind !== 'navigation') &&
       (panel === 'saved'
         ? i.category === 'saved'
         : i.category !== 'saved' && (!!query || i.category === category)) &&
       (!query || (i.name + ' ' + i.description).toLowerCase().includes(query.toLowerCase())),
   );
-  const menuButtons =
-    mode === 'content' ? (
+  const menuButtons = (
+    <>
       <button role="menuitem" onClick={() => action('configure')}>
-        Edit text or image
+        Configure component
       </button>
-    ) : (
-      <>
-        <button role="menuitem" onClick={() => action('configure')}>
-          Configure component
-        </button>
-        {containingId && containingId !== 'root' && (
-          <button
-            role="menuitem"
-            onClick={() => {
-              const current = getPuck(),
-                selector = current.getSelectorForId(containingId);
-              if (selector) {
-                current.dispatch({
-                  type: 'setUi',
-                  ui: { itemSelector: selector },
-                  recordHistory: false,
-                });
-                setInspector(true);
-                requestAnimationFrame(() => workbench.current?.focus({ preventScroll: true }));
-              }
-              closeMenu();
-            }}
-          >
-            Select containing section
-          </button>
-        )}
+      {containingId && containingId !== 'root' && (
         <button
           role="menuitem"
           onClick={() => {
-            copyToClipboard();
+            const current = getPuck(),
+              selector = current.getSelectorForId(containingId);
+            if (selector) {
+              current.dispatch({
+                type: 'setUi',
+                ui: { itemSelector: selector },
+                recordHistory: false,
+              });
+              setInspector(true);
+              requestAnimationFrame(() => workbench.current?.focus({ preventScroll: true }));
+            }
             closeMenu();
           }}
         >
-          Copy component
+          Select containing section
         </button>
-        <button
-          role="menuitem"
-          disabled={readBuilderClipboard()?.format !== 'in-between-component'}
-          onClick={() => {
-            const packet = readBuilderClipboard();
-            if (packet?.format === 'in-between-component') pasteComponent(packet);
-            closeMenu();
-          }}
-        >
-          Paste copied component
-        </button>
-        <button role="menuitem" disabled={!historyReady} onClick={() => action('duplicate')}>
-          Duplicate
-        </button>
-        <button role="menuitem" disabled={!historyReady} onClick={() => action('up')}>
-          Move earlier
-        </button>
-        <button role="menuitem" disabled={!historyReady} onClick={() => action('down')}>
-          Move later
-        </button>
-        {selectedKind === 'navigation' && (
-          <>
-            <hr />
-            {[...dockEdges, 'flow'].map((edge) => (
+      )}
+      <button
+        role="menuitem"
+        onClick={() => {
+          copyToClipboard();
+          closeMenu();
+        }}
+      >
+        Copy component
+      </button>
+      <button
+        role="menuitem"
+        disabled={readBuilderClipboard()?.format !== 'in-between-component'}
+        onClick={() => {
+          const packet = readBuilderClipboard();
+          if (packet?.format === 'in-between-component') pasteComponent(packet);
+          closeMenu();
+        }}
+      >
+        Paste copied component
+      </button>
+      <button role="menuitem" disabled={!historyReady} onClick={() => action('duplicate')}>
+        Duplicate
+      </button>
+      <button role="menuitem" disabled={!historyReady} onClick={() => action('up')}>
+        Move earlier
+      </button>
+      <button role="menuitem" disabled={!historyReady} onClick={() => action('down')}>
+        Move later
+      </button>
+      {selectedKind === 'navigation' && (
+        <>
+          <hr />
+          {[...dockEdges, 'flow'].map((edge) => (
+            <button
+              key={edge}
+              role="menuitem"
+              disabled={!historyReady}
+              onClick={() => action('snap-' + edge)}
+            >
+              {edge === 'flow' ? 'Put in page flow' : 'Snap to ' + edge + ' edge'}
+            </button>
+          ))}
+        </>
+      )}
+      {selectedKind && ['markdown', 'heading', 'quote', 'callout'].includes(selectedKind) && (
+        <>
+          <hr />
+          {(['markdown', 'heading', 'quote', 'callout'] as const)
+            .filter((k) => k !== selectedKind)
+            .map((kind) => (
               <button
-                key={edge}
                 role="menuitem"
+                key={kind}
                 disabled={!historyReady}
-                onClick={() => action('snap-' + edge)}
+                onClick={() => action('turn-' + kind)}
               >
-                {edge === 'flow' ? 'Put in page flow' : 'Snap to ' + edge + ' edge'}
+                Turn into {capabilities[kind].name.toLowerCase()}
               </button>
             ))}
-          </>
-        )}
-        {selectedKind && ['markdown', 'heading', 'quote', 'callout'].includes(selectedKind) && (
-          <>
-            <hr />
-            {(['markdown', 'heading', 'quote', 'callout'] as const)
-              .filter((k) => k !== selectedKind)
-              .map((kind) => (
-                <button
-                  role="menuitem"
-                  key={kind}
-                  disabled={!historyReady}
-                  onClick={() => action('turn-' + kind)}
-                >
-                  Turn into {capabilities[kind].name.toLowerCase()}
-                </button>
-              ))}
-          </>
-        )}
-        <hr />
-        <button role="menuitem" onClick={() => action('linked')}>
-          Save as linked component
+        </>
+      )}
+      <hr />
+      <button role="menuitem" onClick={() => action('linked')}>
+        Save as linked component
+      </button>
+      {selectedKind === 'instance' && (
+        <button role="menuitem" disabled={!historyReady} onClick={() => action('detach')}>
+          Detach independent copy
         </button>
-        {selectedKind === 'instance' && (
-          <button role="menuitem" disabled={!historyReady} onClick={() => action('detach')}>
-            Detach independent copy
-          </button>
-        )}
-        <button role="menuitem" onClick={() => action('preset')}>
-          Save as reusable section
-        </button>
-        <button role="menuitem" className="danger" onClick={() => action('delete')}>
-          Remove component
-        </button>
-      </>
-    );
+      )}
+      <button role="menuitem" onClick={() => action('preset')}>
+        Save as reusable section
+      </button>
+      <button role="menuitem" className="danger" onClick={() => action('delete')}>
+        Remove component
+      </button>
+    </>
+  );
   return (
     <CanvasSelectionContext.Provider
-      value={(id) => {
+      value={(id, options = {}) => {
         if (!panelReady()) return false;
         const current = getPuck();
-        const selectedId = nextCanvasSelection(
-          id,
-          current.selectedItem?.props.id,
-          (item) => current.getSelectorForId(item)?.zone?.split(':')[0],
-        );
+        if (options.promote) setPromoted(id);
+        const selectedId = options.direct
+          ? id
+          : nextCanvasSelection(
+              id,
+              current.selectedItem?.props.id,
+              (item) => current.getSelectorForId(item)?.zone?.split(':')[0],
+              (item) => {
+                const node = current.getItemById(item);
+                return (
+                  mode === 'content' &&
+                  !!node &&
+                  layoutBackground(
+                    { kind: libraryKind(node.type), settings: node.props.settings },
+                    current.getSelectorForId(item)?.zone?.split(':')[0],
+                  )
+                );
+              },
+            );
+        if (!selectedId) return false;
         const selector = current.getSelectorForId(selectedId);
         if (!selector) return false;
         current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
@@ -2006,181 +2246,178 @@ function Workbench({
           <StudioSurface surface="canvas" builtin={site.id === studioInterfaceId}>
             <StudioBinding name="canvas-commands">
               {' '}
-              <header className="design-toolbar compact-canvas-toolbar">
-                <div className="canvas-document-identity">
-                  <DocumentsLink aria-label="Back to document library" title="Documents">
-                    <ArrowLeft size={18} aria-hidden="true" />
-                  </DocumentsLink>
-                  <DocumentTitle name={documentName} onChange={onRename} disabled={saving} />
-                </div>
-                <div className="design-toolbar-actions">
-                  <small className="canvas-save-state" role="status" aria-label="Draft save status">
-                    {saving
-                      ? 'Saving…'
-                      : hasChanges() || documentDirty
-                        ? 'Unsaved changes'
-                        : 'Saved private draft'}
-                  </small>
-                  {fileActions?.({
-                    dirty: hasChanges() || documentDirty,
-                    busy: saving,
-                    onReview: () => {
-                      if (panelReady() && onStep) onStep('review', snapshot());
-                    },
-                    onAppearance: onAppearance
-                      ? () => {
-                          if (!saving && panelReady()) onAppearance(snapshot());
-                        }
-                      : undefined,
-                  })}
+              <EditorCommandBar
+                identity={
+                  <>
+                    <DocumentsLink aria-label="Back to document library" title="Documents">
+                      <ArrowLeft size={18} aria-hidden="true" />
+                    </DocumentsLink>
+                    <DocumentTitle name={documentName} onChange={onRename} disabled={saving} />
+                  </>
+                }
+              >
+                <small className="canvas-save-state" role="status" aria-label="Draft save status">
+                  {saving
+                    ? 'Saving…'
+                    : hasChanges() || documentDirty
+                      ? 'Unsaved changes'
+                      : 'Saved private draft'}
+                </small>
+                {fileActions?.({
+                  dirty: hasChanges() || documentDirty,
+                  busy: saving,
+                  onReview: () => {
+                    if (panelReady() && onStep) onStep('review', snapshot());
+                  },
+                  onAppearance: onAppearance
+                    ? () => {
+                        if (!saving && panelReady()) onAppearance(snapshot());
+                      }
+                    : undefined,
+                })}
 
-                  {mode === 'content' && onEditLayout && !onStep && (
-                    <button
-                      disabled={saving}
-                      onClick={() => {
-                        if (panelReady()) onEditLayout(snapshot());
-                      }}
-                    >
-                      Edit layout
-                    </button>
-                  )}
+                {mode === 'content' && onEditLayout && !onStep && (
                   <button
-                    aria-label="↶ Undo"
-                    title="Undo canvas edit"
+                    disabled={saving}
                     onClick={() => {
-                      workbench.current?.focus({ preventScroll: true });
-                      api.history.back();
+                      if (panelReady()) onEditLayout(snapshot());
                     }}
-                    disabled={saving || !api.history.hasPast || !historyReady}
                   >
-                    ↶ <span className="sr-only">Undo</span>
+                    Edit layout
                   </button>
+                )}
+                <button
+                  aria-label="↶ Undo"
+                  title="Undo canvas edit"
+                  onClick={() => {
+                    workbench.current?.focus({ preventScroll: true });
+                    setHistoryCommands((commands) => [...commands, 'undo' as const].slice(-10));
+                  }}
+                  disabled={saving || !api.history.hasPast || !historyReady}
+                >
+                  ↶ <span className="sr-only">Undo</span>
+                </button>
+                <button
+                  aria-label="↷ Redo"
+                  title="Redo canvas edit"
+                  onClick={() => {
+                    workbench.current?.focus({ preventScroll: true });
+                    setHistoryCommands((commands) => [...commands, 'redo' as const].slice(-10));
+                  }}
+                  disabled={saving || !api.history.hasFuture || !historyReady}
+                >
+                  ↷ <span className="sr-only">Redo</span>
+                </button>
+                <KeyboardHelp compact />
+                {onSave && (
                   <button
-                    aria-label="↷ Redo"
-                    title="Redo canvas edit"
-                    onClick={() => {
-                      workbench.current?.focus({ preventScroll: true });
-                      api.history.forward();
-                    }}
-                    disabled={saving || !api.history.hasFuture || !historyReady}
+                    className="design-primary"
+                    aria-label="Save draft"
+                    disabled={
+                      saving || historyCommands.length > 0 || (!hasChanges() && !documentDirty)
+                    }
+                    onClick={saveChanges}
                   >
-                    ↷ <span className="sr-only">Redo</span>
+                    {saving ? 'Saving…' : 'Save'}
                   </button>
-                  {onSave && (
-                    <button
-                      className="design-primary"
-                      aria-label="Save draft"
-                      disabled={
-                        saving || historyCommands.length > 0 || (!hasChanges() && !documentDirty)
-                      }
-                      onClick={saveChanges}
-                    >
-                      {saving ? 'Saving…' : 'Save'}
-                    </button>
-                  )}
-                  {!editingTemplate && (
-                    <a
-                      className="design-preview"
-                      aria-label={
-                        site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'
-                      }
-                      href={
-                        site.id === studioInterfaceId
-                          ? '/studio/interface'
-                          : siteBase(site.id, true) +
-                            (site.pages.find((p) => p.id === pageId)?.path || '/')
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Shows your last saved draft. Save first to include current changes."
-                    >
-                      <ExternalLink size={17} aria-hidden="true" />
-                    </a>
-                  )}
-                  {editingTemplate && (
-                    <button disabled={saving} onClick={finishEditor}>
-                      Done
-                    </button>
-                  )}
-                  <details className="design-more-actions">
-                    <summary role="button" aria-label="Page actions" title="Page actions">
-                      <MoreHorizontal size={18} aria-hidden="true" />
-                    </summary>
-                    <div
-                      className="design-menu-panel"
-                      onClickCapture={(event) => {
-                        if (
-                          !(event.target as Element).closest(
-                            'button[aria-label="Keyboard shortcuts"]',
-                          )
+                )}
+                {!editingTemplate && (
+                  <a
+                    className="design-preview"
+                    aria-label={
+                      site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'
+                    }
+                    href={
+                      site.id === studioInterfaceId
+                        ? '/studio/interface'
+                        : siteBase(site.id, true) +
+                          (site.pages.find((p) => p.id === pageId)?.path || '/')
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Shows your last saved draft. Save first to include current changes."
+                  >
+                    <ExternalLink size={17} aria-hidden="true" />
+                  </a>
+                )}
+                {editingTemplate && (
+                  <button disabled={saving} onClick={finishEditor}>
+                    Done
+                  </button>
+                )}
+                <details className="design-more-actions">
+                  <summary role="button" aria-label="Page actions" title="Page actions">
+                    <MoreHorizontal size={18} aria-hidden="true" />
+                  </summary>
+                  <div
+                    className="design-menu-panel"
+                    onClickCapture={(event) => {
+                      if (
+                        !(event.target as Element).closest(
+                          'button[aria-label="Keyboard shortcuts"]',
                         )
-                          return;
-                        const menu = event.currentTarget.closest('details');
-                        if (menu) {
-                          menu.open = false;
-                          menu
-                            .querySelector<HTMLElement>(':scope > summary')
-                            ?.focus({ preventScroll: true });
-                        }
-                      }}
-                    >
-                      <KeyboardHelp compact />
-                      <div className="design-help">
-                        {site.id === studioInterfaceId
-                          ? 'Arrange workspace frames and working panels. Save, then choose Try & activate to use the real interface.'
-                          : mode === 'content'
-                            ? 'Click text to type directly. Select a picture or component for its properties.'
-                            : panel === 'layouts'
-                              ? 'Choose the page shape. Next, add components.'
-                              : 'Drag components into the frame. Content view lets you edit words directly; right-click for more actions.'}
-                      </div>
-
-                      <button disabled={saving} onClick={finishEditor}>
-                        Close page editor
-                      </button>
-                      {mode !== 'advanced' && onAdvanced && (
-                        <button
-                          disabled={saving}
-                          onClick={() => {
-                            if (panelReady()) onAdvanced(snapshot());
-                          }}
-                        >
-                          Customise this page’s layout…
-                        </button>
-                      )}
-                      <button disabled={saving} onClick={close}>
-                        Discard canvas changes…
-                      </button>
-                      <small>
-                        Returning normally keeps changes in your private document draft.
-                      </small>
-                      <details className="canvas-recovery">
-                        <summary>
-                          Browser recovery {recoveryNotice && '· ' + recoveryNotice}
-                        </summary>
-                        <label className="inline">
-                          <input
-                            type="checkbox"
-                            checked={keepRecovery}
-                            onChange={(e) => {
-                              setKeepRecovery(e.target.checked);
-                              if (!e.target.checked && recoveryKey) {
-                                localStorage.removeItem(recoveryKey);
-                                setRecover(null);
-                              }
-                            }}
-                          />
-                          Keep a private recovery copy on this browser for up to seven days
-                        </label>
-                        <p>
-                          Use on a trusted device. Copies include page content and are separate from
-                          saved server drafts.
-                        </p>
-                      </details>
+                      )
+                        return;
+                      const menu = event.currentTarget.closest('details');
+                      if (menu) {
+                        menu.open = false;
+                        menu
+                          .querySelector<HTMLElement>(':scope > summary')
+                          ?.focus({ preventScroll: true });
+                      }
+                    }}
+                  >
+                    <div className="design-help">
+                      {site.id === studioInterfaceId
+                        ? 'Arrange workspace frames and working panels. Save, then choose Try & activate to use the real interface.'
+                        : mode === 'content'
+                          ? 'Click text to type directly. Select a picture or component for its properties.'
+                          : panel === 'layouts'
+                            ? 'Choose the page shape. Next, add components.'
+                            : 'Drag components into the frame. Content view lets you edit words directly; right-click for more actions.'}
                     </div>
-                  </details>
-                </div>
-              </header>
+
+                    <button disabled={saving} onClick={finishEditor}>
+                      Close page editor
+                    </button>
+                    {mode !== 'advanced' && onAdvanced && (
+                      <button
+                        disabled={saving}
+                        onClick={() => {
+                          if (panelReady()) onAdvanced(snapshot());
+                        }}
+                      >
+                        Customise this page’s layout…
+                      </button>
+                    )}
+                    <button disabled={saving} onClick={close}>
+                      Discard canvas changes…
+                    </button>
+                    <small>Returning normally keeps changes in your private document draft.</small>
+                    <details className="canvas-recovery">
+                      <summary>Browser recovery {recoveryNotice && '· ' + recoveryNotice}</summary>
+                      <label className="inline">
+                        <input
+                          type="checkbox"
+                          checked={keepRecovery}
+                          onChange={(e) => {
+                            setKeepRecovery(e.target.checked);
+                            if (!e.target.checked && recoveryKey) {
+                              localStorage.removeItem(recoveryKey);
+                              setRecover(null);
+                            }
+                          }}
+                        />
+                        Keep a private recovery copy on this browser for up to seven days
+                      </label>
+                      <p>
+                        Use on a trusted device. Copies include page content and are separate from
+                        saved server drafts.
+                      </p>
+                    </details>
+                  </div>
+                </details>
+              </EditorCommandBar>
             </StudioBinding>
             <StudioBinding name="canvas-workflow">
               {' '}
@@ -2252,7 +2489,7 @@ function Workbench({
             </StudioBinding>
             <StudioBinding name="canvas-library">
               {' '}
-              {mode !== 'content' && (
+              {library.length > 0 && (
                 <>
                   <div
                     className="mobile-canvas-tools"
@@ -2264,33 +2501,35 @@ function Workbench({
                         ['layouts', 'Page shape'],
                         ['components', 'Components'],
                       ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        aria-controls={libraryDockId}
-                        aria-expanded={
-                          mobileLibraryOpen &&
-                          (panel === id || (id === 'components' && panel === 'saved'))
-                        }
-                        onClick={(e) => {
-                          mobileLibraryTrigger.current = e.currentTarget;
-                          setPanel(id);
-                          setMobileLibraryOpen(true);
-                          setInspector(false);
-                          requestAnimationFrame(() =>
-                            workbench.current
-                              ?.querySelector<HTMLElement>(
-                                id === 'components'
-                                  ? '.design-library .design-search input'
-                                  : '.design-library [role=tab][aria-selected=true]',
-                              )
-                              ?.focus(),
-                          );
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                    )
+                      .filter(([id]) => mode !== 'content' || id !== 'layouts')
+                      .map(([id, label]) => (
+                        <button
+                          key={id}
+                          aria-controls={libraryDockId}
+                          aria-expanded={
+                            mobileLibraryOpen &&
+                            (panel === id || (id === 'components' && panel === 'saved'))
+                          }
+                          onClick={(e) => {
+                            mobileLibraryTrigger.current = e.currentTarget;
+                            setPanel(id);
+                            setMobileLibraryOpen(true);
+                            setInspector(false);
+                            requestAnimationFrame(() =>
+                              workbench.current
+                                ?.querySelector<HTMLElement>(
+                                  id === 'components'
+                                    ? '.design-library .design-search input'
+                                    : '.design-library [role=tab][aria-selected=true]',
+                                )
+                                ?.focus(),
+                            );
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
                   </div>
                   <aside
                     className="design-library"
@@ -2316,16 +2555,20 @@ function Workbench({
                       {[
                         ['layouts', 'Page shape'],
                         ['components', 'Components'],
-                      ].map(([id, label]) => (
-                        <button
-                          key={id}
-                          role="tab"
-                          aria-selected={panel === id || (id === 'components' && panel === 'saved')}
-                          onClick={() => setPanel(id)}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                      ]
+                        .filter(([id]) => mode !== 'content' || id !== 'layouts')
+                        .map(([id, label]) => (
+                          <button
+                            key={id}
+                            role="tab"
+                            aria-selected={
+                              panel === id || (id === 'components' && panel === 'saved')
+                            }
+                            onClick={() => setPanel(id)}
+                          >
+                            {label}
+                          </button>
+                        ))}
                     </div>
                     <BuilderStageHeading
                       eyebrow={panel === 'layouts' ? 'LAYOUT' : 'COMPONENTS'}
@@ -2399,7 +2642,11 @@ function Workbench({
                         {panel !== 'saved' && (
                           <div className="dock-categories">
                             {dockCategories
-                              .filter((c) => library.some((item) => item.category === c.id))
+                              .filter(
+                                (c) =>
+                                  (mode !== 'content' || c.id !== 'navigation') &&
+                                  library.some((item) => item.category === c.id),
+                              )
                               .map((c) => (
                                 <button
                                   key={c.id}
@@ -2673,6 +2920,46 @@ function Workbench({
                   </header>
                   {selected ? (
                     <>
+                      <nav className="selection-path" aria-label="Selected component path">
+                        {(() => {
+                          const path: string[] = [];
+                          let id: string | undefined = selectionId;
+                          while (id && id !== 'root' && !path.includes(id)) {
+                            path.unshift(id);
+                            id = api.getSelectorForId(id)?.zone?.split(':')[0];
+                          }
+                          return path.map((id) => {
+                            const item = api.getItemById(id)!;
+                            const background = layoutBackground(
+                              { kind: libraryKind(item.type), settings: item.props.settings },
+                              api.getSelectorForId(id)?.zone?.split(':')[0],
+                            );
+                            return (
+                              <button
+                                key={id}
+                                data-layout={background}
+                                aria-current={id === selectionId ? 'true' : undefined}
+                                onClick={() => {
+                                  if (!panelReady()) return;
+                                  const selector = getPuck().getSelectorForId(id);
+                                  if (selector) {
+                                    if (background) setPromoted(id);
+                                    api.dispatch({
+                                      type: 'setUi',
+                                      ui: { itemSelector: selector },
+                                      recordHistory: false,
+                                    });
+                                  }
+                                }}
+                              >
+                                {background
+                                  ? 'Page frame'
+                                  : item.props.title || capabilities[libraryKind(item.type)].name}
+                              </button>
+                            );
+                          });
+                        })()}
+                      </nav>
                       <div className="inspector-selection">
                         <button
                           className="component-actions-trigger"

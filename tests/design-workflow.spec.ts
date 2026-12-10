@@ -92,7 +92,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     );
     await page.getByRole('button', { name: 'Writing & links', exact: true }).click();
     const text = page.getByTestId('drawer-item:markdown');
-    await drag(page, text, frame.locator('.module-layout [data-puck-dropzone]').first());
+    await drag(page, text, frame.locator('.module-layout').first());
     await expect(frame.locator('.module-layout .builder-prose')).toHaveCount(3);
     await page.getByRole('button', { name: 'Page actions', exact: true }).click();
     await page.getByRole('button', { name: 'Customise this page’s layout…', exact: true }).click();
@@ -204,6 +204,7 @@ test('templates have a visual editor and touch-friendly insertion can create reu
       .getByRole('heading', { name: 'Left region', exact: true })
       .first()
       .click({ force: true });
+    await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await page.getByRole('button', { name: 'Actions ⋯', exact: true }).click();
     page.once('dialog', (d) => d.accept('My reusable article'));
     await page.getByRole('menuitem', { name: 'Save as reusable section', exact: true }).click();

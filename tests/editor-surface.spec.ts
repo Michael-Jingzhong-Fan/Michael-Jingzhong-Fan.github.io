@@ -161,7 +161,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(1);
     await saveContentAndReview(page);
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
@@ -397,6 +397,10 @@ test('document stage changes reveal their task and clipboard commands are contex
     const stagePositions = await Promise.all(
       (await workflow.getByRole('button').all()).map((button) => button.boundingBox()),
     );
+    const commandPosition = (await page.locator('.editor-command-bar').boundingBox())!;
+    const savePosition = (await page
+      .getByRole('button', { name: 'Save draft', exact: true })
+      .boundingBox())!;
     const outline = page.getByRole('navigation', { name: 'Website pages', exact: true });
     await expect(
       outline.getByRole('heading', { name: 'Pages in this website', exact: true }),
@@ -430,13 +434,126 @@ test('document stage changes reveal their task and clipboard commands are contex
     for (const stage of ['Content', 'Review & publish', 'Pages']) {
       const navigation = page.getByRole('navigation', { name: 'Website workflow' });
       await navigation.getByRole('button', { name: stage, exact: true }).click();
+      for (const [selector, expected] of [
+        [page.locator('.editor-command-bar'), commandPosition],
+        [page.getByRole('button', { name: 'Save draft', exact: true }), savePosition],
+      ] as const) {
+        const position = (await selector.boundingBox())!;
+        for (const dimension of ['x', 'y', 'width', 'height'] as const)
+          expect(
+            Math.abs(position[dimension] - expected[dimension]),
+            `${stage} command ${dimension}`,
+          ).toBeLessThan(2);
+      }
       for (const [index, button] of (await navigation.getByRole('button').all()).entries()) {
         const position = (await button.boundingBox())!,
           expected = stagePositions[index]!;
         for (const dimension of ['x', 'y', 'width', 'height'] as const)
-          expect(Math.abs(position[dimension] - expected[dimension])).toBeLessThan(2);
+          expect(
+            Math.abs(position[dimension] - expected[dimension]),
+            `${stage} button ${index} ${dimension}: ${position[dimension]} vs ${expected[dimension]}`,
+          ).toBeLessThan(2);
       }
     }
+  } finally {
+    await cleanup(page, site);
+  }
+});
+
+test('Content skips page frames, drills into groups, double-clicks text and moves selected objects between sections', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const title = { ...newBlock('heading'), title: 'Move this heading' };
+  const left = {
+    ...newBlock('layout'),
+    title: 'Left section',
+    settings: { columns: 1 as const },
+    children: [
+      {
+        ...newBlock('layout'),
+        title: 'Nested group',
+        settings: { columns: 1 as const },
+        children: [title],
+      },
+    ],
+  };
+  const right = {
+    ...newBlock('layout'),
+    title: 'Right section',
+    settings: { columns: 1 as const },
+    children: [{ ...newBlock('markdown'), title: 'Destination', text: 'Drop content here.' }],
+  };
+  const background = {
+    ...newBlock('layout'),
+    title: 'Page layout',
+    settings: { columns: 2 as const },
+    children: [left, right],
+  };
+  const site = await make(page, (s) => {
+    s.pages[0].blocks = [background];
+  });
+  try {
+    await page.goto(`/studio/sites?site=${site.id}&tool=content&editor=content`);
+    const frame = page.frameLocator('iframe'),
+      component = (id: string) => frame.locator(`.canvas-module[data-canvas-component="${id}"]`);
+    const trigger = frame
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .filter({ hasText: 'Move this heading' });
+    await trigger.click();
+    const selected = frame.locator('[data-puck-overlay][class*="isSelected"]');
+    await expect(selected.locator('[data-canvas-component]').first()).toHaveAttribute(
+      'data-canvas-component',
+      left.id,
+    );
+    await expect(component(background.id)).toHaveAttribute('data-layout-background', 'true');
+    await expect(page.getByRole('navigation', { name: 'Selected component path' })).toContainText(
+      'Left section',
+    );
+    await trigger.dblclick();
+    const text = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
+    await expect(text).toBeFocused();
+    await text.fill('Moved and edited');
+    await text.press('ControlOrMeta+Enter');
+    const border = component(title.id).locator('.selection-drag-border');
+    await expect(border).toBeVisible();
+    const source = (await border.boundingBox())!,
+      target = (await component(right.id).boundingBox())!;
+    await page.mouse.move(source.x + 2, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(source.x + 16, source.y + source.height / 2 + 6, { steps: 6 });
+    await page.waitForTimeout(180);
+    await page.mouse.move(
+      target.x + target.width / 2,
+      target.y + Math.max(15, target.height - 12),
+      { steps: 25 },
+    );
+    await page.waitForTimeout(180);
+    await page.mouse.up();
+    await expect(
+      component(right.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
+    ).toBeVisible();
+    await expect(
+      component(left.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(
+      component(left.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: '↷ Redo', exact: true }).click();
+    await expect(
+      component(right.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
+    ).toBeVisible();
+    await page.screenshot({ path: info.outputPath('content-selection.png') });
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    expect(
+      saved.draft.pages[0].blocks[0].children[1].children.some(
+        (b: { id: string }) => b.id === title.id,
+      ),
+    ).toBe(true);
+    expect(saved.publishedRevision).toBeNull();
   } finally {
     await cleanup(page, site);
   }
