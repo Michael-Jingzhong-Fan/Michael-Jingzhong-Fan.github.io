@@ -33,9 +33,10 @@ async function open(page: Page, id: string) {
     'step',
   );
   await openPageCanvas(page);
-  await expect(
-    page.getByRole('heading', { name: 'Start with the shape', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Page shape', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   return site;
 }
 async function drag(page: Page, source: Locator, target: Locator) {
@@ -77,12 +78,16 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await test
       .info()
       .attach('desktop-canvas', { body: await page.screenshot(), contentType: 'image/png' });
-    await page.getByRole('button', { name: 'Navigation', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('navigation');
     const card = page.getByTestId('drawer-item:navigation');
     await drag(page, card, frame.locator('[data-frame-edge="right"]'));
     const nav = frame.locator('.navigation-dock[data-edge="right"]');
     await expect(nav).toHaveCount(1);
     await expect(nav).toHaveClass(/navigation-vertical/);
+    await nav.click({ button: 'right' });
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
     await nav.click({ button: 'right' });
     await expect(page.getByRole('menu', { name: 'Component actions' })).toBeVisible();
     await page.getByRole('menuitem', { name: 'Snap to bottom edge', exact: true }).click();
@@ -90,7 +95,10 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await expect(frame.locator('.navigation-dock[data-edge="bottom"]')).toHaveClass(
       /navigation-horizontal/,
     );
-    await page.getByRole('button', { name: 'Writing & links', exact: true }).click();
+    await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('writing');
     const text = page.getByTestId('drawer-item:markdown');
     await drag(page, text, frame.locator('.module-layout').first());
     await expect(frame.locator('.module-layout .builder-prose')).toHaveCount(3);
@@ -190,7 +198,9 @@ test('templates have a visual editor and touch-friendly insertion can create reu
       .getByRole('button', { name: 'Components', exact: true })
       .click();
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
-    await page.getByRole('button', { name: 'Sections & boxes', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('structure');
     await page.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('.module-layout')).toHaveCount(1);

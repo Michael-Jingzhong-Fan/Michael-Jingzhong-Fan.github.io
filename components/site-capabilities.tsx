@@ -22,7 +22,11 @@ export function SiteCapability({
         {s.audioUrl ? (
           <audio controls preload="none" src={s.audioUrl} />
         ) : (
-          <p>Upload an audio file in Configure.</p>
+          <p>
+            {editing
+              ? 'Drop an audio file here or upload it in Content.'
+              : 'No audio has been added yet.'}
+          </p>
         )}
       </section>
     );
@@ -39,7 +43,11 @@ export function SiteCapability({
             playsInline
           />
         ) : (
-          <p>Upload a video in the editor.</p>
+          <p>
+            {editing
+              ? 'Drop a video here or upload it in Content.'
+              : 'No video has been added yet.'}
+          </p>
         )}
         {b.text && <p>{b.text}</p>}
       </section>
@@ -53,7 +61,7 @@ export function SiteCapability({
           {b.text ||
             'Join when you are ready. Your browser will ask before sharing your camera or microphone.'}
         </p>
-        {!joined ? (
+        {!joined || !s.callRoom ? (
           <button
             className="button gold"
             disabled={!s.callRoom || editing}
@@ -74,9 +82,12 @@ export function SiteCapability({
             </button>
           </>
         )}
-        <a href={url} target="_blank" rel="noreferrer">
-          Open meeting in a new tab ↗
-        </a>
+        {s.callRoom && (
+          <a href={url} target="_blank" rel="noreferrer">
+            Open meeting in a new tab ↗
+          </a>
+        )}
+        {!s.callRoom && <p>The meeting room is not available yet.</p>}
         <small>Calls use Jitsi’s service. Starting a room may require moderator sign-in.</small>
       </section>
     );
@@ -104,7 +115,7 @@ export function SiteCapability({
             Continue to secure checkout ↗
           </a>
         ) : (
-          <p>Add your hosted checkout link in the editor.</p>
+          <p>Purchasing is not available yet.</p>
         )}
         <small>Your payment provider shows the final price and processes the purchase.</small>
       </article>

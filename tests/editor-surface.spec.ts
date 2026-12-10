@@ -54,6 +54,149 @@ async function open(page: Page, site: SiteDefinition) {
   await expect(page.locator('.design-workbench')).toBeVisible();
 }
 
+test('layout and content expose one dock at a time; native media drops replace or insert at the visible target and undo safely', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const image = newBlock('image'),
+    paragraph = {
+      ...newBlock('markdown'),
+      title: 'After the photograph',
+      text: 'Keep this writing.',
+    };
+  const site = await make(page, (s) => {
+    s.pages[0].blocks = [image, paragraph];
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await open(page, site);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Design inspector' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Page content', exact: true }).click();
+    let frame = page.frameLocator('iframe');
+    await expect(frame.locator('[data-canvas-guidance]').first()).toBeVisible();
+    await expect(frame.locator('[data-canvas-guidance] [role=button]')).toHaveCount(0);
+    await frame
+      .locator(`[data-canvas-component="${image.id}"]`)
+      .click({ button: 'right', position: { x: 20, y: 20 } });
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    const inspector = page.getByRole('complementary', { name: 'Design inspector' });
+    await expect(inspector).toBeVisible();
+    await expect(inspector.getByRole('heading', { name: 'Photograph', exact: true })).toBeVisible();
+    frame = page.frameLocator('iframe');
+    const picture = frame.locator(`.canvas-module[data-canvas-component="${image.id}"]`);
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 4;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#d8b09b';
+      ctx.fillRect(0, 0, 4, 4);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    async function drop(
+      locator: ReturnType<typeof frame.locator>,
+      position: 'middle' | 'after',
+      name: string,
+    ) {
+      await locator.evaluate(
+        (element, { png, position, name }) => {
+          const doc = element.ownerDocument,
+            win = doc.defaultView!;
+          const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+          const data = new win.DataTransfer();
+          data.items.add(new win.File([bytes], name, { type: 'image/png' }));
+          const r = element.getBoundingClientRect();
+          const point = {
+            clientX: r.left + r.width / 2,
+            clientY: position === 'middle' ? r.top + r.height / 2 : r.bottom - 1,
+          };
+          element.dispatchEvent(
+            new win.DragEvent('dragover', {
+              bubbles: true,
+              cancelable: true,
+              dataTransfer: data,
+              ...point,
+            }),
+          );
+        },
+        { png, position, name },
+      );
+      await expect(frame.locator('.canvas-file-target')).toContainText(
+        position === 'middle' ? 'Replace media' : 'Insert media here',
+      );
+      await locator.evaluate(
+        (element, { png, position, name }) => {
+          const win = element.ownerDocument.defaultView!,
+            data = new win.DataTransfer();
+          data.items.add(
+            new win.File([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], name, {
+              type: 'image/png',
+            }),
+          );
+          const r = element.getBoundingClientRect();
+          element.dispatchEvent(
+            new win.DragEvent('drop', {
+              bubbles: true,
+              cancelable: true,
+              dataTransfer: data,
+              clientX: r.left + r.width / 2,
+              clientY: position === 'middle' ? r.top + r.height / 2 : r.bottom - 1,
+            }),
+          );
+        },
+        { png, position, name },
+      );
+    }
+    await drop(picture, 'middle', 'first.png');
+    await expect(picture.locator('img')).toHaveAttribute('src', /\/api\/media\//);
+    await expect(page.getByRole('status').filter({ hasText: 'Media replaced.' })).toBeVisible();
+    await drop(
+      frame.locator(`.canvas-module[data-canvas-component="${paragraph.id}"]`),
+      'after',
+      'second.png',
+    );
+    await expect(frame.locator('.canvas-module.block-image')).toHaveCount(2);
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(frame.locator('.canvas-module.block-image')).toHaveCount(1);
+    await expect(frame.getByText('Keep this writing.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '↷ Redo', exact: true }).click();
+    await expect(frame.locator('.canvas-module.block-image')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Page properties', exact: true }).click();
+    await expect(inspector.getByRole('textbox', { name: 'Page name', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
+    await expect(page.locator('.editor-mode-design')).toBeVisible();
+    await expect(page.locator('.design-inspector')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('tools');
+    await expect(
+      page
+        .locator('.dock-component')
+        .filter({ has: page.getByText('Shop & enquiries', { exact: true }) })
+        .getByRole('button', { name: 'Use filled template ↗', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(frame.locator('.canvas-module.block-image')).toHaveCount(1);
+    await page.getByRole('button', { name: '↷ Redo', exact: true }).click();
+    await expect(frame.locator('.canvas-module.block-image')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    expect(saved.draft.pages[0].blocks.map((b: { kind: string }) => b.kind)).toEqual([
+      'image',
+      'markdown',
+      'image',
+    ]);
+    expect(saved.publishedRevision).toBeNull();
+    expect(errors).toEqual([]);
+  } finally {
+    await cleanup(page, site);
+  }
+});
+
 test('selection tracks page scrolling; tools remain visible; text edits directly with native undo and saved stages', async ({
   page,
 }, info) => {
@@ -61,6 +204,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
   const site = await make(page);
   try {
     await open(page, site);
+    await page.getByRole('button', { name: 'Content', exact: true }).click();
     const frame = page.frameLocator('iframe');
     const stableFrame = (await page.locator('iframe').boundingBox())!;
     const stableDock = (await page.locator('.design-inspector').boundingBox())!;
@@ -142,7 +286,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       .toBeLessThan(3);
     expect((await component.boundingBox())!.y).toBeLessThan(before!.y - 50);
     await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
-    await expect(page.locator('.design-library')).toBeInViewport();
+    await expect(page.locator('.design-library')).toHaveCount(0);
     await expect(page.locator('.design-inspector')).toBeInViewport();
     for (const width of [1100, 980, 1280]) {
       await page.setViewportSize({ width, height: 720 });
@@ -161,7 +305,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(1);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
     await saveContentAndReview(page);
     await expect(
       page.getByRole('heading', { name: 'Review & publish', exact: true }),
@@ -356,7 +500,9 @@ test('navigation rails appear only while dragging navigation, + docks to top, an
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('.frame-drop-label').first()).not.toBeVisible();
     await page.getByRole('button', { name: 'Next: add components →', exact: true }).click();
-    await page.getByRole('button', { name: 'Navigation', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('navigation');
     await page.getByRole('button', { name: 'Add Navigation dock', exact: true }).click();
     await expect(frame.locator('.navigation-dock[data-edge="top"]')).toHaveCount(1);
     await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);

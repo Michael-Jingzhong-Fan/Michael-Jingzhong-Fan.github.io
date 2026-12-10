@@ -93,6 +93,7 @@ export function WorkspaceHome() {
   }
   const [gallery, setGallery] = useState(false),
     [group, setGroup] = useState('Personal space');
+  const [templateQuery, setTemplateQuery] = useState('');
   const [move, setMove] = useState<LibraryDocument | null>(null),
     [destination, setDestination] = useState('');
   const [file, setFile] = useState<{
@@ -785,19 +786,34 @@ export function WorkspaceHome() {
                 </button>
               ))}
             </nav>
+            {group === 'Filled templates' && (
+              <label>
+                Find a filled template
+                <input
+                  type="search"
+                  value={templateQuery}
+                  onChange={(e) => setTemplateQuery(e.target.value)}
+                  placeholder="Shop, music, spreadsheet…"
+                />
+              </label>
+            )}
             <div className="library-template-grid">
               {group === 'Filled templates' &&
-                examplePages.map(([path, title, description]) => (
-                  <button
-                    key={path}
-                    disabled={busy}
-                    onClick={() => void perform(() => createFromExample('/' + path))}
-                  >
-                    <strong>{title}</strong>
-                    <span>{description}</span>
-                    <small>Private copy · opens in Content</small>
-                  </button>
-                ))}
+                examplePages
+                  .filter((example) =>
+                    example.join(' ').toLowerCase().includes(templateQuery.trim().toLowerCase()),
+                  )
+                  .map(([path, title, description]) => (
+                    <button
+                      key={path}
+                      disabled={busy}
+                      onClick={() => void perform(() => createFromExample('/' + path))}
+                    >
+                      <strong>{title}</strong>
+                      <span>{description}</span>
+                      <small>Private copy · opens in Content</small>
+                    </button>
+                  ))}
               {group === 'Personal space' && (
                 <>
                   <button disabled={busy} onClick={() => void perform(() => create())}>

@@ -10,8 +10,64 @@ import {
 import { starterFiles } from './project-files';
 import { arrangeWebsite, placeUnarrangedPages } from './website-palace';
 import { walkBlocks } from './site-library';
-export const exampleMarker = 'In-Between filled examples v5';
+export const exampleMarker = 'In-Between filled examples v6';
 export const examplePages = [
+  [
+    'shop',
+    'Small shop',
+    'A product catalogue, a checkout page and participant-private enquiries, linked as one website.',
+  ],
+  [
+    'shop-checkout',
+    'Checkout',
+    'Product details, price and a hosted-payment connection, with an honest unconfigured state.',
+  ],
+  ['shop-enquiries', 'Shop enquiries', 'Private conversations for invited buyers and sellers.'],
+  [
+    'worksheet',
+    'Working spreadsheet',
+    'A filled budget with editable source cells, formulas, filtering and CSV export.',
+  ],
+  [
+    'inbox',
+    'Personal inbox',
+    'Sample messages, labels, notes and saved state in an independent private collection.',
+  ],
+  [
+    'meetings',
+    'Meetings and events',
+    'A filled event calendar and an explicit click-to-join meeting room.',
+  ],
+  [
+    'live-data',
+    'Projects and records',
+    'The same projects shown in table, board and calendar views, with editable records.',
+  ],
+  [
+    'scratch-text',
+    'Scratch text editor',
+    'A pre-filled scratchpad with native editor shortcuts and download; saved files use Text workspace.',
+  ],
+  [
+    'library-tools',
+    'Writing and media library',
+    'Search entries, browse uploaded media and open the linked journal.',
+  ],
+  [
+    'notifications',
+    'Notification centre',
+    'A connected personal notifications panel beside a private sample inbox.',
+  ],
+  [
+    'newsletter',
+    'Journal and mailing list',
+    'A journal linked to an opt-in subscription form and the campaign workspace.',
+  ],
+  [
+    'site-features',
+    'Original personal site',
+    'Journal, keepsakes, dashboard and palace components use the existing personal-site content.',
+  ],
   [
     'delivery-observatory',
     'Delivery observatory',
@@ -111,9 +167,28 @@ export const exampleGroups = [
   },
   {
     name: 'Work and make things',
-    paths: ['delivery-observatory', 'dashboard', 'coding', 'editor', 'panels'],
+    paths: [
+      'delivery-observatory',
+      'dashboard',
+      'worksheet',
+      'live-data',
+      'inbox',
+      'notifications',
+      'coding',
+      'editor',
+      'scratch-text',
+      'panels',
+      'library-tools',
+    ],
   },
-  { name: 'People and conversations', paths: ['people', 'conversations'] },
+  {
+    name: 'People and conversations',
+    paths: ['people', 'conversations', 'meetings', 'newsletter'],
+  },
+  {
+    name: 'Shop and personal-site components',
+    paths: ['shop', 'shop-checkout', 'shop-enquiries', 'site-features'],
+  },
   { name: 'Games and advanced building', paths: ['castle', 'city', 'self-hosted-builder'] },
 ];
 export type ExampleAssets = { images: string[]; audio?: string };
@@ -335,6 +410,19 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
   ]);
   const editor = source('editor-workspace', starterFiles);
   const people = source('people');
+  const enquiries = source('private-chat');
+  const products = source('listings', [
+    entry(
+      'Rose-gold notebook',
+      'A fictional product for trying the catalogue. Replace its photo, price and description; connect a real hosted payment link only when ready.',
+      { price: 12, currency: 'GBP', condition: 'New', ...picture('cover', 0) },
+    ),
+    entry(
+      'Memory postcard set',
+      'An original sample listing. Saved items and discussion use the normal record controls.',
+      { price: 6, currency: 'GBP', condition: 'New', ...picture('cover', 1) },
+    ),
+  ]);
   const castle = source('castle-strategy'),
     city = source('city-rpg');
   const record = (s: ExampleSource, title: string, view: string) => ({
@@ -376,6 +464,125 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
       {
         ...record(recipe, 'Recipe', 'cards'),
         settings: { resourceId: recipe.id, recordId: recipe.recordIds[0], recordView: 'cards' },
+      },
+    ],
+    shop: [
+      record(products, 'The small shop', 'cards'),
+      {
+        ...newBlock('links'),
+        title: 'Checkout and payment setup',
+        text: 'Review the sample item and connect your hosted payment provider.',
+        href: '/shop-checkout',
+      },
+      {
+        ...newBlock('links'),
+        title: 'Ask a question privately',
+        text: 'Open the shop enquiry desk.',
+        href: '/shop-enquiries',
+      },
+    ],
+    'shop-checkout': [
+      {
+        ...newBlock('product'),
+        title: 'Rose-gold notebook',
+        text: 'Sample product. No payment is taken until you configure your hosted checkout URL in Content.',
+        imageUrl: image(0) || null,
+        settings: { amount: 12, currency: 'GBP' },
+      },
+      { ...newBlock('links'), title: 'Back to the shop', href: '/shop' },
+      { ...newBlock('links'), title: 'Questions before buying?', href: '/shop-enquiries' },
+    ],
+    'shop-enquiries': [
+      {
+        ...newBlock('markdown'),
+        title: 'Talk to the shop',
+        text: 'Invite another workspace account, then start a participant-only conversation below. Only participants can read its messages. These are real private rooms; sample strangers are never fabricated.',
+      },
+      record(enquiries, 'Shop enquiry desk', 'chat'),
+      { ...newBlock('links'), title: 'Return to the catalogue', href: '/shop' },
+    ],
+    worksheet: [
+      {
+        ...newBlock('spreadsheet'),
+        title: 'A small project budget',
+        text: 'Change the underlying cells in Content → Properties. Formulas are calculated here; visitors can filter and download a CSV.',
+        settings: {
+          columnHeaders: ['Item', 'Quantity', 'Cost each', 'Total'],
+          cells: [
+            ['Notebooks', '3', '12', '=B1*C1'],
+            ['Postcards', '2', '6', '=B2*C2'],
+            ['Total', '', '', '=SUM(D1:D2)'],
+          ],
+        },
+      },
+    ],
+    inbox: [record(inbox, 'Your private inbox', 'inbox')],
+    meetings: [
+      record(events, 'Upcoming gatherings', 'calendar'),
+      {
+        ...newBlock('call'),
+        title: 'A room for the group',
+        text: 'Join deliberately below. The meeting contacts Jitsi; moderator sign-in may be required. This template has a unique room, separate from every other copy.',
+      },
+    ],
+    'live-data': [
+      {
+        ...newBlock('tabs'),
+        title: 'One project collection, three views',
+        children: [
+          record(projects, 'Table', 'table'),
+          record(projects, 'Board', 'board'),
+          record(projects, 'Calendar', 'calendar'),
+        ],
+      },
+    ],
+    'scratch-text': [
+      {
+        ...newBlock('text-editor'),
+        title: 'A place to think',
+        text: '# Notes\n\n- Capture an idea\n- Try editor shortcuts\n- Download this scratch text\n',
+        settings: {
+          editorSyntax: 'markdown',
+          editorWrap: true,
+          editorText:
+            '# Notes\n\n- Capture an idea\n- Try editor shortcuts\n- Download this scratch text\n',
+        },
+      },
+      { ...newBlock('links'), title: 'Use saved files instead', href: '/editor' },
+    ],
+    'library-tools': [
+      { ...newBlock('content-search'), title: 'Find something you wrote' },
+      { ...newBlock('media-library'), title: 'Your media' },
+      { ...newBlock('image'), title: 'Original sample artwork', imageUrl: image(1) || null },
+      { ...newBlock('links'), title: 'Open the journal', href: '/journal' },
+    ],
+    notifications: [
+      { ...newBlock('personal-inbox'), title: 'Connected notifications' },
+      record(inbox, 'Sample inbox for testing', 'inbox'),
+    ],
+    newsletter: [
+      {
+        ...newBlock('markdown'),
+        title: 'Letters from the margins',
+        text: 'An opt-in list for new journal posts. Subscriptions require email confirmation; delivery needs the configured email provider. Creating a template sends nothing.',
+      },
+      {
+        ...newBlock('mailing-list'),
+        title: 'A letter now and then',
+        text: 'Subscribe for occasional updates.',
+      },
+      { ...newBlock('links'), title: 'Read the journal', href: '/journal' },
+    ],
+    'site-features': [
+      {
+        ...newBlock('tabs'),
+        title: 'Your existing personal site',
+        children: [
+          { ...newBlock('feature'), title: 'Journal', feature: 'journal' },
+          { ...newBlock('feature'), title: 'Keepsakes', feature: 'collections' },
+          { ...newBlock('feature'), title: 'Dashboard', feature: 'observatory' },
+          { ...newBlock('feature'), title: 'Palace', feature: 'palace' },
+        ],
       },
     ],
     workbench: [{ ...newBlock('authoring'), title: 'Your writing workspace' }],
@@ -539,7 +746,7 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
     { label: 'Dashboard', path: '/dashboard' },
   ];
   for (const page of site.pages.filter((p) =>
-    ['/film-note', 'song-note', 'recipe-note'].includes(p.path),
+    ['/film-note', '/song-note', '/recipe-note'].includes(p.path),
   ))
     for (const block of walkBlocks(page.blocks).filter((b) => b.kind === 'records'))
       block.settings.recordDesign = {

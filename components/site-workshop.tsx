@@ -5,6 +5,7 @@ import './builder-workflow.css';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import builderLimits from '@/lib/builder-limits.json';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { correspondingSelection } from '@/lib/editor-selection';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { navigationStyles } from '@/lib/site-modules';
@@ -98,6 +99,7 @@ export function SiteWorkshop({
   >(null);
   const [componentId, setComponentId] = useState('');
   const [designPageId, setDesignPageId] = useState('');
+  const [canvasFocus, setCanvasFocus] = useState<string>();
   const [pageSelection, setPageSelection] = useState(0);
   const [creatingPage, setCreatingPage] = useState<{ parentId: string } | null>(null);
   const [addressPage, setAddressPage] = useState<string | null>(null);
@@ -760,6 +762,7 @@ export function SiteWorkshop({
             )
           }
           pageId={page?.id}
+          focusId={canvasFocus}
           documentDirty={dirty}
           onPageChange={
             canvas === 'page' || canvas === 'content' || canvas === 'advanced'
@@ -769,6 +772,7 @@ export function SiteWorkshop({
                   if (index < 0) return;
                   setSite(next);
                   setPageIndex(index);
+                  setCanvasFocus(undefined);
                   if (canvas === 'page') setDesignPageId(formatBase(next, next.pages[index]).id);
                 }
               : undefined
@@ -783,13 +787,28 @@ export function SiteWorkshop({
             const next = canvasSite(result);
             setSite(next);
             setTab(step);
+            const destination =
+              step === 'design'
+                ? formatBase(next, next.pages[pageIndex]).id
+                : next.pages[pageIndex].id;
+            setCanvasFocus(
+              correspondingSelection(next, canvasTarget.id, destination, result.selectedId),
+            );
             if (step === 'design') {
               setDesignPageId(formatBase(next, next.pages[pageIndex]).id);
               setCanvas('page');
             } else if (step === 'content') setCanvas('content');
             else setCanvas(null);
           }}
-          key={site.id + ':' + canvas + ':' + canvasTarget.id + ':' + page?.id}
+          key={
+            site.id +
+            ':' +
+            (canvas === 'page' || canvas === 'content' ? 'editor' : canvas) +
+            ':' +
+            canvasTarget.id +
+            ':' +
+            page?.id
+          }
           mode={canvas === 'content' ? 'content' : canvas === 'advanced' ? 'advanced' : 'design'}
           site={site}
           onRename={(name) =>
@@ -814,7 +833,7 @@ export function SiteWorkshop({
                 : ''
           }
           editingTemplate={canvas !== 'page' && canvas !== 'content' && canvas !== 'advanced'}
-          recoveryKey={`in-between:canvas:${site.id}:${canvas}:${canvasTarget.id}`}
+          recoveryKey={`in-between:canvas:${site.id}:${canvas === 'page' || canvas === 'content' ? 'editor' : canvas}:${canvasTarget.id}`}
           frame={
             canvas === 'page'
               ? site.pages.find((p) => p.id === canvasTarget.id)!.frame
@@ -1425,6 +1444,7 @@ export function SiteWorkshop({
                       }}
                       onSelect={(index) => {
                         setPageIndex(index);
+                        setCanvasFocus(undefined);
                         setPageView('hierarchy');
                         setPageSelection((v) => v + 1);
                         setTab('content');
@@ -1443,6 +1463,7 @@ export function SiteWorkshop({
                       selected={pageIndex}
                       onSelect={(index) => {
                         setPageIndex(index);
+                        setCanvasFocus(undefined);
                         setPageSelection((v) => v + 1);
                       }}
                       canEdit={role !== 'viewer'}
@@ -1495,6 +1516,7 @@ export function SiteWorkshop({
                       }}
                       onOptions={(index) => {
                         setPageIndex(index);
+                        setCanvasFocus(undefined);
                         setTab('pages');
                         setFormatOptions(site.pages[index].id);
                         setPageSelection((v) => v + 1);

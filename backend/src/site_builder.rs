@@ -840,18 +840,6 @@ fn settings(b: &Block) -> ApiResult<()> {
             }),
         "Spreadsheet limits exceeded",
     )?;
-    require(
-        b.kind != "video" || s.video_url.is_some(),
-        "Upload a video before saving the player",
-    )?;
-    require(
-        b.kind != "call" || s.call_room.is_some(),
-        "Choose a meeting room ID",
-    )?;
-    require(
-        b.kind != "product" || s.checkout_url.is_some(),
-        "Configure a hosted checkout URL",
-    )?;
     if b.kind == "spreadsheet" {
         require(
             s.column_headers.is_some()
@@ -1221,11 +1209,9 @@ fn validate(value: Value) -> ApiResult<Definition> {
                 "Invalid collection reference",
             )?;
             require(
-                b.kind != "image" || b.image_url.is_some(),
-                "Image blocks need uploaded media",
-            )?;
-            require(
-                b.kind != "collection" || d.collections.iter().any(|c| c.id == b.collection_id),
+                b.kind != "collection"
+                    || b.collection_id.is_empty()
+                    || d.collections.iter().any(|c| c.id == b.collection_id),
                 "Missing collection",
             )?;
         }

@@ -126,6 +126,12 @@ export function CanvasInlineField({
     setEditing(false);
   }, []);
   if (!target) return <>{children}</>;
+  if (!value && !editing)
+    return (
+      <span className="canvas-empty-text" data-canvas-guidance>
+        {field === 'title' ? 'Add a heading in Content' : 'Add writing in Content'}
+      </span>
+    );
   return (
     <Container
       ref={portal}

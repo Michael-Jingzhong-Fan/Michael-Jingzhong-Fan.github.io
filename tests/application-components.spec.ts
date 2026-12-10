@@ -17,7 +17,9 @@ test('a shop prefab composes real product and private-enquiry applications witho
     await page.goto('/studio/sites?site=' + id + '&tool=pages');
     await openPageCanvas(page);
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
-    await page.getByRole('button', { name: 'Data & applications', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('tools');
     await page.getByRole('button', { name: 'Add Shop & enquiries', exact: true }).click();
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('[data-structure-component=records]')).toHaveCount(2);
@@ -29,7 +31,6 @@ test('a shop prefab composes real product and private-enquiry applications witho
         .locator('[data-structure-component=records]')
         .nth(index)
         .click({ button: 'right', force: true });
-      await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
       const inspector = page.getByRole('complementary', { name: 'Design inspector' });
       await expect(
         inspector.getByRole('combobox', { name: 'Starting point', exact: true }),
@@ -38,8 +39,43 @@ test('a shop prefab composes real product and private-enquiry applications witho
       await expect(
         inspector.getByRole('combobox', { name: 'Entries for this application', exact: true }),
       ).toHaveValue(/[a-f0-9-]{36}/);
-      await page.getByRole('button', { name: 'Return to canvas', exact: true }).click();
+      await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
     }
+    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('tools');
+    const popupReady = page.waitForEvent('popup');
+    await page
+      .locator('.dock-component')
+      .filter({ has: page.getByText('Shop & enquiries', { exact: true }) })
+      .getByRole('button', { name: 'Use filled template ↗', exact: true })
+      .click();
+    const popup = await popupReady;
+    await popup.waitForURL(/\/studio\/sites\?site=/, { timeout: 60000 });
+    await expect(popup.locator('.editor-mode-content')).toBeVisible();
+    const copyId = new URL(popup.url()).searchParams.get('site')!;
+    const template = await (await page.request.get('/api/admin/sites/' + copyId)).json();
+    expect(template.draft.pages.map((p: { path: string }) => p.path)).toEqual([
+      '/',
+      '/shop-checkout',
+      '/shop-enquiries',
+    ]);
+    expect(template.publishedRevision).toBeNull();
+    const copyResources = await (
+      await page.request.get(`/api/admin/sites/${copyId}/resources`)
+    ).json();
+    const products = copyResources.resources.find((r: { name: string }) =>
+      r.name.includes('Listings'),
+    );
+    expect(
+      (await (await page.request.get(`/api/sites/${copyId}/resources/${products.id}`)).json())
+        .records,
+    ).toHaveLength(2);
+    await popup.close();
+    await page.request.delete(`/api/admin/sites/${copyId}?revision=${template.revision}`, {
+      headers: { origin },
+    });
     await saveLayoutAndContinue(page);
     await saveContentAndReview(page);
     const saved = await (await page.request.get('/api/admin/sites/' + id)).json();

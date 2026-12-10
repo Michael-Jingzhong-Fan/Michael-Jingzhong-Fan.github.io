@@ -280,7 +280,7 @@ body:has(.content-page)
 .selection-path [data-layout='true'] {
   border-style: dashed;
 }
-/* One grid for both authoring stages, including when Properties is closed. */
+/* Each editor view gives the canvas one working dock, never two competing ones. */
 .design-workbench .design-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -289,38 +289,78 @@ body:has(.content-page)
 .design-workspace > .design-canvas-column {
   grid-column: 1;
   grid-row: 1;
+  position: relative;
+}
+.canvas-pull-tabs {
+  position: absolute;
+  top: 65px;
+  inset-inline: 0;
+  z-index: 45;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.canvas-pull-tab {
+  pointer-events: auto;
+  writing-mode: vertical-rl;
+  min-width: 30px;
+  min-height: 90px;
+  padding: 8px 4px;
+  background: #2a232b;
+  border: 1px solid #947467;
+  border-radius: 0 5px 5px 0;
+  font: 600 11px/1.4 var(--sans);
+}
+.content-pull-tab {
+  border-radius: 5px 0 0 5px;
+}
+.canvas-pull-tab[aria-pressed='true'] {
+  visibility: hidden;
+}
+.design-library .design-steps {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #201d22;
+  padding-bottom: 8px;
+}
+.design-library .dock-category-picker {
+  display: block;
+  margin-block: 8px;
+  font-size: 11px;
+}
+.design-library .dock-category-picker select {
+  width: 100%;
+  margin: 3px 0 0;
+}
+.design-library .design-search input {
+  margin-top: 3px;
+}
+.design-library .dock-component {
+  margin-block: 8px;
 }
 @media (min-width: 681px) {
-  .design-workbench .design-workspace {
-    grid-template-columns: 200px minmax(0, 1fr);
+  .editor-mode-design .design-workspace,
+  .editor-mode-design .design-workspace.interface-layout-sidebar-right {
+    grid-template-columns: 300px minmax(0, 1fr);
   }
   .design-workspace > .design-library {
     grid-column: 1;
     grid-row: 1;
   }
-  .design-workspace > .design-canvas-column {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .design-workbench .design-workspace.interface-layout-sidebar-right {
-    grid-template-columns: minmax(0, 1fr) 200px;
-  }
-  .design-workspace.interface-layout-sidebar-right > .design-library {
+  .editor-mode-design .design-workspace > .design-canvas-column {
     grid-column: 2;
   }
-  .design-workspace.interface-layout-sidebar-right > .design-canvas-column {
-    grid-column: 1;
+  .editor-mode-content .design-workspace,
+  .editor-mode-content .design-workspace.interface-layout-sidebar-right {
+    grid-template-columns: minmax(0, 1fr) 320px;
   }
-}
-@media (min-width: 1000px) {
-  .design-workbench .design-workspace {
-    grid-template-columns: 225px minmax(0, 1fr) 280px;
-  }
-  .design-workbench .design-workspace > .design-inspector {
+  .editor-mode-content .design-workspace > .design-inspector {
     position: relative;
     inset: auto;
-    grid-column: 3;
+    grid-column: 2;
     grid-row: 1;
+    width: auto;
     height: 100%;
     max-height: 100%;
     min-height: 0;
@@ -328,8 +368,27 @@ body:has(.content-page)
     border-left: 1px solid var(--line);
     padding-inline: 14px;
   }
-  .design-workbench .design-workspace.interface-layout-sidebar-right {
-    grid-template-columns: minmax(0, 1fr) 225px 280px;
+  .editor-mode-advanced .design-workspace {
+    grid-template-columns: 240px minmax(0, 1fr) 300px;
+  }
+  .editor-mode-advanced .design-workspace > .design-canvas-column {
+    grid-column: 2;
+  }
+  .editor-mode-advanced .design-workspace > .design-inspector {
+    position: relative;
+    inset: auto;
+    grid-column: 3;
+    grid-row: 1;
+    height: 100%;
+    max-height: 100%;
+  }
+}
+@media (min-width: 681px) and (max-width: 999px) {
+  .editor-mode-design .design-workspace {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+  .editor-mode-content .design-workspace {
+    grid-template-columns: minmax(0, 1fr) 280px;
   }
 }
 @media (max-width: 680px) {
@@ -392,4 +451,120 @@ body:has(.content-page)
   color: #ead9e3;
   font: 10px/1.4 var(--sans);
   pointer-events: none;
+}
+
+/* Guidance is not an independently selectable object. */
+[data-canvas-guidance] {
+  pointer-events: none;
+  user-select: none;
+}
+.canvas-file-target {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  background: #dfb79f;
+  box-shadow:
+    0 0 0 1px #151216,
+    0 0 8px #dfb79f99;
+}
+.canvas-file-target.is-box {
+  background: #dfb79f12;
+  outline: 3px solid #dfb79f;
+  box-shadow: none;
+}
+.canvas-file-target > span {
+  position: absolute;
+  left: 8px;
+  bottom: 4px;
+  padding: 4px 8px;
+  background: #33252e;
+  color: #f9e2ce;
+  border: 1px solid #dfb79f;
+  border-radius: 4px;
+  font: 600 12px/1.4 var(--sans);
+  white-space: nowrap;
+}
+.canvas-file-target.is-box > span {
+  top: 4px;
+  bottom: auto;
+}
+.media-file-input {
+  padding: 10px;
+  border: 1px dashed #83675d;
+  border-radius: 5px;
+}
+.media-file-input.is-over {
+  border-color: #dfb79f;
+  background: #dfb79f1a;
+}
+.media-file-input input {
+  max-width: 100%;
+}
+.media-file-input small {
+  display: block;
+  margin-top: 4px;
+}
+.canvas-media-chooser {
+  padding: 8px 16px;
+  max-width: 500px;
+  margin: auto;
+}
+.canvas-media-status {
+  margin: 0;
+  padding: 5px 10px;
+  font: 12px/1.4 var(--sans);
+}
+/* Use the library's real insertion line; a full-frame wash obscures the actual slot. */
+.canvas-page [data-puck-dropzone] {
+  --puck-slot-color-bg: transparent;
+  --puck-slot-border-width: 0px;
+  --puck-slot-component-color-placeholder: #dfb79f;
+}
+.canvas-page [data-puck-dropzone]:empty {
+  min-height: 64px;
+  outline: 1px dashed #7a6469;
+}
+.canvas-page [data-puck-line-placeholder] {
+  z-index: 70;
+  box-shadow:
+    0 0 0 2px #dfb79f,
+    0 0 0 3px #211921;
+}
+.canvas-page [data-puck-line-placeholder]::after {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dfb79f;
+}
+.canvas-page:not(.navigation-drag-active) .frame-drop [data-puck-dropzone]:empty {
+  outline: 0;
+  min-height: 0;
+}
+
+.application-template-action {
+  padding: 0 8px 8px;
+}
+.application-template-action button,
+.application-template-action a {
+  display: block;
+  font: 500 11px/1.4 var(--sans);
+  padding: 5px 8px;
+  text-align: left;
+}
+.application-template-action small {
+  display: block;
+  padding: 4px;
+}
+@media (max-width: 680px) {
+  .canvas-pull-tab[aria-pressed='true'] {
+    visibility: visible;
+  }
+}
+
+.canvas-property[hidden] {
+  display: none;
 }

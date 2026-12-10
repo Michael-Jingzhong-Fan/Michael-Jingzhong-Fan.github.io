@@ -347,7 +347,8 @@ export function libraryForSite(site: SiteDefinition): LibraryItem[] {
         (kind) =>
           !componentLibrary.some((i) => i.kind === kind) &&
           kind !== 'instance' &&
-          !kind.startsWith('interface-'),
+          !kind.startsWith('interface-') &&
+          !['personal-entry-tools', 'personal-artwork'].includes(kind),
       )
       .map((kind) => ({ type: kind, kind, ...capabilities[kind], make: () => newBlock(kind) })),
     ...(site.id === 'studio-interface'

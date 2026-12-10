@@ -32,10 +32,10 @@ async function cleanup(page: Page, ids: string[]) {
     });
   }
 }
-async function openLayout(page: Page, id: string, path = '/') {
+async function openLayout(page: Page, id: string, path = '/', properties = true) {
   await page.goto(`/studio/sites?site=${id}&page=${encodeURIComponent(path)}&tool=design`);
   await openPageCanvas(page);
-  await page.getByRole('button', { name: 'Page properties', exact: true }).click();
+  if (properties) await page.getByRole('button', { name: 'Page properties', exact: true }).click();
 }
 async function reviewAndSaveContent(page: Page) {
   await saveContentAndReview(page);
@@ -67,15 +67,15 @@ test('layout and content retain their own tools, content edits undo and publishe
   ).toBe(true);
   const visitorContext = await browser.newContext({ baseURL: origin });
   try {
-    await openLayout(page, id);
+    await openLayout(page, id, '/', false);
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('[data-structure-component=hero]')).toBeVisible();
+    await expect(page.locator('.design-inspector')).toHaveCount(0);
     await frame.locator('[data-structure-component=hero]').click({ button: 'right', force: true });
-    await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
-    await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible();
     await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(1);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
     await frame
       .getByRole('heading', { name: 'Original heading', exact: true })
       .click({ button: 'right', force: true });
@@ -133,7 +133,7 @@ test('layout and content retain their own tools, content edits undo and publishe
       .getByRole('link', { name: 'Edit content', exact: true })
       .click();
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(1);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
@@ -206,9 +206,7 @@ test('shared-format review preserves copy, remembers component exceptions, and c
     await closePageEditor(page);
     await openLayout(page, id);
     const frame = page.frameLocator('iframe');
-    await frame
-      .locator('[data-structure-component=layout]')
-      .click({ button: 'right', force: true });
+    await frame.locator('.canvas-module.block-layout').click({ button: 'right', force: true });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page.getByRole('combobox', { name: 'Columns', exact: true }).selectOption('3');
     await page.getByRole('button', { name: 'Save draft', exact: true }).click();

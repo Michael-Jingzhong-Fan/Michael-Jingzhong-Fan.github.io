@@ -94,7 +94,9 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
     ).toBeVisible();
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
-    await page.getByRole('button', { name: 'Data & applications', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('tools');
     await page.getByRole('button', { name: 'Add Live application', exact: true }).click();
     const frame = page.frameLocator('iframe');
     await frame

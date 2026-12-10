@@ -215,7 +215,9 @@ test('library design editing and direct canvas saves persist through Rust withou
       frame.getByRole('heading', { name: 'Reusable invitation', exact: true }),
     ).toBeVisible();
     await page.getByRole('tab', { name: 'Components', exact: true }).click();
-    await page.getByRole('button', { name: 'Navigation', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Component category', exact: true })
+      .selectOption('navigation');
     await page.getByRole('button', { name: 'Add Table of contents', exact: true }).click();
     await expect(
       frame

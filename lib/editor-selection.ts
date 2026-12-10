@@ -1,3 +1,5 @@
+import type { SiteDefinition } from './site-builder';
+
 /** Drill into a group one level at a time; selecting a sibling stays inside the entered group. */
 export function nextCanvasSelection(
   target: string,
@@ -20,4 +22,39 @@ export function nextCanvasSelection(
   let common = 0;
   while (common < destination.length && current[common] === destination[common]) common++;
   return destination[Math.min(common, destination.length - 1)];
+}
+
+/** Keep a selected component when moving between a copied page and its shared design. */
+export function correspondingSelection(
+  site: SiteDefinition,
+  from: string,
+  to: string,
+  selected?: string,
+) {
+  if (!selected) return undefined;
+  const parents = new Map<string, string>();
+  let page = site.pages.find((p) => p.id === from),
+    id: string | undefined = selected;
+  while (page && id && !parents.has(page.id)) {
+    parents.set(page.id, id);
+    id =
+      page.formatLink && Object.entries(page.formatLink.map).find(([, child]) => child === id)?.[0];
+    page = page.formatLink && site.pages.find((p) => p.id === page!.formatLink!.parentId);
+  }
+  page = site.pages.find((p) => p.id === to);
+  const steps: Record<string, string>[] = [],
+    seen = new Set<string>();
+  while (page && !seen.has(page.id)) {
+    seen.add(page.id);
+    if (parents.has(page.id))
+      return steps
+        .reverse()
+        .reduce<string | undefined>(
+          (value, map) => (value ? map[value] : undefined),
+          parents.get(page.id),
+        );
+    if (!page.formatLink) return undefined;
+    steps.push(page.formatLink.map);
+    page = site.pages.find((p) => p.id === page!.formatLink!.parentId);
+  }
 }

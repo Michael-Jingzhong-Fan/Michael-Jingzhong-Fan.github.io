@@ -13,6 +13,7 @@ import {
   interfaceParts,
   type ModuleSettings,
 } from '@/lib/site-modules';
+import { MediaFileInput } from './media-file-input';
 import { uploadImage, uploadVideo, uploadAudio } from '@/lib/media-upload';
 import { ResourceSetup } from './app-records';
 import { NavigationLinksEditor } from './navigation-links-editor';
@@ -276,15 +277,12 @@ export function ModuleSettingsEditor({
             </label>
           )}
           {kind === 'audio' && (
-            <label>
-              Upload audio
-              <input
-                type="file"
-                accept="audio/mpeg,audio/ogg,audio/wav,audio/mp4,.mp3,.ogg,.wav,.m4a"
+            <>
+              <MediaFileInput
+                kind="audio"
+                label="Upload audio"
                 disabled={busy}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
+                onFile={(file) => {
                   setBusy(true);
                   setError('');
                   void uploadAudio(file, siteId)
@@ -294,7 +292,7 @@ export function ModuleSettingsEditor({
                 }}
               />
               {value.audioUrl && <audio controls preload="none" src={value.audioUrl} />}
-            </label>
+            </>
           )}
           {kind === 'pages' && (
             <>
@@ -432,30 +430,19 @@ export function ModuleSettingsEditor({
                   }}
                 />
               </label>
-              <label>
-                Upload MP4 / WebM (up to 64 MiB)
-                <input
-                  type="file"
-                  accept="video/mp4,video/webm"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!file) return;
-                    setBusy(true);
-                    setError('');
-                    void (async () => {
-                      try {
-                        change({ videoUrl: await uploadVideo(file, siteId) });
-                      } catch (e) {
-                        setError(e instanceof Error ? e.message : 'Upload failed');
-                      } finally {
-                        setBusy(false);
-                      }
-                    })();
-                  }}
-                />
-              </label>
+              <MediaFileInput
+                kind="video"
+                label="Upload MP4 / WebM (up to 64 MiB)"
+                disabled={busy}
+                onFile={(file) => {
+                  setBusy(true);
+                  setError('');
+                  void uploadVideo(file, siteId)
+                    .then((videoUrl) => change({ videoUrl }))
+                    .catch((e) => setError(e.message))
+                    .finally(() => setBusy(false));
+                }}
+              />
               {busy && <p role="status">Uploading video…</p>}
             </>
           )}
@@ -1005,30 +992,19 @@ export function ModuleImagePicker({
           <input value={value || ''} onChange={(e) => onChange(e.target.value || null)} />
         </label>
       </details>
-      <label>
-        Upload photograph
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={busy}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = '';
-            if (!file) return;
-            setBusy(true);
-            setError('');
-            void (async () => {
-              try {
-                onChange(await uploadImage(file, siteId));
-              } catch (e) {
-                setError(e instanceof Error ? e.message : 'Upload failed');
-              } finally {
-                setBusy(false);
-              }
-            })();
-          }}
-        />
-      </label>
+      <MediaFileInput
+        kind="image"
+        label="Upload photograph"
+        disabled={busy}
+        onFile={(file) => {
+          setBusy(true);
+          setError('');
+          void uploadImage(file, siteId)
+            .then(onChange)
+            .catch((e) => setError(e.message))
+            .finally(() => setBusy(false));
+        }}
+      />
       {value && <img src={value} className="upload-preview" alt="Selected photograph" />}
       {error && <p role="alert">{error}</p>}
     </div>

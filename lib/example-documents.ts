@@ -57,6 +57,10 @@ export async function createExampleDocument(path?: string, progress?: (message: 
     images:
       !path ||
       [
+        '/shop',
+        '/shop-checkout',
+        '/shop-enquiries',
+        '/library-tools',
         '/mixed-journal',
         '/film-note',
         '/song-note',

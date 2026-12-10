@@ -12,6 +12,9 @@ import {
 import { siteSchema } from '../lib/site-builder';
 import { exampleDocument } from '../lib/example-documents';
 import { walkBlocks } from '../lib/site-library';
+import { applicationExamples } from '../lib/application-examples';
+import { libraryForSite } from '../lib/page-design';
+import { calculateSheet } from '../lib/spreadsheet';
 
 test('using an example as a template retains its embedded pages and sources without changing the playground', () => {
   const kit = buildExampleSite('template-source'),
@@ -27,6 +30,29 @@ test('using an example as a template retains its embedded pages and sources with
   assert.ok(copy.resources.every((r) => r.definition.read === 'workspace'));
   assert.ok(siteSchema.safeParse(copy.site).success);
   assert.deepEqual(kit, before);
+  for (const item of libraryForSite(kit.site).filter((item) =>
+    ['tools', 'connections'].includes(item.category),
+  )) {
+    assert.ok(applicationExamples[item.type], item.name + ' needs a usable example');
+    assert.ok(
+      kit.site.pages.some((p) => p.path === '/' + applicationExamples[item.type]),
+      item.name,
+    );
+  }
+  const shop = exampleDocument(kit, '/shop');
+  assert.deepEqual(
+    shop.site.pages.map((p) => p.path),
+    ['/', '/shop-checkout', '/shop-enquiries'],
+  );
+  assert.ok(shop.resources.some((r) => r.definition.conversations));
+  const sheet = kit.site.pages
+    .find((p) => p.path === '/worksheet')!
+    .blocks.find((b) => b.kind === 'spreadsheet')!;
+  assert.equal(calculateSheet(sheet.settings.cells!)[2][3], '48');
+  const scratch = kit.site.pages
+    .find((p) => p.path === '/scratch-text')!
+    .blocks.find((b) => b.kind === 'text-editor')!;
+  assert.ok(scratch.settings.editorText?.includes('Capture an idea'));
   const fresh = exampleDocument(buildExampleSite('another-copy'), '/mixed-journal');
   assert.ok(fresh.resources.every((r) => !sources.has(r.id)));
   for (const page of kit.site.pages) {

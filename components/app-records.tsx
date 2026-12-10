@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRevealEditor } from './use-reveal-editor';
+import { useUnsavedChanges } from './workspace-context';
 import { z } from 'zod';
 import { request, download } from '@/lib/api';
 import Link from 'next/link';
@@ -27,6 +28,7 @@ import { resolveRecordField, type RecordDesign } from '@/lib/record-design';
 import { saveRecord, deleteRecord } from '@/lib/record-client';
 import type { ModuleSettings } from '@/lib/site-modules';
 import { siteBase } from '@/lib/site-links';
+import { workspaceHref } from '@/lib/workspace-navigation';
 export function ResourceSetup({
   siteId,
   value,
@@ -46,6 +48,7 @@ export function ResourceSetup({
     [],
   );
   const [entryQuery, setEntryQuery] = useState('');
+  const [otherSources, setOtherSources] = useState(false);
   const [resources, setResources] = useState<Resource[]>([]),
     [preset, setPreset] = useState(
       telemetryOnly
@@ -61,12 +64,26 @@ export function ResourceSetup({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [reload, setReload] = useState(0);
+  useUnsavedChanges(false, busy, true);
+  const application = resourcePresets.find((p) => p.id === value.resourcePreset);
+  function compatible(r: Resource) {
+    if (!application || otherSources || r.id === value.resourceId) return true;
+    const expected = application.definition;
+    return (
+      !!r.conversations === !!expected.conversations &&
+      !!r.people === !!expected.people &&
+      expected.fields.every((field) =>
+        r.fields.some((candidate) => candidate.id === field.id && candidate.type === field.type),
+      )
+    );
+  }
   useEffect(() => {
     const c = new AbortController();
     void request(`admin/sites/${siteId}/resources`, { signal: c.signal })
-      .then((v) =>
-        setResources(z.object({ resources: z.array(resourceSchema) }).parse(v).resources),
-      )
+      .then((v) => {
+        if (!c.signal.aborted)
+          setResources(z.object({ resources: z.array(resourceSchema) }).parse(v).resources);
+      })
       .catch((e) => {
         if (!c.signal.aborted) setError(e.message);
       });
@@ -110,6 +127,7 @@ export function ResourceSetup({
         >
           <option value="">Choose or create data</option>
           {resources
+            .filter(compatible)
             .filter((r) =>
               telemetryOnly
                 ? !!r.telemetry
@@ -126,6 +144,28 @@ export function ResourceSetup({
             ))}
         </select>
       </label>
+      {value.resourceId && !gamesOnly && !projectsOnly && !telemetryOnly && (
+        <Link
+          target="_blank"
+          rel="noreferrer"
+          href={workspaceHref('write', { siteId, sourceId: value.resourceId })}
+        >
+          Edit entries ↗
+        </Link>
+      )}
+      {application && (
+        <details>
+          <summary>Other data connections · advanced</summary>
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={otherSources}
+              onChange={(e) => setOtherSources(e.target.checked)}
+            />
+            Show sections with a different structure
+          </label>
+        </details>
+      )}
       {!telemetryOnly &&
         !gamesOnly &&
         !projectsOnly &&
@@ -203,13 +243,15 @@ export function ResourceSetup({
           <select value={preset} onChange={(e) => setPreset(e.target.value)}>
             <SourcePresetOptions
               presets={resourcePresets.filter((p) =>
-                telemetryOnly
-                  ? !!p.definition.telemetry
-                  : projectsOnly
-                    ? !!p.definition.project
-                    : gamesOnly
-                      ? !!p.definition.game
-                      : !p.definition.game && !p.definition.project && !p.definition.telemetry,
+                application
+                  ? p.id === application.id
+                  : telemetryOnly
+                    ? !!p.definition.telemetry
+                    : projectsOnly
+                      ? !!p.definition.project
+                      : gamesOnly
+                        ? !!p.definition.game
+                        : !p.definition.game && !p.definition.project && !p.definition.telemetry,
               )}
             />
           </select>

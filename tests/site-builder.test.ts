@@ -27,8 +27,12 @@ test('site compiler resolves reusable article templates and scoped routes withou
 });
 test('site content rejects missing references, invalid field values and collection path collisions', () => {
   const site = blankSite('reviews', 'Reviews');
-  for (const kind of ['image', 'collection'] as const) {
+  for (const kind of ['image', 'video', 'product', 'collection', 'call'] as const) {
     site.pages[0].blocks = [newBlock(kind)];
+    assert.equal(siteSchema.safeParse(site).success, true, `unfinished ${kind} draft`);
+  }
+  for (const kind of ['collection'] as const) {
+    site.pages[0].blocks = [{ ...newBlock(kind), collectionId: 'missing-collection' }];
     assert.equal(siteSchema.safeParse(site).success, false, `missing ${kind} reference`);
   }
   site.pages[0].blocks = [];

@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 const config: NextConfig = {
+  allowedDevOrigins: ['127.0.0.1'],
   output: 'standalone',
   deploymentId: process.env.RELEASE_SHA,
   poweredByHeader: false,

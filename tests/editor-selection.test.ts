@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextCanvasSelection } from '../lib/editor-selection';
+import { nextCanvasSelection, correspondingSelection } from '../lib/editor-selection';
+import { blankSite } from '../lib/site-builder';
+import { duplicatePage } from '../lib/page-formats';
 test('selection enters groups progressively, changes siblings at the current depth and treats atomic components as leaves', () => {
   const parents: Record<string, string> = {
     group: 'root',
@@ -23,4 +25,13 @@ test('selection enters groups progressively, changes siblings at the current dep
   assert.equal(nextCanvasSelection('text', undefined, parent, background), 'nested');
   assert.equal(nextCanvasSelection('text', 'nested', parent, background), 'text');
   assert.equal(nextCanvasSelection('group', undefined, parent, background), undefined);
+  const site = blankSite('selection', 'Selection'),
+    base = site.pages[0];
+  const copy = duplicatePage(site, base);
+  site.pages.push(copy);
+  const source = base.blocks[0].id,
+    local = copy.formatLink!.map[source];
+  assert.equal(correspondingSelection(site, base.id, copy.id, source), local);
+  assert.equal(correspondingSelection(site, copy.id, base.id, local), source);
+  assert.equal(correspondingSelection(site, copy.id, base.id, 'local-writing'), undefined);
 });

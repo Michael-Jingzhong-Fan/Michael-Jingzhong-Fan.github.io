@@ -307,9 +307,9 @@ export function SitePrimitive({
     return (
       <figure className="container builder-image">
         {!b.imageUrl && editing && (
-          <div className="canvas-media-placeholder">
+          <div className="canvas-media-placeholder" data-canvas-guidance>
             <strong>Photograph</strong>
-            <p>Select this picture to upload an image and edit its caption.</p>
+            <p>Drop an image here, or choose a file below.</p>
           </div>
         )}
         {b.imageUrl && <img src={b.imageUrl} alt={b.title} loading="lazy" />}

@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { placeCanvasMedia } from '../lib/canvas-media';
+import { toCanvas, fromCanvas } from '../lib/visual-adapter';
+import { newBlock } from '../lib/site-builder';
+import { mediaFileKind } from '../lib/media-upload';
+
+test('uploaded media replaces compatible targets or inserts in the captured section without losing newer writing', () => {
+  const image = newBlock('image'),
+    text = { ...newBlock('markdown'), text: 'Writing typed during upload' };
+  const frame = { ...newBlock('layout'), children: [image, text] };
+  const before = toCanvas([frame]);
+  const file = {
+    kind: 'image' as const,
+    url: '/api/media/00000000-0000-4000-8000-000000000001',
+    name: 'A photograph.png',
+  };
+  const replaced = placeCanvasMedia(before, { id: image.id, position: 'replace' }, [file]);
+  assert.equal(fromCanvas(replaced.data)[0].children[0].imageUrl, file.url);
+  assert.equal(fromCanvas(before)[0].children[0].imageUrl, null);
+  const inserted = placeCanvasMedia(replaced.data, { id: image.id, position: 'after' }, [
+    file,
+    file,
+  ]);
+  const children = fromCanvas(inserted.data)[0].children;
+  assert.equal(children[3].text, text.text);
+  assert.equal(new Set(children.map((b) => b.id)).size, 4);
+  assert.equal(children[1].settings.authoringLayer, 'content');
+  assert.throws(
+    () => placeCanvasMedia(before, { id: 'removed', position: 'after' }, [file]),
+    /removed/,
+  );
+  assert.throws(
+    () => placeCanvasMedia(before, { id: text.id, position: 'replace' }, [file]),
+    /cannot display/,
+  );
+  assert.throws(() => mediaFileKind({ type: 'application/pdf', size: 200 }), /Choose/);
+  assert.throws(() => mediaFileKind({ type: 'image/png', size: 13 * 1024 * 1024 }), /12 MiB/);
+});

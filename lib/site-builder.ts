@@ -300,15 +300,8 @@ export const siteSchema = z
         if (b.kind === 'embed' && b.href && !providerFrame(b.href))
           error('Use a supported SoundCloud, Spotify, YouTube or Vimeo link');
         if (!canContain(b.kind) && b.children.length) error('This module cannot contain children');
-        if (b.kind === 'collection' && !collections.has(b.collectionId))
+        if (b.kind === 'collection' && b.collectionId && !collections.has(b.collectionId))
           error(`Missing collection ${b.collectionId}`);
-        if (b.kind === 'image' && !b.imageUrl) error('Image blocks need an uploaded image');
-        if (b.kind === 'video' && !b.settings.videoUrl)
-          error('Video players need an uploaded video');
-        if (b.kind === 'call' && !b.settings.callRoom)
-          error('Meeting rooms need a room identifier');
-        if (b.kind === 'product' && !b.settings.checkoutUrl)
-          error('Products need a hosted checkout URL');
         if (
           b.kind === 'spreadsheet' &&
           (!b.settings.columnHeaders ||

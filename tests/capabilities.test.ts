@@ -43,6 +43,11 @@ test('editor catalog factories retain canvas types and valid application connect
   const library = libraryForSite(site);
   const interfaceLibrary = libraryForSite({ ...site, id: 'studio-interface' });
   for (const kind of capabilityKinds) {
+    // These bound entry fragments remain renderer capabilities, rather than standalone apps.
+    if (['personal-entry-tools', 'personal-artwork'].includes(kind)) {
+      assert.ok(!library.some((i) => i.kind === kind));
+      continue;
+    }
     assert.ok(
       (kind.startsWith('interface-') ? interfaceLibrary : library).some((i) => i.kind === kind),
       kind,

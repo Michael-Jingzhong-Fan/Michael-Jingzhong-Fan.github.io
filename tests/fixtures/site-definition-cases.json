@@ -428,5 +428,77 @@
       "authoringLayer": "something"
     },
     "valid": false
+  },
+  {
+    "name": "unfinished components can be saved without unsafe or unknown references",
+    "path": ["pages", 0, "blocks"],
+    "value": [
+      {
+        "id": "draft-image",
+        "kind": "image",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {}
+      },
+      {
+        "id": "draft-video",
+        "kind": "video",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {}
+      },
+      {
+        "id": "draft-product",
+        "kind": "product",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {}
+      },
+      {
+        "id": "draft-call",
+        "kind": "call",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {}
+      },
+      {
+        "id": "draft-collection",
+        "kind": "collection",
+        "title": "A place for everything\nin between.",
+        "text": "Thoughts that wander. Things worth keeping.\nA little collection of what it means to be here.",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "children": [],
+        "settings": {}
+      }
+    ],
+    "valid": true
   }
 ]
