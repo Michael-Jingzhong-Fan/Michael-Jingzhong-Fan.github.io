@@ -79,3 +79,39 @@ test('external webpage addresses reject scripts, credentials and malformed frame
     assert.equal(siteSchema.safeParse(site).success, false);
   }
 });
+
+import { siteHref } from '../lib/site-links';
+import { internalPageTarget } from '../lib/page-links';
+test('automatic link previews follow local page identities, resolve domain websites and exclude external destinations and actions', () => {
+  const site = blankSite('my-space', 'My space');
+  const page = site.pages[0];
+  const link = { ...newBlock('links'), href: '/', settings: { pageId: page.id } };
+  page.path = '/renamed';
+  assert.equal(siteHref('/sites/my-space', '/sites/other-space/notes'), '/sites/other-space/notes');
+  assert.equal(internalPageTarget(site, link)?.path, '/renamed');
+  assert.equal(
+    internalPageTarget(site, { ...link, settings: {}, href: '/sites/other-space/notes' })?.siteId,
+    'other-space',
+  );
+  assert.equal(
+    internalPageTarget(site, {
+      ...link,
+      settings: {},
+      href: 'https://michaelfan.dev/sites/other-space/notes',
+    })?.path,
+    '/notes',
+  );
+  assert.equal(
+    internalPageTarget(site, { ...link, settings: {}, href: 'https://external.example/notes' }),
+    null,
+  );
+  assert.equal(internalPageTarget(site, { ...link, href: '/missing', settings: {} }), null);
+  assert.equal(
+    internalPageTarget(site, {
+      ...newBlock('button'),
+      href: '/renamed',
+      settings: { action: 'toggle' },
+    }),
+    null,
+  );
+});

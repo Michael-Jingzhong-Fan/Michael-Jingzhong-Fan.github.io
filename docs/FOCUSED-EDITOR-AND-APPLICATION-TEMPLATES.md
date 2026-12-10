@@ -34,3 +34,5 @@ The shop retains its catalogue, checkout and private enquiry pages in one copy. 
 Application setup prefers compatible data sources and keeps the application's own starting type. Connecting a different structure is an advanced disclosure. **Edit entries** opens the named collection's writing workspace directly. Source creation participates in the same pending-work guard as uploads, preventing selection or stage changes from attaching its result to another item.
 
 Templates are functional starting points within the existing feature boundaries. Hosted payments, Jitsi calls and email delivery need their real provider configuration; conversations require invited participants. Templates do not fabricate participants, send campaigns, configure live providers or turn the shop into an inventory/shipping/refund system. Original-site components deliberately read the existing personal journal/keepsakes/dashboard rather than cloning that global content.
+
+See [selectable content and destination previews](CANVAS-CONTENT-AND-PAGE-PREVIEWS.md) for direct header editing, movable title/text parts, linked-page selection and visible internal-page thumbnails.

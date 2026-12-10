@@ -188,3 +188,38 @@
     padding-block: 2px;
   }
 }
+
+.canvas-chrome-target {
+  cursor: pointer;
+  outline: 1px dashed transparent;
+  outline-offset: -2px;
+}
+.canvas-chrome-target:hover,
+.canvas-chrome-target:focus-visible {
+  outline-color: var(--gold);
+}
+.canvas-chrome-target > * {
+  pointer-events: none;
+}
+.canvas-chrome-target::after {
+  content: 'Edit shared website header';
+  position: absolute;
+  right: 6px;
+  bottom: 2px;
+  padding: 2px 5px;
+  background: var(--panel);
+  color: var(--gold);
+  font: 11px var(--sans);
+  opacity: 0;
+  pointer-events: none;
+}
+.canvas-chrome-target[data-editor-chrome='footer'] {
+  position: relative;
+}
+.canvas-chrome-target[data-editor-chrome='footer']::after {
+  content: 'Edit shared website footer';
+}
+.canvas-chrome-target:hover::after,
+.canvas-chrome-target:focus-visible::after {
+  opacity: 1;
+}

@@ -4,10 +4,15 @@ import { MediaFileInput } from './media-file-input';
 import type { MediaKind } from '@/lib/media-upload';
 import { createPortal } from 'react-dom';
 import { useGetPuck } from '@puckeditor/core';
-import { canContain } from '@/lib/capabilities';
+import { hasContentSlot } from '@/lib/content-composition';
 import { libraryKind } from '@/lib/page-design';
 import { mediaFileKind, uploadMedia } from '@/lib/media-upload';
-import { placeCanvasMedia, type MediaPlacement, type UploadedMedia } from '@/lib/canvas-media';
+import {
+  canReplaceCanvasMedia,
+  placeCanvasMedia,
+  type MediaPlacement,
+  type UploadedMedia,
+} from '@/lib/canvas-media';
 import type { CanvasData } from '@/lib/visual-adapter';
 import { pendingEditorWork } from '@/lib/embedded-work';
 import { useUnsavedChanges } from './workspace-context';
@@ -87,15 +92,22 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
     const middle =
       event.clientY > rect.top + rect.height * 0.12 &&
       event.clientY < rect.bottom - rect.height * 0.12;
-    const replace =
+    const mediaKind = mime.startsWith('image/')
+      ? 'image'
+      : mime.startsWith('video/')
+        ? 'video'
+        : mime.startsWith('audio/')
+          ? 'audio'
+          : null;
+    const replace = !!(
       replacing &&
       middle &&
-      (mime.startsWith('image/')
-        ? ['image', 'hero', 'product', 'video'].includes(kind || '')
-        : mime.startsWith('video/')
-          ? kind === 'video'
-          : mime.startsWith('audio/') && kind === 'audio');
-    const inside = !!kind && canContain(kind) && middle;
+      kind &&
+      mediaKind &&
+      canReplaceCanvasMedia(kind, mediaKind)
+    );
+    const inside =
+      !!kind && hasContentSlot({ kind, settings: item?.props.settings || {} }) && middle;
     const position: MediaPlacement['position'] = replace
       ? 'replace'
       : inside

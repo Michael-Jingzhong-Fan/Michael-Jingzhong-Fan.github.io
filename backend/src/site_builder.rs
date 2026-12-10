@@ -27,6 +27,8 @@ struct Definition {
     id: String,
     name: String,
     description: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "logoUrl")]
+    logo_url: Option<String>,
     footer: String,
     theme: Theme,
     navigation: Vec<Nav>,
@@ -218,6 +220,12 @@ struct RecordDesign {
 struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     authoring_layer: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    composed_content: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    heading_level: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    link_preview: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     personal_source: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -728,6 +736,21 @@ fn settings(b: &Block) -> ApiResult<()> {
         "Invalid game or embed settings",
     )?;
     require(
+        !["hero", "markdown", "quote", "callout"].contains(&b.kind.as_str())
+            || b.children.is_empty()
+            || s.composed_content.unwrap_or(false),
+        "Enter this section content before adding child components",
+    )?;
+    require(
+        s.heading_level.is_none_or(|v| (1..=3).contains(&v))
+            && s.link_preview
+                .as_deref()
+                .is_none_or(|v| ["auto", "custom", "none"].contains(&v))
+            && (!s.composed_content.unwrap_or(false)
+                || ["hero", "markdown", "quote", "callout"].contains(&b.kind.as_str())),
+        "Invalid content composition or link presentation",
+    )?;
+    require(
         b.kind != "page-embed" || b.href.is_empty() || path(&b.href),
         "Choose a local page path for a native embed",
     )?;
@@ -1062,6 +1085,10 @@ fn validate(value: Value) -> ApiResult<Definition> {
     {
         validate_page_links(&d, blocks, &mut checked)?;
     }
+    require(
+        d.logo_url.as_ref().is_none_or(|url| image(url)),
+        "Invalid website image",
+    )?;
     for color in [
         &d.theme.background,
         &d.theme.foreground,
@@ -1389,7 +1416,8 @@ fn contains_media_reference(d: &Definition, url: &str) -> bool {
                 || in_blocks(&b.children, url)
         })
     }
-    groups(d).any(|blocks| in_blocks(blocks, url))
+    d.logo_url.as_deref() == Some(url)
+        || groups(d).any(|blocks| in_blocks(blocks, url))
         || d.collections.iter().any(|c| {
             c.fields
                 .iter()
@@ -1487,6 +1515,9 @@ async fn check_media(
         flatten(blocks, 0, &mut flat)?;
     }
     let mut images: HashSet<&str> = flat.iter().filter_map(|b| b.image_url.as_deref()).collect();
+    if let Some(url) = &d.logo_url {
+        images.insert(url);
+    }
     for b in &flat {
         require(
             b.settings.record_id.is_none() || b.settings.resource_id.is_some(),

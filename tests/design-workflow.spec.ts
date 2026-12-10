@@ -214,7 +214,8 @@ test('templates have a visual editor and touch-friendly insertion can create reu
       .getByRole('heading', { name: 'Left region', exact: true })
       .first()
       .click({ force: true });
-    await page.getByRole('button', { name: 'Properties', exact: true }).click();
+    if (!(await page.getByRole('complementary', { name: 'Design inspector' }).isVisible()))
+      await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await page.getByRole('button', { name: 'Actions ⋯', exact: true }).click();
     page.once('dialog', (d) => d.accept('My reusable article'));
     await page.getByRole('menuitem', { name: 'Save as reusable section', exact: true }).click();

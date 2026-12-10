@@ -51,6 +51,21 @@ export function ModuleSettingsEditor({
     <div className="module-settings form-grid">
       {!layoutOnly && (
         <>
+          {['links', 'button'].includes(kind) && (
+            <label>
+              Link appearance
+              <select
+                value={value.linkPreview || 'auto'}
+                onChange={(e) =>
+                  change({ linkPreview: e.target.value as ModuleSettings['linkPreview'] })
+                }
+              >
+                <option value="auto">Automatic destination preview</option>
+                <option value="custom">Custom image and link</option>
+                <option value="none">Text link only</option>
+              </select>
+            </label>
+          )}
           {kind === 'journal-feed' && (
             <>
               <label>
@@ -234,22 +249,27 @@ export function ModuleSettingsEditor({
                 Use the page’s automatic presentation, or choose a summary, representative component
                 or whole page. Only published content from other websites is embedded.
               </p>
-              <label>
-                Website ID (blank for this website)
-                <input
-                  value={value.embedSite || ''}
-                  placeholder={siteId}
-                  onChange={(e) => {
-                    const next = { ...value };
-                    if (e.target.value) next.embedSite = e.target.value;
-                    else delete next.embedSite;
-                    onChange(next);
-                  }}
-                />
-              </label>
+              <details>
+                <summary>Website connection · advanced</summary>
+                <label>
+                  Website ID (blank for this website)
+                  <input
+                    value={value.embedSite || ''}
+                    placeholder={siteId}
+                    onChange={(e) => {
+                      const next = { ...value };
+                      if (e.target.value) next.embedSite = e.target.value;
+                      else delete next.embedSite;
+                      onChange(next);
+                    }}
+                  />
+                </label>
+              </details>
             </>
           )}
-          {(kind === 'page-embed' || kind === 'pages') && (
+          {(kind === 'page-embed' ||
+            kind === 'pages' ||
+            (['links', 'button'].includes(kind) && (value.linkPreview || 'auto') === 'auto')) && (
             <label>
               Embedded presentation
               <select
@@ -259,7 +279,16 @@ export function ModuleSettingsEditor({
                 }
               >
                 {['auto', 'summary', 'component', 'page'].map((m) => (
-                  <option key={m}>{m}</option>
+                  <option key={m} value={m}>
+                    {
+                      {
+                        auto: 'Follow the page’s default',
+                        summary: 'Title, introduction & image',
+                        component: 'Representative component',
+                        page: 'Whole page',
+                      }[m]
+                    }
+                  </option>
                 ))}
               </select>
             </label>
@@ -1005,7 +1034,14 @@ export function ModuleImagePicker({
             .finally(() => setBusy(false));
         }}
       />
-      {value && <img src={value} className="upload-preview" alt="Selected photograph" />}
+      {value && (
+        <>
+          <img src={value} className="upload-preview" alt="Selected photograph" />
+          <button disabled={busy} onClick={() => onChange(null)}>
+            Remove image
+          </button>
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );

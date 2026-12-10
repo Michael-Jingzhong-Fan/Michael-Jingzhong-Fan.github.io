@@ -9,7 +9,15 @@ import { request } from '@/lib/api';
 import { entrySchema, type Entry } from '@/lib/contracts';
 import type { SiteChrome } from '@/lib/site-builder';
 import { siteHref } from '@/lib/site-links';
-export function Header({ site, base = '' }: { site: SiteChrome; base?: string }) {
+export function Header({
+  site,
+  base = '',
+  onEdit,
+}: {
+  site: SiteChrome;
+  base?: string;
+  onEdit?: () => void;
+}) {
   const links = [
     { label: 'Home', path: '/' },
     ...site.navigation.filter((n) => n.path !== '/'),
@@ -19,6 +27,7 @@ export function Header({ site, base = '' }: { site: SiteChrome; base?: string })
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   useEffect(() => {
+    if (onEdit) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.altKey || document.querySelector('dialog[open]'))
         return;
@@ -30,18 +39,57 @@ export function Header({ site, base = '' }: { site: SiteChrome; base?: string })
     window.addEventListener('keydown', onKey);
     header.current?.setAttribute('data-interactive', 'true');
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [onEdit]);
   return (
     <>
-      <header className="site-header" ref={header}>
-        <Link className="brand" href={siteHref(base, '/')}>
-          <i>{site.id === 'main' ? 'm.' : site.name.slice(0, 1).toLowerCase() + '.'}</i>
+      <header
+        className={'site-header' + (onEdit ? ' canvas-chrome-target' : '')}
+        ref={header}
+        data-editor-chrome={onEdit ? 'header' : undefined}
+        role={onEdit ? 'button' : undefined}
+        aria-label={onEdit ? 'Edit website header' : undefined}
+        tabIndex={onEdit ? 0 : undefined}
+        onClick={
+          onEdit
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onEdit();
+              }
+            : undefined
+        }
+        onContextMenu={
+          onEdit
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onEdit();
+              }
+            : undefined
+        }
+        onKeyDown={
+          onEdit
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onEdit();
+                }
+              }
+            : undefined
+        }
+      >
+        <Link className="brand" href={siteHref(base, '/')} inert={!!onEdit}>
+          {site.logoUrl ? (
+            <img className="brand-image" src={site.logoUrl} alt="" />
+          ) : (
+            <i>{site.id === 'main' ? 'm.' : site.name.slice(0, 1).toLowerCase() + '.'}</i>
+          )}
           <span>
             {site.name.toUpperCase()}
             <small>{site.description}</small>
           </span>
         </Link>
-        <nav aria-label="Main navigation" className={menu ? 'nav open' : 'nav'}>
+        <nav aria-label="Main navigation" className={menu ? 'nav open' : 'nav'} inert={!!onEdit}>
           {links.map(([name, url]) => (
             <Link
               key={url}
@@ -60,6 +108,7 @@ export function Header({ site, base = '' }: { site: SiteChrome; base?: string })
         </nav>
         <button
           className="icon-button"
+          disabled={!!onEdit}
           aria-label="Search the collection"
           onClick={() => setSearch(true)}
         >
@@ -67,6 +116,7 @@ export function Header({ site, base = '' }: { site: SiteChrome; base?: string })
         </button>
         <button
           className="icon-button mobile-menu"
+          disabled={!!onEdit}
           aria-label={menu ? 'Close menu' : 'Open menu'}
           aria-expanded={menu}
           onClick={() => setMenu(!menu)}
@@ -78,17 +128,59 @@ export function Header({ site, base = '' }: { site: SiteChrome; base?: string })
     </>
   );
 }
-export function Footer({ site, base = '' }: { site: SiteChrome; base?: string }) {
+export function Footer({
+  site,
+  base = '',
+  onEdit,
+}: {
+  site: SiteChrome;
+  base?: string;
+  onEdit?: () => void;
+}) {
   return (
-    <footer className="container">
-      <div className="footer-top">
+    <footer
+      className={'container' + (onEdit ? ' canvas-chrome-target' : '')}
+      data-editor-chrome={onEdit ? 'footer' : undefined}
+      role={onEdit ? 'button' : undefined}
+      tabIndex={onEdit ? 0 : undefined}
+      aria-label={onEdit ? 'Edit website footer' : undefined}
+      onClick={
+        onEdit
+          ? (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onEdit();
+            }
+          : undefined
+      }
+      onContextMenu={
+        onEdit
+          ? (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onEdit();
+            }
+          : undefined
+      }
+      onKeyDown={
+        onEdit
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onEdit();
+              }
+            }
+          : undefined
+      }
+    >
+      <div className="footer-top" inert={!!onEdit}>
         <Link className="signature" href={siteHref(base, '/')}>
           {site.id === 'main' ? 'm.' : site.name.slice(0, 1).toLowerCase() + '.'}
         </Link>
         <p>{site.footer}</p>
         {site.id === 'main' && <Link href="/palace">Take the scenic route ↗</Link>}
       </div>
-      <div className="footer-bottom">
+      <div className="footer-bottom" inert={!!onEdit}>
         <span>© {site.name}</span>
         <div>
           <Link href={siteHref(base, '/')}>Home</Link>

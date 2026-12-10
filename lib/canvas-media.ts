@@ -1,9 +1,16 @@
-import { newBlock } from './site-builder';
+import { capabilities } from './capabilities';
+import { newBlock, type SiteBlock } from './site-builder';
 import { encodeCanvasBlocks, type CanvasData } from './visual-adapter';
 import { libraryKind } from './page-design';
-import { canContain } from './capabilities';
+import { hasContentSlot } from './content-composition';
 import type { MediaKind } from './media-upload';
 
+/** Media compatibility follows the component contract, including custom link thumbnails. */
+export function canReplaceCanvasMedia(kind: SiteBlock['kind'], media: MediaKind) {
+  return media === 'image'
+    ? (capabilities[kind].fields as readonly string[]).includes('imageUrl')
+    : kind === media;
+}
 export type MediaPlacement = { id?: string; position: 'inside' | 'before' | 'after' | 'replace' };
 export type UploadedMedia = { kind: MediaKind; url: string; name: string };
 /** Resolve the anchor again at commit time so asynchronous uploads preserve later writing. */
@@ -28,13 +35,13 @@ export function placeCanvasMedia(
   if (target.position === 'replace' && existing && files.length === 1) {
     const file = files[0],
       kind = libraryKind(existing.type);
-    const compatible =
-      file.kind === 'image'
-        ? ['image', 'hero', 'video', 'product'].includes(kind)
-        : kind === file.kind;
+    const compatible = canReplaceCanvasMedia(kind, file.kind);
     if (!compatible) throw Error('This component cannot display that type of media.');
-    if (file.kind === 'image') existing.props.imageUrl = file.url;
-    else existing.props.settings = { ...existing.props.settings, [file.kind + 'Url']: file.url };
+    if (file.kind === 'image') {
+      existing.props.imageUrl = file.url;
+      if (['links', 'button'].includes(kind))
+        existing.props.settings = { ...existing.props.settings, linkPreview: 'custom' };
+    } else existing.props.settings = { ...existing.props.settings, [file.kind + 'Url']: file.url };
     return { data, selectedId: existing.props.id as string };
   }
   const blocks = files.map((file) => ({
@@ -50,7 +57,7 @@ export function placeCanvasMedia(
   }));
   const nodes = encodeCanvasBlocks(blocks);
   if (existing && target.position === 'inside') {
-    if (!canContain(libraryKind(existing.type)))
+    if (!hasContentSlot({ kind: libraryKind(existing.type), settings: existing.props.settings }))
       throw Error('Choose a section that can contain media.');
     existing.props.children = [...(existing.props.children || []), ...nodes];
   } else if (location) {

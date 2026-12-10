@@ -170,6 +170,7 @@ export const siteSchema = z
     id: address,
     name: text(1, 100),
     description: text(0, 500),
+    logoUrl: mediaUrl.optional(),
     footer: text(0, 500),
     theme: siteThemeSchema,
     navigation: z.array(z.strictObject({ label: text(1, 80), path: siteLink })).max(16),
@@ -293,6 +294,17 @@ export const siteSchema = z
           error('Application groups need a layout container');
         if (b.kind === 'split-pane' && b.children.length !== 2)
           error('Split panes need exactly two child components');
+        if (
+          ['hero', 'markdown', 'quote', 'callout'].includes(b.kind) &&
+          b.children.length &&
+          !b.settings.composedContent
+        )
+          error('Enter this section’s content before adding child components');
+        if (
+          b.settings.composedContent &&
+          !['hero', 'markdown', 'quote', 'callout'].includes(b.kind)
+        )
+          error('Only writing sections can use composed content');
         if (b.kind === 'page-embed' && b.href && !sitePath.safeParse(b.href).success)
           error('Choose a local page path for a native embed');
         if (b.kind === 'webpage' && b.href && !externalPageUrl(b.href))
@@ -502,7 +514,7 @@ export function resolveBlocks(
 
 export type SiteChrome = Pick<
   SiteDefinition,
-  'id' | 'name' | 'description' | 'footer' | 'theme' | 'navigation'
+  'id' | 'name' | 'description' | 'logoUrl' | 'footer' | 'theme' | 'navigation'
 > & {
   pages: { path: string }[];
   rules: {
@@ -518,6 +530,7 @@ export function siteChrome(site: SiteDefinition): SiteChrome {
     id: site.id,
     name: site.name,
     description: site.description,
+    logoUrl: site.logoUrl,
     footer: site.footer,
     theme: site.theme,
     navigation: site.navigation,

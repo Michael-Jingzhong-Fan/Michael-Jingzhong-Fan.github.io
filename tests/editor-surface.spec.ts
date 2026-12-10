@@ -8,7 +8,8 @@ import {
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock, type SiteDefinition } from '../lib/site-builder';
-import { captureSnippet, linkedInstance } from '../lib/site-library';
+import { duplicatePage } from '../lib/page-formats';
+import { captureSnippet, linkedInstance, walkBlocks } from '../lib/site-library';
 const origin = 'http://127.0.0.1:3000';
 async function make(page: Page, prepare?: (site: SiteDefinition) => void) {
   page.setDefaultTimeout(12000);
@@ -208,11 +209,12 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     const frame = page.frameLocator('iframe');
     const stableFrame = (await page.locator('iframe').boundingBox())!;
     const stableDock = (await page.locator('.design-inspector').boundingBox())!;
-    await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
+    await frame.getByRole('button', { name: 'Edit heading directly' }).first().dblclick();
     const title = frame.getByRole('textbox', { name: 'Edit heading directly' });
     await title.evaluate((element) => {
       element.dataset.caretProbe = 'same-input';
     });
+    const componentCount = await frame.locator('[data-puck-component]').count();
     const titleSize = (await title.boundingBox())!;
     await title.click({ position: { x: 3, y: Math.min(20, titleSize.height / 2) } });
     const start = await title.evaluate((element: HTMLTextAreaElement) => element.selectionStart);
@@ -241,7 +243,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     await title.press('ControlOrMeta+z');
     // Browsers choose their own typing-history grouping (a character or a word).
     await expect(title).not.toHaveValue('Editable heading changed');
-    await expect(frame.locator('[data-puck-component]')).toHaveCount(site.pages[0].blocks.length);
+    await expect(frame.locator('[data-puck-component]')).toHaveCount(componentCount);
     await title.press('ControlOrMeta+Shift+z');
     await expect(title).toHaveValue('Editable heading changed');
     await title.press('ControlOrMeta+Enter');
@@ -314,7 +316,9 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       page.getByRole('button', { name: 'Publish website', exact: true }),
     ).toBeInViewport();
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
-    expect(saved.draft.pages[0].blocks[0].title).toBe('Editable heading changed');
+    expect(walkBlocks(saved.draft.pages[0].blocks).find((b) => b.kind === 'heading')?.title).toBe(
+      'Editable heading changed',
+    );
     expect(saved.publishedRevision).toBeNull();
     await page.screenshot({ path: info.outputPath('review-desktop.png') });
   } finally {
@@ -330,12 +334,12 @@ test('switching pages retains writing and draft status; saved review survives re
   try {
     await page.goto(`/studio/sites?site=${site.id}&tool=content&editor=content`);
     const frame = page.frameLocator('iframe');
-    await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
+    await frame.getByRole('button', { name: 'Edit heading directly' }).first().dblclick();
     await frame.getByRole('textbox', { name: 'Edit heading directly' }).fill('Changed at home');
     await page.getByRole('combobox', { name: 'Current page', exact: true }).selectOption('notes');
     await expect(page.locator('.canvas-save-state')).toHaveText('Unsaved changes');
     await expect(page).toHaveURL(/page=%2Fnotes/);
-    await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
+    await frame.getByRole('button', { name: 'Edit heading directly' }).first().dblclick();
     await frame.getByRole('textbox', { name: 'Edit heading directly' }).fill('Changed in notes');
     await page
       .getByRole('combobox', { name: 'Current page', exact: true })
@@ -354,7 +358,10 @@ test('switching pages retains writing and draft status; saved review survives re
     ).toBeInViewport();
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(
-      saved.draft.pages.map((p: { blocks: { title: string }[] }) => p.blocks[0].title),
+      saved.draft.pages.map(
+        (p: SiteDefinition['pages'][number]) =>
+          walkBlocks(p.blocks).find((b) => b.kind === 'heading')?.title,
+      ),
     ).toEqual(['Changed at home', 'Changed in notes']);
     expect(saved.publishedRevision).toBeNull();
     await page.reload();
@@ -382,16 +389,8 @@ test('page and stage changes wait for media uploads and explain why they stayed 
       await route.fulfill({ status: 503, json: { error: 'Test upload unavailable' } });
     });
     await page.goto(`/studio/sites?site=${site.id}&tool=content&editor=content`);
-    await page
-      .frameLocator('iframe')
-      .getByRole('button', { name: 'Edit heading directly' })
-      .first()
-      .click();
-    await page
-      .frameLocator('iframe')
-      .getByRole('textbox', { name: 'Edit heading directly' })
-      .press('ControlOrMeta+Enter');
-    await page.getByRole('button', { name: 'Properties', exact: true }).click();
+    await page.frameLocator('iframe').locator('.hero-art').click();
+    await expect(page.getByRole('complementary', { name: 'Design inspector' })).toBeVisible();
     await page.getByLabel('Upload photograph', { exact: true }).setInputFiles({
       name: 'test.png',
       mimeType: 'image/png',
@@ -700,6 +699,203 @@ test('Content skips page frames, drills into groups, double-clicks text and move
       ),
     ).toBe(true);
     expect(saved.publishedRevision).toBeNull();
+  } finally {
+    await cleanup(page, site);
+  }
+});
+
+test('shared header, movable writing and automatic internal previews are editable from the canvas', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const site = await make(page, (s) => {
+    s.pages[0].blocks = [
+      { ...newBlock('hero'), title: 'A mixed personal blog', text: 'An introduction.' },
+      { ...newBlock('markdown'), title: 'Another section', text: 'Other writing.' },
+      {
+        ...newBlock('page-embed'),
+        title: 'Embedded notes',
+        href: '/notes',
+        settings: { pageId: 'notes' },
+      },
+      {
+        ...newBlock('links'),
+        title: 'Read my notes',
+        href: '/notes',
+        settings: { pageId: 'notes' },
+      },
+    ];
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await open(page, site);
+    await page.getByRole('button', { name: 'Page content', exact: true }).click();
+    let frame = page.frameLocator('iframe');
+    await frame.getByRole('button', { name: 'Edit website header', exact: true }).click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    const inspector = page.getByRole('complementary', { name: 'Design inspector' });
+    await expect(
+      inspector.getByRole('heading', { name: 'Website header', exact: true }),
+    ).toBeVisible();
+    await inspector.getByLabel('Website name', { exact: true }).fill('My renamed blog');
+    await expect(frame.locator('.brand')).toContainText('MY RENAMED BLOG');
+    const brandPng = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 4;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#d8b09b';
+      ctx.fillRect(0, 0, 4, 4);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await inspector.locator('input[type=file]').setInputFiles({
+      name: 'brand.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(brandPng, 'base64'),
+    });
+    await expect(frame.locator('.brand-image')).toHaveAttribute('src', /^\/api\/media\//);
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    const hero = frame.locator(
+      `.canvas-module[data-canvas-component="${site.pages[0].blocks[0].id}"]`,
+    );
+    await hero.getByRole('button', { name: 'Edit heading directly', exact: true }).click();
+    await hero.getByRole('button', { name: 'Edit heading directly', exact: true }).click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    frame = page.frameLocator('iframe');
+    const input = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
+    await expect(input).toBeVisible();
+    await input.fill('My movable title');
+    await input.press('Escape');
+    const heading = hero.locator('.canvas-module.block-heading');
+    await expect(input).toHaveCount(0);
+    await heading.locator('.selection-drag-border').click({ position: { x: 1, y: 1 } });
+    const before = await heading.getAttribute('data-canvas-component');
+    await page.keyboard.press('Control+c');
+    await expect(page.getByRole('status').filter({ hasText: /copied/i })).toBeVisible();
+    // Drag the actual title's selected border below the writing inside its own section.
+    await hero
+      .locator('.block-markdown')
+      .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const border = heading.locator('.selection-drag-border');
+    const source = (await border.boundingBox())!,
+      body = (await hero.locator('.block-markdown').boundingBox())!;
+    await page.mouse.move(source.x + 2, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(source.x + 18, source.y + source.height / 2 + 8, { steps: 6 });
+    await page.waitForTimeout(180);
+    await page.mouse.move(body.x + body.width / 2, body.y + body.height * 0.75, { steps: 25 });
+    await expect(hero.locator('[data-puck-line-placeholder]')).toBeVisible();
+    await page.mouse.up();
+    await expect(hero.locator('.canvas-module').first()).toHaveClass(/block-markdown/);
+    await expect(hero.locator('.block-heading')).toHaveCount(1);
+    const other = frame.locator(
+      `.canvas-module[data-canvas-component="${site.pages[0].blocks[1].id}"]`,
+    );
+    await other.click({ position: { x: 4, y: 4 } });
+    await expect(page.getByRole('navigation', { name: 'Selected component path' })).toContainText(
+      'Another section',
+    );
+    await page.keyboard.press('Control+v');
+    await expect(
+      other.locator('.block-heading').filter({ hasText: 'My movable title' }),
+    ).toContainText('My movable title');
+    await expect(
+      other.locator('.block-heading').filter({ hasText: 'My movable title' }),
+    ).not.toHaveAttribute('data-canvas-component', before!);
+    const otherBody = other.locator('.canvas-module.block-markdown').first();
+    await otherBody.click({ position: { x: 3, y: 3 } });
+    await page.keyboard.press('Control+v');
+    await expect(other.locator('.block-heading')).toHaveCount(3);
+    await expect(otherBody.locator('.canvas-module')).toHaveCount(0);
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(other.locator('.block-heading')).toHaveCount(2);
+    await page.getByRole('button', { name: '↷ Redo', exact: true }).click();
+    await expect(other.locator('.block-heading')).toHaveCount(3);
+    await expect(
+      frame.locator('[data-preview-page]').filter({ hasText: 'Notes writing.' }),
+    ).toHaveCount(2);
+    const link = frame.locator(
+      `.canvas-module[data-canvas-component="${site.pages[0].blocks[3].id}"]`,
+    );
+    await link.click({ button: 'right', position: { x: 12, y: 12 } });
+    // Right-click retains Actions after entering Content; Configure opens the same properties.
+    const configure = page.getByRole('menuitem', { name: /configure|properties/i });
+    if (await configure.count()) await configure.first().click();
+    await expect(inspector.getByLabel('Link appearance')).toBeVisible();
+    await inspector.getByLabel('Link to a page').selectOption(site.pages[0].id);
+    await expect(link.locator('[data-preview-page]')).toHaveAttribute(
+      'data-preview-page',
+      site.id + ':' + site.pages[0].id,
+    );
+    await inspector.getByLabel('Link to a page').selectOption('notes');
+    await expect(link.locator('[data-preview-page]')).toContainText('Notes writing.');
+    await inspector.getByLabel('Link appearance').selectOption('custom');
+    await expect(link.locator('[data-preview-page]')).toHaveCount(0);
+    await inspector.getByLabel('Link appearance').selectOption('auto');
+    await expect(link.locator('[data-preview-page]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    const savedRecord = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    const saved = savedRecord.draft;
+    expect(saved.name).toBe('My renamed blog');
+    expect(saved.logoUrl).toMatch(/^\/api\/media\//);
+    expect((await page.request.get(saved.logoUrl)).ok()).toBe(true);
+    expect(saved.pages[0].blocks[0].children[0].kind).toBe('markdown');
+    expect(
+      saved.pages[0].blocks[1].children.filter((b: { kind: string }) => b.kind === 'heading'),
+    ).toHaveLength(3);
+    // An older linked copy may still have fixed fields after its base has gained movable parts.
+    const copy = duplicatePage(site, site.pages[0]);
+    copy.title = 'Copied blog';
+    copy.blocks[0].text = 'Writing that belongs only to the copy.';
+    saved.pages.push(copy);
+    expect(
+      (
+        await page.request.put('/api/admin/sites/' + site.id, {
+          headers: { origin },
+          data: { revision: savedRecord.revision, definition: saved },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.goto(
+      `/studio/sites?site=${site.id}&page=${encodeURIComponent(copy.path)}&tool=design&editor=layout`,
+    );
+    await frame.getByRole('button', { name: 'Edit website header', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Website header', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await frame.locator('.hero-art').first().click();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await expect(page.locator('[data-property-field=imageUrl]')).toBeInViewport();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await frame
+      .getByRole('heading', { name: 'My movable title', exact: true })
+      .first()
+      .getByRole('button', { name: 'Edit heading directly' })
+      .dblclick();
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    const localWriting = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
+    await expect(localWriting).toHaveValue('A mixed personal blog');
+    await expect(localWriting).toBeInViewport();
+    await localWriting.fill('Edited only in the copy');
+    await localWriting.press('Escape');
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Review shared layout changes' })).toHaveCount(0);
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    const family = (await (await page.request.get('/api/admin/sites/' + site.id)).json()).draft;
+    expect(walkBlocks(family.pages[0].blocks).find((b) => b.kind === 'heading')?.title).toBe(
+      'My movable title',
+    );
+    expect(
+      walkBlocks(family.pages.find((p: { id: string }) => p.id === copy.id).blocks).find(
+        (b) => b.kind === 'heading',
+      )?.title,
+    ).toBe('Edited only in the copy');
+    expect(
+      walkBlocks(family.pages.find((p: { id: string }) => p.id === copy.id).blocks).some(
+        (b) => b.text === 'Writing that belongs only to the copy.',
+      ),
+    ).toBe(true);
+    expect(errors).toEqual([]);
   } finally {
     await cleanup(page, site);
   }

@@ -60,7 +60,9 @@ export function presentationBlocks(
         'spreadsheet',
       ].includes(b.kind),
     ) ||
-    flat.find((b) => b.kind === 'markdown');
+    flat.find((b) => b.kind === 'hero' && !!b.imageUrl) ||
+    flat.find((b) => b.kind === 'markdown' && (!!b.text || b.children.length > 0)) ||
+    flat.find((b) => b.kind === 'hero');
   return appropriate
     ? { mode: 'component' as const, blocks: [appropriate] }
     : { mode: 'summary' as const, blocks: [] };
@@ -108,7 +110,9 @@ export function pagePreview(
     description:
       presentation.mode === 'link'
         ? ''
-        : page.description || candidates.find((b) => b.text)?.text || '',
+        : page.description ||
+          candidates.find((b) => !b.settings.composedContent && b.text)?.text ||
+          '',
     imageUrl: candidates.find((b) => b.imageUrl)?.imageUrl || null,
   };
 }

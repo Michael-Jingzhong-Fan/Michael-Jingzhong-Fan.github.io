@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,8 +14,20 @@ import {
 import { registerOverlayPortal, useGetPuck } from '@puckeditor/core';
 export const InlineEditingContext = createContext<(id: string) => boolean | void>(() => {});
 export const CanvasSelectionContext = createContext<
-  (id: string, options?: { direct?: boolean; promote?: boolean }) => boolean
+  (
+    id: string,
+    options?: {
+      direct?: boolean;
+      promote?: boolean;
+      field?: 'title' | 'text';
+      property?: 'imageUrl';
+    },
+  ) => boolean
 >(() => true);
+export const InlineRequestContext = createContext<{
+  request: { id: string; field: 'title' | 'text' } | null;
+  done: () => void;
+}>({ request: null, done: () => {} });
 export type CanvasFieldTarget = (
   id: string,
   field: 'title' | 'text',
@@ -26,11 +39,13 @@ export function CanvasInlineField({
   field,
   value,
   children,
+  selectOnly = false,
 }: {
   id: string;
   field: 'title' | 'text';
   value: string;
   children: ReactNode;
+  selectOnly?: boolean;
 }) {
   const getPuck = useGetPuck();
   const target = useContext(CanvasFieldTargetContext)(id, field);
@@ -62,9 +77,12 @@ export function CanvasInlineField({
   );
   function select(point?: { x: number; y: number }, direct = false) {
     if (!editId) return;
-    if (!selectComponent(editId, { direct })) return;
+    if (!selectComponent(editId, { direct, field })) return;
+    if (selectOnly) return;
     if (editingStarted(editId) === false) return;
     const element = portal.current;
+    if (!point)
+      element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     let caret = value.length;
     if (point && element && element.textContent === value) {
       const document = element.ownerDocument;
@@ -93,6 +111,28 @@ export function CanvasInlineField({
     setInitial(value);
     setEditing(true);
   }
+  const requested = useContext(InlineRequestContext);
+  const startRequested = useEffectEvent(() => {
+    select(undefined, true);
+    requested.done();
+  });
+  useEffect(() => {
+    if (
+      !requested.request ||
+      requested.request.id !== editId ||
+      requested.request.field !== field ||
+      input ||
+      selectOnly
+    )
+      return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) startRequested();
+    });
+    return () => {
+      active = false;
+    };
+  }, [requested.request, editId, field, input, selectOnly]);
   const change = useCallback(
     (next: string) => {
       if (!editId) return;

@@ -2,6 +2,9 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   allowedDevOrigins: ['127.0.0.1'],
   output: 'standalone',
+  env: {
+    NEXT_PUBLIC_SITE_ORIGIN: new URL(process.env.SITE_URL || 'https://michaelfan.dev').origin,
+  },
   deploymentId: process.env.RELEASE_SHA,
   poweredByHeader: false,
   async redirects() {

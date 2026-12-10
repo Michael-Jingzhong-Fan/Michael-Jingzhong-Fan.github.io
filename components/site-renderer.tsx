@@ -1,3 +1,4 @@
+import { ComposedSection } from './composed-section';
 import { ServerPersonalComponent } from './personal-renderer';
 import { personalKinds, personalFeatureBlocks } from '@/lib/site-compiler';
 import { StudioFrame } from './studio-elements';
@@ -7,6 +8,7 @@ import { WebsitePalaceNavigator } from './website-palace-navigator';
 import { OwnerPageControls } from './owner-page-controls';
 import Link from 'next/link';
 import { SplitPane, WindowFrame, DesktopSurface } from './workspace-panels';
+import { internalPageTarget } from '@/lib/page-links';
 import { pagePreview, namespaceBlocks, type embedModes } from '@/lib/page-presentation';
 import { siteBase } from '@/lib/site-links';
 import { SitePrimitive } from './site-primitives';
@@ -47,7 +49,20 @@ export async function Blocks({
     <div className={`site-composition composition-${composition}`}>
       {await Promise.all(
         blocks.map(async (b, index) => {
-          const content = personalKinds.includes(b.kind) ? (
+          const content = b.settings.composedContent ? (
+            <ComposedSection block={b} name={site.name} base={base}>
+              <Blocks
+                site={site}
+                blocks={b.children}
+                base={base}
+                preview={preview}
+                navigation={navigation}
+                outline={outline}
+                embeds={embeds}
+                composition="nested"
+              />
+            </ComposedSection>
+          ) : personalKinds.includes(b.kind) ? (
             <ServerPersonalComponent block={b} />
           ) : b.kind === 'interface-frame' ? (
             <StudioFrame block={b}>
@@ -85,7 +100,7 @@ export async function Blocks({
           ) : b.kind === 'page-embed' ? (
             <PageEmbed
               site={site}
-              path={b.href || '/'}
+              path={internalPageTarget(site, b)?.path || b.href || '/'}
               targetSite={b.settings.embedSite}
               mode={b.settings.embedMode}
               title={b.title}
@@ -172,6 +187,7 @@ export async function Blocks({
             />
           ) : b.kind !== 'collection' ? (
             <SitePrimitive
+              site={site}
               siteId={site.id}
               block={b}
               name={site.name}

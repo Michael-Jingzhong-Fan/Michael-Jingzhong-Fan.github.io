@@ -9,11 +9,13 @@ export function SiteFrame({
   base = '',
   children,
   root = false,
+  onSelectChrome,
 }: {
   site: SiteChrome;
   base?: string;
   children: ReactNode;
   root?: boolean;
+  onSelectChrome?: (part: 'header' | 'footer') => void;
 }) {
   const path = usePathname();
   if (root && (path.startsWith('/sites/') || /^\/studio\/sites\/[^/]+\/preview(?:\/|$)/.test(path)))
@@ -60,9 +62,21 @@ export function SiteFrame({
       className={`site-frame layout-${theme.navigationStyle} ${theme.motion === 'reduced' ? 'reduce-motion' : ''}`}
       style={style}
     >
-      {theme.navigationStyle !== 'none' && <Header site={activeSite} base={base} />}
+      {theme.navigationStyle !== 'none' && (
+        <Header
+          site={activeSite}
+          base={base}
+          onEdit={onSelectChrome ? () => onSelectChrome('header') : undefined}
+        />
+      )}
       <main id="main">{children}</main>
-      {theme.footerStyle !== 'none' && <Footer site={site} base={base} />}
+      {theme.footerStyle !== 'none' && (
+        <Footer
+          site={site}
+          base={base}
+          onEdit={onSelectChrome ? () => onSelectChrome('footer') : undefined}
+        />
+      )}
     </div>
   );
 }

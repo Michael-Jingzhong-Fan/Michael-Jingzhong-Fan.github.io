@@ -5956,3 +5956,67 @@ body:has(.canvas-page) {
     overflow: visible;
   }
 }
+
+/* Shared page presentations and editable section shells. */
+.brand-image {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.page-link-preview {
+  min-width: 0;
+  overflow: hidden;
+}
+.page-link-preview img,
+.link-custom-image {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+}
+.page-preview-thumbnail {
+  max-height: 380px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.compact-page-preview .page-preview-thumbnail {
+  max-height: 220px;
+}
+.page-preview-part {
+  min-width: 0;
+  overflow: hidden;
+}
+.page-preview-part h4 {
+  margin: 12px 0;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+}
+.page-preview-part p {
+  font-size: 0.95rem;
+}
+.page-preview-part table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.page-preview-part td,
+.page-preview-part th {
+  border: 1px solid var(--line);
+  padding: 6px;
+}
+.page-preview-kind {
+  color: var(--muted);
+}
+.composed-prose .container,
+.composed-hero .container {
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.composed-hero .section-heading {
+  padding-block: 0;
+}
+.composed-hero .builder-prose {
+  padding-block: 8px;
+}

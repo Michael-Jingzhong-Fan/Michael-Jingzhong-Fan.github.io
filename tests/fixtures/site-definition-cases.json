@@ -500,5 +500,84 @@
       }
     ],
     "valid": true
+  },
+  {
+    "name": "uploaded website branding",
+    "path": ["logoUrl"],
+    "value": "/api/media/12345678-1234-1234-1234-123456789abc",
+    "valid": true
+  },
+  {
+    "name": "external website branding",
+    "path": ["logoUrl"],
+    "value": "https://external.example/logo.png",
+    "valid": false
+  },
+  {
+    "name": "composed writing has movable children",
+    "path": ["pages", 0, "blocks"],
+    "value": [
+      {
+        "id": "composed-writing",
+        "kind": "markdown",
+        "title": "Story",
+        "text": "Writing",
+        "href": "/journal",
+        "imageUrl": null,
+        "collectionId": "",
+        "feature": "home",
+        "layout": "grid",
+        "settings": {
+          "composedContent": true
+        },
+        "children": [
+          {
+            "id": "child-heading",
+            "kind": "heading",
+            "title": "Story",
+            "text": "",
+            "href": "/journal",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "home",
+            "layout": "grid",
+            "settings": {
+              "headingLevel": 2
+            },
+            "children": []
+          },
+          {
+            "id": "child-writing",
+            "kind": "markdown",
+            "title": "",
+            "text": "Writing",
+            "href": "/journal",
+            "imageUrl": null,
+            "collectionId": "",
+            "feature": "home",
+            "layout": "grid",
+            "settings": {},
+            "children": []
+          }
+        ]
+      }
+    ],
+    "valid": true
+  },
+  {
+    "name": "invalid headingLevel",
+    "path": ["pages", 0, "blocks", 0, "settings"],
+    "value": {
+      "headingLevel": 9
+    },
+    "valid": false
+  },
+  {
+    "name": "invalid linkPreview",
+    "path": ["pages", 0, "blocks", 0, "settings"],
+    "value": {
+      "linkPreview": "unknown"
+    },
+    "valid": false
   }
 ]

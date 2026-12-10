@@ -5,6 +5,12 @@ import { ApplicationTemplateAction } from './application-template-action';
 import { applicationExamples } from '@/lib/application-examples';
 import { LayoutPresetCard } from './layout-picker';
 import { EditorCommandBar } from './editor-command-bar';
+import { canReplaceCanvasMedia, placeCanvasMedia } from '@/lib/canvas-media';
+import { composeContent, canCompose, hasContentSlot } from '@/lib/content-composition';
+import { ComposedSection } from './composed-section';
+import { internalPageTarget } from '@/lib/page-links';
+import { PageLinkPreview } from './page-link-preview';
+import { PagePresentationEditor } from './page-presentation-editor';
 import { nextCanvasSelection } from '@/lib/editor-selection';
 import { layoutBackground, layerForInsertion } from '@/lib/editor-layers';
 import {
@@ -37,6 +43,7 @@ import {
   Drawer,
   DropZone,
   useGetPuck,
+  registerOverlayPortal,
   usePuck,
   type Config,
   type Plugin,
@@ -51,6 +58,7 @@ import studioKernel from '@/lib/studio-kernel.json';
 import { DocumentTitle } from './document-title';
 import {
   CanvasInlineField,
+  InlineRequestContext,
   InlineEditingContext,
   CanvasSelectionContext,
   CanvasFieldTargetContext,
@@ -84,6 +92,7 @@ import {
 } from '@/lib/page-design';
 import {
   toCanvas,
+  replaceCanvasBlocks,
   fromCanvas,
   canvasFrame,
   encodeCanvasBlocks,
@@ -131,6 +140,13 @@ type Props = Omit<SiteBlock, 'kind' | 'children' | 'id'> & { children: Slot };
 type Components = Record<string, Props>;
 type DesignConfig = Config<{ components: Components; root: Root }>;
 type Root = {
+  editingPageId?: string;
+  metadataPageId?: string;
+  pagePresentation?: SiteDefinition['pages'][number]['presentation'];
+  siteName?: string;
+  siteDescription?: string;
+  siteLogoUrl?: string | null;
+  siteFooter?: string;
   top: Slot;
   left: Slot;
   right: Slot;
@@ -148,11 +164,18 @@ export type CanvasFileActions = (state: {
   onReview: () => void;
   onAppearance?: () => void;
 }) => ReactNode;
+export type SelectionIntent =
+  | { field: 'title' | 'text'; chrome?: never; property?: never }
+  | { chrome: 'header' | 'footer'; field?: never; property?: never }
+  | { property: 'imageUrl'; field?: never; chrome?: never };
 export type CanvasResult = {
   blocks: SiteBlock[];
   frame: PageFrame;
   selectedId?: string;
+  selectedIntent?: SelectionIntent;
   pageInfo?: { id: string; title: string; description: string };
+  siteInfo?: Pick<SiteDefinition, 'name' | 'description' | 'logoUrl' | 'footer'>;
+  presentation?: SiteDefinition['pages'][number]['presentation'];
   preset?: SiteDefinition['templates'][number];
   snippet?: Snippet;
 };
@@ -251,8 +274,19 @@ function CanvasFrameEvents({
             (modifierKey(event as KeyboardEvent, 'c') || modifierKey(event as KeyboardEvent, 'x'))))
       )
         clearBuilderClipboard();
-      if (event.target === doc.body || event.target === doc.documentElement)
+      if (!textTarget(event.target) && !selectedText(event.target)) {
         keyboard.current?.(event as CanvasEditorEvent);
+        const key = event as KeyboardEvent;
+        const command =
+          event.type !== 'keydown' ||
+          historyKey(key) ||
+          modifierKey(key, 'c') ||
+          modifierKey(key, 'v') ||
+          modifierKey(key, 'd') ||
+          modifierKey(key, 's') ||
+          ['Delete', 'Backspace', 'Escape'].includes(key.key);
+        if (command) event.stopImmediatePropagation();
+      }
     };
     const events = ['keydown', 'copy', 'cut', 'paste'];
     events.forEach((type) => doc.addEventListener(type, route, true));
@@ -276,6 +310,7 @@ function CanvasFrameEvents({
   const selectionPointer = useEffectEvent((event: PointerEvent) => {
     if (event.button !== 0) return;
     const target = event.target as HTMLElement;
+    if (target.closest('[data-editor-chrome]')) return;
     if (target.closest('.layout-selection-hint')) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -302,6 +337,7 @@ function CanvasFrameEvents({
   });
   const selectionClick = useEffectEvent((event: MouseEvent) => {
     const target = event.target as HTMLElement;
+    if (target.closest('[data-editor-chrome]')) return;
     if (target.closest('.layout-selection-hint')) {
       const id = target.closest('[data-canvas-component]')?.getAttribute('data-canvas-component');
       if (id) {
@@ -319,7 +355,14 @@ function CanvasFrameEvents({
     if (!id) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    selectCanvas(id);
+    selectCanvas(
+      id,
+      target.closest('nav.navigation-dock')
+        ? { direct: true, promote: true }
+        : target.closest('img, .hero-art')
+          ? { direct: true, property: 'imageUrl' }
+          : undefined,
+    );
   });
   useEffect(() => {
     const doc = frameRoot.current?.ownerDocument;
@@ -370,7 +413,7 @@ function CanvasFrameEvents({
         }
         onClickCapture={(e) => {
           const target = e.target as HTMLElement;
-          if (target.closest('[data-editor-action]')) return;
+          if (target.closest('[data-editor-action], [data-editor-chrome]')) return;
           if (!textTarget(target) && !target.closest('[data-inline-field]')) {
             const id = target
               .closest('[data-canvas-component]')
@@ -386,6 +429,7 @@ function CanvasFrameEvents({
           if (link && !link.hasAttribute('data-editor-link')) e.preventDefault();
         }}
         onContextMenuCapture={(e) => {
+          if ((e.target as HTMLElement).closest('[data-editor-chrome]')) return;
           const component = (e.target as HTMLElement).closest(
             '[data-canvas-component], [data-puck-component]',
           );
@@ -626,15 +670,27 @@ function ModuleContent({
         <p>Runs fully in the saved private preview. Configure its source after placing it.</p>
       </section>
     );
+  if (block.settings.composedContent)
+    return (
+      <ComposedSection block={block} name={site.name} base={siteBase(site.id, true)}>
+        {children}
+      </ComposedSection>
+    );
+  if (
+    block.kind === 'page-embed' ||
+    (['links', 'button'].includes(block.kind) && (block.settings.linkPreview || 'auto') === 'auto')
+  )
+    return <CanvasPagePresentation site={site} block={block} />;
   return (
     <SitePrimitive
+      site={site}
       siteId={site.id}
       block={block}
       renderField={
-        structure || !editable
+        structure
           ? undefined
           : (field, value, display) => (
-              <CanvasInlineField id={block.id} field={field} value={value}>
+              <CanvasInlineField id={block.id} field={field} value={value} selectOnly={!editable}>
                 {display}
               </CanvasInlineField>
             )
@@ -645,6 +701,50 @@ function ModuleContent({
       editing
       pages={site.pages}
       outline={outline}
+    />
+  );
+}
+function CanvasPagePresentation({ site, block }: { site: SiteDefinition; block: SiteBlock }) {
+  const data = usePuck<DesignConfig>().appState.data;
+  const draft = useMemo(() => {
+    const id = data.root.props?.editingPageId;
+    const metadataMatches = id === data.root.props?.metadataPageId;
+    if (!id) return site;
+    return {
+      ...site,
+      pages: site.pages.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              title: metadataMatches ? data.root.props?.pageName || p.title : p.title,
+              description: metadataMatches
+                ? (data.root.props?.pageDescription ?? p.description)
+                : p.description,
+              blocks: fromCanvas(data),
+              ...(metadataMatches && 'pagePresentation' in (data.root.props || {})
+                ? { presentation: data.root.props?.pagePresentation as typeof p.presentation }
+                : {}),
+            }
+          : p,
+      ),
+    };
+  }, [site, data]);
+  if (block.kind !== 'page-embed' && !internalPageTarget(draft, block))
+    return (
+      <SitePrimitive
+        block={block}
+        site={draft}
+        siteId={site.id}
+        base={siteBase(site.id, true)}
+        editing
+      />
+    );
+  return (
+    <PageLinkPreview
+      block={block}
+      site={draft}
+      base={siteBase(site.id, true)}
+      compact={block.kind !== 'page-embed'}
     />
   );
 }
@@ -662,7 +762,7 @@ function CanvasModule({
 } & Omit<SiteBlock, 'kind' | 'children'>) {
   const api = usePuck<DesignConfig>();
   const getPuck = useGetPuck();
-  const { contentOnly, editable } = useContext(CanvasViewContext);
+  const { contentOnly, editable, structure } = useContext(CanvasViewContext);
   const parent = api.getSelectorForId(props.id)?.zone?.split(':')[0];
   const background =
     contentOnly &&
@@ -670,6 +770,29 @@ function CanvasModule({
     api.selectedItem?.props.id !== props.id;
   const selected = api.selectedItem?.props.id === props.id;
   const element = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = element.current;
+    if (!root || !canReplaceCanvasMedia(kind, 'image')) return;
+    const bindings = new Map<HTMLElement, () => void>();
+    const bind = () => {
+      for (const [node, dispose] of bindings)
+        if (!root.contains(node)) {
+          dispose();
+          bindings.delete(node);
+        }
+      for (const node of root.querySelectorAll<HTMLElement>('.hero-art, img'))
+        if (node.closest('.canvas-module') === root && !bindings.has(node))
+          bindings.set(node, registerOverlayPortal(node, { disableDrag: true }) || (() => {}));
+    };
+    bind();
+    const observer = new MutationObserver(bind);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      for (const dispose of bindings.values()) dispose();
+    };
+  }, [kind, structure]);
+
   useEffect(() => {
     if (!contentOnly) return;
     const host = element.current?.parentElement;
@@ -739,7 +862,10 @@ function CanvasModule({
           data-editor-action
           aria-label="Drag selected component"
           title="Drag the selection border to move"
-          onClick={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            event.currentTarget.ownerDocument.getSelection()?.removeAllRanges();
+          }}
         />
       )}
       <ModuleContent
@@ -806,13 +932,15 @@ const canvasRenderers = Object.fromEntries(
       const { site, navigation, contentTypes } = useContext(CanvasRendererContext)!;
       return (
         <CanvasModule {...props} kind={kind} site={site} navigation={navigation}>
-          {canContain(kind) && (
-            <Children
-              allow={contentTypes}
-              collisionAxis="dynamic"
-              className="site-composition composition-nested"
-            />
-          )}
+          {canContain(kind) &&
+            (!['hero', 'markdown', 'quote', 'callout'].includes(kind) ||
+              props.settings.composedContent) && (
+              <Children
+                allow={contentTypes}
+                collisionAxis="dynamic"
+                className="site-composition composition-nested"
+              />
+            )}
         </CanvasModule>
       );
     },
@@ -848,6 +976,14 @@ function CanvasRoot({
           : navigationStyle,
     },
   };
+  const chromeMenu = useContext(MenuContext);
+  const live = usePuck<DesignConfig>().appState.data.root.props;
+  Object.assign(effective, {
+    name: live?.siteName ?? effective.name,
+    description: live?.siteDescription ?? effective.description,
+    logoUrl: live && 'siteLogoUrl' in live ? live.siteLogoUrl : effective.logoUrl,
+    footer: live?.siteFooter ?? effective.footer,
+  });
   const edge = (position: DockEdge, Content: typeof Top) => (
     <div className={`frame-drop frame-drop-${position}`}>
       <span className="frame-drop-label">{position} navigation · snap here</span>
@@ -861,7 +997,11 @@ function CanvasRoot({
   );
   return (
     <CanvasFrameEvents site={site} inherited={inherited?.blocks}>
-      <SiteFrame site={{ ...siteChrome(effective), rules: [] }} base={siteBase(site.id, true)}>
+      <SiteFrame
+        site={{ ...siteChrome(effective), rules: [] }}
+        base={siteBase(site.id, true)}
+        onSelectChrome={(part) => chromeMenu.open({ id: '@' + part, x: 0, y: 0 })}
+      >
         <PageSurface
           editing={mode === 'design'}
           top={edge('top', Top)}
@@ -918,7 +1058,9 @@ export default function VisualCanvas({
   scopeNotice,
   onStep,
   pageId,
+  blockPageId = pageId,
   focusId,
+  focusIntent,
   onPageChange,
   documentDirty = false,
   onApply,
@@ -941,7 +1083,9 @@ export default function VisualCanvas({
   scopeNotice?: string;
   onStep?: (step: 'pages' | 'design' | 'content' | 'review', result: CanvasResult) => void;
   pageId?: string;
+  blockPageId?: string;
   focusId?: string;
+  focusIntent?: SelectionIntent;
   onPageChange?: (pageId: string, result: CanvasResult) => void;
   documentDirty?: boolean;
   onApply: (result: CanvasResult) => void;
@@ -978,8 +1122,17 @@ export default function VisualCanvas({
       page = site.pages.find((p) => p.id === pageId);
     if (!editingTemplate && page)
       Object.assign(data.root.props!, { pageName: page.title, pageDescription: page.description });
+    Object.assign(data.root.props!, {
+      editingPageId: editingTemplate ? undefined : blockPageId,
+      metadataPageId: pageId,
+      siteName: site.name,
+      siteDescription: site.description,
+      siteLogoUrl: site.logoUrl || null,
+      siteFooter: site.footer,
+      pagePresentation: page?.presentation,
+    });
     return data;
-  }, [blocks, frame, site, pageId, editingTemplate]);
+  }, [blocks, frame, site, pageId, blockPageId, editingTemplate]);
   const keyboard = useRef<((event: CanvasEditorEvent) => void) | null>(null);
   const library = useMemo(() => {
     const items = libraryForSite(site);
@@ -1102,9 +1255,11 @@ export default function VisualCanvas({
           imageUrl: {
             type: 'custom',
             label: 'Photograph / poster',
-            visible: ['hero', 'image', 'product', 'video', 'game'].includes(kind),
+            visible: ['hero', 'image', 'product', 'video', 'game', 'links', 'button'].includes(
+              kind,
+            ),
             render: ({ value, onChange }) => (
-              <ModuleImagePicker
+              <CanvasImageField
                 siteId={site.id}
                 value={value as string | null}
                 onChange={onChange}
@@ -1314,9 +1469,7 @@ export default function VisualCanvas({
               </p>
             )}
             <CanvasRendererContext.Provider value={rendererContext}>
-              <CanvasFieldTargetContext.Provider
-                value={mode === 'design' ? noInlineFields : directInlineFields}
-              >
+              <CanvasFieldTargetContext.Provider value={directInlineFields}>
                 <Puck
                   config={config}
                   data={initial}
@@ -1335,6 +1488,7 @@ export default function VisualCanvas({
                     onStep={onStep}
                     pageId={pageId}
                     focusId={focusId}
+                    focusIntent={focusIntent}
                     onPageChange={onPageChange}
                     documentDirty={documentDirty}
                     library={library}
@@ -1371,6 +1525,7 @@ function Workbench({
   onStep,
   pageId,
   focusId,
+  focusIntent,
   onPageChange,
   documentDirty,
   library,
@@ -1396,6 +1551,7 @@ function Workbench({
   onStep?: (step: 'pages' | 'design' | 'content' | 'review', result: CanvasResult) => void;
   pageId?: string;
   focusId?: string;
+  focusIntent?: SelectionIntent;
   onPageChange?: (pageId: string, result: CanvasResult) => void;
   documentDirty: boolean;
   library: LibraryItem[];
@@ -1416,19 +1572,65 @@ function Workbench({
   const api = usePuck<DesignConfig>(),
     getPuck = useGetPuck();
   const restoreSelection = useEffectEvent(() => {
+    if (focusIntent?.chrome) {
+      setChromePanel(focusIntent.chrome);
+      setInspector(true);
+      getPuck().dispatch({ type: 'setUi', ui: { itemSelector: null }, recordHistory: false });
+      return;
+    }
     if (!focusId) return;
     const current = getPuck(),
       selector = current.getSelectorForId(focusId);
     if (selector) {
       setPromoted(focusId);
       current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
+      if (focusIntent?.property) {
+        setPendingProperty(focusIntent.property);
+        setPropertyScope('content');
+        setInspector(true);
+      }
+      const focusField = focusIntent?.field;
+      if (focusField && mode === 'content') {
+        const node = current.getItemById(focusId);
+        if (
+          node &&
+          canCompose({
+            kind: libraryKind(node.type),
+            settings: node.props.settings,
+            title: node.props.title,
+            text: node.props.text,
+          })
+        )
+          action('compose-' + focusField, focusId);
+        else if (node?.props.settings.composedContent) {
+          const child = (node.props.children as Slot | undefined)?.find((item) =>
+            focusField === 'title'
+              ? libraryKind(item.type) === 'heading'
+              : libraryKind(item.type) === 'markdown' && !item.props.title,
+          );
+          if (child?.props.id) setPendingInline({ id: child.props.id, field: focusField });
+        } else if (node && libraryKind(node.type) !== 'instance')
+          setPendingInline({ id: focusId, field: focusField });
+      }
     }
   });
   useEffect(() => {
-    restoreSelection();
-  }, [focusId]);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) restoreSelection();
+    });
+    return () => {
+      active = false;
+    };
+  }, [focusId, focusIntent]);
   const interfaceTheme = useStudioTheme(site.id === studioInterfaceId);
   const [baseline, setBaseline] = useState(initial);
+  const [chromePanel, setChromePanel] = useState<'page' | 'header' | 'footer'>('page');
+  const [pendingProperty, setPendingProperty] = useState<string | null>(null);
+  const [pendingInline, setPendingInline] = useState<{
+    id: string;
+    field: 'title' | 'text';
+  } | null>(null);
   const menuContext = useContext(MenuContext);
   const {
     structure,
@@ -1546,6 +1748,19 @@ function Workbench({
     return () => observer.disconnect();
   }, []);
   const selectMenu = useEffectEvent((menu: MenuState) => {
+    if (menu.id === '@header' || menu.id === '@footer') {
+      if (!panelReady()) {
+        closeMenu();
+        return;
+      }
+      setChromePanel(menu.id === '@header' ? 'header' : 'footer');
+      getPuck().dispatch({ type: 'setUi', ui: { itemSelector: null }, recordHistory: false });
+      setInspector(true);
+      closeMenu();
+      if (mode === 'design')
+        changeMode('content', '', { chrome: menu.id === '@header' ? 'header' : 'footer' });
+      return;
+    }
     setPromoted(menu.id);
     if (mode === 'design' && onStep) {
       changeMode('content', menu.id);
@@ -1558,7 +1773,14 @@ function Workbench({
     menuElement.current?.querySelector<HTMLButtonElement>('button')?.focus();
   });
   useEffect(() => {
-    if (menu) selectMenu(menu);
+    let active = true;
+    if (menu)
+      queueMicrotask(() => {
+        if (active) selectMenu(menu);
+      });
+    return () => {
+      active = false;
+    };
   }, [menu]);
   useEffect(() => {
     const flush = () => persistRecovery(getPuck().appState.data);
@@ -1654,7 +1876,7 @@ function Workbench({
     const data = getPuck().appState.data;
     api.dispatch({
       type: 'setData',
-      data: toCanvas(transform(fromCanvas(data)), canvasFrame(data)),
+      data: replaceCanvasBlocks(data, transform(fromCanvas(data))),
       recordHistory: true,
     });
   }
@@ -1668,7 +1890,7 @@ function Workbench({
     const preset = layoutPresets.find((p) => p.id === id)!.build();
     api.dispatch({
       type: 'setData',
-      data: toCanvas(preset.blocks, preset.frame),
+      data: replaceCanvasBlocks(getPuck().appState.data, preset.blocks, preset.frame),
       recordHistory: true,
     });
     setPanel('components');
@@ -1690,7 +1912,8 @@ function Workbench({
     const zone =
       entry.kind === 'navigation'
         ? 'root:top'
-        : selected && canContain(libraryKind(selected.type))
+        : selected &&
+            hasContentSlot({ kind: libraryKind(selected.type), settings: selected.props.settings })
           ? selected.props.id + ':children'
           : mode === 'content' && siblingZone && siblingZone !== 'root:default-zone'
             ? siblingZone
@@ -1748,8 +1971,10 @@ function Workbench({
     const walk = (items: SiteBlock[]): boolean => {
       for (let i = 0; i < items.length; i++) {
         if (items[i].id === selected) {
-          if (canContain(items[i].kind)) items[i].children.push(copy);
-          else items.splice(i + 1, 0, copy);
+          if (hasContentSlot(items[i]) || canCompose(items[i])) {
+            if (canCompose(items[i])) items[i] = composeContent(items[i]).block;
+            items[i].children.push(copy);
+          } else items.splice(i + 1, 0, copy);
           return true;
         }
         if (walk(items[i].children)) return true;
@@ -1757,7 +1982,7 @@ function Workbench({
       return false;
     };
     if (!walk(blocks)) blocks.push(copy);
-    const data = toCanvas(blocks, canvasFrame(current.appState.data));
+    const data = replaceCanvasBlocks(current.appState.data, blocks);
     function find(items: Slot, zone: string): { index: number; zone: string } | undefined {
       for (let index = 0; index < items.length; index++) {
         const item = items[index];
@@ -1815,6 +2040,7 @@ function Workbench({
       return;
     const structural =
       ['duplicate', 'delete', 'up', 'down', 'detach'].includes(name) ||
+      name.startsWith('compose-') ||
       name.startsWith('turn-') ||
       name.startsWith('snap-');
     if (
@@ -1830,6 +2056,30 @@ function Workbench({
     }
     const { selector, node, current } = t;
     const zone = selector.zone || 'root:default-zone';
+    if (name.startsWith('compose-')) {
+      const block = fromCanvas({
+        root: { props: {} },
+        content: [{ ...node, props: { ...node.props, id: t.id } }],
+      })[0];
+      const composed = composeContent(block);
+      if (composed.block === block) return;
+      const field = name.slice(8) as 'title' | 'text';
+      api.dispatch({
+        type: 'replace',
+        destinationZone: zone,
+        destinationIndex: selector.index,
+        data: {
+          ...encodeCanvasBlocks([composed.block])[0],
+          props: { ...encodeCanvasBlocks([composed.block])[0].props, id: composed.block.id },
+        },
+      });
+      if (composed.fields[field])
+        setPendingInline({
+          id: composed.fields[field]!,
+          field: field === 'title' ? 'title' : 'text',
+        });
+      return;
+    }
     if (name === 'configure') {
       if (mode === 'design' && onStep) {
         changeMode('content', t.id);
@@ -2097,8 +2347,14 @@ function Workbench({
         event.preventDefault();
         pasteComponent({ siteId: data.siteId, block: blockSchema.parse(data.block) });
       }
-    } catch {
-      setClipboardNotice('This clipboard does not contain a valid component.');
+    } catch (error) {
+      setClipboardNotice(
+        error instanceof SyntaxError
+          ? 'This clipboard does not contain a builder component.'
+          : error instanceof Error
+            ? 'Could not paste: ' + error.message
+            : 'Could not paste this component.',
+      );
     }
   }
   const selected = api.selectedItem;
@@ -2207,7 +2463,7 @@ function Workbench({
   const selectionId = selected?.props.id;
   const containingId = selectionId && api.getSelectorForId(selectionId)?.zone?.split(':')[0];
   const inspectorVisible = mode !== 'design' && (persistentInspector || inspector);
-  function changeMode(next: 'design' | 'content', id?: string) {
+  function changeMode(next: 'design' | 'content', id?: string, intent?: SelectionIntent) {
     if (!panelReady() || saving || !onStep) return;
     closeMenu();
     setInspector(next === 'content' && (id === '' || window.innerWidth < 681));
@@ -2215,8 +2471,36 @@ function Workbench({
     onStep(next, {
       ...snapshot(),
       selectedId: id === undefined ? getPuck().selectedItem?.props.id : id || undefined,
+      selectedIntent: intent,
     });
   }
+  const revealProperty = useEffectEvent(() => {
+    workbench.current
+      ?.querySelector<HTMLElement>('[data-property-field="' + pendingProperty + '"]')
+      ?.scrollIntoView({ block: 'nearest' });
+    setPendingProperty(null);
+  });
+  useEffect(() => {
+    if (!pendingProperty || mode === 'design') return;
+    const frame = requestAnimationFrame(() => revealProperty());
+    return () => cancelAnimationFrame(frame);
+  }, [pendingProperty, mode, selectionId]);
+  const openPendingInline = useEffectEvent(() => {
+    if (!pendingInline || !getPuck().getItemById(pendingInline.id)) return;
+    setStructure(false);
+    if (mode === 'design') {
+      changeMode('content', pendingInline.id);
+      return;
+    }
+    const selector = getPuck().getSelectorForId(pendingInline.id);
+    if (selector)
+      getPuck().dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
+  });
+  useEffect(() => {
+    if (!pendingInline) return;
+    const frame = requestAnimationFrame(() => openPendingInline());
+    return () => cancelAnimationFrame(frame);
+  }, [pendingInline, mode, api.appState.data]);
   const resetPropertyScope = useEffectEvent(() => {
     if (selectionId && !api.appState.ui.isDragging)
       setPropertyScope(
@@ -2318,23 +2602,25 @@ function Workbench({
           ))}
         </>
       )}
-      {selectedKind && ['markdown', 'heading', 'quote', 'callout'].includes(selectedKind) && (
-        <>
-          <hr />
-          {(['markdown', 'heading', 'quote', 'callout'] as const)
-            .filter((k) => k !== selectedKind)
-            .map((kind) => (
-              <button
-                role="menuitem"
-                key={kind}
-                disabled={!historyReady}
-                onClick={() => action('turn-' + kind)}
-              >
-                Turn into {capabilities[kind].name.toLowerCase()}
-              </button>
-            ))}
-        </>
-      )}
+      {selectedKind &&
+        !selected?.props.settings.composedContent &&
+        ['markdown', 'heading', 'quote', 'callout'].includes(selectedKind) && (
+          <>
+            <hr />
+            {(['markdown', 'heading', 'quote', 'callout'] as const)
+              .filter((k) => k !== selectedKind)
+              .map((kind) => (
+                <button
+                  role="menuitem"
+                  key={kind}
+                  disabled={!historyReady}
+                  onClick={() => action('turn-' + kind)}
+                >
+                  Turn into {capabilities[kind].name.toLowerCase()}
+                </button>
+              ))}
+          </>
+        )}
       <hr />
       <button role="menuitem" onClick={() => action('linked')}>
         Save as linked component
@@ -2358,7 +2644,78 @@ function Workbench({
         value={(id, options = {}) => {
           if (!panelReady()) return false;
           const current = getPuck();
+          if (!options.field) {
+            const doc = viewport.current?.querySelector('iframe')?.contentDocument;
+            const active = doc?.activeElement as HTMLElement | null;
+            if (active && nativeUndoTarget(active)) active.blur();
+            doc?.getSelection()?.removeAllRanges();
+          }
           if (options.promote) setPromoted(id);
+          const node = current.getItemById(id);
+          if (
+            options.property &&
+            node &&
+            ['hero', 'image', 'video', 'product', 'game', 'links', 'button'].includes(
+              libraryKind(node.type),
+            )
+          ) {
+            const selector = current.getSelectorForId(id);
+            if (!selector) return false;
+            current.dispatch({
+              type: 'setUi',
+              ui: { itemSelector: selector },
+              recordHistory: false,
+            });
+            setPropertyScope('content');
+            setInspector(true);
+            setPendingProperty(options.property);
+            if (mode === 'design') changeMode('content', id, { property: options.property });
+            return false;
+          }
+          if (
+            mode === 'design' &&
+            current.selectedItem?.props.id === id &&
+            !options.field &&
+            !options.property &&
+            !options.promote &&
+            node &&
+            canCompose({
+              kind: libraryKind(node.type),
+              settings: node.props.settings,
+              title: node.props.title,
+              text: node.props.text,
+            })
+          ) {
+            changeMode('content', id, { field: 'title' });
+            return false;
+          }
+          if (
+            mode === 'design' &&
+            current.selectedItem?.props.id === id &&
+            !options.field &&
+            !options.property &&
+            !options.promote &&
+            node &&
+            !hasContentSlot({ kind: libraryKind(node.type), settings: node.props.settings })
+          ) {
+            changeMode('content', id);
+            return false;
+          }
+          if (
+            options.field &&
+            node &&
+            canCompose({
+              kind: libraryKind(node.type),
+              settings: node.props.settings,
+              title: node.props.title,
+              text: node.props.text,
+            }) &&
+            (current.selectedItem?.props.id === id || options.direct)
+          ) {
+            if (mode === 'design') changeMode('content', id, { field: options.field });
+            else action('compose-' + options.field, id);
+            return false;
+          }
           const selectedId = options.direct
             ? id
             : nextCanvasSelection(
@@ -2380,8 +2737,51 @@ function Workbench({
           if (!selectedId) return false;
           const selector = current.getSelectorForId(selectedId);
           if (!selector) return false;
-          current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
-          return selectedId === id;
+          if (options.promote && node && libraryKind(node.type) === 'navigation') {
+            setPropertyScope('content');
+            setInspector(true);
+            if (mode === 'design') changeMode('content', id);
+          }
+          if (
+            mode === 'design' &&
+            options.field &&
+            selectedId === id &&
+            node &&
+            !canCompose({
+              kind: libraryKind(node.type),
+              settings: node.props.settings,
+              title: node.props.title,
+              text: node.props.text,
+            })
+          ) {
+            changeMode('content', id, { field: options.field });
+            return false;
+          }
+          const previous = current.selectedItem?.props.id;
+          current.dispatch({
+            type: 'setUi',
+            ui: { itemSelector: selector },
+            recordHistory: false,
+          });
+          if (
+            mode === 'design' &&
+            previous &&
+            selectedId !== previous &&
+            (options.field || current.getSelectorForId(selectedId)?.zone?.split(':')[0] !== 'root')
+          )
+            changeMode('content', selectedId);
+          return (
+            selectedId === id &&
+            !(
+              node &&
+              canCompose({
+                kind: libraryKind(node.type),
+                settings: node.props.settings,
+                title: node.props.title,
+                text: node.props.text,
+              })
+            )
+          );
         }}
       >
         <InlineEditingContext.Provider
@@ -2432,7 +2832,14 @@ function Workbench({
                       <DocumentsLink aria-label="Back to document library" title="Documents">
                         <ArrowLeft size={18} aria-hidden="true" />
                       </DocumentsLink>
-                      <DocumentTitle name={documentName} onChange={onRename} disabled={saving} />
+                      <DocumentTitle
+                        name={String(root?.siteName ?? documentName)}
+                        onChange={(name) => {
+                          rootChange({ siteName: name });
+                          onRename?.(name);
+                        }}
+                        disabled={saving}
+                      />
                     </>
                   }
                 >
@@ -2653,7 +3060,11 @@ function Workbench({
                     <button
                       disabled={recover.base !== JSON.stringify(baseline)}
                       onClick={() => {
-                        api.dispatch({ type: 'setData', data: recover.data, recordHistory: true });
+                        api.dispatch({
+                          type: 'setData',
+                          data: recover.data,
+                          recordHistory: true,
+                        });
                         setRecover(null);
                       }}
                     >
@@ -2934,6 +3345,7 @@ function Workbench({
                           disabled={saving}
                           onClick={() => {
                             if (!panelReady()) return;
+                            setChromePanel('page');
                             api.dispatch({
                               type: 'setUi',
                               ui: { itemSelector: null },
@@ -3058,7 +3470,11 @@ function Workbench({
                               : title + ' · responsive preview'}
                           </span>
                         </div>
-                        <Puck.Preview />
+                        <InlineRequestContext.Provider
+                          value={{ request: pendingInline, done: () => setPendingInline(null) }}
+                        >
+                          <Puck.Preview />
+                        </InlineRequestContext.Provider>
                       </div>
                     </div>
                   </div>
@@ -3081,7 +3497,11 @@ function Workbench({
                               ? capabilities[selectedKind].name
                               : 'Component properties')
                           : inspector
-                            ? 'Page properties'
+                            ? chromePanel === 'header'
+                              ? 'Website header'
+                              : chromePanel === 'footer'
+                                ? 'Website footer'
+                                : 'Page properties'
                             : 'Properties'}
                       </h2>
                       <button
@@ -3155,7 +3575,10 @@ function Workbench({
                                 >
                                   {background
                                     ? 'Page frame'
-                                    : item.props.title || capabilities[libraryKind(item.type)].name}
+                                    : item.props.settings.composedContent
+                                      ? capabilities[libraryKind(item.type)].name
+                                      : item.props.title ||
+                                        capabilities[libraryKind(item.type)].name}
                                 </button>
                               );
                             });
@@ -3235,6 +3658,12 @@ function Workbench({
                         ) : (
                           <Puck.Fields />
                         )}
+                        {selected.props.settings.composedContent && (
+                          <p>
+                            Title and writing are separate objects inside this section. Select them
+                            on the page to edit, move or copy them.
+                          </p>
+                        )}
                         <p className="inspector-note">
                           You can also right-click the component in the frame. Shift+F10 opens
                           Actions.
@@ -3242,7 +3671,51 @@ function Workbench({
                       </>
                     ) : inspector ? (
                       <>
-                        {!editingTemplate && (
+                        {chromePanel !== 'page' && (
+                          <div className="form-grid">
+                            <p>
+                              Website name, description, image and footer text are shared across
+                              pages. Menu choices below apply to this page.
+                            </p>
+                            <label>
+                              Website name
+                              <input
+                                maxLength={100}
+                                value={String(root?.siteName || '')}
+                                onChange={(e) => rootChange({ siteName: e.target.value })}
+                              />
+                            </label>
+                            {chromePanel === 'header' ? (
+                              <>
+                                <label>
+                                  Website description
+                                  <textarea
+                                    maxLength={500}
+                                    value={String(root?.siteDescription || '')}
+                                    onChange={(e) =>
+                                      rootChange({ siteDescription: e.target.value })
+                                    }
+                                  />
+                                </label>
+                                <ModuleImagePicker
+                                  siteId={site.id}
+                                  value={root?.siteLogoUrl as string | null}
+                                  onChange={(value) => rootChange({ siteLogoUrl: value })}
+                                />
+                              </>
+                            ) : (
+                              <label>
+                                Footer text
+                                <textarea
+                                  maxLength={500}
+                                  value={String(root?.siteFooter || '')}
+                                  onChange={(e) => rootChange({ siteFooter: e.target.value })}
+                                />
+                              </label>
+                            )}
+                          </div>
+                        )}
+                        {chromePanel === 'page' && !editingTemplate && (
                           <>
                             <label>
                               Page name
@@ -3266,6 +3739,17 @@ function Workbench({
                             </p>
                           </>
                         )}
+                        {chromePanel === 'page' && !editingTemplate && pageId && (
+                          <PagePresentationEditor
+                            site={site}
+                            page={{
+                              ...site.pages.find((p) => p.id === pageId)!,
+                              presentation:
+                                root?.pagePresentation as SiteDefinition['pages'][number]['presentation'],
+                            }}
+                            onChange={(value) => rootChange({ pagePresentation: value })}
+                          />
+                        )}
                         {onAppearance && (
                           <button
                             onClick={() => {
@@ -3276,99 +3760,113 @@ function Workbench({
                             fonts…
                           </button>
                         )}
-                        <label>
-                          Website menu
-                          <select
-                            value={String(root?.navigationStyle || 'inherit')}
-                            onChange={(e) =>
-                              rootChange({
-                                navigationStyle: e.target.value as PageFrame['navigationStyle'],
-                              })
-                            }
-                          >
-                            {['inherit', ...navigationStyles].map((v) => (
-                              <option key={v} value={v}>
-                                {
-                                  {
-                                    inherit: 'Use template / website menu',
-                                    none: 'No global menu — use docked menus',
-                                    top: 'Top navigation',
-                                    sidebar: 'Left sidebar',
-                                    'sidebar-right': 'Right sidebar',
-                                    bottom: 'Bottom navigation',
-                                    minimal: 'Collapsible global menu',
-                                  }[v]
+                        {chromePanel !== 'footer' && (
+                          <>
+                            <label>
+                              Website menu
+                              <select
+                                value={String(root?.navigationStyle || 'inherit')}
+                                onChange={(e) =>
+                                  rootChange({
+                                    navigationStyle: e.target.value as PageFrame['navigationStyle'],
+                                  })
                                 }
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <details>
-                          <summary>Menu links</summary>
-                          <NavigationLinksEditor
-                            site={site}
-                            value={root?.navigation}
-                            defaults={
-                              site.templates.find(
-                                (t) => t.id === site.pages.find((p) => p.id === pageId)?.templateId,
-                              )?.navigation.length
-                                ? site.templates.find(
+                              >
+                                {['inherit', ...navigationStyles].map((v) => (
+                                  <option key={v} value={v}>
+                                    {
+                                      {
+                                        inherit: 'Use template / website menu',
+                                        none: 'No global menu — use docked menus',
+                                        top: 'Top navigation',
+                                        sidebar: 'Left sidebar',
+                                        'sidebar-right': 'Right sidebar',
+                                        bottom: 'Bottom navigation',
+                                        minimal: 'Collapsible global menu',
+                                      }[v]
+                                    }
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <details>
+                              <summary>Menu links</summary>
+                              <NavigationLinksEditor
+                                site={site}
+                                value={root?.navigation}
+                                defaults={
+                                  site.templates.find(
                                     (t) =>
                                       t.id === site.pages.find((p) => p.id === pageId)?.templateId,
-                                  )!.navigation
-                                : site.navigation
-                            }
-                            onChange={(navigation) => rootChange({ navigation })}
-                          />
-                        </details>
-                        <label>
-                          Page footer
-                          <select
-                            value={String(root?.footerStyle || 'inherit')}
-                            onChange={(e) =>
-                              rootChange({
-                                footerStyle: e.target.value as PageFrame['footerStyle'],
-                              })
-                            }
-                          >
-                            <option value="inherit">Use template / website footer</option>
-                            <option value="standard">Standard footer</option>
-                            <option value="none">No footer — design your own</option>
-                          </select>
-                        </label>
-                        <label>
-                          Content arrangement
-                          <select
-                            value={String(root?.composition || 'inherit')}
-                            onChange={(e) =>
-                              rootChange({
-                                composition: e.target.value as PageFrame['composition'],
-                              })
-                            }
-                          >
-                            <option value="inherit">Use template arrangement</option>
-                            <option value="stack">Vertical scrolling</option>
-                            <option value="magazine">Magazine</option>
-                            <option value="dashboard">Dashboard grid</option>
-                          </select>
-                        </label>
-                        {mode !== 'content' && (
-                          <button onClick={() => setPanel('layouts')}>
-                            Choose a layout preset
-                          </button>
+                                  )?.navigation.length
+                                    ? site.templates.find(
+                                        (t) =>
+                                          t.id ===
+                                          site.pages.find((p) => p.id === pageId)?.templateId,
+                                      )!.navigation
+                                    : site.navigation
+                                }
+                                onChange={(navigation) => rootChange({ navigation })}
+                              />
+                            </details>
+                          </>
                         )}
-                        <button
-                          onClick={() => {
-                            if (panelReady())
-                              onApply(
-                                getPuck().appState.data,
-                                fromCanvas(getPuck().appState.data),
-                                'page',
-                              );
-                          }}
-                        >
-                          Save page as reusable template
-                        </button>
+                        {chromePanel !== 'header' && (
+                          <>
+                            <label>
+                              Page footer
+                              <select
+                                value={String(root?.footerStyle || 'inherit')}
+                                onChange={(e) =>
+                                  rootChange({
+                                    footerStyle: e.target.value as PageFrame['footerStyle'],
+                                  })
+                                }
+                              >
+                                <option value="inherit">Use template / website footer</option>
+                                <option value="standard">Standard footer</option>
+                                <option value="none">No footer — design your own</option>
+                              </select>
+                            </label>
+                          </>
+                        )}
+                        {chromePanel === 'page' && (
+                          <>
+                            <label>
+                              Content arrangement
+                              <select
+                                value={String(root?.composition || 'inherit')}
+                                onChange={(e) =>
+                                  rootChange({
+                                    composition: e.target.value as PageFrame['composition'],
+                                  })
+                                }
+                              >
+                                <option value="inherit">Use template arrangement</option>
+                                <option value="stack">Vertical scrolling</option>
+                                <option value="magazine">Magazine</option>
+                                <option value="dashboard">Dashboard grid</option>
+                              </select>
+                            </label>
+                            {mode !== 'content' && (
+                              <button onClick={() => setPanel('layouts')}>
+                                Choose a layout preset
+                              </button>
+                            )}
+                            <button
+                              onClick={() => {
+                                if (panelReady())
+                                  onApply(
+                                    getPuck().appState.data,
+                                    fromCanvas(getPuck().appState.data),
+                                    'page',
+                                  );
+                              }}
+                            >
+                              Save page as reusable template
+                            </button>
+                          </>
+                        )}
                       </>
                     ) : (
                       <div className="inspector-empty">
@@ -3444,6 +3942,35 @@ function Workbench({
   }
 }
 
+function CanvasImageField({
+  siteId,
+  value,
+  onChange,
+}: {
+  siteId: string;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  const get = useGetPuck();
+  return (
+    <ModuleImagePicker
+      siteId={siteId}
+      value={value}
+      onChange={(url) => {
+        const current = get(),
+          item = current.selectedItem;
+        if (url && item && ['links', 'button'].includes(libraryKind(item.type))) {
+          const result = placeCanvasMedia(
+            current.appState.data,
+            { id: item.props.id, position: 'replace' },
+            [{ kind: 'image', url, name: 'Image' }],
+          );
+          current.dispatch({ type: 'setData', data: result.data, recordHistory: true });
+        } else onChange(url);
+      }}
+    />
+  );
+}
 function CanvasLinkField({
   site,
   value,
@@ -3467,9 +3994,17 @@ function CanvasLinkField({
   return (
     <SiteLinkPicker
       site={site}
-      value={value}
+      value={
+        selected?.props.settings?.embedSite &&
+        kind !== 'page-embed' &&
+        value.startsWith('/sites/' + selected.props.settings.embedSite)
+          ? value.slice(('/sites/' + selected.props.settings.embedSite).length) || '/'
+          : value
+      }
       pageId={selected?.props.settings?.pageId}
-      onChange={(href, pageId) => {
+      allowWebsites
+      targetSite={selected?.props.settings?.embedSite}
+      onChange={(href, pageId, targetSite) => {
         const current = get(),
           item = current.selectedItem,
           selector = item && current.getSelectorForId(item.props.id);
@@ -3478,6 +4013,11 @@ function CanvasLinkField({
           return;
         }
         const settings = { ...item.props.settings };
+        if (targetSite && targetSite !== site.id) {
+          settings.embedSite = targetSite;
+          if (kind !== 'page-embed' && href.startsWith('/'))
+            href = '/sites/' + targetSite + (href === '/' ? '' : href);
+        } else delete settings.embedSite;
         if (pageId) {
           settings.pageId = pageId;
           if (kind === 'page-embed') settings.embedSite = site.id;
@@ -3502,7 +4042,16 @@ function CanvasFields({ fields }: { fields: Partial<Record<string, ReactNode>> }
       {Object.entries(fields)
         .filter(([key]) => key !== 'children')
         .map(([key, field]) => (
-          <div key={key} className="canvas-property" hidden={!allowed.includes(key)}>
+          <div
+            key={key}
+            className="canvas-property"
+            data-property-field={key}
+            hidden={
+              !allowed.includes(key) ||
+              (!!api.selectedItem?.props.settings.composedContent &&
+                ['title', 'text'].includes(key))
+            }
+          >
             {field}
           </div>
         ))}
@@ -3534,13 +4083,27 @@ function pageInformation(
   data: Data,
   id?: string,
   editingTemplate = false,
-): Pick<CanvasResult, 'pageInfo'> {
-  if (!id || editingTemplate || typeof data.root.props?.pageName !== 'string') return {};
+): Pick<CanvasResult, 'pageInfo' | 'siteInfo' | 'presentation'> {
+  const root = data.root.props;
+  const info =
+    typeof root?.siteName === 'string'
+      ? {
+          siteInfo: {
+            name: root.siteName,
+            description: String(root.siteDescription || ''),
+            logoUrl: root.siteLogoUrl as string | null,
+            footer: String(root.siteFooter || ''),
+          },
+        }
+      : {};
+  if (!id || editingTemplate || typeof root?.pageName !== 'string') return info;
   return {
+    ...info,
+    presentation: root.pagePresentation as SiteDefinition['pages'][number]['presentation'],
     pageInfo: {
       id,
-      title: data.root.props.pageName,
-      description: String(data.root.props.pageDescription || ''),
+      title: root.pageName,
+      description: String(root.pageDescription || ''),
     },
   };
 }

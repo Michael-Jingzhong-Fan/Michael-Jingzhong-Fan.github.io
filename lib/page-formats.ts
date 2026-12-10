@@ -8,6 +8,7 @@ import type { ModuleSettings } from './site-modules';
 // Content never flows through a format link. Atomic module behaviour is part of the design;
 // uploaded media, entry bindings and authored copy remain local to each page.
 const contentSettings = new Set<string>([
+  'composedContent',
   'pageId',
   'videoUrl',
   'audioUrl',

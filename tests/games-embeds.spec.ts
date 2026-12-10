@@ -186,6 +186,13 @@ test('native embeds use meaningful components, scoped actions, published cross-s
       settings: { embedSite: other, embedMode: 'component' },
     },
   ];
+  const plainLink = {
+    ...newBlock('links'),
+    title: 'Plain internal link',
+    href: '/sites/' + other,
+    settings: { linkPreview: 'custom' as const },
+  };
+  s.pages[0].blocks.push(plainLink);
   try {
     await create(page, target);
     await create(page, s);
@@ -209,6 +216,20 @@ test('native embeds use meaningful components, scoped actions, published cross-s
     await page.reload();
     await expect(page.getByText('Published target content', { exact: true })).toBeVisible();
     await expect(page.getByText('Private later change', { exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-section-id="' + plainLink.id + '"] a')).toHaveAttribute(
+      'href',
+      '/sites/' + other,
+    );
+    await page.goto(`/studio/sites?site=${id}&tool=content&editor=content`);
+    const canvas = page.frameLocator('iframe');
+    await expect(canvas.getByText('Published target content', { exact: true })).toBeVisible();
+    await expect(canvas.getByText('Private later change', { exact: true })).toHaveCount(0);
+    await expect(canvas.getByText('Do not render inline', { exact: true })).toHaveCount(0);
+    await expect(canvas.getByRole('cell', { name: '6', exact: true })).toHaveCount(2);
+    await canvas.getByText('Published target content', { exact: true }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath('embeds-editor.png') });
+    await page.goto(`/studio/sites/${id}/preview/`);
+
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

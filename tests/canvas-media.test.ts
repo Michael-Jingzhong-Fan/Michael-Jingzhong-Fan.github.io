@@ -18,6 +18,13 @@ test('uploaded media replaces compatible targets or inserts in the captured sect
   const replaced = placeCanvasMedia(before, { id: image.id, position: 'replace' }, [file]);
   assert.equal(fromCanvas(replaced.data)[0].children[0].imageUrl, file.url);
   assert.equal(fromCanvas(before)[0].children[0].imageUrl, null);
+  const card = { ...newBlock('links'), href: '/notes' };
+  const custom = fromCanvas(
+    placeCanvasMedia(toCanvas([card]), { id: card.id, position: 'replace' }, [file]).data,
+  )[0];
+  assert.equal(custom.imageUrl, file.url);
+  assert.equal(custom.settings.linkPreview, 'custom');
+  assert.equal(card.settings.linkPreview, undefined);
   const inserted = placeCanvasMedia(replaced.data, { id: image.id, position: 'after' }, [
     file,
     file,

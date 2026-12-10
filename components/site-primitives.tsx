@@ -1,3 +1,5 @@
+import { PageLinkPreview } from './page-link-preview';
+import { internalPageTarget } from '@/lib/page-links';
 import type { ReactNode } from 'react';
 import { PersonalComponent } from './personal-components';
 import { personalKinds } from '@/lib/site-compiler';
@@ -13,7 +15,7 @@ import { WebpageEmbed } from './webpage-embed';
 import Markdown from 'react-markdown';
 import { Art } from './art';
 import { SiteCapability } from './site-capabilities';
-import type { SiteBlock } from '@/lib/site-builder';
+import type { SiteBlock, SiteDefinition } from '@/lib/site-builder';
 import { siteHref } from '@/lib/site-links';
 import { SectionAction } from './section-interactions';
 import { SiteNavigation } from './site-navigation';
@@ -21,6 +23,7 @@ import { RecordView } from './app-records';
 import { ProviderEmbed } from './provider-embed';
 export function SitePrimitive({
   block: inputBlock,
+  site,
   base = '',
   name = '',
   editing = false,
@@ -31,6 +34,7 @@ export function SitePrimitive({
   renderField,
 }: {
   block: SiteBlock;
+  site?: SiteDefinition;
   renderField?: (field: 'title' | 'text', value: string, display: ReactNode) => ReactNode;
   outline?: { id: string; title: string }[];
   pages?: { id?: string; path: string; title: string }[];
@@ -41,7 +45,9 @@ export function SitePrimitive({
   navigation?: { label: string; path: string }[];
 }) {
   const destination =
-    inputBlock.settings.pageId && pages.find((p) => p.id === inputBlock.settings.pageId);
+    (!inputBlock.settings.embedSite || inputBlock.settings.embedSite === siteId) &&
+    inputBlock.settings.pageId &&
+    pages.find((p) => p.id === inputBlock.settings.pageId);
   const b = destination ? { ...inputBlock, href: destination.path } : inputBlock;
   const title = renderField ? renderField('title', b.title, b.title) : b.title;
   const text = renderField ? renderField('text', b.text, b.text) : b.text;
@@ -50,6 +56,13 @@ export function SitePrimitive({
   ) : (
     <Markdown>{b.text}</Markdown>
   );
+  if (
+    site &&
+    ['links', 'button'].includes(b.kind) &&
+    (b.settings.linkPreview || 'auto') === 'auto' &&
+    internalPageTarget(site, b)
+  )
+    return <PageLinkPreview block={b} site={site} base={base} compact />;
   if (personalKinds.includes(b.kind)) return <PersonalComponent block={b} editing={editing} />;
   if (b.kind === 'interface-part') return <StudioPart block={b} editing={editing} />;
   if (b.kind === 'mailing-list')
@@ -117,14 +130,10 @@ export function SitePrimitive({
       />
     );
   if (b.kind === 'page-embed')
-    return (
-      <section className="container panel">
-        <h2>{b.title || 'Page presentation'}</h2>
-        <p>
-          {b.settings.embedMode || 'Automatic'} presentation · {b.settings.embedSite || siteId}
-          {b.href || '/'} · available in saved preview.
-        </p>
-      </section>
+    return site ? (
+      <PageLinkPreview block={b} site={site} base={base} />
+    ) : (
+      <p>Choose a page to show its presentation.</p>
     );
   if (b.kind === 'webpage')
     return (
@@ -195,12 +204,15 @@ export function SitePrimitive({
       />
     );
   if (b.kind === 'divider') return <hr className="container section-divider" />;
-  if (b.kind === 'heading')
+  if (b.kind === 'heading') {
+    const Heading =
+      b.settings.headingLevel === 1 ? 'h1' : b.settings.headingLevel === 3 ? 'h3' : 'h2';
     return (
       <header className="container section-heading">
-        <h2 aria-label={renderField ? b.title : undefined}>{title}</h2>
+        <Heading aria-label={renderField ? b.title : undefined}>{title}</Heading>
       </header>
     );
+  }
   if (b.kind === 'quote')
     return (
       <figure className="container section-quote">
@@ -264,6 +276,9 @@ export function SitePrimitive({
     ) : (
       <div className="container section-action">
         <Link className="button gold" href={siteHref(base, b.href || '/')}>
+          {b.imageUrl && b.settings.linkPreview !== 'none' && (
+            <img className="link-custom-image" src={b.imageUrl} alt="" loading="lazy" />
+          )}
           {b.title || 'Continue'} ↗
         </Link>
       </div>
@@ -286,7 +301,7 @@ export function SitePrimitive({
               </Link>
             )}
           </div>
-          {b.layout === 'grid' && (
+          {(b.layout === 'grid' || !!b.imageUrl) && (
             <div className="hero-art">
               {b.imageUrl ? <img src={b.imageUrl} alt="" /> : <Art kind="architecture" />}
             </div>
@@ -297,7 +312,7 @@ export function SitePrimitive({
   if (b.kind === 'markdown')
     return (
       <section className="container builder-prose article-content">
-        {(b.title || renderField) && (
+        {(b.title || (renderField && !b.text)) && (
           <h2 aria-label={renderField ? b.title : undefined}>{title}</h2>
         )}
         {markdown}
@@ -318,6 +333,9 @@ export function SitePrimitive({
     );
   return (
     <section className="container panel">
+      {b.kind === 'links' && b.imageUrl && b.settings.linkPreview !== 'none' && (
+        <img className="link-custom-image" src={b.imageUrl} alt="" loading="lazy" />
+      )}
       <h2 aria-label={renderField ? b.title : undefined}>{title}</h2>
       <p>{text}</p>
       {b.href && (

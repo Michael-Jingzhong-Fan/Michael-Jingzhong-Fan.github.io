@@ -5,7 +5,7 @@ import './builder-workflow.css';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import builderLimits from '@/lib/builder-limits.json';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { correspondingSelection } from '@/lib/editor-selection';
+import { correspondingSelection, correspondingContentSelection } from '@/lib/editor-selection';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { navigationStyles } from '@/lib/site-modules';
@@ -15,7 +15,7 @@ import { SectionLibrary } from './section-library';
 import { DataWorkshop } from './data-workshop';
 import { exportPageTemplate } from '@/lib/library-packs';
 import { walkBlocks, nextSnippetVersion } from '@/lib/site-library';
-import type { CanvasResult } from './visual-canvas';
+import type { CanvasResult, SelectionIntent } from './visual-canvas';
 import { ModuleSettingsEditor } from './module-settings';
 const VisualCanvas = dynamic(() => import('./visual-canvas'), {
   ssr: false,
@@ -100,6 +100,7 @@ export function SiteWorkshop({
   const [componentId, setComponentId] = useState('');
   const [designPageId, setDesignPageId] = useState('');
   const [canvasFocus, setCanvasFocus] = useState<string>();
+  const [canvasFocusIntent, setCanvasFocusIntent] = useState<SelectionIntent>();
   const [pageSelection, setPageSelection] = useState(0);
   const [creatingPage, setCreatingPage] = useState<{ parentId: string } | null>(null);
   const [addressPage, setAddressPage] = useState<string | null>(null);
@@ -686,6 +687,7 @@ export function SiteWorkshop({
   function canvasSite(result: CanvasResult) {
     const next = structuredClone(site!);
     next.schemaVersion = 2;
+    if (result.siteInfo) Object.assign(next, result.siteInfo);
     if (canvas === 'component') {
       if (!component || !componentVersion) throw Error('Component no longer exists');
       const root =
@@ -714,6 +716,7 @@ export function SiteWorkshop({
     if (result.pageInfo) {
       if (result.pageInfo.id !== page?.id)
         throw Error('The page settings belong to a different page.');
+      next.pages.find((p) => p.id === result.pageInfo!.id)!.presentation = result.presentation;
       renamePageLabel(next, result.pageInfo.id, result.pageInfo.title);
       next.pages.find((p) => p.id === result.pageInfo!.id)!.description =
         result.pageInfo.description;
@@ -763,6 +766,12 @@ export function SiteWorkshop({
           }
           pageId={page?.id}
           focusId={canvasFocus}
+          focusIntent={canvasFocusIntent}
+          blockPageId={
+            canvas === 'page' || canvas === 'content' || canvas === 'advanced'
+              ? canvasTarget.id
+              : undefined
+          }
           documentDirty={dirty}
           onPageChange={
             canvas === 'page' || canvas === 'content' || canvas === 'advanced'
@@ -773,6 +782,7 @@ export function SiteWorkshop({
                   setSite(next);
                   setPageIndex(index);
                   setCanvasFocus(undefined);
+                  setCanvasFocusIntent(undefined);
                   if (canvas === 'page') setDesignPageId(formatBase(next, next.pages[index]).id);
                 }
               : undefined
@@ -791,8 +801,17 @@ export function SiteWorkshop({
               step === 'design'
                 ? formatBase(next, next.pages[pageIndex]).id
                 : next.pages[pageIndex].id;
+            setCanvasFocusIntent(result.selectedIntent);
             setCanvasFocus(
-              correspondingSelection(next, canvasTarget.id, destination, result.selectedId),
+              result.selectedIntent?.field
+                ? correspondingContentSelection(
+                    next,
+                    canvasTarget.id,
+                    destination,
+                    result.selectedId,
+                    result.selectedIntent?.field,
+                  )
+                : correspondingSelection(next, canvasTarget.id, destination, result.selectedId),
             );
             if (step === 'design') {
               setDesignPageId(formatBase(next, next.pages[pageIndex]).id);
@@ -1445,6 +1464,7 @@ export function SiteWorkshop({
                       onSelect={(index) => {
                         setPageIndex(index);
                         setCanvasFocus(undefined);
+                        setCanvasFocusIntent(undefined);
                         setPageView('hierarchy');
                         setPageSelection((v) => v + 1);
                         setTab('content');
@@ -1464,6 +1484,7 @@ export function SiteWorkshop({
                       onSelect={(index) => {
                         setPageIndex(index);
                         setCanvasFocus(undefined);
+                        setCanvasFocusIntent(undefined);
                         setPageSelection((v) => v + 1);
                       }}
                       canEdit={role !== 'viewer'}
@@ -1517,6 +1538,7 @@ export function SiteWorkshop({
                       onOptions={(index) => {
                         setPageIndex(index);
                         setCanvasFocus(undefined);
+                        setCanvasFocusIntent(undefined);
                         setTab('pages');
                         setFormatOptions(site.pages[index].id);
                         setPageSelection((v) => v + 1);

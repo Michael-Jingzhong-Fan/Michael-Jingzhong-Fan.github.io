@@ -58,3 +58,48 @@ export function correspondingSelection(
     page = site.pages.find((p) => p.id === page!.formatLink!.parentId);
   }
 }
+
+/** Enter the same writing field when one page has already unpacked a prebuilt section. */
+export function correspondingContentSelection(
+  site: SiteDefinition,
+  from: string,
+  to: string,
+  selected: string | undefined,
+  field: 'title' | 'text',
+) {
+  const direct = correspondingSelection(site, from, to, selected);
+  if (direct || !selected) return direct;
+  const source = site.pages.find((p) => p.id === from),
+    target = site.pages.find((p) => p.id === to);
+  if (!source || !target) return undefined;
+  function path(
+    blocks: SiteDefinition['pages'][number]['blocks'],
+    id: string,
+  ): SiteDefinition['pages'][number]['blocks'] | undefined {
+    for (const block of blocks) {
+      if (block.id === id) return [block];
+      const nested = path(block.children, id);
+      if (nested) return [block, ...nested];
+    }
+  }
+  function find(
+    blocks: SiteDefinition['pages'][number]['blocks'],
+    id: string,
+  ): SiteDefinition['pages'][number]['blocks'][number] | undefined {
+    for (const b of blocks) {
+      if (b.id === id) return b;
+      const child = find(b.children, id);
+      if (child) return child;
+    }
+  }
+  for (const ancestor of (path(source.blocks, selected) || []).slice(0, -1).reverse()) {
+    if (!ancestor.settings.composedContent) continue;
+    const id = correspondingSelection(site, from, to, ancestor.id);
+    const block = id && find(target.blocks, id);
+    if (!block) continue;
+    if (!block.settings.composedContent) return block.id;
+    return block.children.find((b) =>
+      field === 'title' ? b.kind === 'heading' : b.kind === 'markdown' && !b.title,
+    )?.id;
+  }
+}

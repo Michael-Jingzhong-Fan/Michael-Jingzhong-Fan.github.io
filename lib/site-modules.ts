@@ -56,6 +56,9 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    composedContent: z.boolean().optional(),
+    headingLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    linkPreview: z.enum(['auto', 'custom', 'none']).optional(),
     authoringLayer: z.enum(['layout', 'content']).optional(),
     personalSource: z.enum(['journal', 'keepsake']).optional(),
     personalId: z.union([address, z.literal('{{id}}')]).optional(),

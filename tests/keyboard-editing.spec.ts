@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { deliverPasteEvent } from './support/clipboard';
+import { walkBlocks } from '../lib/site-library';
 import { blankSite, newBlock, type SiteDefinition } from '../lib/site-builder';
 const origin = 'http://127.0.0.1:3000';
 async function make(page: Page) {
@@ -250,7 +251,9 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
     await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
     await expect(page.locator('.design-workbench')).toBeVisible();
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
-    expect(saved.draft.pages[0].blocks[0].title).toBe('Saved inline writing');
+    expect(walkBlocks(saved.draft.pages[0].blocks).find((b) => b.kind === 'heading')?.title).toBe(
+      'Saved inline writing',
+    );
     expect(saved.publishedRevision).toBeNull();
   } finally {
     await remove(page, site);

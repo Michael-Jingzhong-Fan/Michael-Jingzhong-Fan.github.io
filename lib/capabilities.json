@@ -5,7 +5,7 @@
     "description": "Headline, introduction and optional artwork.",
     "symbol": "H",
     "fields": ["title", "text", "href", "imageUrl", "layout"],
-    "container": false,
+    "container": true,
     "version": 1,
     "defaults": {
       "title": ""
@@ -18,7 +18,7 @@
     "description": "Formatted writing, lists and links.",
     "symbol": "\u00b6",
     "fields": ["title", "text"],
-    "container": false,
+    "container": true,
     "version": 1,
     "defaults": {
       "title": ""
@@ -44,7 +44,7 @@
     "description": "A quotation and attribution.",
     "symbol": "\u275e",
     "fields": ["title", "text"],
-    "container": false,
+    "container": true,
     "version": 1,
     "defaults": {
       "title": "Attribution"
@@ -57,7 +57,7 @@
     "description": "A useful note, warning or highlighted idea.",
     "symbol": "!",
     "fields": ["title", "text"],
-    "container": false,
+    "container": true,
     "version": 1,
     "defaults": {
       "title": "A useful note"
@@ -172,7 +172,7 @@
     "category": "navigation",
     "description": "Open a page, scroll to a section, or show and hide it.",
     "symbol": "\u2197",
-    "fields": ["title", "href", "settings"],
+    "fields": ["title", "href", "settings", "imageUrl"],
     "container": false,
     "version": 1,
     "defaults": {
@@ -201,7 +201,7 @@
     "category": "writing",
     "description": "Connect a thought to another page or resource.",
     "symbol": "\u2197",
-    "fields": ["title", "text", "href"],
+    "fields": ["title", "text", "href", "imageUrl", "settings"],
     "container": false,
     "version": 1,
     "defaults": {

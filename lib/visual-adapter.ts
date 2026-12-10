@@ -72,3 +72,14 @@ export function encodeCanvasBlocks(blocks: SiteBlock[]): Slot {
   };
   return blocks.map(encode);
 }
+
+/** Structural edits replace regions, while document/header metadata stays in the same history. */
+export function replaceCanvasBlocks(
+  previous: CanvasData,
+  blocks: SiteBlock[],
+  frame = canvasFrame(previous),
+): CanvasData {
+  const next = toCanvas(blocks, frame);
+  next.root.props = { ...previous.root.props, ...next.root.props };
+  return next;
+}
