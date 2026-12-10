@@ -309,7 +309,7 @@ export function SitePrimitive({
         {!b.imageUrl && editing && (
           <div className="canvas-media-placeholder" data-canvas-guidance>
             <strong>Photograph</strong>
-            <p>Drop an image here, or choose a file below.</p>
+            <p>Drop an image here.</p>
           </div>
         )}
         {b.imageUrl && <img src={b.imageUrl} alt={b.title} loading="lazy" />}

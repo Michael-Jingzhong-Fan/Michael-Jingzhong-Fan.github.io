@@ -293,7 +293,7 @@ body:has(.content-page)
 }
 .canvas-pull-tabs {
   position: absolute;
-  top: 65px;
+  top: 24px;
   inset-inline: 0;
   z-index: 45;
   display: flex;
@@ -567,4 +567,8 @@ body:has(.content-page)
 
 .canvas-property[hidden] {
   display: none;
+}
+
+.design-workbench .design-viewport {
+  position: relative;
 }

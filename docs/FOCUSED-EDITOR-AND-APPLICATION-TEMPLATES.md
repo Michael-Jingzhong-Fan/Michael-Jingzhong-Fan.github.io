@@ -17,7 +17,7 @@ Empty-field guidance is not a separate selectable text object. Ordinary content 
 
 ## Media
 
-Drop supported images, video or audio onto the page to create components, or onto the middle of a compatible media component to replace its media. Its edge remains an insertion target. Empty media components also have a file chooser. The same drop-enabled chooser is used in image, video and audio properties, including on devices without desktop dragging.
+Drop supported images, video or audio onto the page to create components, or onto the middle of a compatible media component to replace its media. Its edge remains an insertion target. Empty media components have a file chooser in Content. Layout keeps those editing controls hidden. The same drop-enabled chooser is used in image, video and audio properties, including on devices without desktop dragging.
 
 Uploads use the existing authenticated, site-scoped media endpoints and server validation: JPEG/PNG/WebP images up to 12 MiB, and supported audio or MP4/WebM video up to 64 MiB. A canvas drop accepts up to ten files. The document insertion happens together after uploading, resolves its anchor against the latest document, and waits for the typing checkpoint so Undo cannot erase recent writing. If the anchor was removed or upload fails, an error is shown. Successfully uploaded assets remain in the private media library even if their subsequent insertion fails or is undone.
 

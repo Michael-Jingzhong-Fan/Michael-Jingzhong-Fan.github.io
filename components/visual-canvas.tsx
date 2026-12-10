@@ -662,7 +662,7 @@ function CanvasModule({
 } & Omit<SiteBlock, 'kind' | 'children'>) {
   const api = usePuck<DesignConfig>();
   const getPuck = useGetPuck();
-  const { contentOnly } = useContext(CanvasViewContext);
+  const { contentOnly, editable } = useContext(CanvasViewContext);
   const parent = api.getSelectorForId(props.id)?.zone?.split(':')[0];
   const background =
     contentOnly &&
@@ -749,11 +749,12 @@ function CanvasModule({
       >
         {children}
       </ModuleContent>
-      {((kind === 'image' && !props.imageUrl) ||
-        (kind === 'video' && !props.settings.videoUrl) ||
-        (kind === 'audio' && !props.settings.audioUrl)) && (
-        <CanvasMediaPicker id={props.id} kind={kind as 'image' | 'video' | 'audio'} />
-      )}
+      {editable &&
+        ((kind === 'image' && !props.imageUrl) ||
+          (kind === 'video' && !props.settings.videoUrl) ||
+          (kind === 'audio' && !props.settings.audioUrl)) && (
+          <CanvasMediaPicker id={props.id} kind={kind as 'image' | 'video' | 'audio'} />
+        )}
     </div>
   );
 }
@@ -3004,36 +3005,36 @@ function Workbench({
                       <PanelRight size={17} aria-hidden="true" />
                     </button>
                   </div>
-                  {onStep && (
-                    <div className="canvas-pull-tabs" aria-label="Editor panels">
-                      <button
-                        className="canvas-pull-tab layout-pull-tab"
-                        aria-label="Open layout tools"
-                        aria-pressed={mode !== 'content'}
-                        onClick={() => {
-                          if (mode === 'content') changeMode('design');
-                          else {
-                            setMobileLibraryOpen((open) => !open);
-                            setPanel('components');
-                          }
-                        }}
-                      >
-                        ‹ <span>Layout</span>
-                      </button>
-                      <button
-                        className="canvas-pull-tab content-pull-tab"
-                        aria-label="Open content properties"
-                        aria-pressed={mode === 'content'}
-                        onClick={() => {
-                          if (mode === 'design') changeMode('content');
-                          else setInspector((open) => !open);
-                        }}
-                      >
-                        <span>Content</span> ›
-                      </button>
-                    </div>
-                  )}
                   <div className="design-viewport" ref={viewport}>
+                    {onStep && (
+                      <div className="canvas-pull-tabs" role="group" aria-label="Editor panels">
+                        <button
+                          className="canvas-pull-tab layout-pull-tab"
+                          aria-label="Open layout tools"
+                          aria-pressed={mode !== 'content'}
+                          onClick={() => {
+                            if (mode === 'content') changeMode('design');
+                            else {
+                              setMobileLibraryOpen((open) => !open);
+                              setPanel('components');
+                            }
+                          }}
+                        >
+                          ‹ <span>Layout</span>
+                        </button>
+                        <button
+                          className="canvas-pull-tab content-pull-tab"
+                          aria-label="Open content properties"
+                          aria-pressed={mode === 'content'}
+                          onClick={() => {
+                            if (mode === 'design') changeMode('content');
+                            else setInspector((open) => !open);
+                          }}
+                        >
+                          <span>Content</span> ›
+                        </button>
+                      </div>
+                    )}
                     <div
                       className="browser-frame-size"
                       style={{ width: device * scale, height: frameHeight * scale }}
