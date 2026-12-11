@@ -1,3 +1,5 @@
+import { textStyle, textValue, isTextObject } from './text-object';
+import { newSection, newText } from './section-layout';
 import {
   newBlock,
   type SiteBlock,
@@ -75,10 +77,13 @@ export type LayoutPreset = {
   description: string;
   build: () => { blocks: SiteBlock[]; frame: PageFrame };
 };
-const text = (title: string, body = 'Add your writing here.') => ({
-  ...newBlock('markdown'),
-  title,
-  text: body,
+const text = (title: string, body = 'Add your writing here.'): SiteBlock => ({
+  ...newSection(),
+  title: 'Section',
+  children: [
+    { ...newText(), text: title, settings: { textStyle: 'heading', headingLevel: 2 } },
+    { ...newText(), text: body },
+  ],
 });
 const nav = (edge: DockEdge, collapsible = false): SiteBlock => ({
   ...newBlock('navigation'),
@@ -109,7 +114,7 @@ export const layoutPresets: LayoutPreset[] = [
       frame: { ...frame },
       blocks: [
         nav('top'),
-        { ...newBlock('hero'), title: 'A space for your story', text: 'Introduce your world.' },
+        text('A space for your story', 'Introduce your world.'),
         text('The next chapter'),
         text('Keep exploring'),
       ],
@@ -121,11 +126,7 @@ export const layoutPresets: LayoutPreset[] = [
     description: 'A collapsible side menu beside a spacious main column.',
     build: () => ({
       frame: { ...frame },
-      blocks: [
-        nav('left', true),
-        { ...newBlock('hero'), title: 'Your workspace', layout: 'list' },
-        text('Start here'),
-      ],
+      blocks: [nav('left', true), text('Your workspace'), text('Start here')],
     }),
   },
   {
@@ -150,7 +151,7 @@ export const layoutPresets: LayoutPreset[] = [
       frame: { ...frame },
       blocks: [
         nav('top'),
-        { ...newBlock('hero'), title: 'From the margins' },
+        text('From the margins'),
         columns([text('A longer story'), text('Small things worth keeping')]),
       ],
     }),
@@ -162,7 +163,7 @@ export const layoutPresets: LayoutPreset[] = [
     build: () => ({
       frame: { ...frame },
       blocks: [
-        { ...newBlock('hero'), title: 'A collection of moments', layout: 'list' },
+        text('A collection of moments'),
         columns([text('First collection'), text('Second collection'), text('Third collection')], 3),
         nav('bottom'),
       ],
@@ -214,14 +215,17 @@ const item = (
   make = () => newBlock(kind),
 ): LibraryItem => ({ type: kind, kind, name, description, category, symbol, make });
 export const componentLibrary: LibraryItem[] = [
-  item(
-    'layout',
-    'Two boxes',
-    'A responsive section with two content regions.',
-    'structure',
-    '▥',
-    () => columns([text('Left region'), text('Right region')]),
-  ),
+  {
+    ...item(
+      'layout',
+      'Two boxes',
+      'A responsive section with two content regions.',
+      'structure',
+      '▥',
+      () => columns([text('Left region'), text('Right region')]),
+    ),
+    type: 'two-boxes',
+  },
   {
     ...item(
       'layout',
@@ -251,14 +255,47 @@ export const componentLibrary: LibraryItem[] = [
     'navigation',
     '☰',
   ),
+  {
+    ...item(
+      'layout',
+      'Section',
+      'A responsive region for text, media, views and nested sections.',
+      'structure',
+      '▢',
+      newSection,
+    ),
+    type: 'layout',
+  },
   item(
-    'hero',
-    'Heading & introduction',
-    'A headline, introduction and optional action.',
+    'markdown',
+    'Text',
+    'Writing with optional heading, quotation and highlight styles.',
     'writing',
-    'H',
+    'T',
+    newText,
   ),
-  item('markdown', 'Text & article', 'Formatted writing with headings and links.', 'writing', '¶'),
+  {
+    ...item(
+      'layout',
+      'Writing section',
+      'A heading and body text, each independently editable and movable.',
+      'writing',
+      '▤',
+      () => text('Your heading'),
+    ),
+    type: 'writing-section',
+  },
+  {
+    ...item(
+      'layout',
+      'Illustrated section',
+      'A photograph and writing in responsive columns.',
+      'media',
+      '▧',
+      () => columns([newBlock('image'), text('Your heading')]),
+    ),
+    type: 'illustrated-section',
+  },
   item('links', 'Link card', 'A clear action that opens another page.', 'writing', '↗'),
   item(
     'collection',
@@ -411,6 +448,15 @@ export function addressableBlocks(blocks: SiteBlock[]): SiteBlock[] {
 }
 export function contentsOutline(blocks: SiteBlock[]) {
   return addressableBlocks(blocks)
-    .filter((b) => b.title && ['heading', 'markdown', 'toggle', 'tabs'].includes(b.kind))
-    .map((b) => ({ id: b.id, title: b.title }));
+    .filter(
+      (b) =>
+        (isTextObject(b) && textStyle(b) === 'heading' && !!textValue(b)) ||
+        (!b.settings.textStyle &&
+          !!b.title &&
+          ['heading', 'markdown', 'toggle', 'tabs'].includes(b.kind)),
+    )
+    .map((b) => ({
+      id: b.id,
+      title: isTextObject(b) && textStyle(b) === 'heading' ? textValue(b) : b.title,
+    }));
 }

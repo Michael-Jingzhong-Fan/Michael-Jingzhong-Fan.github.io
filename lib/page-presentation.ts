@@ -61,6 +61,14 @@ export function presentationBlocks(
       ].includes(b.kind),
     ) ||
     flat.find((b) => b.kind === 'hero' && !!b.imageUrl) ||
+    flat.find(
+      (b) =>
+        b.kind === 'layout' &&
+        b.children.some(
+          (c) =>
+            ['markdown', 'heading', 'quote', 'callout'].includes(c.kind) && (c.text || c.title),
+        ),
+    ) ||
     flat.find((b) => b.kind === 'markdown' && (!!b.text || b.children.length > 0)) ||
     flat.find((b) => b.kind === 'hero');
   return appropriate
@@ -111,6 +119,13 @@ export function pagePreview(
       presentation.mode === 'link'
         ? ''
         : page.description ||
+          candidates.find(
+            (b) =>
+              !b.settings.composedContent &&
+              b.settings.textStyle !== 'heading' &&
+              b.kind !== 'heading' &&
+              b.text,
+          )?.text ||
           candidates.find((b) => !b.settings.composedContent && b.text)?.text ||
           '',
     imageUrl: candidates.find((b) => b.imageUrl)?.imageUrl || null,

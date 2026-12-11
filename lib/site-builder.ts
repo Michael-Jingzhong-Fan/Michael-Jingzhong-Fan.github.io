@@ -238,8 +238,9 @@ export const siteSchema = z
     const checkedPageLinks = new Set<string>();
     function validatePageLinks(blocks: SiteBlock[]) {
       for (const b of walkPresentationBlocks(blocks)) {
-        if (b.settings.pageId && !site.pages.some((p) => p.id === b.settings.pageId))
-          error('A page link points to a missing page');
+        for (const id of [b.settings.pageId, b.settings.linkPageId])
+          if (id && !site.pages.some((p) => p.id === id))
+            error('A page link points to a missing page');
         if (b.kind === 'instance') {
           const key = `${b.settings.snippetId}@${b.settings.snippetVersion}`;
           if (!checkedPageLinks.has(key)) {

@@ -1,5 +1,20 @@
 'use client';
 import './visual-canvas.css';
+import {
+  CanvasInsertContext,
+  ObjectInsertionControls,
+  PageInsertionControl,
+  ObjectRibbon,
+  useObjectDrop,
+} from './canvas-insertion';
+import { textField } from '@/lib/text-object';
+import {
+  acceptsObject,
+  insertionPoint,
+  placeObject,
+  type ObjectPatch,
+  type InsertTarget,
+} from '@/lib/section-layout';
 import { EditorStageNav } from './editor-stage-nav';
 import { ApplicationTemplateAction } from './application-template-action';
 import { applicationExamples } from '@/lib/application-examples';
@@ -98,6 +113,7 @@ import {
   encodeCanvasBlocks,
   type CanvasData as Data,
 } from '@/lib/visual-adapter';
+import { siteSchema } from '@/lib/site-builder';
 import { capabilities, capabilityKinds, canContain } from '@/lib/capabilities';
 import {
   captureSnippet,
@@ -186,6 +202,9 @@ const MenuContext = createContext({
   },
   close: () => {},
 });
+const CanvasObjectCommitContext = createContext<
+  (block: SiteBlock | undefined, id: string | undefined, target: InsertTarget) => void
+>(() => {});
 const CanvasViewContext = createContext<{
   structure: boolean;
   editable: boolean;
@@ -249,6 +268,9 @@ function CanvasFrameEvents({
     };
   }, []);
   const frameRoot = useRef<HTMLDivElement>(null);
+  const insertion = useContext(CanvasObjectCommitContext);
+  const objectMenus = useContext(CanvasInsertContext);
+  useObjectDrop(frameRoot, site.id, insertion);
   useEffect(() => {
     const doc = frameRoot.current?.ownerDocument;
     if (!doc) return;
@@ -308,6 +330,7 @@ function CanvasFrameEvents({
   const right = Array.isArray(root?.right) && root.right.length > 0;
   const selectCanvas = useContext(CanvasSelectionContext);
   const selectionPointer = useEffectEvent((event: PointerEvent) => {
+    objectMenus.dismiss();
     if (event.button !== 0) return;
     const target = event.target as HTMLElement;
     if (target.closest('[data-editor-chrome]')) return;
@@ -562,7 +585,7 @@ function ModuleContent({
               ? block.title || 'Workspace frame'
               : capabilities[block.kind].name}
         </strong>
-        {capabilities[block.kind].container ? (
+        {hasContentSlot(block) ? (
           children
         ) : (
           <span className="wireframe-lines" aria-hidden="true">
@@ -826,6 +849,7 @@ function CanvasModule({
       className={'canvas-module ' + blockClass({ ...props, settings, kind, children: [] })}
       data-canvas-component={props.id}
       data-section-id={props.id}
+      data-object-container={acceptsObject({ kind, settings }) ? '' : undefined}
       data-layout-background={background}
       aria-disabled={false}
       role={contentOnly ? 'group' : undefined}
@@ -851,6 +875,12 @@ function CanvasModule({
         }
       }}
     >
+      <ObjectInsertionControls
+        id={props.id}
+        inside={acceptsObject({ kind, settings })}
+        section={kind === 'layout'}
+        selected={selected}
+      />
       {background && (
         <button className="layout-selection-hint" data-editor-action>
           Page frame · select layout
@@ -1034,6 +1064,7 @@ function CanvasRoot({
             className={`canvas-composition composition-${composition === 'inherit' ? inherited?.composition || 'stack' : composition}`}
           >
             <DropZone zone="default-zone" disallow={navigationTypes} />
+            <PageInsertionControl />
           </div>
         </PageSurface>
       </SiteFrame>
@@ -1075,7 +1106,7 @@ export default function VisualCanvas({
   templateId = '',
   frame: frameAtEntry = { navigationStyle: 'inherit', composition: 'inherit' },
   editingTemplate = false,
-  mode = 'design',
+  mode: requestedMode = 'design',
 }: {
   site: SiteDefinition;
   blocks: SiteBlock[];
@@ -1102,6 +1133,8 @@ export default function VisualCanvas({
   editingTemplate?: boolean;
   mode?: 'design' | 'content' | 'advanced';
 }) {
+  const [templateMode, setTemplateMode] = useState<'design' | 'advanced'>('design');
+  const mode = editingTemplate ? templateMode : requestedMode;
   // A save updates the server checkpoint, not the live editor tree or its native caret/history.
   // The parent keys this session by document, page and editing mode.
   const [{ site, blocks, frame }] = useState(() => ({
@@ -1238,7 +1271,7 @@ export default function VisualCanvas({
         },
         defaultProps: { ...defaults, children: encodeCanvasBlocks(defaults.children) },
         fields: {
-          title: { type: 'text', label: 'Title' },
+          title: { type: 'text', label: kind === 'layout' ? 'Section name' : 'Title' },
           text: {
             type: 'textarea',
             label: 'Text / Markdown',
@@ -1246,7 +1279,14 @@ export default function VisualCanvas({
           },
           href: {
             type: 'custom',
-            label: 'Link',
+            label:
+              kind === 'page-embed'
+                ? 'Page to display'
+                : kind === 'embed'
+                  ? 'Media source'
+                  : kind === 'webpage'
+                    ? 'Website to display'
+                    : 'Link',
             visible: ['hero', 'links', 'button', 'embed', 'page-embed', 'webpage'].includes(kind),
             render: ({ value, onChange }) => (
               <CanvasLinkField site={site} value={String(value || '')} onChange={onChange} />
@@ -1480,6 +1520,7 @@ export default function VisualCanvas({
                   overrides={canvasOverrides}
                 >
                   <Workbench
+                    onTemplateModeChange={setTemplateMode}
                     title={title}
                     documentName={siteAtEntry.name}
                     onRename={onRename}
@@ -1535,6 +1576,7 @@ function Workbench({
   menu,
   closeMenu,
   editingTemplate,
+  onTemplateModeChange,
   onSave,
   onEditLayout,
   onAdvanced,
@@ -1561,6 +1603,7 @@ function Workbench({
   menu: MenuState | null;
   closeMenu: () => void;
   editingTemplate: boolean;
+  onTemplateModeChange: (mode: 'design' | 'advanced') => void;
   onSave?: (result: CanvasResult) => Promise<void>;
   onEditLayout?: (result: CanvasResult) => void;
   onAdvanced?: (result: CanvasResult) => void;
@@ -1668,6 +1711,10 @@ function Workbench({
     site.id,
     (apply) => new Promise<void>((resolve, reject) => setMediaCommit({ apply, resolve, reject })),
   );
+  const [insertTarget, setInsertTarget] = useState<InsertTarget>({ position: 'inside' });
+  const [objectMenu, setObjectMenu] = useState<'insert' | 'link' | null>(null);
+  const insertOpen = objectMenu === 'insert';
+  const setInsertOpen = (open: boolean) => setObjectMenu(open ? 'insert' : null);
   const workbench = useRef<HTMLDivElement>(null);
   const libraryDockId = useId(),
     mobileLibraryTrigger = useRef<HTMLButtonElement>(null);
@@ -1686,7 +1733,7 @@ function Workbench({
   useDismissibleMenus(workbench, '.design-more-actions, .document-file-menu');
   const savePending = useRef(false);
   const [historyCommands, setHistoryCommands] = useState<
-    ('undo' | 'redo' | { action: string; id: string })[]
+    ('undo' | 'redo' | { action: string; id: string } | { apply: () => void })[]
   >([]);
   const [saveRequested, setSaveRequested] = useState(false);
   const clipboard = useBuilderPaste(
@@ -1895,6 +1942,87 @@ function Workbench({
     });
     setPanel('components');
     setMobileLibraryOpen(false);
+  }
+  function commitObject(
+    block: SiteBlock | undefined,
+    id: string | undefined,
+    location: InsertTarget,
+    fromQueue = false,
+  ) {
+    if (saving || media.busy || !panelReady()) return;
+    if (!fromQueue && !historySettled()) {
+      setHistoryCommands((commands) =>
+        [...commands, { apply: () => commitObject(block, id, location, true) }].slice(-10),
+      );
+      return;
+    }
+    try {
+      const current = getPuck(),
+        blocks = fromCanvas(current.appState.data);
+      const item = block ? blockSchema.parse(block) : walkBlocks(blocks).find((b) => b.id === id);
+      if (!item) throw Error('This object is no longer available.');
+      const next = placeObject(blocks, item, location, !block);
+      const candidate = replaceCanvasBlocks(current.appState.data, next);
+      const checked = structuredClone(site);
+      const page = checked.pages.find(
+        (p) => p.id === current.appState.data.root.props?.editingPageId,
+      );
+      if (page) page.blocks = next;
+      else checked.pages[0].blocks = next;
+      siteSchema.parse(checked);
+      api.dispatch({ type: 'setData', data: candidate, recordHistory: true });
+      setSaveError('');
+      setInsertOpen(false);
+      requestAnimationFrame(() => {
+        const current = getPuck(),
+          selector = current.getSelectorForId(item.id);
+        if (selector) {
+          setPromoted(item.id);
+          current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
+          const doc = viewport.current?.querySelector('iframe')?.contentDocument;
+          const element = [...(doc?.querySelectorAll<HTMLElement>('.canvas-module') || [])].find(
+            (node) => node.dataset.canvasComponent === item.id,
+          );
+          element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        }
+      });
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not place the object.');
+    }
+  }
+  function historySettled() {
+    const current = getPuck();
+    return (
+      !historyCommands.length &&
+      JSON.stringify(current.history.histories[current.history.index]?.state?.data) ===
+        JSON.stringify(current.appState.data)
+    );
+  }
+  function modifyObject(patch: ObjectPatch, fromQueue = false, requestedId?: string) {
+    if (!panelReady() || saving || media.busy) return;
+    const current = getPuck(),
+      item = requestedId ? current.getItemById(requestedId) : current.selectedItem,
+      selector = item && current.getSelectorForId(item.props.id);
+    if (item && !fromQueue && !historySettled()) {
+      setHistoryCommands((commands) =>
+        [...commands, { apply: () => modifyObject(patch, true, item.props.id) }].slice(-10),
+      );
+      return;
+    }
+    if (item && selector)
+      current.dispatch({
+        type: 'replace',
+        destinationZone: selector.zone || 'root:default-zone',
+        destinationIndex: selector.index,
+        data: {
+          ...item,
+          props: {
+            ...item.props,
+            ...patch,
+            settings: { ...item.props.settings, ...patch.settings },
+          },
+        },
+      });
   }
   function insert(entry: LibraryItem) {
     const current = getPuck();
@@ -2196,6 +2324,7 @@ function Workbench({
     const current = getPuck();
     if (command === 'undo') current.history.back();
     else if (command === 'redo') current.history.forward();
+    else if ('apply' in command) command.apply();
     else action(command.action, command.id, true);
   });
   useEffect(() => {
@@ -2428,15 +2557,15 @@ function Workbench({
       }
     }
 
-    if (
-      e.key === '/' &&
-      !(e.target as HTMLElement).closest('input,textarea,[contenteditable=true]')
-    ) {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !textTarget(e.target)) {
       e.preventDefault();
-      setPanel('components');
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLInputElement>('.design-library input[type=search]')?.focus(),
+      e.stopPropagation();
+      setInsertTarget(
+        insertionPoint(
+          selected ? { ...selected.props, kind: libraryKind(selected.type) } : undefined,
+        ),
       );
+      setObjectMenu('insert');
     }
     if (
       !textTarget(e.target) &&
@@ -2464,7 +2593,22 @@ function Workbench({
   const containingId = selectionId && api.getSelectorForId(selectionId)?.zone?.split(':')[0];
   const inspectorVisible = mode !== 'design' && (persistentInspector || inspector);
   function changeMode(next: 'design' | 'content', id?: string, intent?: SelectionIntent) {
-    if (!panelReady() || saving || !onStep) return;
+    if (!panelReady() || saving) return;
+    if (editingTemplate) {
+      closeMenu();
+      setMobileLibraryOpen(false);
+      setPropertyScope(next === 'content' ? 'content' : 'layout');
+      setInspector(next === 'content');
+      if (next === 'content') setStructure(false);
+      onTemplateModeChange(next === 'content' ? 'advanced' : 'design');
+      const selector = id && getPuck().getSelectorForId(id);
+      if (selector)
+        getPuck().dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
+      if (id && intent?.field) setPendingInline({ id, field: intent.field });
+      if (intent?.property) setPendingProperty(intent.property);
+      return;
+    }
+    if (!onStep) return;
     closeMenu();
     setInspector(next === 'content' && (id === '' || window.innerWidth < 681));
     setMobileLibraryOpen(false);
@@ -2527,6 +2671,23 @@ function Workbench({
   const shown = library.filter(
     (i) =>
       (mode !== 'content' || i.kind !== 'navigation') &&
+      (i.category === 'saved' ||
+        (![
+          'hero',
+          'markdown',
+          'heading',
+          'quote',
+          'callout',
+          'links',
+          'image',
+          'video',
+          'audio',
+          'embed',
+          'page-embed',
+          'webpage',
+          'divider',
+        ].includes(i.kind) &&
+          i.type !== 'layout')) &&
       (panel === 'saved'
         ? i.category === 'saved'
         : i.category !== 'saved' && (!!query || i.category === category)) &&
@@ -2638,10 +2799,11 @@ function Workbench({
       </button>
     </>
   );
-  return (
+  const canvasWorkbench = (
     <CanvasMediaContext.Provider value={media.events}>
       <CanvasSelectionContext.Provider
         value={(id, options = {}) => {
+          setObjectMenu(null);
           if (!panelReady()) return false;
           const current = getPuck();
           if (!options.field) {
@@ -3096,7 +3258,7 @@ function Workbench({
                       {(
                         [
                           ['layouts', 'Page shape'],
-                          ['components', 'Components'],
+                          ['components', 'Presets'],
                         ] as const
                       ).map(([id, label]) => (
                         <button
@@ -3149,7 +3311,7 @@ function Workbench({
                       <div className="design-steps" role="tablist" aria-label="Design workflow">
                         {[
                           ['layouts', 'Page shape'],
-                          ['components', 'Components'],
+                          ['components', 'Presets'],
                         ].map(([id, label]) => (
                           <button
                             key={id}
@@ -3308,12 +3470,12 @@ function Workbench({
                   <div className="device-toolbar compact-device-toolbar">
                     <div className="canvas-page-context" data-template={editingTemplate}>
                       <span className="eyebrow">
-                        {mode === 'content'
-                          ? 'STEP 3 · CONTENT'
-                          : mode === 'advanced'
-                            ? 'LAYOUT · THIS PAGE'
-                            : editingTemplate
-                              ? 'TEMPLATE DESIGNER'
+                        {editingTemplate
+                          ? 'TEMPLATE DESIGNER'
+                          : mode === 'content'
+                            ? 'STEP 3 · CONTENT'
+                            : mode === 'advanced'
+                              ? 'LAYOUT · THIS PAGE'
                               : 'STEP 2 · LAYOUT'}
                       </span>
                       <h1 tabIndex={-1} className={onPageChange ? 'sr-only' : undefined}>
@@ -3367,6 +3529,23 @@ function Workbench({
                       )}
                     </div>
 
+                    <ObjectRibbon
+                      key={api.selectedItem?.props.id || 'page'}
+                      site={site}
+                      library={library}
+                      open={insertOpen}
+                      linkOpen={objectMenu === 'link'}
+                      setLinkOpen={(open) => setObjectMenu(open ? 'link' : null)}
+                      target={insertTarget}
+                      onClose={() => setInsertOpen(false)}
+                      onOpen={(target) => {
+                        setInsertTarget(target);
+                        setInsertOpen(true);
+                      }}
+                      onInsert={(block, target) => commitObject(block, undefined, target)}
+                      onModify={modifyObject}
+                      busy={saving || media.busy}
+                    />
                     {mode !== 'content' ? (
                       <div className="canvas-view-toggle" role="group" aria-label="Page display">
                         <span>View:</span>
@@ -3590,7 +3769,11 @@ function Workbench({
                             aria-haspopup="menu"
                             onClick={(e) => {
                               const b = e.currentTarget.getBoundingClientRect();
-                              menuContextOpen({ id: selected.props.id, x: b.left, y: b.bottom });
+                              menuContextOpen({
+                                id: selected.props.id,
+                                x: b.left,
+                                y: b.bottom,
+                              });
                             }}
                           >
                             Actions ⋯
@@ -3937,6 +4120,22 @@ function Workbench({
       </CanvasSelectionContext.Provider>
     </CanvasMediaContext.Provider>
   );
+  return (
+    <CanvasObjectCommitContext.Provider value={commitObject}>
+      <CanvasInsertContext.Provider
+        value={{
+          siteId: site.id,
+          dismiss: () => setObjectMenu(null),
+          open: (target) => {
+            setInsertTarget(target);
+            setInsertOpen(true);
+          },
+        }}
+      >
+        {canvasWorkbench}
+      </CanvasInsertContext.Provider>
+    </CanvasObjectCommitContext.Provider>
+  );
   function menuContextOpen(value: MenuState) {
     menuContext.open(value);
   }
@@ -4048,6 +4247,9 @@ function CanvasFields({ fields }: { fields: Partial<Record<string, ReactNode>> }
             data-property-field={key}
             hidden={
               !allowed.includes(key) ||
+              (!!api.selectedItem?.props.settings.textStyle &&
+                ['title', 'text'].includes(key) &&
+                key !== textField({ ...api.selectedItem.props, kind: kind! })) ||
               (!!api.selectedItem?.props.settings.composedContent &&
                 ['title', 'text'].includes(key))
             }

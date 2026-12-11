@@ -1,0 +1,101 @@
+import { newBlock, type SiteBlock } from './site-builder';
+import { hasContentSlot } from './content-composition';
+/** Fixed split panes and immutable functional shells are not free-form insertion targets. */
+export function acceptsObject(block: Pick<SiteBlock, 'kind' | 'settings'>) {
+  return (
+    hasContentSlot(block) && !['split-pane', 'instance', 'interface-frame'].includes(block.kind)
+  );
+}
+export type ObjectPatch = Partial<Pick<SiteBlock, 'href' | 'settings'>>;
+export type InsertPosition = 'inside' | 'before' | 'after' | 'left' | 'right';
+export type InsertTarget = { id?: string; position: InsertPosition };
+export function insertionPoint(block?: Pick<SiteBlock, 'id' | 'kind' | 'settings'>): InsertTarget {
+  return block
+    ? { id: block.id, position: acceptsObject(block) ? 'inside' : 'after' }
+    : { position: 'inside' };
+}
+export function newSection(): SiteBlock {
+  return {
+    ...newBlock('layout'),
+    title: 'Section',
+    settings: { columns: 1, gap: 'medium' },
+    children: [],
+  };
+}
+export function newText(): SiteBlock {
+  return {
+    ...newBlock('markdown'),
+    title: '',
+    text: 'Write something…',
+    settings: { textStyle: 'body', authoringLayer: 'content' },
+  };
+}
+/** A single tree operation owns insertion, responsive splitting and reparenting. */
+export function placeObject(
+  input: SiteBlock[],
+  block: SiteBlock,
+  target: InsertTarget,
+  moving = false,
+): SiteBlock[] {
+  const blocks = structuredClone(input),
+    item = structuredClone(block);
+  function contains(b: SiteBlock, id: string): boolean {
+    return b.id === id || b.children.some((c) => contains(c, id));
+  }
+  if (moving && target.id && contains(item, target.id))
+    throw Error('A section cannot be placed inside itself.');
+  function remove(items: SiteBlock[], parent?: SiteBlock): boolean {
+    const at = items.findIndex((b) => b.id === item.id);
+    if (at >= 0) {
+      items.splice(at, 1);
+      if (parent?.kind === 'layout' && (parent.settings.columns || 1) > 1) {
+        parent.settings.columns = Math.max(1, Math.min(3, items.length)) as 1 | 2 | 3;
+        if (items.length !== 2) parent.settings.ratio = 'even';
+      }
+      return true;
+    }
+    return items.some((b) => remove(b.children, b));
+  }
+  if (moving && !remove(blocks)) throw Error('The object being moved is no longer available.');
+  let found = false;
+  function visit(items: SiteBlock[], parent?: SiteBlock): void {
+    for (let i = 0; i < items.length; i++) {
+      const current = items[i];
+      if (current.id === target.id) {
+        found = true;
+        if (target.position === 'inside') {
+          if (!acceptsObject(current)) throw Error('Choose a section to contain this object.');
+          current.children.push(item);
+          return;
+        }
+        const horizontal = target.position === 'left' || target.position === 'right';
+        const first = target.position === 'left' || target.position === 'before';
+        const compatible =
+          parent?.kind === 'layout' &&
+          (horizontal
+            ? (parent.settings.columns || 1) > 1 && items.length < 3
+            : (parent.settings.columns || 1) === 1);
+        if (compatible || (!parent && !horizontal)) {
+          items.splice(i + (first ? 0 : 1), 0, item);
+          if (horizontal && parent) {
+            parent.settings.columns = items.length as 1 | 2 | 3;
+            if (items.length !== 2) parent.settings.ratio = 'even';
+          }
+        } else {
+          const wrapper = newSection();
+          wrapper.settings.columns = horizontal ? 2 : 1;
+          wrapper.children = first ? [item, current] : [current, item];
+          items.splice(i, 1, wrapper);
+        }
+        return;
+      }
+      visit(current.children, current);
+      if (found) return;
+    }
+  }
+  if (target.id) {
+    visit(blocks);
+    if (!found) throw Error('The insertion point was removed. Choose another location.');
+  } else blocks.push(item);
+  return blocks;
+}

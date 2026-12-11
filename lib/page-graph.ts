@@ -8,7 +8,11 @@ import type { PalaceLayout } from './palace-layout';
 import { markdownLinks, rewriteMarkdownLinks } from './markdown-links';
 import { solvePalaceSpace, anchorPalaceSpace } from './palace-space';
 
-type LinkSource = { blockId: string; field: 'link' | 'text' | 'menu'; owned: boolean };
+type LinkSource = {
+  blockId: string;
+  field: 'link' | 'object-link' | 'text' | 'menu';
+  owned: boolean;
+};
 export type PageEdge = {
   id: string;
   from: string;
@@ -64,9 +68,20 @@ export function pageGraph(site: SiteDefinition) {
         edge.sources.push(source);
     }
     for (const block of walkBlocks(node.blocks)) {
+      const modifierSource = {
+        blockId: block.id,
+        owned: owned.has(block.id),
+        field: 'object-link' as const,
+      };
+      if (block.settings.clickable)
+        add(
+          block.settings.linkPageId || destination(block.settings.linkHref || ''),
+          modifierSource,
+        );
       if (block.settings.embedSite && block.settings.embedSite !== site.id) continue;
       const source = { blockId: block.id, owned: owned.has(block.id) };
-      add(block.settings.pageId || destination(block.href), { ...source, field: 'link' });
+      if (block.kind !== 'page-embed' || block.settings.clickable === undefined)
+        add(block.settings.pageId || destination(block.href), { ...source, field: 'link' });
       for (const link of block.settings.navigationLinks || [])
         add(destination(link.path), { ...source, field: 'menu' });
       for (const url of markdownLinks(block.text))
@@ -133,7 +148,11 @@ export function disconnectPages(site: SiteDefinition, from: string, to: string):
       else {
         const block = walkBlocks(page.blocks).find((b) => b.id === source.blockId);
         if (!block) continue;
-        if (source.field === 'menu')
+        if (source.field === 'object-link') {
+          delete block.settings.linkPageId;
+          delete block.settings.linkHref;
+          block.settings.clickable = false;
+        } else if (source.field === 'menu')
           block.settings.navigationLinks = block.settings.navigationLinks?.filter(
             (n) => !isTarget(n.path),
           );

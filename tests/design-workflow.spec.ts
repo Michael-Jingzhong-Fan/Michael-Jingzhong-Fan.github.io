@@ -96,19 +96,16 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
       /navigation-horizontal/,
     );
     await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
-    await page
-      .getByRole('combobox', { name: 'Component category', exact: true })
-      .selectOption('writing');
-    const text = page.getByTestId('drawer-item:markdown');
-    await drag(page, text, frame.locator('.module-layout').first());
-    await expect(frame.locator('.module-layout .builder-prose')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Add Text', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Text style', exact: true }).selectOption('heading');
+    await expect(frame.locator('.text-style-heading')).toHaveCount(4);
     await page.getByRole('button', { name: 'Page actions', exact: true }).click();
     await page.getByRole('button', { name: 'Customise this page’s layout…', exact: true }).click();
-    const added = frame.locator('.module-layout .builder-prose').last();
+    const added = frame.locator('.text-style-heading').last();
     await added.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page
-      .getByRole('textbox', { name: 'Title', exact: true })
+      .getByRole('textbox', { name: 'Text / Markdown', exact: true })
       .fill('Dragged into a real section');
     await expect(
       frame.getByRole('heading', { name: 'Dragged into a real section', exact: true }),
@@ -126,9 +123,9 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     ).toHaveCount(1);
     await frame
       .getByRole('heading', { name: 'Dragged into a real section', exact: true })
-      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .getByRole('button', { name: 'Edit text directly', exact: true })
       .click();
-    const quick = frame.getByRole('textbox', { name: 'Edit heading directly' });
+    const quick = frame.getByRole('textbox', { name: 'Edit text directly' });
     await quick.fill('Edited directly in the frame');
     await expect(frame.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
     await quick.press('ControlOrMeta+Enter');
@@ -195,21 +192,21 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     await page.getByRole('button', { name: 'Mobile', exact: true }).click();
     await page
       .getByRole('group', { name: 'Add and arrange page components' })
-      .getByRole('button', { name: 'Components', exact: true })
+      .getByRole('button', { name: 'Presets', exact: true })
       .click();
-    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('structure');
     await page.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
     const frame = page.frameLocator('iframe');
-    await expect(frame.locator('.module-layout')).toHaveCount(1);
+    await expect(frame.locator('.module-layout')).toHaveCount(3);
     await page
       .getByRole('group', { name: 'Add and arrange page components' })
-      .getByRole('button', { name: 'Components', exact: true })
+      .getByRole('button', { name: 'Presets', exact: true })
       .click();
     await page.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
-    await expect(frame.locator('.module-layout')).toHaveCount(2);
+    await expect(frame.locator('.module-layout')).toHaveCount(6);
     await frame
       .getByRole('heading', { name: 'Left region', exact: true })
       .first()
@@ -231,9 +228,9 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     await expect(page.getByText('TEMPLATE DESIGNER', { exact: true })).toBeVisible();
     await page
       .getByRole('group', { name: 'Add and arrange page components' })
-      .getByRole('button', { name: 'Components', exact: true })
+      .getByRole('button', { name: 'Presets', exact: true })
       .click();
-    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await expect(
       page

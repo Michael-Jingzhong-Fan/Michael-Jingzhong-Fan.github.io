@@ -16,7 +16,7 @@ test('a shop prefab composes real product and private-enquiry applications witho
   try {
     await page.goto('/studio/sites?site=' + id + '&tool=pages');
     await openPageCanvas(page);
-    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('tools');
@@ -41,7 +41,7 @@ test('a shop prefab composes real product and private-enquiry applications witho
       ).toHaveValue(/[a-f0-9-]{36}/);
       await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
     }
-    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('tools');

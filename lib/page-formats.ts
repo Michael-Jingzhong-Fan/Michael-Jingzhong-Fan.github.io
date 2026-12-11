@@ -10,6 +10,9 @@ import type { ModuleSettings } from './site-modules';
 const contentSettings = new Set<string>([
   'composedContent',
   'pageId',
+  'linkPageId',
+  'linkHref',
+  'clickable',
   'videoUrl',
   'audioUrl',
   'recordId',

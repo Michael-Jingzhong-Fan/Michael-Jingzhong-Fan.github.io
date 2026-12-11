@@ -108,6 +108,11 @@ export function installLibrary(site: SiteDefinition, pack: LibraryPack) {
     template: pack.template ? templates.at(-1) : undefined,
   })) {
     delete b.settings.mailingListId;
+    if (b.settings.linkPageId) {
+      delete b.settings.linkPageId;
+      delete b.settings.linkHref;
+      b.settings.clickable = false;
+    }
     if (b.settings.pageId) {
       delete b.settings.pageId;
       if (b.href !== '/') b.href = '';

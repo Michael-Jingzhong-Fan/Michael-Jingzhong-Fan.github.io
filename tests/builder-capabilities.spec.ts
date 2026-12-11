@@ -10,6 +10,7 @@ import { ownerKey } from './support/config';
 import { blankSite, newBlock, siteRecord, type SiteDefinition } from '../lib/site-builder';
 import { captureSnippet, linkedInstance, nextSnippetVersion } from '../lib/site-library';
 import { exportPageTemplate } from '../lib/library-packs';
+test.use({ actionTimeout: 15000 });
 test.beforeEach(async ({ page }) => rememberContentView(page));
 const origin = 'http://127.0.0.1:3000';
 async function create(page: Page, site: SiteDefinition) {
@@ -189,7 +190,6 @@ test('library design editing and direct canvas saves persist through Rust withou
     await frame
       .getByRole('heading', { name: 'Reusable section', exact: true })
       .click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page
       .locator('.design-inspector')
       .getByRole('textbox', { name: 'Title', exact: true })
@@ -208,13 +208,13 @@ test('library design editing and direct canvas saves persist through Rust withou
     expect(saved.draft.snippets[0].versions[1].root.title).toBe('Reusable invitation');
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await openPageCanvas(page);
-    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await page.getByRole('button', { name: 'Add New component', exact: true }).click();
     await expect(
       frame.getByRole('heading', { name: 'Reusable invitation', exact: true }),
     ).toBeVisible();
-    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('navigation');

@@ -68,6 +68,8 @@ export function KeyboardHelp({ compact = false }: { compact?: boolean }) {
                     Remove the selected page/component outside text fields. Use Undo to restore a
                     document change.
                   </dd>
+                  <dt>/</dt>
+                  <dd>Find an object or preset to insert, outside text fields.</dd>
                   <dt>Shift + F10</dt>
                   <dd>Open the selected page/component menu.</dd>
                   <dt>Up / Down, Home / End</dt>

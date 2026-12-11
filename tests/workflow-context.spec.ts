@@ -99,7 +99,10 @@ test('Back protects unsaved work, saving blocks navigation, and cancelling never
     await page.getByRole('link', { name: site.name, exact: true }).click();
     await expect(page.locator('.design-workbench')).toBeVisible();
     const frame = page.frameLocator('iframe');
-    await frame.getByRole('button', { name: 'Edit heading directly', exact: true }).first().click();
+    await frame
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .first()
+      .dblclick();
     const title = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
     await title.fill('Unsaved history protection');
     await title.press('ControlOrMeta+Enter');
@@ -217,14 +220,14 @@ test('mobile canvas keeps the page visible and opens component tools only when r
       tools = page.getByRole('group', { name: 'Add and arrange page components' });
     await expect(dock).not.toBeVisible();
     expect((await page.locator('.design-viewport').boundingBox())!.height).toBeGreaterThan(350);
-    await tools.getByRole('button', { name: 'Components', exact: true }).click();
+    await tools.getByRole('button', { name: 'Presets', exact: true }).click();
     await expect(dock).toBeVisible();
     await expect(
       dock.getByRole('button', { name: 'Close component dock', exact: true }),
     ).toBeInViewport();
     await dock.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
     await expect(dock).not.toBeVisible();
-    await expect(page.frameLocator('iframe').locator('.module-layout')).toHaveCount(1);
+    await expect(page.frameLocator('iframe').locator('.module-layout')).toHaveCount(3);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(page.frameLocator('iframe').locator('.module-layout')).toHaveCount(0);
     await tools.getByRole('button', { name: 'Page shape', exact: true }).click();

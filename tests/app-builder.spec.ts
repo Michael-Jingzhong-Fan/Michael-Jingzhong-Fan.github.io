@@ -93,7 +93,7 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
       page.getByRole('heading', { name: 'A memory worth keeping', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
-    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('tools');
@@ -102,7 +102,6 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
     await frame
       .getByRole('heading', { name: 'Live application', exact: true })
       .click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page
       .locator('.design-inspector')
       .getByRole('combobox', { name: 'Data source', exact: true })
@@ -154,13 +153,17 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
     await inspector.getByText('Arrange entry content', { exact: true }).click();
     await inspector.getByRole('checkbox', { name: 'writing', exact: true }).check();
     await inspector.getByRole('button', { name: 'Move heading up', exact: true }).click();
+    await inspector
+      .getByRole('group', { name: 'Component properties', exact: true })
+      .getByRole('button', { name: 'Layout & style', exact: true })
+      .click();
     await page
       .locator('.design-inspector')
       .getByRole('combobox', { name: 'Presentation', exact: true })
       .selectOption({ label: 'Tier rows / list' });
     await saveDesignedPage(page);
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'saved privately',
+      'Private draft saved',
     );
     const saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     const connected = saved.draft.pages.flatMap((p) => p.blocks).find((b) => b.kind === 'records');

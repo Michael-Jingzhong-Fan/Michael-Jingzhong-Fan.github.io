@@ -1922,10 +1922,10 @@ summary {
   align-items: flex-start;
 }
 @media (min-width: 761px) {
-  .ratio-sidebar-left > .site-composition {
+  .ratio-sidebar-left.module-columns-2 > .site-composition {
     grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr);
   }
-  .ratio-sidebar-right > .site-composition {
+  .ratio-sidebar-right.module-columns-2 > .site-composition {
     grid-template-columns: minmax(0, 3fr) minmax(150px, 1fr);
   }
 }
@@ -6019,4 +6019,26 @@ body:has(.canvas-page) {
 }
 .composed-hero .builder-prose {
   padding-block: 8px;
+}
+.text-object {
+  padding-block: 12px;
+  min-width: 0;
+}
+.text-style-heading h1,
+.text-style-heading h2,
+.text-style-heading h3 {
+  margin: 0;
+}
+.text-highlight {
+  padding: 12px 18px;
+  border-left: 3px solid var(--gold);
+  background: var(--panel);
+}
+.linked-object {
+  cursor: pointer;
+  min-width: 0;
+}
+.linked-object:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }

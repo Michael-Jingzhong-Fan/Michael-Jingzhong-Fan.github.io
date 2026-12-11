@@ -1,3 +1,4 @@
+import { BlockLink } from './block-link';
 import { ComposedSection } from './composed-section';
 import { ServerPersonalComponent } from './personal-renderer';
 import { personalKinds, personalFeatureBlocks } from '@/lib/site-compiler';
@@ -108,6 +109,7 @@ export async function Blocks({
               base={base}
               embeds={embeds}
               prefix={b.id}
+              linked={b.settings.clickable === undefined}
             />
           ) : b.kind === 'pages' && b.settings.directoryMode === 'previews' ? (
             <section className="container page-directory">
@@ -212,7 +214,24 @@ export async function Blocks({
                 ))}
             </section>
           );
-          return (
+          return b.settings.clickable && (b.settings.linkHref || b.settings.linkPageId) ? (
+            <BlockLink
+              key={`${index}-${b.id}`}
+              id={b.id}
+              className={blockClass(b)}
+              href={siteHref(
+                base,
+                b.settings.linkPageId
+                  ? site.pages.find((p) => p.id === b.settings.linkPageId)?.path ||
+                      b.settings.linkHref ||
+                      '/'
+                  : b.settings.linkHref || '/',
+              )}
+              label={b.title || 'Open linked page'}
+            >
+              {content}
+            </BlockLink>
+          ) : (
             <div
               key={`${index}-${b.id}`}
               id={b.id}
@@ -238,6 +257,7 @@ async function PageEmbed({
   preview,
   embeds,
   prefix,
+  linked = true,
 }: {
   site: SiteDefinition;
   path: string;
@@ -248,6 +268,7 @@ async function PageEmbed({
   preview: boolean;
   embeds: EmbedContext;
   prefix: string;
+  linked?: boolean;
 }) {
   const target = targetSite || site.id;
   const local = target === site.id;
@@ -255,9 +276,7 @@ async function PageEmbed({
   const href = siteHref(targetBase, path);
   const fallback = (message: string) => (
     <section className="panel page-embed">
-      <h3>
-        <Link href={href}>{title || 'Open page'} ↗</Link>
-      </h3>
+      <h3>{linked ? <Link href={href}>{title || 'Open page'} ↗</Link> : title || 'Page view'}</h3>
       <p>{message}</p>
     </section>
   );
@@ -283,9 +302,7 @@ async function PageEmbed({
   return (
     <section className="panel page-embed" aria-label={title || page.title}>
       <header>
-        <h3>
-          <Link href={href}>{title || page.title} ↗</Link>
-        </h3>
+        <h3>{linked ? <Link href={href}>{title || page.title} ↗</Link> : title || page.title}</h3>
         {description && (presentation.mode === 'summary' || !!page.description) && (
           <p>{description}</p>
         )}

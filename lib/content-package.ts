@@ -94,7 +94,7 @@ export function rewriteContentPackage(
         text.startsWith(prefix + '#')
       )
         text = '/sites/' + checked + text.slice(prefix.length);
-      if (['href', 'path', 'url'].includes(key)) text = localLink(text);
+      if (['href', 'linkHref', 'path', 'url'].includes(key)) text = localLink(text);
       text = text.replace(/\]\(([^\s)]+)\)/g, (_m, url: string) => '](' + localLink(url) + ')');
       return text;
     }

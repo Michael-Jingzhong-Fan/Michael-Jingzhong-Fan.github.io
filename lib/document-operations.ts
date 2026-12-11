@@ -67,6 +67,9 @@ export function mergeDocument(
       b.collectionId = collectionIds.get(b.collectionId) || b.collectionId;
       if (!b.settings.embedSite || b.settings.embedSite === target.id) b.href = relocate(b.href);
       b.text = words(b.text);
+      if (b.settings.linkHref) b.settings.linkHref = relocate(b.settings.linkHref);
+      if (b.settings.linkPageId)
+        b.settings.linkPageId = pageIds.get(b.settings.linkPageId) || b.settings.linkPageId;
       if (b.settings.parentPath)
         b.settings.parentPath =
           b.settings.parentPath === '/' ? prefix : relocate(b.settings.parentPath);

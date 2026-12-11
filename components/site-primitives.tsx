@@ -1,3 +1,4 @@
+import { textField } from '@/lib/text-object';
 import { PageLinkPreview } from './page-link-preview';
 import { internalPageTarget } from '@/lib/page-links';
 import type { ReactNode } from 'react';
@@ -204,6 +205,32 @@ export function SitePrimitive({
       />
     );
   if (b.kind === 'divider') return <hr className="container section-divider" />;
+  if (b.settings.textStyle && ['markdown', 'heading', 'quote', 'callout'].includes(b.kind)) {
+    const field = textField(b),
+      raw = b[field];
+    const value = renderField ? (
+      renderField(field, raw, b.settings.textStyle === 'heading' ? raw : <Markdown>{raw}</Markdown>)
+    ) : b.settings.textStyle === 'heading' ? (
+      raw
+    ) : (
+      <Markdown>{raw}</Markdown>
+    );
+    const Heading =
+      b.settings.headingLevel === 1 ? 'h1' : b.settings.headingLevel === 3 ? 'h3' : 'h2';
+    return (
+      <div className={'container text-object text-style-' + b.settings.textStyle}>
+        {b.settings.textStyle === 'heading' ? (
+          <Heading aria-label={renderField ? raw : undefined}>{value}</Heading>
+        ) : b.settings.textStyle === 'quote' ? (
+          <blockquote>{value}</blockquote>
+        ) : b.settings.textStyle === 'highlight' ? (
+          <div className="text-highlight">{value}</div>
+        ) : (
+          <div>{value}</div>
+        )}
+      </div>
+    );
+  }
   if (b.kind === 'heading') {
     const Heading =
       b.settings.headingLevel === 1 ? 'h1' : b.settings.headingLevel === 3 ? 'h3' : 'h2';

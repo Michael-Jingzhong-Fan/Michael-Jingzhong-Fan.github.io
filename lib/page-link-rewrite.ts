@@ -15,6 +15,12 @@ export function rewritePageReferences(
   function block(source: SiteBlock): SiteBlock {
     const b = structuredClone(source);
     b.href = link(b.href);
+    if (b.settings.linkHref) b.settings.linkHref = link(b.settings.linkHref);
+    if (removedPageId && b.settings.linkPageId === removedPageId) {
+      delete b.settings.linkPageId;
+      delete b.settings.linkHref;
+      b.settings.clickable = false;
+    }
     b.text = markdown(b.text);
     if (b.settings.parentPath) b.settings.parentPath = link(b.settings.parentPath) || undefined;
     if (b.settings.navigationLinks)

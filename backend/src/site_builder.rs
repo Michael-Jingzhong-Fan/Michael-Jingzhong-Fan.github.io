@@ -223,6 +223,14 @@ struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     composed_content: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    clickable: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    link_href: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    link_page_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text_style: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     heading_level: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     link_preview: Option<String>,
@@ -560,7 +568,10 @@ fn validate_page_links(
     let mut nodes = Vec::new();
     flatten(blocks, 0, &mut nodes)?;
     for b in nodes {
-        if let Some(id) = &b.settings.page_id {
+        for id in [&b.settings.page_id, &b.settings.link_page_id]
+            .into_iter()
+            .flatten()
+        {
             require(
                 d.pages.iter().any(|p| p.id == *id),
                 "A page link points to a missing page",
@@ -622,6 +633,19 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 }
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
+    require(
+        s.link_href
+            .as_deref()
+            .is_none_or(|v| v.is_empty() || link(v))
+            && s.link_page_id.as_deref().is_none_or(content::address),
+        "Invalid object link",
+    )?;
+    require(
+        s.text_style
+            .as_deref()
+            .is_none_or(|v| ["body", "heading", "quote", "highlight"].contains(&v)),
+        "Invalid text style",
+    )?;
     require(
         s.authoring_layer
             .as_ref()
@@ -2213,6 +2237,28 @@ mod tests {
         assert!(validate(linked.clone()).is_ok());
         linked["pages"][0]["blocks"][0]["settings"]["pageId"] = json!("missing");
         assert!(validate(linked).is_err());
+    }
+    #[test]
+    fn object_modifiers_keep_view_sources_separate_and_validate_targets() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/capability-sites.json"))
+                .unwrap();
+        let mut doc = cases[0]["site"].clone();
+        let id = doc["pages"][0]["id"].clone();
+        let s = &mut doc["pages"][0]["blocks"][0]["settings"];
+        s["clickable"] = json!(true);
+        s["linkPageId"] = id;
+        s["linkHref"] = json!("/");
+        s["textStyle"] = json!("heading");
+        assert!(validate(doc.clone()).is_ok());
+        let mut bad = doc.clone();
+        bad["pages"][0]["blocks"][0]["settings"]["linkHref"] = json!("javascript:alert(1)");
+        assert!(validate(bad).is_err());
+        let mut bad = doc.clone();
+        bad["pages"][0]["blocks"][0]["settings"]["linkPageId"] = json!("missing");
+        assert!(validate(bad).is_err());
+        doc["pages"][0]["blocks"][0]["settings"]["textStyle"] = json!("unknown");
+        assert!(validate(doc).is_err());
     }
     #[test]
     fn capability_contract_fixtures() {

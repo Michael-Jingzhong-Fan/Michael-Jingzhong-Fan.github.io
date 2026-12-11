@@ -169,7 +169,7 @@ test('layout and content expose one dock at a time; native media drops replace o
     await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
     await expect(page.locator('.editor-mode-design')).toBeVisible();
     await expect(page.locator('.design-inspector')).toHaveCount(0);
-    await page.getByRole('tab', { name: 'Components', exact: true }).click();
+    await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('tools');
@@ -895,6 +895,188 @@ test('shared header, movable writing and automatic internal previews are editabl
         (b) => b.text === 'Writing that belongs only to the copy.',
       ),
     ).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await cleanup(page, site);
+  }
+});
+
+test('atomic toolbar, contextual insertion and directional sections share stable history and independent view links', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const { newSection, newText } = await import('../lib/section-layout');
+  const section = newSection(),
+    text = newText();
+  const nativeButton = {
+    ...newBlock('button'),
+    title: 'Existing destination',
+    href: 'https://example.com',
+    settings: { action: 'navigate' as const },
+  };
+  text.text = 'Starting text';
+  section.children = [text];
+  const site = await make(page, (s) => {
+    s.pages[0].blocks = [section];
+    s.pages[1].blocks.push(nativeButton);
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await open(page, site);
+    const toolbar = page.getByRole('toolbar', { name: 'Insert and format objects' });
+    await expect(toolbar).toBeInViewport();
+    const frame = page.frameLocator('iframe');
+    const parent = frame.locator(`[data-canvas-component="${section.id}"]`);
+    const writing = frame.locator(`[data-canvas-component="${text.id}"]`);
+    await writing.hover();
+    const plus = writing.getByRole('button', { name: 'Insert after this object', exact: true });
+    await expect(plus).toHaveCSS('opacity', '1');
+    await plus.click();
+    const menu = page.getByRole('group', { name: 'Choose an object to insert' });
+    await expect(menu).toBeVisible();
+    await menu.getByRole('button', { name: 'Text', exact: true }).click();
+    await expect(frame.locator('.text-object')).toHaveCount(2);
+    await toolbar
+      .getByRole('combobox', { name: 'Text style', exact: true })
+      .selectOption('heading');
+    await expect(frame.locator('.text-style-heading')).toHaveCount(1);
+    await toolbar.getByRole('combobox', { name: 'Heading level' }).selectOption('1');
+    await expect(frame.locator('.text-style-heading h1')).toBeVisible();
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(frame.locator('.text-style-heading h2')).toBeVisible();
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(frame.locator('.text-style-heading')).toHaveCount(0);
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(frame.locator('.text-object')).toHaveCount(1);
+    await page.locator('.design-workbench').focus();
+    await page.keyboard.press('/');
+    await expect(menu.getByRole('textbox', { name: 'Find an object or preset' })).toBeFocused();
+    // The insertion popover covers the centre of this wide text field; use its visible edge.
+    await writing
+      .getByRole('button', { name: 'Edit text directly' })
+      .click({ position: { x: 8, y: 10 } });
+    await expect(menu).toHaveCount(0);
+    await toolbar.getByRole('button', { name: 'Add View', exact: true }).click();
+    await expect(frame.locator('.canvas-module')).toHaveCount(3);
+    await toolbar.getByRole('button', { name: '↗ Link', exact: true }).click();
+    const links = page.locator('.object-link-menu');
+    await links.getByRole('combobox', { name: 'Link to a page' }).selectOption('notes');
+    await links.getByRole('button', { name: 'Close link controls' }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    let saved = (await (await page.request.get('/api/admin/sites/' + site.id)).json()).draft;
+    const view = walkBlocks(saved.pages[0].blocks).find((b) => b.kind === 'page-embed')!;
+    expect(view.settings.linkPageId).toBe('notes');
+    expect(view.settings.linkHref).toBe('/notes');
+    expect(view.href).toBe(''); // A click destination must not change which page a View displays.
+
+    // A native drop at the right edge previews exactly that split and uses the same tree operation.
+    const other = newSection();
+    await parent.evaluate(
+      (el, payload) => {
+        const win = el.ownerDocument.defaultView!;
+        const transfer = new win.DataTransfer();
+        transfer.setData('application/x-in-between-object', JSON.stringify(payload));
+        const r = el.getBoundingClientRect();
+        const init = {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: transfer,
+          clientX: r.right - 2,
+          clientY: r.top + r.height / 2,
+        };
+        el.dispatchEvent(new win.DragEvent('dragover', init));
+        if (el.getAttribute('data-object-drop') !== 'right')
+          throw Error('Wrong directional preview');
+        el.dispatchEvent(new win.DragEvent('drop', init));
+      },
+      { siteId: site.id, block: other },
+    );
+    await expect(
+      frame.locator(`.canvas-module[data-canvas-component="${other.id}"]`),
+    ).toBeVisible();
+    await expect(frame.locator('.module-columns-2').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    saved = (await (await page.request.get('/api/admin/sites/' + site.id)).json()).draft;
+    expect(saved.pages[0].blocks[0].settings.columns).toBe(2);
+    expect(saved.pages[0].blocks[0].children.map((b: { id: string }) => b.id)).toEqual([
+      section.id,
+      other.id,
+    ]);
+    const preview = await page.context().newPage();
+    try {
+      await preview.goto(`/studio/sites/${site.id}/preview/`);
+      await expect(preview.locator('.linked-object')).toHaveCount(1);
+      await expect(preview.locator('.linked-object .page-embed h3 a')).toHaveCount(0);
+      await preview.locator('.linked-object').click();
+      await expect(preview).toHaveURL(new RegExp(`/preview/notes$`));
+    } finally {
+      await preview.close();
+    }
+    // Real cross-frame native dragging uses the Section source and an edge of a nested Section.
+    await toolbar.getByRole('button', { name: 'Insert…', exact: true }).click();
+    await expect(menu).toBeVisible();
+    await parent.scrollIntoViewIfNeeded();
+    const source = toolbar.getByRole('button', { name: 'Add Section', exact: true });
+    await source.evaluate((el) =>
+      el.addEventListener(
+        'dragstart',
+        () => {
+          (el as HTMLElement).dataset.nativeDragStarted = 'yes';
+        },
+        { once: true },
+      ),
+    );
+    const start = await source.boundingBox(),
+      end = await parent.boundingBox();
+    await page.mouse.move(start!.x + start!.width / 2, start!.y + start!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(start!.x + start!.width / 2 + 12, start!.y + start!.height / 2 + 8, {
+      steps: 5,
+    });
+    await page.mouse.move(end!.x + end!.width - 4, end!.y + end!.height / 2, { steps: 30 });
+    await page.mouse.move(end!.x + end!.width - 3, end!.y + end!.height / 2, { steps: 3 });
+    await expect(source).toHaveAttribute('data-native-drag-started', 'yes');
+    await expect(menu).toHaveCount(0);
+    await expect(parent).toHaveAttribute('data-object-drop', 'right');
+    await page.mouse.up();
+    await expect(frame.locator('.canvas-module.block-layout')).toHaveCount(4);
+    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    await expect(frame.locator('.canvas-module.block-layout')).toHaveCount(3);
+    await page.screenshot({ path: '/workspace/scratch/sections-desktop.png' });
+    await page.locator('.canvas-page-picker select').selectOption('notes');
+    await frame.locator(`.canvas-module[data-canvas-component="${nativeButton.id}"]`).click();
+    await toolbar.getByRole('button', { name: '↗ Link', exact: true }).click();
+    await expect(links.getByRole('textbox', { name: 'Link address' })).toHaveValue(
+      'https://example.com',
+    );
+    await links.getByRole('combobox', { name: 'Link to a page' }).selectOption(site.pages[0].id);
+    await links.getByRole('button', { name: 'Close link controls' }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    const nativeSaved = (
+      await (await page.request.get('/api/admin/sites/' + site.id)).json()
+    ).draft.pages[1].blocks.find((b: { id: string }) => b.id === nativeButton.id);
+    expect(nativeSaved.href).toBe('/');
+    expect(nativeSaved.settings.pageId).toBe(site.pages[0].id);
+    expect(nativeSaved.settings.linkHref).toBeUndefined();
+    await page.locator('.canvas-page-picker select').selectOption(site.pages[0].id);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(toolbar).toBeInViewport();
+    await toolbar.getByRole('button', { name: 'Insert…', exact: true }).click();
+    await expect(menu).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await page.screenshot({ path: '/workspace/scratch/sections-mobile.png' });
+    await page.setViewportSize({ width: 667, height: 375 });
+    await toolbar.getByRole('button', { name: 'Insert…', exact: true }).click();
+    await expect(menu).toBeVisible();
+    const popup = await menu.boundingBox();
+    expect(popup!.y + popup!.height).toBeLessThanOrEqual(375);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await cleanup(page, site);

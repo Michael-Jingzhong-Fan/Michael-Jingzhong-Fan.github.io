@@ -13,7 +13,7 @@
     "events": {}
   },
   "markdown": {
-    "name": "Article",
+    "name": "Text",
     "category": "writing",
     "description": "Formatted writing, lists and links.",
     "symbol": "\u00b6",
@@ -112,7 +112,7 @@
     }
   },
   "layout": {
-    "name": "Columns / section",
+    "name": "Section",
     "category": "structure",
     "description": "Responsive boxes and subsections.",
     "symbol": "\u25a5",

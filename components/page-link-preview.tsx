@@ -69,9 +69,15 @@ function PreviewPart({
   if (depth > 2) return null;
   return (
     <div className={'page-preview-part preview-' + b.kind}>
-      {!b.settings.composedContent && b.title && <h4>{b.title}</h4>}
+      {b.kind !== 'layout' && !b.settings.composedContent && b.title && <h4>{b.title}</h4>}
       {b.imageUrl && <img src={b.imageUrl} alt="" loading="lazy" />}
-      {!b.settings.composedContent && b.text && <Markdown>{b.text.slice(0, 1400)}</Markdown>}
+      {!b.settings.composedContent &&
+        b.text &&
+        (b.settings.textStyle === 'heading' ? (
+          <h4>{b.text.slice(0, 1400)}</h4>
+        ) : (
+          <Markdown>{b.text.slice(0, 1400)}</Markdown>
+        ))}
       {b.kind === 'records' && <PreviewRecords block={b} site={site} />}
       {b.kind === 'spreadsheet' && (
         <table>
@@ -128,6 +134,7 @@ export function PageLinkPreview({
   base: string;
   compact?: boolean;
 }) {
+  const linked = block.kind !== 'page-embed' || block.settings.clickable === undefined;
   const target = internalPageTarget(site, block);
   const siteId = target?.siteId,
     path = target?.path;
@@ -156,7 +163,11 @@ export function PageLinkPreview({
     return (
       <section className="panel page-embed page-link-preview">
         <h3>
-          <Link href={href}>{block.title || 'Open page'} ↗</Link>
+          {!linked ? (
+            block.title || 'Page preview'
+          ) : (
+            <Link href={href}>{block.title || 'Open page'} ↗</Link>
+          )}
         </h3>
         <p>
           {document
@@ -180,7 +191,11 @@ export function PageLinkPreview({
     >
       <header>
         <h3>
-          <Link href={href}>{block.title || page.title} ↗</Link>
+          {!linked ? (
+            block.title || page.title
+          ) : (
+            <Link href={href}>{block.title || page.title} ↗</Link>
+          )}
         </h3>
         {preview.description &&
           (preview.presentation.mode === 'summary' ||

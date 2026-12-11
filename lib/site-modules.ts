@@ -56,6 +56,10 @@ export const navigationStyles = [
 ] as const;
 export const moduleSettings = z
   .strictObject({
+    clickable: z.boolean().optional(),
+    linkHref: z.union([siteLink, z.literal('')]).optional(),
+    linkPageId: address.optional(),
+    textStyle: z.enum(['body', 'heading', 'quote', 'highlight']).optional(),
     composedContent: z.boolean().optional(),
     headingLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
     linkPreview: z.enum(['auto', 'custom', 'none']).optional(),
