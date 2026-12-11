@@ -50,6 +50,7 @@ export function expandSnippets(
       settings: {
         ...resolved.settings,
         appearance: { ...resolved.settings.appearance, ...b.settings.appearance },
+        ...(b.settings.sizing ? { sizing: b.settings.sizing } : {}),
       },
     };
   }

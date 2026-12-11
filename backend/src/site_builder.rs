@@ -215,9 +215,22 @@ struct RecordDesign {
     #[serde(skip_serializing_if = "Option::is_none")]
     order: Option<Vec<String>>,
 }
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ObjectSize {
+    width: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    height: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offset: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    top: Option<u16>,
+}
 #[derive(Default, Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 struct Settings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sizing: Option<ObjectSize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     authoring_layer: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -633,6 +646,16 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 }
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
+    if let Some(size) = &s.sizing {
+        require(
+            (5.0..=100.0).contains(&size.width)
+                && size.offset.is_none_or(|v| (0.0..=95.0).contains(&v))
+                && size.width + size.offset.unwrap_or(0.0) <= 100.01
+                && size.height.is_none_or(|v| (32..=2400).contains(&v))
+                && size.top.is_none_or(|v| v <= 2400),
+            "Invalid object dimensions",
+        )?;
+    }
     require(
         s.link_href
             .as_deref()
@@ -2258,6 +2281,21 @@ mod tests {
         bad["pages"][0]["blocks"][0]["settings"]["linkPageId"] = json!("missing");
         assert!(validate(bad).is_err());
         doc["pages"][0]["blocks"][0]["settings"]["textStyle"] = json!("unknown");
+        assert!(validate(doc).is_err());
+    }
+    #[test]
+    fn resized_objects_validate_portable_dimensions() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/capability-sites.json"))
+                .unwrap();
+        let mut doc = cases[0]["site"].clone();
+        doc["pages"][0]["blocks"][0]["settings"]["sizing"] =
+            json!({"width":50,"height":240,"offset":25});
+        assert!(validate(doc.clone()).is_ok());
+        let mut bad = doc.clone();
+        bad["pages"][0]["blocks"][0]["settings"]["sizing"]["width"] = json!(90);
+        assert!(validate(bad).is_err());
+        doc["pages"][0]["blocks"][0]["settings"]["sizing"]["height"] = json!(1);
         assert!(validate(doc).is_err());
     }
     #[test]

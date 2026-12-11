@@ -1,10 +1,12 @@
 'use client';
 import './visual-canvas.css';
+import { CanvasResizeContext, CanvasResizeControls, useCanvasObjectSize } from './canvas-resize';
+import { objectStyle, objectSizing } from '@/lib/object-sizing';
+import { ObjectBox } from './object-box';
 import {
   CanvasInsertContext,
-  ObjectInsertionControls,
-  PageInsertionControl,
   ObjectRibbon,
+  SelectedMoveHandle,
   useObjectDrop,
 } from './canvas-insertion';
 import { textField } from '@/lib/text-object';
@@ -622,7 +624,12 @@ function ModuleContent({
           ⟲ {site.snippets.find((s) => s.id === block.settings.snippetId)?.name} · v
           {block.settings.snippetVersion}
         </small>
-        <InheritedContent blocks={expanded} site={site} navigation={navigation} fields={fields} />
+        <InheritedContent
+          blocks={expanded.map((b) => ({ ...b, settings: { ...b.settings, sizing: undefined } }))}
+          site={site}
+          navigation={navigation}
+          fields={fields}
+        />
       </div>
     ) : (
       <p>Choose a linked component in Configure.</p>
@@ -793,6 +800,12 @@ function CanvasModule({
     api.selectedItem?.props.id !== props.id;
   const selected = api.selectedItem?.props.id === props.id;
   const element = useRef<HTMLDivElement>(null);
+  const sizing = objectSizing({ ...props, kind, children: [] }, site);
+  useCanvasObjectSize(
+    element,
+    sizing,
+    `${api.getSelectorForId(props.id)?.zone}:${api.getSelectorForId(props.id)?.index}:${api.appState.ui.isDragging}`,
+  );
   useEffect(() => {
     const root = element.current;
     if (!root || !canReplaceCanvasMedia(kind, 'image')) return;
@@ -849,6 +862,7 @@ function CanvasModule({
       className={'canvas-module ' + blockClass({ ...props, settings, kind, children: [] })}
       data-canvas-component={props.id}
       data-section-id={props.id}
+      data-object-name={capabilities[kind].name}
       data-object-container={acceptsObject({ kind, settings }) ? '' : undefined}
       data-layout-background={background}
       aria-disabled={false}
@@ -875,12 +889,10 @@ function CanvasModule({
         }
       }}
     >
-      <ObjectInsertionControls
-        id={props.id}
-        inside={acceptsObject({ kind, settings })}
-        section={kind === 'layout'}
-        selected={selected}
-      />
+      {selected && kind !== 'navigation' && <SelectedMoveHandle id={props.id} />}
+      {selected && !['navigation', 'interface-frame', 'interface-part'].includes(kind) && (
+        <CanvasResizeControls id={props.id} kind={kind} size={sizing} element={element} />
+      )}
       {background && (
         <button className="layout-selection-hint" data-editor-action>
           Page frame · select layout
@@ -898,13 +910,15 @@ function CanvasModule({
           }}
         />
       )}
-      <ModuleContent
-        block={{ ...props, settings, kind, children: [] }}
-        site={site}
-        navigation={navigation}
-      >
-        {children}
-      </ModuleContent>
+      <ObjectBox block={{ settings: { ...settings, sizing } }}>
+        <ModuleContent
+          block={{ ...props, settings, kind, children: [] }}
+          site={site}
+          navigation={navigation}
+        >
+          {children}
+        </ModuleContent>
+      </ObjectBox>
       {editable &&
         ((kind === 'image' && !props.imageUrl) ||
           (kind === 'video' && !props.settings.videoUrl) ||
@@ -927,18 +941,28 @@ function InheritedContent({
 }) {
   return (
     <CanvasFieldTargetContext.Provider value={fields}>
-      {blocks.map((b) => (
-        <ModuleContent key={b.id} block={b} site={site} navigation={navigation}>
-          <div className="site-composition composition-nested">
-            <InheritedContent
-              blocks={b.children}
-              site={site}
-              navigation={navigation}
-              fields={fields}
-            />
+      {blocks.map((original) => {
+        const b = {
+          ...original,
+          settings: { ...original.settings, sizing: objectSizing(original, site) },
+        };
+        return (
+          <div key={b.id} className={blockClass(b)} style={objectStyle(b)}>
+            <ObjectBox block={b}>
+              <ModuleContent block={b} site={site} navigation={navigation}>
+                <div className="site-composition composition-nested">
+                  <InheritedContent
+                    blocks={b.children}
+                    site={site}
+                    navigation={navigation}
+                    fields={fields}
+                  />
+                </div>
+              </ModuleContent>
+            </ObjectBox>
           </div>
-        </ModuleContent>
-      ))}
+        );
+      })}
     </CanvasFieldTargetContext.Provider>
   );
 }
@@ -1064,7 +1088,6 @@ function CanvasRoot({
             className={`canvas-composition composition-${composition === 'inherit' ? inherited?.composition || 'stack' : composition}`}
           >
             <DropZone zone="default-zone" disallow={navigationTypes} />
-            <PageInsertionControl />
           </div>
         </PageSurface>
       </SiteFrame>
@@ -2686,6 +2709,7 @@ function Workbench({
           'page-embed',
           'webpage',
           'divider',
+          'button',
         ].includes(i.kind) &&
           i.type !== 'layout')) &&
       (panel === 'saved'
@@ -4121,20 +4145,23 @@ function Workbench({
     </CanvasMediaContext.Provider>
   );
   return (
-    <CanvasObjectCommitContext.Provider value={commitObject}>
-      <CanvasInsertContext.Provider
-        value={{
-          siteId: site.id,
-          dismiss: () => setObjectMenu(null),
-          open: (target) => {
-            setInsertTarget(target);
-            setInsertOpen(true);
-          },
-        }}
-      >
-        {canvasWorkbench}
-      </CanvasInsertContext.Provider>
-    </CanvasObjectCommitContext.Provider>
+    <CanvasResizeContext.Provider
+      value={{
+        start: () => !saving && !media.busy && panelReady(),
+        commit: (id, sizing) => modifyObject({ settings: { sizing } }, false, id),
+      }}
+    >
+      <CanvasObjectCommitContext.Provider value={commitObject}>
+        <CanvasInsertContext.Provider
+          value={{
+            siteId: site.id,
+            dismiss: () => setObjectMenu(null),
+          }}
+        >
+          {canvasWorkbench}
+        </CanvasInsertContext.Provider>
+      </CanvasObjectCommitContext.Provider>
+    </CanvasResizeContext.Provider>
   );
   function menuContextOpen(value: MenuState) {
     menuContext.open(value);

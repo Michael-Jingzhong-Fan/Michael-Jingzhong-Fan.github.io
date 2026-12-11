@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 /** A link capability never nests anchors around interactive applications or other links. */
 export function BlockLink({
   href,
@@ -8,12 +8,14 @@ export function BlockLink({
   label,
   id,
   className = '',
+  style,
 }: {
   href: string;
   children: ReactNode;
   label: string;
   id?: string;
   className?: string;
+  style?: CSSProperties;
 }) {
   const router = useRouter();
   const open = (newTab = false) => {
@@ -27,6 +29,7 @@ export function BlockLink({
   return (
     <div
       id={id}
+      style={style}
       data-section-id={id}
       className={className + ' linked-object'}
       role="link"

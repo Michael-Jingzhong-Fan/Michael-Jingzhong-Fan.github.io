@@ -123,3 +123,60 @@ test('text styles stay atomic while headings participate in contents and page pr
   heading.settings.textStyle = 'body';
   assert.deepEqual(contentsOutline(site.pages[0].blocks), []);
 });
+
+test('directional markers use the closest edge and centres distinguish containers from leaves', async () => {
+  const { dropPosition } = await import('../lib/section-layout');
+  const r = { left: 10, top: 20, width: 300, height: 200 };
+  assert.equal(dropPosition(r, 12, 21, true), 'before');
+  assert.equal(dropPosition(r, 12, 100, true), 'left');
+  assert.equal(dropPosition(r, 309, 100, true), 'right');
+  assert.equal(dropPosition(r, 100, 218, true), 'after');
+  assert.equal(dropPosition(r, 100, 100, true), 'inside');
+  assert.equal(dropPosition(r, 100, 100, false), 'before');
+});
+test('responsive sizing anchors opposite edges, reflows side-resized text and bounds gestures', async () => {
+  const { resizedObject } = await import('../lib/object-sizing');
+  assert.deepEqual(resizedObject({ width: 800, height: 200 }, 'e', -400, 0), {
+    width: 50,
+    offset: 0,
+    top: 0,
+  });
+  assert.deepEqual(resizedObject({ width: 800, height: 200 }, 'w', 200, 0), {
+    width: 75,
+    offset: 25,
+    top: 0,
+  });
+  assert.deepEqual(resizedObject({ width: 800, height: 200 }, 'n', 0, 50), {
+    width: 100,
+    offset: 0,
+    top: 50,
+    height: 150,
+  });
+  assert.deepEqual(resizedObject({ width: 800, height: 400 }, 'se', -200, 0, true), {
+    width: 75,
+    height: 300,
+    offset: 0,
+    top: 0,
+  });
+  assert.equal(resizedObject({ width: 800, height: 200 }, 'e', -100, 0, true).height, undefined);
+  const clamped = resizedObject({ width: 800, height: 200 }, 'se', 900, 900);
+  assert.equal(clamped.width, 100);
+  assert.equal(clamped.height, 1100);
+  const site = blankSite('resized', 'Resized');
+  site.pages[0].blocks = [
+    { ...newText(), settings: { sizing: { width: 50, height: 200, offset: 25 } } },
+  ];
+  assert.equal(siteSchema.safeParse(site).success, true);
+  site.pages[0].blocks[0].settings.sizing!.width = 80;
+  assert.equal(siteSchema.safeParse(site).success, false);
+  const { captureSnippet, linkedInstance, expandSnippets } = await import('../lib/site-library');
+  const { objectSizing } = await import('../lib/object-sizing');
+  site.pages[0].blocks[0].settings.sizing!.width = 50;
+  const snippet = captureSnippet(site.pages[0].blocks[0], 'Sized text');
+  site.snippets = [snippet];
+  const instance = linkedInstance(snippet);
+  assert.equal(objectSizing(instance, site)?.width, 50);
+  instance.settings.sizing = { width: 75 };
+  assert.equal(expandSnippets(site, [instance])[0].settings.sizing?.width, 75);
+  assert.equal(snippet.versions[0].root.settings.sizing?.width, 50);
+});

@@ -96,6 +96,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
       /navigation-horizontal/,
     );
     await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
+    await page.getByRole('button', { name: 'Add objects', exact: true }).click();
     await page.getByRole('button', { name: 'Add Text', exact: true }).click();
     await page.getByRole('combobox', { name: 'Text style', exact: true }).selectOption('heading');
     await expect(frame.locator('.text-style-heading')).toHaveCount(4);

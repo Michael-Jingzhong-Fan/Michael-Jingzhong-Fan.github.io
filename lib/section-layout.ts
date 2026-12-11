@@ -99,3 +99,22 @@ export function placeObject(
   } else blocks.push(item);
   return blocks;
 }
+
+/** One geometric decision drives both the visible insertion marker and the committed drop. */
+export function dropPosition(
+  r: { left: number; top: number; width: number; height: number },
+  x: number,
+  y: number,
+  inside: boolean,
+): InsertPosition {
+  const horizontal = Math.min(28, r.width * 0.2),
+    vertical = Math.min(20, r.height * 0.25);
+  const edges: [InsertPosition, number][] = [
+    ['left', (x - r.left) / horizontal],
+    ['right', (r.left + r.width - x) / horizontal],
+    ['before', (y - r.top) / vertical],
+    ['after', (r.top + r.height - y) / vertical],
+  ];
+  const edge = edges.filter(([, distance]) => distance <= 1).sort((a, b) => a[1] - b[1])[0];
+  return edge?.[0] || (inside ? 'inside' : y < r.top + r.height / 2 ? 'before' : 'after');
+}

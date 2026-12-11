@@ -1,3 +1,5 @@
+import { ObjectBox } from './object-box';
+import { objectStyle } from '@/lib/object-sizing';
 import { BlockLink } from './block-link';
 import { ComposedSection } from './composed-section';
 import { ServerPersonalComponent } from './personal-renderer';
@@ -219,6 +221,7 @@ export async function Blocks({
               key={`${index}-${b.id}`}
               id={b.id}
               className={blockClass(b)}
+              style={objectStyle(b)}
               href={siteHref(
                 base,
                 b.settings.linkPageId
@@ -229,7 +232,7 @@ export async function Blocks({
               )}
               label={b.title || 'Open linked page'}
             >
-              {content}
+              <ObjectBox block={b}>{content}</ObjectBox>
             </BlockLink>
           ) : (
             <div
@@ -238,8 +241,9 @@ export async function Blocks({
               data-section-id={b.id}
               tabIndex={-1}
               className={blockClass(b)}
+              style={objectStyle(b)}
             >
-              {content}
+              <ObjectBox block={b}>{content}</ObjectBox>
             </div>
           );
         }),

@@ -105,6 +105,15 @@ export const moduleSettings = z
       .record(address, text(0, 100000))
       .refine((v) => Object.keys(v).length <= 30)
       .optional(),
+    sizing: z
+      .strictObject({
+        width: z.number().min(5).max(100),
+        height: z.number().int().min(32).max(2400).optional(),
+        offset: z.number().min(0).max(95).optional(),
+        top: z.number().int().min(0).max(2400).optional(),
+      })
+      .refine((s) => s.width + (s.offset || 0) <= 100.01, 'Keep the object inside its section')
+      .optional(),
     appearance: z
       .strictObject({
         surface: z.enum(['plain', 'panel', 'accent']).optional(),

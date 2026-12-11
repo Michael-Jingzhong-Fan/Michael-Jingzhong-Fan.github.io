@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { registerOverlayPortal, useGetPuck, usePuck } from '@puckeditor/core';
 import { newBlock, type SiteDefinition, type SiteBlock } from '@/lib/site-builder';
 import {
+  dropPosition,
   newSection,
   newText,
   insertionPoint,
@@ -14,88 +15,34 @@ import { dockCategories, type LibraryItem } from '@/lib/page-design';
 import { isTextObject, textStyle } from '@/lib/text-object';
 import { SiteLinkPicker } from './site-link-picker';
 export const objectDragType = 'application/x-in-between-object';
-const sectionDragType = 'application/x-in-between-section';
 export const CanvasInsertContext = createContext<{
-  open: (target: InsertTarget) => void;
   siteId: string;
   dismiss: () => void;
-}>({ open: () => {}, siteId: '', dismiss: () => {} });
-export function ObjectInsertionControls({
-  id,
-  inside,
-  section,
-  selected,
-}: {
-  id: string;
-  inside: boolean;
-  section: boolean;
-  selected: boolean;
-}) {
+}>({ siteId: '', dismiss: () => {} });
+export function SelectedMoveHandle({ id }: { id: string }) {
   const context = useContext(CanvasInsertContext),
-    ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const disposals = [...(ref.current?.querySelectorAll('button') || [])].map((button) =>
-      registerOverlayPortal(button, { disableDrag: true }),
-    );
-    return () => disposals.forEach((dispose) => dispose?.());
-  }, [inside, section]);
-  return (
-    <div className="object-insert-controls" ref={ref}>
-      {(
-        [
-          'before',
-          'after',
-          ...(section ? ['left', 'right'] : []),
-          ...(inside ? ['inside'] : []),
-        ] as const
-      ).map((position) => (
-        <button
-          key={position}
-          tabIndex={selected ? 0 : -1}
-          data-editor-action
-          className={'insert-' + position}
-          aria-label={'Insert ' + position + ' this object'}
-          title={'Insert ' + position}
-          onClick={(e) => {
-            e.stopPropagation();
-            context.open({ id, position: position as InsertTarget['position'] });
-          }}
-        >
-          +
-        </button>
-      ))}
-      {section && (
-        <button
-          data-editor-action
-          className="section-move-grip"
-          tabIndex={-1}
-          draggable
-          aria-label="Drag section to split or nest"
-          title="Drag to an edge to split; centre to nest"
-          onDragStart={(e) => {
-            e.stopPropagation();
-            e.dataTransfer.setData(objectDragType, JSON.stringify({ siteId: context.siteId, id }));
-            e.dataTransfer.setData(sectionDragType, 'true');
-            e.dataTransfer.effectAllowed = 'move';
-          }}
-        >
-          ⠿
-        </button>
-      )}
-    </div>
+    ref = useRef<HTMLButtonElement>(null);
+  useEffect(
+    () => (ref.current ? registerOverlayPortal(ref.current, { disableDrag: true }) : undefined),
+    [],
   );
-}
-export function PageInsertionControl() {
-  const { open } = useContext(CanvasInsertContext);
   return (
     <button
-      className="page-insert-control"
+      ref={ref}
+      className="object-move-grip"
       data-editor-action
-      aria-label="Insert at end of page"
-      title="Insert at end of page"
-      onClick={() => open({ position: 'inside' })}
+      draggable
+      tabIndex={-1}
+      aria-label="Drag selected object"
+      title="Drag selection to move, split or nest"
+      onDragStart={(e) => {
+        context.dismiss();
+        e.stopPropagation();
+        e.dataTransfer.setData(objectDragType, JSON.stringify({ siteId: context.siteId, id }));
+        e.dataTransfer.effectAllowed = 'move';
+      }}
     >
-      +
+      ⠿
     </button>
   );
 }
@@ -104,6 +51,11 @@ const basicFactories = {
   Text: newText,
   Image: () => newBlock('image'),
   View: () => ({ ...newBlock('page-embed'), title: '', href: '', settings: { clickable: false } }),
+  Video: () => newBlock('video'),
+  Audio: () => newBlock('audio'),
+  'Media embed': () => newBlock('embed'),
+  Divider: () => newBlock('divider'),
+  Button: () => newBlock('button'),
 };
 export function ObjectRibbon({
   site,
@@ -134,12 +86,23 @@ export function ObjectRibbon({
     library.some(
       (i) =>
         i.kind ===
-        { Section: 'layout', Text: 'markdown', Image: 'image', View: 'page-embed' }[name],
+        {
+          Section: 'layout',
+          Text: 'markdown',
+          Image: 'image',
+          View: 'page-embed',
+          Video: 'video',
+          Audio: 'audio',
+          'Media embed': 'embed',
+          Divider: 'divider',
+          Button: 'button',
+        }[name],
     );
   const api = usePuck(),
     get = useGetPuck();
   const selected = api.selectedItem;
   const [query, setQuery] = useState('');
+  const [dragging, setDragging] = useState(false);
   const ribbon = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   useEffect(() => {
@@ -243,96 +206,152 @@ export function ObjectRibbon({
       role="toolbar"
       aria-label="Insert and format objects"
     >
-      {Object.entries(basicFactories).map(([name, make]) => (
-        <button
-          key={name}
-          disabled={busy || !supported(name)}
-          draggable={!busy && supported(name)}
-          onDragStart={(e) => {
-            onClose();
-            e.dataTransfer.setData(
-              objectDragType,
-              JSON.stringify({ siteId: site.id, block: make() }),
-            );
-            if (name === 'Section') e.dataTransfer.setData(sectionDragType, 'true');
-            e.dataTransfer.effectAllowed = 'copy';
-          }}
-          onClick={() => onInsert(make(), destination)}
-          title={'Add or drag ' + name}
-          aria-label={'Add ' + name}
-        >
-          {name === 'Section' ? '▢' : name === 'Text' ? 'T' : name === 'Image' ? '▧' : '▣'}{' '}
-          <span>{name}</span>
-        </button>
-      ))}
       <button
+        className="object-dock-trigger"
         data-insert-trigger
         disabled={busy}
+        aria-label="Add objects"
+        title="Add objects (/)"
         aria-expanded={open}
         onClick={open ? onClose : () => onOpen(destination)}
       >
-        Insert…
+        +
       </button>
       {open && (
-        <div
-          className="object-insert-menu"
-          style={{ ...position, maxHeight: `min(65dvh, calc(100dvh - ${position.top + 8}px))` }}
+        <aside
+          className="object-insertion-dock"
+          data-dragging={dragging || undefined}
           role="group"
           aria-label="Choose an object to insert"
         >
-          <button onClick={onClose} aria-label="Close insertion menu">
-            ×
-          </button>
-          <strong>Add at the selected insertion point</strong>
-          {Object.entries(basicFactories).map(([name, make]) => (
-            <button
-              key={name}
-              disabled={busy || !supported(name)}
-              onClick={() => onInsert(make(), destination)}
-            >
-              {name}
+          <header>
+            <h2>Add to your page</h2>
+            <button onClick={onClose} aria-label="Close insertion dock">
+              ×
             </button>
-          ))}
-          <label className="object-search">
-            Find an object or preset
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" />
-          </label>
-          {[...dockCategories, { id: 'saved', name: 'Your saved designs' }].map((category) => {
-            const items = library.filter(
-              (i) =>
-                i.category === category.id &&
-                (i.category === 'saved' ||
-                  (![
-                    'hero',
-                    'quote',
-                    'callout',
-                    'heading',
-                    'links',
-                    'markdown',
-                    'image',
-                    'page-embed',
-                  ].includes(i.kind) &&
-                    i.type !== 'layout')) &&
-                (!query ||
-                  (i.name + ' ' + i.description).toLowerCase().includes(query.toLowerCase())),
-            );
-            return items.length ? (
-              <details key={category.id} open={query ? true : undefined}>
-                <summary>{category.name}</summary>
-                {items.map((i) => (
+            <label className="object-search">
+              Find an object or preset
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search…"
+              />
+            </label>
+          </header>
+          <div className="object-dock-scroll">
+            <h3>Common objects</h3>
+            <p className="design-help">
+              Drag onto an edge to share space, or into a section. Click to add at the selection.
+            </p>
+            <div className="object-dock-grid">
+              {Object.entries(basicFactories)
+                .filter(([name]) => !query || name.toLowerCase().includes(query.toLowerCase()))
+                .map(([name, make]) => (
                   <button
-                    key={i.type}
-                    disabled={busy}
-                    title={i.description}
-                    onClick={() => onInsert(i.make(), destination)}
+                    key={name}
+                    disabled={busy || !supported(name)}
+                    draggable={!busy && supported(name)}
+                    aria-label={'Add ' + name}
+                    onDragEnd={() => setDragging(false)}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setDragImage(e.currentTarget, 12, 12);
+                      requestAnimationFrame(() => setDragging(true));
+                      e.dataTransfer.setData(
+                        objectDragType,
+                        JSON.stringify({ siteId: site.id, block: make() }),
+                      );
+                      e.dataTransfer.effectAllowed = 'copy';
+                    }}
+                    onClick={() => onInsert(make(), destination)}
                   >
-                    {i.symbol} {i.name}
+                    <span aria-hidden="true">
+                      {
+                        (
+                          {
+                            Section: '▢',
+                            Text: 'T',
+                            Image: '▧',
+                            View: '▣',
+                            Video: '▶',
+                            Audio: '♫',
+                            'Media embed': '▣',
+                            Divider: '—',
+                            Button: '↗',
+                          } as Record<string, string>
+                        )[name]
+                      }
+                    </span>
+                    {name}
                   </button>
                 ))}
-              </details>
-            ) : null;
-          })}
-        </div>
+            </div>
+            <h3>Presets & applications</h3>
+            {[...dockCategories, { id: 'saved', name: 'Your saved designs' }].map((category) => {
+              const items = library.filter(
+                (i) =>
+                  i.category === category.id &&
+                  (i.category === 'saved' ||
+                    (![
+                      'hero',
+                      'markdown',
+                      'heading',
+                      'quote',
+                      'callout',
+                      'links',
+                      'image',
+                      'page-embed',
+                      'video',
+                      'audio',
+                      'embed',
+                      'divider',
+                      'button',
+                    ].includes(i.kind) &&
+                      i.type !== 'layout')) &&
+                  (!query ||
+                    (i.name + ' ' + i.description).toLowerCase().includes(query.toLowerCase())),
+              );
+              return items.length ? (
+                <section className="object-dock-presets" key={category.id}>
+                  <h4>{category.name}</h4>
+                  {items.map((i) => (
+                    <button
+                      key={i.type}
+                      disabled={busy}
+                      draggable={!busy}
+                      title={i.description}
+                      onClick={() => onInsert(i.make(), destination)}
+                      onDragEnd={() => setDragging(false)}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setDragImage(e.currentTarget, 12, 12);
+                        requestAnimationFrame(() => setDragging(true));
+                        e.dataTransfer.setData(
+                          objectDragType,
+                          JSON.stringify({ siteId: site.id, block: i.make() }),
+                        );
+                        e.dataTransfer.effectAllowed = 'copy';
+                      }}
+                    >
+                      <span aria-hidden="true">{i.symbol}</span>
+                      <span>
+                        <strong>{i.name}</strong>
+                        <small>{i.description}</small>
+                      </span>
+                    </button>
+                  ))}
+                </section>
+              ) : null;
+            })}
+          </div>
+        </aside>
+      )}
+      {selected?.props.settings?.sizing && (
+        <button
+          aria-label="Reset object size"
+          disabled={busy}
+          onClick={() => onModify({ settings: { sizing: undefined } })}
+        >
+          Reset size
+        </button>
       )}
       <select
         aria-label="Text style"
@@ -429,65 +448,45 @@ export function useObjectDrop(
     let marked: HTMLElement | null = null;
     function clear() {
       marked?.removeAttribute('data-object-drop');
+      marked?.removeAttribute('data-drop-label');
       marked = null;
     }
     function target(e: DragEvent): InsertTarget {
-      const tagged = (e.target as Element).closest<HTMLElement>('[data-canvas-component]');
-      let node = tagged?.matches('.canvas-module')
-        ? tagged
-        : [...doc.querySelectorAll<HTMLElement>('.canvas-module')].find(
-            (el) => tagged && el.dataset.canvasComponent === tagged.dataset.canvasComponent,
+      const candidates = [...doc.querySelectorAll<HTMLElement>('.canvas-module')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.width > 0 &&
+            r.height > 0 &&
+            e.clientX >= r.left &&
+            e.clientX <= r.right &&
+            e.clientY >= r.top &&
+            e.clientY <= r.bottom
           );
-      if (e.dataTransfer?.types.includes(sectionDragType)) {
-        const sections = [...doc.querySelectorAll<HTMLElement>('.canvas-module.block-layout')]
-          .filter((el) => {
-            const r = el.getBoundingClientRect();
-            return (
-              e.clientX >= r.left &&
-              e.clientX <= r.right &&
-              e.clientY >= r.top &&
-              e.clientY <= r.bottom &&
-              Math.min(
-                e.clientX - r.left,
-                r.right - e.clientX,
-                e.clientY - r.top,
-                r.bottom - e.clientY,
-              ) < 24
-            );
-          })
-          .sort((a, b) => (a.contains(b) ? 1 : b.contains(a) ? -1 : 0));
-        node = sections[0] || node;
-      }
+        })
+        .sort((a, b) => (a.contains(b) ? 1 : b.contains(a) ? -1 : 0));
+      const node = candidates[0];
       if (!node) {
         clear();
         marked = doc.querySelector<HTMLElement>('[data-puck-dropzone="root:default-zone"]');
         marked?.setAttribute('data-object-drop', 'inside');
         return { position: 'inside' };
       }
-      const r = node.getBoundingClientRect(),
-        x = (e.clientX - r.left) / r.width,
-        y = (e.clientY - r.top) / r.height;
-      const inside = node.hasAttribute('data-object-container');
-      const position: InsertTarget['position'] = node.classList.contains('block-navigation')
-        ? y < 0.5
+      const r = node.getBoundingClientRect();
+      const position = node.classList.contains('block-navigation')
+        ? e.clientY < r.top + r.height / 2
           ? 'before'
           : 'after'
-        : x < 0.18
-          ? 'left'
-          : x > 0.82
-            ? 'right'
-            : y < 0.22
-              ? 'before'
-              : y > 0.78
-                ? 'after'
-                : inside
-                  ? 'inside'
-                  : y < 0.5
-                    ? 'before'
-                    : 'after';
+        : dropPosition(r, e.clientX, e.clientY, node.hasAttribute('data-object-container'));
       clear();
       marked = node;
       node.setAttribute('data-object-drop', position);
+      node.dataset.dropLabel =
+        { before: 'Above', after: 'Below', left: 'Left of', right: 'Right of', inside: 'Inside' }[
+          position
+        ] +
+        ' ' +
+        (node.dataset.objectName || 'object');
       return { id: node.dataset.canvasComponent, position };
     }
     const over = (e: DragEvent) => {

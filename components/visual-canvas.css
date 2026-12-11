@@ -224,55 +224,7 @@
   opacity: 1;
 }
 
-/* Insertion affordances stay quiet until their object is hovered or keyboard focused. */
-.object-insert-controls {
-  position: absolute;
-  inset: 0;
-  pointer-events: none !important;
-  z-index: 55;
-}
-.object-insert-controls button {
-  position: absolute;
-  pointer-events: none !important;
-  opacity: 0;
-  padding: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--panel);
-  color: var(--gold);
-  border: 1px solid var(--gold);
-}
-.object-insert-controls .insert-before {
-  top: -13px;
-  left: 50%;
-}
-.object-insert-controls .insert-after {
-  bottom: -13px;
-  left: 50%;
-}
-.object-insert-controls .insert-inside {
-  bottom: 8px;
-  right: 8px;
-}
-.object-insert-controls .section-move-grip {
-  top: 4px;
-  left: 4px;
-  cursor: grab;
-}
-.canvas-module {
-  position: relative;
-}
-.canvas-module:hover > .object-insert-controls button,
-.object-insert-controls:focus-within button,
-.object-insert-controls button:focus-visible {
-  opacity: 1;
-  pointer-events: auto !important;
-}
-.canvas-module:has(.canvas-module:hover) > .object-insert-controls button {
-  opacity: 0;
-  pointer-events: none !important;
-}
+/* One insertion marker follows the exact object chosen by the geometry policy. */
 .canvas-module[data-object-drop]::after {
   content: '';
   position: absolute;
@@ -301,6 +253,19 @@
   height: 4px;
   border: 0;
   background: var(--gold);
+}
+.canvas-module[data-object-drop]::before {
+  content: attr(data-drop-label);
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 81;
+  color: var(--gold);
+  background: var(--panel);
+  padding: 3px 7px;
+  border-radius: 4px;
+  font: 11px var(--sans);
+  pointer-events: none;
 }
 .object-ribbon {
   display: flex;
@@ -375,40 +340,233 @@
   }
 }
 
-.object-insert-controls .insert-left {
-  left: -10px;
-  top: 50%;
-}
-.object-insert-controls .insert-right {
-  right: -10px;
-  top: 50%;
-}
-.object-insert-menu .object-search {
-  width: 100%;
-}
-
 [data-puck-dropzone='root:default-zone'][data-object-drop='inside'] {
   outline: 2px dashed var(--gold);
   outline-offset: -2px;
 }
 
-.page-insert-control {
-  display: block;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  margin: 8px auto;
-  border: 1px solid var(--gold);
+.object-ribbon .object-dock-trigger {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 115;
+  width: 48px;
+  height: 48px;
+  min-height: 48px !important;
   border-radius: 50%;
+  font-size: 30px !important;
+  background: var(--gold);
+  color: var(--bg);
+  box-shadow: 0 4px 16px #0008;
+}
+.object-ribbon .object-dock-trigger:is(:hover, [aria-expanded='true']) {
+  background: var(--gold);
+  color: var(--bg);
+  border-color: var(--gold);
+}
+.object-insertion-dock {
+  position: fixed;
+  right: 20px;
+  bottom: 80px;
+  z-index: 180;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(72dvh, calc(100dvh - 160px));
+  background: var(--panel);
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  box-shadow: 0 12px 35px #0009;
+  display: flex;
+  flex-direction: column;
+  white-space: normal;
+  overflow: hidden;
+}
+.object-insertion-dock header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid #53423e;
+  flex-shrink: 0;
+}
+.object-insertion-dock h2 {
+  margin: 0;
+  font: 600 17px var(--sans);
+}
+.object-insertion-dock header .object-search {
+  grid-column: 1/-1;
+  font-size: 11px;
+}
+.object-insertion-dock input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+  margin: 4px 0 0;
+}
+.object-dock-scroll {
+  padding: 12px;
+  overflow: auto;
+  min-height: 0;
+}
+.object-dock-scroll h3 {
+  margin: 8px 0;
+  font: 600 15px var(--sans);
   color: var(--gold);
-  opacity: 0;
 }
-.canvas-composition:hover:not(:has(.canvas-module:hover)) > .page-insert-control,
-.page-insert-control:focus-visible {
-  opacity: 1;
+.object-dock-scroll .design-help {
+  font-size: 11px;
+  margin: 4px 0 12px;
 }
-@media (hover: none) {
-  .page-insert-control {
-    opacity: 1;
+.object-dock-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.object-ribbon .object-dock-grid button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  padding: 9px 4px;
+  min-height: 60px;
+  white-space: normal;
+}
+.object-dock-grid button span {
+  display: block !important;
+  font-size: 21px;
+}
+.object-dock-presets h4 {
+  margin: 16px 0 7px;
+  font: 600 12px var(--sans);
+}
+.object-dock-presets button {
+  display: flex;
+  text-align: left;
+  gap: 8px;
+  width: 100%;
+  margin: 5px 0;
+  white-space: normal;
+}
+.object-dock-presets button span {
+  display: block !important;
+}
+.object-dock-presets small {
+  display: block;
+  color: var(--muted);
+  font: 11px/1.4 var(--sans);
+  margin-top: 3px;
+}
+.object-resize-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none !important;
+  z-index: 85;
+}
+.object-resize-controls button {
+  position: absolute;
+  padding: 0;
+  width: 16px;
+  height: 16px;
+  min-width: 0;
+  min-height: 0;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  pointer-events: auto !important;
+  touch-action: none;
+}
+.object-resize-controls button span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: auto;
+  background: var(--gold);
+  border: 1px solid #171216;
+}
+.object-resize-controls [data-resize-handle='nw'] {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.object-resize-controls [data-resize-handle='n'] {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+.object-resize-controls [data-resize-handle='ne'] {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.object-resize-controls [data-resize-handle='e'] {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+.object-resize-controls [data-resize-handle='se'] {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.object-resize-controls [data-resize-handle='s'] {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+.object-resize-controls [data-resize-handle='sw'] {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.object-resize-controls [data-resize-handle='w'] {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
+}
+.object-resize-label {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 80vw;
+  background: var(--panel);
+  border: 1px solid var(--gold);
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: var(--gold);
+  font: 11px var(--sans);
+}
+.object-move-grip {
+  position: absolute;
+  top: -28px;
+  left: calc(50% + 20px);
+  z-index: 86;
+  cursor: grab;
+  padding: 0;
+  width: 26px;
+  height: 24px;
+  background: var(--panel);
+  color: var(--gold);
+}
+@media (pointer: coarse) {
+  .object-resize-controls button {
+    width: 28px;
+    height: 28px;
   }
+}
+@media (max-width: 680px) {
+  .object-ribbon .object-dock-trigger {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    right: 14px;
+  }
+  .object-insertion-dock {
+    right: 12px;
+    bottom: calc(134px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 270px);
+  }
+}
+
+.object-insertion-dock[data-dragging] {
+  opacity: 0;
+  pointer-events: none;
 }
