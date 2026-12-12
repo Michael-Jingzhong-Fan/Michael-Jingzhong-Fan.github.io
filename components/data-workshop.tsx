@@ -101,7 +101,7 @@ export function DataWorkshop({
       if (
         definition.read === 'public' &&
         !window.confirm(
-          'When connected to a published page, entries, discussions and shared activity totals in this source become public immediately, including future contributions. Personal notes and progress stay private. Enable public reads?',
+          'When connected to a page shared with anyone who has the link, entries, discussions and shared activity totals become readable, including future contributions. Personal notes and progress stay private. Allow these reads?',
         )
       )
         return;
@@ -115,7 +115,9 @@ export function DataWorkshop({
       setSelected(result.id);
       setEpoch((v) => v + 1);
       setEditing(false);
-      setNotice('Data source saved. Page publishing and live record editing are separate.');
+      setNotice(
+        'Data source saved. Record permissions apply to the entries. Use Share to control access to the document.',
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save');
     } finally {
@@ -452,7 +454,9 @@ export function DataWorkshop({
                         }
                       >
                         <option value="workspace">Signed-in workspace members</option>
-                        <option value="public">Visitors, when placed on a published page</option>
+                        <option value="public">
+                          Anyone with the link, when the document is shared
+                        </option>
                       </select>
                     </label>
                     <label>

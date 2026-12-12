@@ -2,25 +2,29 @@
 
 Michael Fan’s personal space for writing, keepsakes, a browser-local productivity workshop and a navigable memory gallery. Responsive black and rose gold design; local fonts, restrained CSS animation and optional, demand-rendered WebGL.
 
+**Start in Documents** at `/`. Create a blank note or choose **Personal homepage** under **Start with a template** for an editable journal, keepsakes collection and palace. Pages, Layout and Content save automatically. Choose **Share** to invite a signed-in account as a Viewer or Editor, or explicitly enable viewing by anyone with the link. New documents start restricted. Open **Themes** to build a reusable design.
+
+[Documents, sharing and themes](docs/AUTOSAVE-SHARING-AND-THEMES.md) describes this workflow, recovery and preview persistence. Earlier design reviews below describe past releases. Update the release worker before staging a new preview to continue the latest saved development workspace.
+
 This is the reconstruction of the application lost from the earlier cloud workspace. [Recovery inventory](docs/RECOVERY-CHECKLIST.md) maps the conversation’s requirements to source and checks. Exact former source, wording and pixels were unavailable; example writing and memories are explicitly labelled samples. Source is saved on `recovery/in-between`; publishing the cloud environment does **not** publish Git commits or back up application data.
 
 The [authoring UX guide](docs/AUTHORING-UX.md) covers the redesigned editing dialogs, navigation, two-stage drag ranking and mixed blog with shared entry embeds.
 
-The [Documents library](docs/DOCUMENT-LIBRARY-UX.md) at `/studio` provides search, recent files, stars, folders and contextual file actions, with one document per editor and saving independent of workflow navigation. Its [generated palace view and unified properties dock](docs/EDITOR-PROPERTIES-AND-LIBRARY-PALACE.md) add nested document/page doors, on-demand 3D navigation and content/style editing without changing stages. See [Workspace flows](docs/WORKSPACE-FLOWS.md) for contextual page/section navigation and mobile inspector review.
+The [Documents library](docs/DOCUMENT-LIBRARY-UX.md) at `/` and `/studio` provides search, recent files, stars, folders and contextual file actions, with one document per editor and saving independent of workflow navigation. Its [generated palace view and unified properties dock](docs/EDITOR-PROPERTIES-AND-LIBRARY-PALACE.md) add nested document/page doors, on-demand 3D navigation and content/style editing without changing stages. See [Workspace flows](docs/WORKSPACE-FLOWS.md) for contextual page/section navigation and mobile inspector review.
 
-The [workflow follow-up](docs/WORKFLOW-CONTEXT-UX.md) adds return-to-file context, protected browser Back/Forward, named page creation, on-demand mobile component tools and a compact saved-preview/publication review. Page address changes update linked designs without mutating their saved versions.
+The [workflow follow-up](docs/WORKFLOW-CONTEXT-UX.md) adds return-to-file context, protected browser Back/Forward, named page creation, on-demand mobile component tools and the saved preview. Page address changes update linked designs without mutating their saved versions.
 
 The [self-hosting guide](docs/SELF-HOSTING.md) explains how the public website and core builder interface are composed from the same editable component documents. Owners can design, privately try and activate the builder's own interface at `/studio/interface`, with independent recovery at `/studio/recovery`.
 
-The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Design, Content, and Review & publish, with a quiet structure view and clearer task landmarks. [Document workflows](docs/DOCUMENT-WORKFLOW.md) add private notes, File → Copy/Merge, stable page links and reviewed shared page formats.
+The [guided builder workflow](docs/BUILDER-GUIDANCE.md) separates Pages, Layout and Content, with a quiet structure view and clearer task landmarks. [Document workflows](docs/DOCUMENT-WORKFLOW.md) add private notes, File → Copy/Merge, stable page links and reviewed shared page formats.
 
 [Spatial website organisation](docs/SPATIAL-WEBSITE-WORKFLOW.md) adds interchangeable hierarchy/palace views of the same page pool, shared page-embed presentation and on-demand interactive previews, application dock presets and context-anchored inline annotations.
 
-[The authoring coherence review](docs/COHERENCE-REVIEW.md) connects creation, reuse, private draft conversion, visual entry regions and a combined publication review. Fresh v4 examples demonstrate split review layouts and a navigable page-palace arrangement.
+[The authoring coherence review](docs/COHERENCE-REVIEW.md) connects creation, reuse, private draft conversion, visual entry regions and the previous publication review. Fresh v4 examples demonstrate split review layouts and a navigable page-palace arrangement.
 
 [Delivery telemetry](docs/TELEMETRY.md) adds a private world → region → CDN explorer, customer-distribution filters, issue evidence and revisioned aggregate ingestion. Try **Delivery observatory** in the v5 filled examples or create it from the Workspaces templates.
 
-The [editor workspace review](docs/EDITOR-WORKSPACE-UX.md) documents persistent commands, contextual properties, direct page-text editing, drag-only navigation guides and the Pages → Layout → Content → Review workflow.
+The [editor workspace review](docs/EDITOR-WORKSPACE-UX.md) documents persistent commands, contextual properties, direct page-text editing, drag-only navigation guides and the Pages → Layout → Content workflow.
 
 The [workspace usability audit](docs/WORKSPACE-USABILITY-AUDIT.md) covers compact pinned commands, visible task changes, direct shared-template editing, current-entry management, consistent workspace names and keyboard-accessible file tools. Existing entries can be reopened in **Entries → Current entries**; changes remain private drafts until reviewed.
 
@@ -116,7 +120,7 @@ Do not run browser tests against a personal production database: they create and
 
 ### Pages, templates and complete websites
 
-Open `/studio/sites` to build pages, reusable template presets, custom blog sections with typed fields, navigation and themes without editing source. Separate websites live at `/sites/<id>/`. Save a private draft, preview it, then publish an explicit revision; restore history without changing the published version. The main website uses the same document renderer and reusable journal/dashboard/3D feature blocks. See [the site workshop guide](docs/SITE-WORKSHOP.md) and [architecture review](docs/ARCHITECTURE-REVIEW.md). This update includes a database migration; deploy through the normal reviewed code-release workflow.
+Open `/studio/sites` to build pages, reusable template presets, custom blog sections with typed fields, navigation and themes without editing source. Separate websites live at `/sites/<id>/`. The document link shows saved updates to its permitted audience. Restoring a previous version updates that same link. The main website uses the same document renderer and reusable journal/dashboard/3D feature blocks. See [the site workshop guide](docs/SITE-WORKSHOP.md) and [architecture review](docs/ARCHITECTURE-REVIEW.md). This update includes a database migration; deploy through the normal reviewed code-release workflow.
 
 The optional [Puck visual canvas](docs/VISUAL-SYSTEM.md) supports nested responsive layouts and real modules for uploaded video, spreadsheets, meeting rooms and hosted checkout. Templates can change menu position, links and page composition; navigation can also be placed as a module anywhere in a page. Portable template packs provide a sharing format without requiring authors to write React/CSS. [Keyboard editing and undo](docs/KEYBOARD-EDITING.md) explains shortcut scope, native text history, local document/form/layout history, clipboard fallback and saving.
 

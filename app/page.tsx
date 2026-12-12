@@ -1,10 +1,13 @@
-import { MainPage } from '@/components/site-renderer';
+import { StudioInterfaceProvider } from '@/components/studio-interface';
+import { WorkspaceHome } from '@/components/workspace-home';
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Documents', robots: { index: false, follow: false } };
 export default function Page() {
-  return <MainPage path="/" />;
-}
-
-export async function generateMetadata() {
-  const { sitePageMetadata } = await import('@/lib/server');
-  return sitePageMetadata('main', '/');
+  return (
+    <StudioInterfaceProvider>
+      <main id="main">
+        <WorkspaceHome />
+      </main>
+    </StudioInterfaceProvider>
+  );
 }

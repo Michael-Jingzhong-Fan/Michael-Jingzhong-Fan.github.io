@@ -1,5 +1,7 @@
 # Documents that can become websites
 
+> **Workflow update, 12 December 2026.** [Documents, sharing and themes](AUTOSAVE-SHARING-AND-THEMES.md) supersedes the historical save and publication steps below. Open Documents at `/`. Pages, Layout and Content save automatically. Use Share to manage who can see or edit saved changes.
+
 Open **Documents** at `/studio`. Choose **New → Blank note** to write immediately, or **New → Website or template** to start with a layout. **File → New document** remains available inside the document organiser. A document can begin as a private note and later acquire more pages, menus and application sections. It uses the same saved website definition throughout; there is no separate conversion or code generation step to run.
 
 ## Finding and organising work

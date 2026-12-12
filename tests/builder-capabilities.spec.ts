@@ -119,9 +119,9 @@ test('structured pages, accessible interactions, pinned versions, publication pr
     ).toBe(400);
     expect(
       (
-        await page.request.post(`/api/admin/sites/${id}/publish`, {
+        await page.request.put(`/api/admin/sites/${id}/sharing`, {
           headers: { origin },
-          data: { revision: saved.revision },
+          data: { visibility: 'public' },
         })
       ).ok(),
     ).toBe(true);
@@ -200,7 +200,7 @@ test('library design editing and direct canvas saves persist through Rust withou
       .fill('Welcome to this space.');
     await saveContentAndReview(page);
     await expect(
-      page.getByRole('heading', { name: 'Publish this website', exact: true }),
+      page.getByRole('heading', { name: 'Reusable sections', exact: true }),
     ).toBeVisible();
     let saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     expect(saved.publishedRevision).toBeNull();
@@ -227,9 +227,7 @@ test('library design editing and direct canvas saves persist through Rust withou
     await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     await saveContentAndReview(page);
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Private draft saved',
-    );
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     expect(
       saved.draft.pages[0].blocks.some(
@@ -283,7 +281,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
         });
       } else await route.continue();
     });
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.keyboard.press('ControlOrMeta+s');
     try {
       // Saving belongs to the stable controller host; the inner pane frame is document data.
       await expect(page.locator('.design-workbench')).toHaveAttribute('aria-busy', 'true');
@@ -303,9 +301,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       frame.getByRole('heading', { name: 'Recovered draft content', exact: true }),
     ).toBeVisible();
     await saveContentAndReview(page);
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Private draft saved',
-    );
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     expect(await page.evaluate((key) => localStorage.getItem(key), recoveryKey)).toBeNull();
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await openBuilderTools(page);
@@ -329,8 +325,8 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       page.getByRole('heading', { name: 'Review installation: Article', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Install reviewed library', exact: true }).click();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     expect(saved.draft.pages[0].blocks[0].title).toBe('Recovered draft content');
     expect(saved.draft.snippets).toHaveLength(1);

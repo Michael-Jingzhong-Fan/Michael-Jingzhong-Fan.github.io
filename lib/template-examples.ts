@@ -13,6 +13,11 @@ import { walkBlocks } from './site-library';
 export const exampleMarker = 'In-Between filled examples v6';
 export const examplePages = [
   [
+    'personal-home',
+    'Personal homepage',
+    'The original black-and-rose-gold home, rebuilt as editable writing, journal, keepsake and palace sections.',
+  ],
+  [
     'shop',
     'Small shop',
     'A product catalogue, a checkout page and participant-private enquiries, linked as one website.',
@@ -572,6 +577,52 @@ export function buildExampleSite(id: string, assets: ExampleAssets = { images: [
         text: 'Subscribe for occasional updates.',
       },
       { ...newBlock('links'), title: 'Read the journal', href: '/journal' },
+    ],
+    'personal-home': [
+      {
+        ...newBlock('layout'),
+        title: 'Welcome',
+        settings: { columns: 1 },
+        children: [
+          { ...newBlock('heading'), title: 'A place for everything in between.' },
+          {
+            ...newBlock('markdown'),
+            title: '',
+            text: 'Thoughts that wander. Things worth keeping. A personal collection of what it means to be here.',
+          },
+        ],
+      },
+      record(journal, 'Fresh from the margins', 'feed'),
+      {
+        ...newBlock('layout'),
+        title: 'Different ways in',
+        settings: { columns: 3 },
+        children: [
+          {
+            ...newBlock('links'),
+            title: 'The journal',
+            text: 'Thoughts, stories and things worth writing down.',
+            href: '/journal',
+          },
+          {
+            ...newBlock('links'),
+            title: 'The keepsake cabinet',
+            text: 'Little objects, places and words.',
+            href: '/keepsakes',
+          },
+          {
+            ...newBlock('links'),
+            title: 'The dream palace',
+            text: 'A little world built from memories.',
+            href: '/palace',
+          },
+        ],
+      },
+      {
+        ...newBlock('quote'),
+        title: 'A note on this space',
+        text: 'Not a highlight reel. Not a finished story. Just a place to pay a little more attention.',
+      },
     ],
     'site-features': [
       {

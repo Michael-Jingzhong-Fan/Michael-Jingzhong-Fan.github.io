@@ -113,9 +113,9 @@ test('recipe authoring scales ingredients, keeps method timers and publishes onl
       expect((await anon.request.get(origin + image)).status()).toBe(404);
       expect(
         (
-          await page.request.post(`/api/admin/sites/${id}/publish`, {
+          await page.request.put(`/api/admin/sites/${id}/sharing`, {
             headers: { origin },
-            data: { revision: 1 },
+            data: { visibility: 'public' },
           })
         ).ok(),
       ).toBe(true);

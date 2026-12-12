@@ -53,7 +53,9 @@ test('one visible toolbar and property dock edit content, styling, inherited men
     await page.goto('/studio/sites?site=' + site.id + '&tool=content&editor=content');
     const frame = page.frameLocator('iframe');
     const heroElement = frame.locator(`.canvas-module[data-canvas-component="${hero.id}"]`);
-    await heroElement.getByRole('button', { name: 'Edit heading directly', exact: true }).click();
+    await heroElement
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .dblclick();
     await heroElement
       .getByRole('textbox', { name: 'Edit heading directly', exact: true })
       .press('ControlOrMeta+Enter');
@@ -95,7 +97,7 @@ test('one visible toolbar and property dock edit content, styling, inherited men
     await inspector.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
     });
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport({
+    await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport({
       ratio: 1,
     });
     await expect(
@@ -111,14 +113,14 @@ test('one visible toolbar and property dock edit content, styling, inherited men
     await inspector
       .getByRole('textbox', { name: 'Page description', exact: true })
       .fill('A page description edited without leaving the canvas.');
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(saved.draft.pages[0].title).toBe('A clearer page name');
     expect(saved.draft.pages[0].description).toContain('without leaving');
     expect(
-      saved.draft.pages[0].blocks.find((b: { id: string }) => b.id === hero.id).settings.appearance
-        .align,
+      saved.draft.pages[0].blocks.find((b: { id: string }) => b.id === hero.id).children[0].settings
+        .appearance.align,
     ).toBe('center');
     expect(
       saved.draft.pages[0].blocks.find((b: { id: string }) => b.id === menu.id).settings

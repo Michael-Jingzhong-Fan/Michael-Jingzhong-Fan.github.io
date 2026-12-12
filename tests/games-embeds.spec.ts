@@ -25,11 +25,12 @@ async function save(page: Page, site: SiteDefinition, revision: number) {
   return r.json();
 }
 async function publish(page: Page, id: string, revision: number) {
+  expect(revision).toBeGreaterThan(0);
   expect(
     (
-      await page.request.post(`/api/admin/sites/${id}/publish`, {
+      await page.request.put(`/api/admin/sites/${id}/sharing`, {
         headers: { origin },
-        data: { revision },
+        data: { visibility: 'public' },
       })
     ).ok(),
   ).toBe(true);
@@ -123,8 +124,9 @@ test('castle and city game templates persist costs, timed actions, inventory and
     }
   }
 });
-test('native embeds use meaningful components, scoped actions, published cross-site content and cycle fallbacks', async ({
+test('native embeds use meaningful components, scoped actions, authorised saved content and cycle fallbacks', async ({
   page,
+  browser,
 }) => {
   test.setTimeout(90000);
   await login(page);
@@ -205,28 +207,26 @@ test('native embeds use meaningful components, scoped actions, published cross-s
     await expect(
       page.getByText('Open this page to continue exploring.', { exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByText('This website has no published page to embed.', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText('Published target content', { exact: true })).toBeVisible();
     await publish(page, other, 1);
     await page.reload();
     await expect(page.getByText('Published target content', { exact: true })).toBeVisible();
-    target.pages[0].blocks[0].text = 'Private later change';
+    target.pages[0].blocks[0].text = 'Latest saved change';
     await save(page, target, 1);
     await page.reload();
-    await expect(page.getByText('Published target content', { exact: true })).toBeVisible();
-    await expect(page.getByText('Private later change', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Latest saved change', { exact: true })).toBeVisible();
+
     await expect(page.locator('[data-section-id="' + plainLink.id + '"] a')).toHaveAttribute(
       'href',
       '/sites/' + other,
     );
     await page.goto(`/studio/sites?site=${id}&tool=content&editor=content`);
     const canvas = page.frameLocator('iframe');
-    await expect(canvas.getByText('Published target content', { exact: true })).toBeVisible();
-    await expect(canvas.getByText('Private later change', { exact: true })).toHaveCount(0);
+    await expect(canvas.getByText('Latest saved change', { exact: true })).toBeVisible();
+
     await expect(canvas.getByText('Do not render inline', { exact: true })).toHaveCount(0);
     await expect(canvas.getByRole('cell', { name: '6', exact: true })).toHaveCount(2);
-    await canvas.getByText('Published target content', { exact: true }).scrollIntoViewIfNeeded();
+    await canvas.getByText('Latest saved change', { exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath('embeds-editor.png') });
     await page.goto(`/studio/sites/${id}/preview/`);
 
@@ -239,16 +239,27 @@ test('native embeds use meaningful components, scoped actions, published cross-s
       .evaluateAll((nodes) => nodes.map((n) => n.id));
     expect(new Set(ids).size).toBe(ids.length);
     await page.screenshot({ path: test.info().outputPath('embeds-mobile.png') });
-    expect(
-      (
-        await page.request.post(`/api/admin/sites/${other}/unpublish`, {
-          headers: { origin },
-          data: { revision: 2 },
-        })
-      ).ok(),
-    ).toBe(true);
-    await page.reload();
-    await expect(page.getByText('Published target content', { exact: true })).toHaveCount(0);
+    await publish(page, id, 1);
+    const context = await browser.newContext();
+    try {
+      const visitor = await context.newPage();
+      await visitor.goto('/sites/' + id);
+      await expect(visitor.getByText('Latest saved change', { exact: true })).toBeVisible();
+      expect(
+        (
+          await page.request.put(`/api/admin/sites/${other}/sharing`, {
+            headers: { origin },
+            data: { visibility: 'restricted' },
+          })
+        ).ok(),
+      ).toBe(true);
+      await visitor.reload();
+      await expect(visitor.getByText('Latest saved change', { exact: true })).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByText('Latest saved change', { exact: true })).toBeVisible();
+    } finally {
+      await context.close();
+    }
   } finally {
     await cleanup(page, id);
     await cleanup(page, other);
@@ -305,6 +316,8 @@ test('a game world is created and its rules customised through the normal worksh
   let id = '';
   try {
     id = await createLibraryDocument(page, 'My castle', 'castle-strategy');
+    const savedRevision = (await (await page.request.get('/api/admin/sites/' + id)).json())
+      .revision;
     await closePageEditor(page);
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Sections & apps', exact: true }).click();
@@ -338,6 +351,9 @@ test('a game world is created and its rules customised through the normal worksh
     const source = (await (await page.request.get(`/api/admin/sites/${id}/resources`)).json())
       .resources[0];
     expect(source.game.name).toBe('Custom keep');
+    expect((await (await page.request.get('/api/admin/sites/' + id)).json()).revision).toBe(
+      savedRevision,
+    );
     const imageUrl = source.game.actions[0].imageUrl;
     expect(imageUrl).toMatch(/^\/api\/media\//);
     const anon = await browser.newContext();
@@ -348,9 +364,9 @@ test('a game world is created and its rules customised through the normal worksh
       expect((await anon.request.get(imageUrl)).status()).toBe(200);
       expect(
         (
-          await page.request.post(`/api/admin/sites/${id}/unpublish`, {
+          await page.request.put(`/api/admin/sites/${id}/sharing`, {
             headers: { origin },
-            data: { revision },
+            data: { visibility: 'restricted' },
           })
         ).ok(),
       ).toBe(true);

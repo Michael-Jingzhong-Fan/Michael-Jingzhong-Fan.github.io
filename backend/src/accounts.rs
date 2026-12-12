@@ -56,7 +56,11 @@ pub async fn upload_scope(
     h: &HeaderMap,
     site: Option<String>,
 ) -> ApiResult<Option<String>> {
-    let a = editor(s, h).await?;
+    let a = if let Some(id) = &site {
+        crate::document_access::editor(s, h, id).await?
+    } else {
+        editor(s, h).await?
+    };
     if site.is_none() && a.role != "owner" {
         return Err(bad("Select a website for collaborator uploads"));
     }
@@ -433,13 +437,26 @@ pub struct UploadScope {
     pub site: Option<String>,
     pub resource: Option<Uuid>,
 }
-pub async fn private_media(s: &AppState, h: &HeaderMap, scope: Option<&str>) -> ApiResult<()> {
+pub async fn private_media(
+    s: &AppState,
+    h: &HeaderMap,
+    scope: Option<&str>,
+    application: bool,
+) -> ApiResult<()> {
     let a = match actor(s, h).await {
         Ok(a) => a,
         Err(e) if e.0 == StatusCode::UNAUTHORIZED => return Err(missing()),
         Err(e) => return Err(e),
     };
-    if a.role == "owner" || scope.is_some() {
+    if a.role == "owner"
+        || if let Some(id) = scope {
+            crate::document_access::level(s, &a, id)
+                .await?
+                .is_some_and(|role| application || role != "viewer")
+        } else {
+            false
+        }
+    {
         Ok(())
     } else {
         Err(missing())

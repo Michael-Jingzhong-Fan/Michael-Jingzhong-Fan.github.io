@@ -90,9 +90,9 @@ test('functional modules stream an uploaded video, calculate tables and require 
   ).toBe(true);
   expect(
     (
-      await page.request.post(`/api/admin/sites/${id}/publish`, {
+      await page.request.put(`/api/admin/sites/${id}/sharing`, {
         headers: { origin },
-        data: { revision: 1 },
+        data: { visibility: 'public' },
       })
     ).ok(),
   ).toBe(true);

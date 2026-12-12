@@ -3,6 +3,8 @@ import { address } from './contracts';
 export const documentMode = z.enum(['content', 'layout', 'pages', 'review', 'advanced']);
 export type DocumentMode = z.infer<typeof documentMode>;
 export const libraryDocument = z.object({
+  access: z.enum(['owner', 'editor', 'viewer']).optional(),
+  visibility: z.enum(['restricted', 'public']).nullable().optional(),
   id: address,
   name: z.string(),
   description: z.string(),
@@ -20,12 +22,18 @@ export const libraryDocument = z.object({
 });
 export const documentLibrary = z.object({ documents: z.array(libraryDocument) });
 export type LibraryDocument = z.infer<typeof libraryDocument>;
-export function documentStatus(doc: Pick<LibraryDocument, 'revision' | 'publishedRevision'>) {
+export function documentStatus(
+  doc: Pick<LibraryDocument, 'revision' | 'publishedRevision' | 'visibility'>,
+) {
+  if (doc.visibility) return doc.visibility === 'restricted' ? 'Restricted' : 'Public link';
   return doc.publishedRevision === null
     ? 'Private draft'
     : doc.revision === doc.publishedRevision
       ? 'Published'
       : 'Unpublished changes';
+}
+export function canEditDocument(doc: Pick<LibraryDocument, 'access'>) {
+  return doc.access === 'editor' || doc.access === 'owner';
 }
 export function documentHref(
   doc: Pick<LibraryDocument, 'id' | 'resume'>,

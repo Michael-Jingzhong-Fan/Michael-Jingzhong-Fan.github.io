@@ -45,7 +45,7 @@ test('short screens retain useful work space and pinned commands; File and prope
     expect((await commands.boundingBox())!.height).toBeLessThan(185);
     await page.locator('.site-workshop').evaluate((el) => (el.scrollTop = el.scrollHeight));
     expect(Math.abs((await commands.boundingBox())!.y)).toBeLessThan(1);
-    await expect(commands.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport({
+    await expect(commands.getByRole('button', { name: 'Share', exact: true })).toBeInViewport({
       ratio: 1,
     });
     await page.getByRole('button', { name: 'File', exact: true }).click();
@@ -64,7 +64,10 @@ test('short screens retain useful work space and pinned commands; File and prope
       .poll(async () => (await page.locator('.design-viewport').boundingBox())?.height || 0)
       .toBeGreaterThan(140);
     const frame = page.frameLocator('iframe');
-    await frame.getByRole('button', { name: 'Edit heading directly', exact: true }).first().click();
+    await frame
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .first()
+      .dblclick();
     await frame
       .getByRole('textbox', { name: 'Edit heading directly', exact: true })
       .press('ControlOrMeta+Enter');
@@ -177,7 +180,7 @@ test('secondary workspace navigation stays compact and opens conventional keyboa
       await expect(tools).toBeInViewport({ ratio: 1 });
       await page.keyboard.press('End');
       await expect(
-        tools.getByRole('menuitem', { name: 'View website', exact: true }),
+        tools.getByRole('menuitem', { name: 'Customize editor', exact: true }),
       ).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(nav.getByRole('button', { name: 'Workspace tools', exact: true })).toBeFocused();
@@ -275,7 +278,7 @@ test('shared-template editing opens the matching design without losing local pag
     const hero = frame.locator(
       `.canvas-module[data-canvas-component="${kit.site.pages[0].blocks[0].id}"]`,
     );
-    await hero.getByRole('button', { name: 'Edit heading directly', exact: true }).click();
+    await hero.getByRole('button', { name: 'Edit heading directly', exact: true }).dblclick();
     await hero
       .getByRole('textbox', { name: 'Edit heading directly', exact: true })
       .fill('Unsaved local page writing');
@@ -289,7 +292,9 @@ test('shared-template editing opens the matching design without losing local pag
     await expect(popup.getByRole('combobox', { name: 'Template', exact: true })).toHaveValue(
       String(definition.templates.length - 1),
     );
-    await expect(page.locator('.canvas-save-state')).toHaveText('Unsaved changes');
+    await expect(page.locator('.canvas-save-state')).toHaveText(
+      /Waiting to save|Saving|All changes saved/,
+    );
     await expect(
       hero.getByRole('button', { name: 'Edit heading directly', exact: true }),
     ).toHaveText('Unsaved local page writing');
@@ -301,7 +306,7 @@ test('shared-template editing opens the matching design without losing local pag
       String(definition.templates.length - 2),
     );
     const saved = await (await page.request.get('/api/admin/sites/' + kit.id)).json();
-    expect(saved.revision).toBe(current.revision + 1);
+    expect(saved.revision).toBeGreaterThanOrEqual(current.revision + 1);
     expect(saved.publishedRevision).toBeNull();
   } finally {
     await popup?.close();

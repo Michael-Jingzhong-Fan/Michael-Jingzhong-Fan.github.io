@@ -1,8 +1,8 @@
-import { openBuilderTools } from './support/editor';
-import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Browser } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite } from '../lib/site-builder';
 
+test.use({ actionTimeout: 15000 });
 const origin = 'http://127.0.0.1:3000';
 let cleanupSite = '',
   cleanupSuffix = '';
@@ -40,107 +40,98 @@ async function invited(owner: APIRequestContext, browser: Browser, username: str
   const profile = await (await page.request.get('/api/accounts/me')).json();
   return { context, page, id: profile.id };
 }
-async function select(page: Page, id: string) {
-  await page.goto('/studio/sites?site=' + id);
-  await openBuilderTools(page);
-  await page.getByRole('button', { name: 'Appearance', exact: true }).click();
-  await openBuilderTools(page);
-  await page.getByText('Sharing & collaboration', { exact: true }).click();
-}
-test('invited accounts co-edit separate fields live, retain overlapping edits, and viewers cannot publish', async ({
+test('named readers and editors receive document-specific permissions through Share', async ({
   page,
   browser,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   const suffix = Date.now(),
     id = 'shared-' + suffix;
   cleanupSite = id;
   cleanupSuffix = String(suffix);
   await page.request.post('/api/auth/login', { headers: { origin }, data: { key: ownerKey } });
-  expect(
-    (
-      await page.request.post('/api/admin/sites', {
-        headers: { origin },
-        data: blankSite(id, 'Shared room'),
-      })
-    ).ok(),
-  ).toBe(true);
-  const editor = await invited(page.request, browser, 'writer-' + suffix, 'editor');
-  let viewer: Awaited<ReturnType<typeof invited>> | undefined;
+  await page.request.post('/api/admin/sites', {
+    headers: { origin },
+    data: blankSite(id, 'Shared room'),
+  });
+  const editor = await invited(page.request, browser, 'writer-' + suffix, 'viewer');
+  const viewer = await invited(page.request, browser, 'reader-' + suffix, 'viewer');
   try {
-    await select(page, id);
-    await select(editor.page, id);
-    await expect(editor.page.getByText('Workspace role: editor', { exact: true })).toBeVisible();
-    await editor.page.getByRole('button', { name: 'Review & publish', exact: true }).click();
-    await expect(
-      editor.page.getByRole('button', { name: 'Publish website', exact: true }),
-    ).toBeDisabled();
-    await editor.page.getByRole('button', { name: 'Layout', exact: true }).click();
-    await openBuilderTools(editor.page);
-    await editor.page.getByRole('button', { name: 'Appearance', exact: true }).click();
-    await page.getByLabel('Live shared drafts', { exact: true }).check();
-    await page.getByLabel('Website name', { exact: true }).fill('Owner live edit');
-    await editor.page
-      .getByRole('textbox', { name: 'Footer text', exact: true })
-      .fill('Editor live contribution');
-    await expect
-      .poll(
-        async () => {
-          const r = await page.request.get('/api/admin/sites/' + id);
-          const d = (await r.json()).draft;
-          return [d.name, d.footer];
-        },
-        { timeout: 15000 },
-      )
-      .toEqual(['Owner live edit', 'Editor live contribution']);
-    await page.bringToFront();
-    await expect(page.getByRole('textbox', { name: 'Footer text', exact: true })).toHaveValue(
-      'Editor live contribution',
-      { timeout: 10000 },
-    );
-    await editor.page.bringToFront();
-    await expect(editor.page.getByLabel('Website name', { exact: true })).toHaveValue(
-      'Owner live edit',
-      { timeout: 10000 },
-    );
-    expect((await page.request.get('/api/sites/' + id)).status()).toBe(404);
-    await page.getByLabel('Website name', { exact: true }).fill('Owner overlapping change');
-    await editor.page.getByLabel('Website name', { exact: true }).fill('Editor overlapping change');
+    await page.goto('/studio/sites?site=' + id + '&tool=pages');
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    const sharing = page.getByRole('dialog', { name: 'Share document' });
+    for (const [name, role] of [
+      ['writer-' + suffix, 'editor'],
+      ['reader-' + suffix, 'viewer'],
+    ]) {
+      await sharing.getByLabel('Account username').fill(name);
+      await sharing.getByRole('combobox', { name: 'Permission', exact: true }).selectOption(role);
+      await sharing.getByRole('button', { name: 'Add person', exact: true }).click();
+      await expect(sharing.getByLabel('Access for ' + name)).toHaveValue(role);
+    }
+    await sharing.getByRole('button', { name: 'Close sharing' }).click();
+    for (const member of [editor, viewer]) {
+      await member.page.goto('/');
+      const file = member.page.locator('[data-document-id="' + id + '"]');
+      const link = file.getByRole('link', { name: 'Shared room', exact: true });
+      await expect(link).toBeVisible();
+      await expect(file).toContainText(member === editor ? 'Editor' : 'View only');
+      if (member === editor) {
+        await link.click();
+        await expect(member.page.locator('.editor-mode-content')).toBeVisible();
+      } else await expect(link).toHaveAttribute('href', '/sites/' + id);
+    }
+    await editor.page.goto('/studio/sites?site=' + id + '&tool=appearance');
+    await editor.page.getByLabel('Apply saved theme').selectOption('preset:paper');
     await expect
       .poll(
         async () =>
-          [
-            ...(await page.getByRole('alert').allTextContents()),
-            ...(await editor.page.getByRole('alert').allTextContents()),
-          ].join(' '),
-        { timeout: 15000 },
+          (await (await page.request.get('/api/admin/sites/' + id)).json()).draft.theme.background,
       )
-      .toContain('collaborator changed');
-    const ownerError = (await page.getByRole('alert').allTextContents()).join(' ');
-    const loser = ownerError.includes('collaborator changed') ? page : editor.page;
-    await expect(loser.getByLabel('Website name', { exact: true })).toHaveValue(
-      loser === page ? 'Owner overlapping change' : 'Editor overlapping change',
+      .toBe('#f7f3ec');
+    const documentLink = '/sites/' + id + '/';
+    await viewer.page.goto(documentLink);
+    await expect(viewer.page.getByText('A new space, ready to become something.')).toBeVisible();
+    await editor.page.goto(documentLink);
+    await expect(
+      editor.page.getByRole('link', { name: 'Edit content', exact: true }),
+    ).toBeVisible();
+    await expect(viewer.page.getByRole('link', { name: 'Edit content', exact: true })).toHaveCount(
+      0,
     );
-    await expect(loser.getByLabel('Live shared drafts', { exact: true })).not.toBeChecked();
-    viewer = await invited(page.request, browser, 'reader-' + suffix, 'viewer');
-    await select(viewer.page, id);
-    await expect(viewer.page.getByLabel('Website name', { exact: true })).toBeDisabled();
-    await viewer.page.getByRole('button', { name: 'Review & publish', exact: true }).click();
+    await viewer.page.goto('/studio/sites?site=' + id + '&tool=content');
     await expect(
-      viewer.page.getByRole('button', { name: 'Publish website', exact: true }),
-    ).toBeDisabled();
-    await viewer.page.getByRole('button', { name: 'Layout', exact: true }).click();
-    await expect(
-      viewer.page.getByRole('button', { name: 'Edit page layout →', exact: true }),
-    ).toBeDisabled();
-    await openBuilderTools(viewer.page);
-    await viewer.page.getByRole('button', { name: 'Appearance', exact: true }).click();
-    const privateInbox = await editor.page.request.get('/api/admin/integrations/events');
-    expect(privateInbox.status()).toBe(403);
-    const author = await page.request.get(`/api/admin/sites/${id}/versions`);
-    expect(JSON.stringify(await author.json())).toContain('writer-' + suffix);
+      viewer.page.getByText('You have view-only access.', { exact: true }),
+    ).toBeVisible();
+    const saved = await (await viewer.page.request.get('/api/admin/sites/' + id)).json();
+    expect(
+      (
+        await viewer.page.request.put('/api/admin/sites/' + id, {
+          headers: { origin },
+          data: { revision: saved.revision, definition: saved.draft },
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await editor.page.request.put(`/api/admin/sites/${id}/sharing`, {
+          headers: { origin },
+          data: { visibility: 'public' },
+        })
+      ).status(),
+    ).toBe(403);
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    const permission = sharing.getByLabel('Access for reader-' + suffix);
+    await permission.selectOption('remove');
+    await expect(permission).toHaveCount(0);
+    await viewer.page.goto(documentLink);
+    await expect(viewer.page.getByText('A new space, ready to become something.')).toHaveCount(0);
+    expect((await viewer.page.request.get('/api/sites/' + id)).status()).toBe(404);
+    await viewer.page.goto('/studio/themes');
+    await expect(viewer.page.getByRole('status')).toContainText('Workspace owners');
+    await expect(viewer.page.getByRole('button', { name: 'Save theme' })).toHaveCount(0);
   } finally {
     await editor.context.close();
-    if (viewer) await viewer.context.close();
+    await viewer.context.close();
   }
 });

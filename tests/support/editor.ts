@@ -28,27 +28,30 @@ export async function openBuilderTools(page: Page) {
     await tools.locator(':scope > summary').click();
 }
 
-/** Saving and workflow navigation are deliberately separate actions. */
+/** Wait for persistence; optional Ctrl-S remains useful for deterministic structural checks. */
 export async function savePageDraft(page: Page) {
-  const save = page.getByRole('button', { name: 'Save draft', exact: true });
-  await expect(save).toBeVisible();
-  if (await save.isEnabled()) {
-    await save.click();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
-  }
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved', {
+    timeout: 15000,
+  });
+}
+export async function sharePublic(page: Page) {
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share document' });
+  page.once('dialog', (d) => d.accept());
+  await dialog.getByLabel('General access').selectOption('public');
+  await expect(dialog.getByLabel('General access')).toHaveValue('public');
+  await dialog.getByRole('button', { name: 'Close sharing' }).click();
 }
 export async function saveLayoutAndContinue(page: Page) {
   await savePageDraft(page);
   await page.getByRole('button', { name: 'Content', exact: true }).click();
 }
+/** Historical helper name: saves and returns to Pages; publishing is now a Share action. */
 export async function saveContentAndReview(page: Page) {
   await savePageDraft(page);
-  const stage = page.getByRole('button', { name: 'Review & publish', exact: true });
-  if (await stage.isVisible()) await stage.click();
-  else {
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
-    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
-  }
+  await closePageEditor(page);
+  await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
 }
 export async function closePageEditor(page: Page) {
   const done = page.getByRole('button', { name: 'Done', exact: true });

@@ -28,6 +28,9 @@ jobs:
       INTEGRATION_KEY: local-only-test-integration-key-32-characters
       BIND_ADDRESS: 127.0.0.1:8090
       UPLOAD_DIR: /tmp/in-between-ci-uploads
+      MAIL_DELIVERY_ENABLED: 'false'
+      RESEND_API_KEY: ci-only-test-mail-key
+      MAIL_FROM: notes@example.test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,7 +61,11 @@ jobs:
           exit 1
       - run: npx playwright install --with-deps chromium firefox
       - run: npm run test:e2e
+        env:
+          E2E_DB_CONTAINER: ${{ job.services.postgres.id }}
       - run: npm run test:e2e:firefox
+        env:
+          E2E_DB_CONTAINER: ${{ job.services.postgres.id }}
       - name: Preserve browser failures
         if: failure()
         uses: actions/upload-artifact@v4

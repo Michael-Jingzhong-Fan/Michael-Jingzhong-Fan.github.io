@@ -6,14 +6,19 @@ export function OwnerPageControls({ siteId, path }: { siteId: string; path: stri
   const [owner, setOwner] = useState(false);
   useEffect(() => {
     const c = new AbortController();
-    void request('accounts/me', { signal: c.signal })
+    void request(`admin/sites/${siteId}/sharing`, { signal: c.signal })
       .then((v) => {
         if (!c.signal.aborted)
-          setOwner(!!v && typeof v === 'object' && 'role' in v && v.role === 'owner');
+          setOwner(
+            !!v &&
+              typeof v === 'object' &&
+              'role' in v &&
+              (v.role === 'owner' || v.role === 'editor'),
+          );
       })
       .catch(() => {});
     return () => c.abort();
-  }, []);
+  }, [siteId]);
   if (!owner) return null;
   const query = new URLSearchParams({
     site: siteId,
@@ -22,7 +27,7 @@ export function OwnerPageControls({ siteId, path }: { siteId: string; path: stri
     editor: 'content',
   });
   return (
-    <nav className="owner-page-controls" aria-label="Owner page tools">
+    <nav className="owner-page-controls" aria-label="Document editing tools">
       <Link href={'/studio/sites?' + query}>Edit content</Link>
       <Link
         href={'/studio/sites?' + new URLSearchParams({ site: siteId, page: path, tool: 'design' })}

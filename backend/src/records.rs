@@ -404,7 +404,7 @@ async fn create(
     ApiJson(d): ApiJson<Definition>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let a = accounts::editor(&s, &h).await?;
+    let a = crate::document_access::editor(&s, &h, &site).await?;
     definition(&d)?;
     authorize(d.read != "public" || a.role == "owner")?;
     let mut tx = s.pool.begin().await?;
@@ -604,7 +604,9 @@ async fn read(
             .ok_or_else(missing)?;
     let d: Definition = serde_json::from_value(row.get("definition"))
         .map_err(|_| bad("Invalid stored data source"))?;
-    let a = accounts::actor(&s, &h).await.ok();
+    let a = crate::document_access::require(&s, &h, &site, false)
+        .await
+        .ok();
     if a.is_none()
         && !(d.read == "public" && site_builder::published_resource(&s.pool, &site, id).await?)
     {
@@ -870,7 +872,7 @@ async fn insert(
     ApiJson(input): ApiJson<Input>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let a = accounts::actor(&s, &h).await?;
+    let a = document_access::require(&s, &h, &site, false).await?;
     let mut tx = s.pool.begin().await?;
     let (d, _) = load(&mut tx, &site, id).await?;
     authorize(writable(&d, &a))?;
@@ -899,7 +901,7 @@ async fn update(
     ApiJson(input): ApiJson<Update>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let a = accounts::actor(&s, &h).await?;
+    let a = document_access::require(&s, &h, &site, false).await?;
     let mut tx = s.pool.begin().await?;
     let (d, _) = load(&mut tx, &site, id).await?;
     let row = sqlx::query(
@@ -936,7 +938,7 @@ async fn remove(
     ApiQuery(input): ApiQuery<Revision>,
 ) -> ApiResult<StatusCode> {
     origin(&s, &h)?;
-    let a = accounts::actor(&s, &h).await?;
+    let a = document_access::require(&s, &h, &site, false).await?;
     let mut tx = s.pool.begin().await?;
     let (d, _) = load(&mut tx, &site, id).await?;
     let row = sqlx::query(
@@ -997,7 +999,7 @@ async fn import(
     ApiJson(input): ApiJson<Batch>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let a = accounts::editor(&s, &h).await?;
+    let a = crate::document_access::editor(&s, &h, &site).await?;
     require(
         !input.records.is_empty() && input.records.len() <= 100,
         "Import 1–100 records at a time",
@@ -1059,7 +1061,6 @@ pub async fn upload_scope(
     let Some(id) = resource else {
         return Ok((accounts::upload_scope(s, h, site).await?, None));
     };
-    let a = accounts::actor(s, h).await?;
     let row = sqlx::query("SELECT site_id,definition FROM app_resources WHERE id=$1")
         .bind(id)
         .fetch_optional(&s.pool)
@@ -1067,8 +1068,9 @@ pub async fn upload_scope(
         .ok_or_else(missing)?;
     let d: Definition =
         serde_json::from_value(row.get("definition")).map_err(|_| bad("Invalid source"))?;
-    authorize(writable(&d, &a) && !d.conversations.unwrap_or(false))?;
     let actual: String = row.get("site_id");
+    let a = document_access::require(s, h, &actual, false).await?;
+    authorize(writable(&d, &a) && !d.conversations.unwrap_or(false))?;
     require(
         site.is_none_or(|v| v == actual),
         "Resource belongs to another website",
@@ -1192,7 +1194,9 @@ pub(crate) async fn locked_source(
     if write {
         origin(s, h)?;
     }
-    let actor = accounts::actor(s, h).await.ok();
+    let actor = crate::document_access::require(s, h, site, false)
+        .await
+        .ok();
     if write && actor.is_none() {
         return Err(ApiError(
             StatusCode::UNAUTHORIZED,
@@ -1211,12 +1215,7 @@ pub(crate) async fn locked_source(
     let definition: Definition =
         serde_json::from_value(row.get("definition")).map_err(|_| bad("Invalid source"))?;
     if actor.is_none() {
-        let published: Option<Value> = sqlx::query_scalar(
-            "SELECT published FROM site_projects WHERE id=$1 AND published IS NOT NULL",
-        )
-        .bind(site)
-        .fetch_optional(&mut *tx)
-        .await?;
+        let published = site_builder::shared_definition(&mut *tx, site).await?;
         if definition.read != "public"
             || !published
                 .is_some_and(|v| site_builder::resource_reachable(v, resource).unwrap_or(false))

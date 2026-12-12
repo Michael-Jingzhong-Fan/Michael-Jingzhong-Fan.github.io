@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { address, entrySchema, fullEntrySchema, memorySchema } from './contracts';
 // Request-local input for daily rediscovery; client render stays deterministic during hydration.
@@ -18,7 +19,10 @@ export function backend() {
   return u.origin;
 }
 async function get(path: string) {
+  const jar = await cookies();
+  const auth = jar.get('__Host-in-between') || jar.get('in-between');
   const r = await fetch(`${backend()}${path}`, {
+    headers: { cookie: auth ? auth.name + '=' + auth.value : '' },
     cache: 'no-store',
     signal: AbortSignal.timeout(10000),
   });

@@ -70,8 +70,8 @@ export function TeamAccount() {
         <div className="eyebrow">YOUR WORKSPACE COMMUNITY</div>
         <h1>Make things, together.</h1>
         <p>
-          Invited editors work on shared site drafts. Owners review and publish. Deployment and the
-          private integration inbox remain owner-controlled.
+          Document owners control sharing. Viewers can read; editors can make changes that save
+          automatically. Deployment and the private integration inbox remain owner-controlled.
         </p>
         <Link href="/studio">Open Documents ↗</Link>
       </div>
@@ -248,7 +248,7 @@ export function TeamAccount() {
               Invitation role
               <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
                 <option value="editor">Editor: shared drafts and uploads</option>
-                <option value="viewer">Viewer: private draft previews</option>
+                <option value="viewer">Viewer: access to shared documents</option>
               </select>
             </label>
             <button

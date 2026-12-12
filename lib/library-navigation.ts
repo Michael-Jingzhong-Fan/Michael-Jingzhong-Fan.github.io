@@ -50,7 +50,11 @@ export function parseLibraryLocation(search: string): LibraryLocation {
         : 'modified',
   };
 }
-export function libraryLocationHref(state: LibraryLocation, search = '') {
+export function libraryLocationHref(
+  state: LibraryLocation,
+  search = '',
+  base: '/' | '/studio' = '/studio',
+) {
   const p = new URLSearchParams(search);
   for (const key of [
     'view',
@@ -75,7 +79,7 @@ export function libraryLocationHref(state: LibraryLocation, search = '') {
     if (state.palaceHall) p.set('palaceHall', String(state.palaceHall));
     if (state.palaceRoom) p.set('palaceRoom', state.palaceRoom);
   }
-  return '/studio' + (p.size ? '?' + p : '');
+  return base + (p.size ? '?' + p : '');
 }
 export type LibraryReturn = { href: string; scroll: number; documentId?: string };
 const key = 'in-between:library-return';
@@ -88,7 +92,7 @@ export function parseLibraryReturn(input: unknown): LibraryReturn | null {
     !v ||
     typeof v.href !== 'string' ||
     v.href.length > 4000 ||
-    !/^\/studio(?:\?|$)/.test(v.href) ||
+    !/^\/(?:studio)?(?:\?|$)/.test(v.href) ||
     typeof v.scroll !== 'number' ||
     !Number.isFinite(v.scroll) ||
     v.scroll < 0

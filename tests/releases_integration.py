@@ -60,7 +60,7 @@ def main():
  release_network=r.PROJECT+'-releases'
  edge_name=r.PROJECT+'-edge';gate_name=r.PROJECT+'-gate';root=tempfile.TemporaryDirectory(prefix='ib-release-integration-',dir=os.environ.get('RELEASE_TEST_ROOT',str(ROOT.parent)));r.APP=Path(root.name)/'app';r.APP.mkdir();r.STATE=r.APP/'.releases';r.STATE.mkdir();(r.STATE/'jobs').mkdir()
  app_port=free_port();gate_port=free_port();origin=f'http://127.0.0.1:{gate_port}';direct=f'http://127.0.0.1:{app_port}';key='test-only-admin-'+uuid.uuid4().hex
- old=None;new=None;created_network=False
+ old=None;new=None;successor=None;created_network=False
  try:
   for name in ['compose.yaml','compose.preview.yaml'] :(r.APP/name).write_text((ROOT/name).read_text().replace('name: in-between-releases','name: '+release_network))
   (r.APP/'deploy').mkdir()
@@ -109,6 +109,10 @@ def main():
   resource=json.loads(data)['id'];records_path=f'/api/sites/main/resources/{resource}';write_records=f'/api/admin/sites/main/resources/{resource}/records'
   assert developer.request(write_records,'POST',{'title':'Initial live record','body':'Before the snapshot','values':{}})[0]==200
 
+  # Keep one restricted document on each side of the release boundary.
+  private_site=json.loads((ROOT/'backend/default-site.json').read_text())
+  private_site.update(id='saved-live',name='Saved privately on live')
+  assert developer.request('/api/admin/sites','POST',private_site)[0]==200
   # A new commit can be tested without replacing the live code/data.
   (r.APP/'candidate-marker').write_text(test_id);command(['git','add','candidate-marker'],cwd=r.APP);command(['git','commit','-m','Candidate fixture'],cwd=r.APP);new=command(['git','rev-parse','HEAD'],cwd=r.APP)
   with r.locked():r.stage(runner)
@@ -134,6 +138,10 @@ def main():
   assert live_owner.request(write_records,'POST',{'title':'Live record after snapshot','body':'Must survive publication','values':{}})[0]==200
   assert live_owner.request('/api/admin/sites/main/publish','POST',{'revision':2})[0]==200
   assert live_owner.request('/api/admin/entries','POST',entry('created-after-snapshot','Created on live after preview snapshot'))[0]==200
+  private_site.update(id='saved-preview',name='Saved privately in development')
+  assert developer.request('/api/admin/sites','POST',private_site)[0]==200
+  private_site['name']='A second saved revision'
+  assert developer.request('/api/admin/sites/saved-preview','PUT',{'revision':1,'definition':private_site})[0]==200
   # Real publication backs up the live data and uses it with the selected release images.
   with r.locked():r.publish(runner,new,leave_stopped=True)
   public_data=json.loads(viewer.request('/api/entries')[1]);slugs=[e['slug'] for e in public_data['entries']]
@@ -147,6 +155,21 @@ def main():
   assert viewer.request(video)[1]==original_video
   assert viewer.request(preview_photo)[0]==404,'preview uploads must not be promoted into live storage'
   selected_data=json.loads(developer.request('/api/entries')[1]);assert 'preview-only' in [e['slug'] for e in selected_data['entries']],'publishing must not silently switch a test browser onto live data'
+  assert live_owner.request('/api/admin/sites/saved-preview')[0]==404
+  assert json.loads(live_owner.request('/api/admin/sites/saved-live')[1])['draft']['name']=='Saved privately on live'
+  # A release created after publication must inherit the preview's own database and files.
+  command(['git','commit','--allow-empty','-m','Follow-up fixture'],cwd=r.APP)
+  successor=command(['git','rev-parse','HEAD'],cwd=r.APP)
+  with r.locked():r.stage(runner)
+  assert developer.request('/_releases/select','POST',{'release':successor},True)[0]==200
+  developer.owner(key)
+  continued=json.loads(developer.request('/api/admin/sites/saved-preview')[1])
+  assert continued['draft']['name']=='A second saved revision' and continued['revision']==2
+  assert continued['publishedRevision'] is None
+  assert json.loads(developer.request('/api/admin/sites/saved-preview/sharing')[1])['visibility']=='restricted'
+  assert developer.request(preview_photo)[1]==original_photo
+  assert live_owner.request('/api/admin/sites/saved-preview')[0]==404
+  assert viewer.request('/api/sites/saved-live')[0]==404
   for c in list(developer.jar):
    if c.name=='ib-developer':developer.jar.clear(c.domain,c.path,c.name)
   assert developer.request('/api/admin/entries','POST',entry('never-live','Must not reach production'))[0]==409
@@ -175,10 +198,11 @@ def main():
    subprocess.run(['docker','logs',edge_name],check=False)
   subprocess.run(['docker','rm','-fv',edge_name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   subprocess.run(['docker','rm','-f',gate_name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-  if new and (r.STATE/f'preview-{new}.env').exists():subprocess.run(r.compose(new)+['down','--volumes','--remove-orphans'],cwd=r.APP,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+  for preview in [successor,new]:
+   if preview and (r.STATE/f'preview-{preview}.env').exists():subprocess.run(r.compose(preview)+['down','--volumes','--remove-orphans'],cwd=r.APP,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   subprocess.run(r.compose()+['down','--volumes','--remove-orphans'],cwd=r.APP,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   if created_network:subprocess.run(['docker','network','rm',release_network],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-  for sha in [old,new]:
+  for sha in [old,new,successor]:
    if sha:subprocess.run(['docker','image','rm',*r.images(sha)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   shutil.rmtree(r.APP.parent/(r.APP.name+'-release-worktrees'),ignore_errors=True);root.cleanup()
 if __name__=='__main__':main()

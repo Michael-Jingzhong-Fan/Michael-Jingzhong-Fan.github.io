@@ -68,7 +68,7 @@ button {
 input,
 textarea,
 select {
-  background: #111113;
+  background: var(--bg);
   color: var(--text);
   border: 1px solid #62534b;
   border-radius: 3px;
@@ -173,7 +173,7 @@ small {
 }
 .gold {
   background: var(--gold);
-  color: #201917;
+  color: var(--on-accent, #201917);
   border: 1px solid var(--gold);
 }
 .outline {
@@ -6092,4 +6092,349 @@ body:has(.canvas-page) {
   min-height: 0;
   flex: 1;
   object-fit: contain;
+}
+/* Apply only explicitly configured treatments; absent properties retain component defaults. */
+.theme-workshop-preview [data-part] {
+  cursor: pointer;
+}
+.site-frame[data-treatments~='header-foreground'] > header :is(.nav, .brand small),
+.site-frame[data-treatments~='image-foreground'] .builder-image figcaption {
+  color: inherit;
+}
+.site-frame[data-treatments~='header-background'] > header {
+  background-color: var(--theme-header-bg);
+}
+.site-frame[data-treatments~='header-foreground'] > header {
+  color: var(--theme-header-text);
+}
+.site-frame[data-treatments~='header-imageUrl'] > header {
+  background-image: var(--theme-header-image);
+  background-size: cover;
+}
+.site-frame[data-treatments~='footer-background'] > footer {
+  background-color: var(--theme-footer-bg);
+}
+.site-frame[data-treatments~='footer-foreground'] > footer {
+  color: var(--theme-footer-text);
+}
+.site-frame[data-treatments~='footer-imageUrl'] > footer {
+  background-image: var(--theme-footer-image);
+  background-size: cover;
+}
+.site-frame[data-treatments~='section-background'] .site-block:is(.block-layout, .surface-panel) {
+  background-color: var(--theme-section-bg);
+}
+.site-frame[data-treatments~='section-foreground'] .site-block:is(.block-layout, .surface-panel) {
+  color: var(--theme-section-text);
+}
+.site-frame[data-treatments~='section-imageUrl'] .site-block:is(.block-layout, .surface-panel) {
+  background-image: var(--theme-section-image);
+  background-size: cover;
+}
+.site-frame[data-treatments~='text-background'] .text-object {
+  background-color: var(--theme-text-bg);
+}
+.site-frame[data-treatments~='text-foreground'] .text-object {
+  color: var(--theme-text-text);
+}
+.site-frame[data-treatments~='text-imageUrl'] .text-object {
+  background-image: var(--theme-text-image);
+  background-size: cover;
+}
+.site-frame[data-treatments~='button-background'] .button {
+  background-color: var(--theme-button-bg);
+  color: var(--on-accent);
+}
+.site-frame[data-treatments~='button-foreground'] .button {
+  color: var(--theme-button-text);
+}
+.site-frame[data-treatments~='button-imageUrl'] .button {
+  background-image: var(--theme-button-image);
+  background-size: cover;
+}
+.site-frame[data-treatments~='image-background'] .builder-image {
+  background-color: var(--theme-image-bg);
+}
+.site-frame[data-treatments~='image-foreground'] .builder-image {
+  color: var(--theme-image-text);
+}
+.site-frame[data-treatments~='image-imageUrl'] .builder-image {
+  background-image: var(--theme-image-image);
+  background-size: cover;
+}
+.site-frame {
+  background-color: var(--theme-page-bg, var(--bg));
+  color: var(--theme-page-text, var(--text));
+  background-image: var(
+    --theme-page-image,
+    radial-gradient(ellipse at 85% 10%, #251e1d50, transparent 45%)
+  );
+  background-size: cover;
+}
+.sharing-dialog {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  width: min(560px, calc(100vw - 24px));
+  max-height: 85dvh;
+  overflow: auto;
+}
+.sharing-dialog::backdrop {
+  background: #0009;
+  backdrop-filter: blur(3px);
+}
+.sharing-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sharing-dialog label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.sharing-dialog input,
+.sharing-dialog select {
+  width: 100%;
+}
+.sharing-dialog li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+}
+.sharing-dialog li select {
+  width: auto;
+}
+.theme-workshop {
+  max-width: 1200px;
+  margin: auto;
+  padding: 24px;
+}
+.theme-workshop header,
+.theme-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.theme-workshop-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) 1fr;
+  gap: 24px;
+}
+.theme-workshop-preview {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  min-height: 400px;
+}
+@media (max-width: 720px) {
+  .theme-workshop-grid {
+    grid-template-columns: 1fr;
+  }
+  .theme-workshop-preview {
+    position: static;
+  }
+}
+.theme-workshop > header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  margin-bottom: 12px;
+}
+.theme-workshop > header h1 {
+  font: 600 1.5rem/1.3 var(--sans);
+  margin: 0 auto 0 0;
+}
+.theme-workshop > p {
+  font: 13px/1.6 var(--sans);
+  max-width: 90ch;
+  margin-bottom: 16px;
+  color: var(--muted);
+}
+.theme-workshop-grid > section:first-child {
+  max-height: calc(100dvh - 220px);
+  overflow: auto;
+  padding-right: 8px;
+}
+.theme-workshop label {
+  display: grid;
+  gap: 6px;
+  font: 12px/1.4 var(--sans);
+  margin: 10px 0;
+}
+.theme-workshop fieldset {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 14px 0;
+}
+.theme-workshop legend {
+  font: 600 12px var(--sans);
+  color: var(--gold);
+  padding-inline: 5px;
+}
+.theme-workshop input[type='color'] {
+  width: 100%;
+  height: 44px;
+  padding: 4px;
+}
+.theme-workshop fieldset button {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  justify-self: start;
+  font-size: 12px;
+}
+.theme-workshop-preview {
+  max-height: calc(100dvh - 220px);
+  overflow: auto;
+  top: 125px;
+}
+.theme-workshop-preview h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.15;
+  margin-block: 12px 24px;
+}
+.theme-workshop-preview h2 {
+  font-size: 1.7rem;
+}
+.sharing-dialog header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+.sharing-dialog header h2 {
+  font-size: 1.8rem;
+}
+.sharing-dialog header > button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 22px;
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 720px) {
+  .theme-workshop {
+    padding: 12px;
+  }
+  .theme-workshop > header {
+    top: 0;
+    gap: 8px;
+  }
+  .theme-workshop > header h1 {
+    font-size: 1.1rem;
+  }
+  .theme-workshop > header .button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .theme-workshop-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .theme-workshop-grid > section:first-child {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+  .theme-workshop-preview {
+    order: -1;
+    position: sticky;
+    top: 100px;
+    min-height: 180px;
+    max-height: 240px;
+    z-index: 2;
+  }
+  .theme-workshop-preview h1 {
+    font-size: 1.7rem;
+  }
+}
+
+.theme-workshop-preview .site-frame {
+  min-height: 0;
+}
+.theme-workshop-preview [data-preview-selected='true'] {
+  outline: 2px dashed var(--gold);
+  outline-offset: -3px;
+}
+.theme-workshop-preview .site-frame > header {
+  background-color: var(--theme-header-bg, var(--bg));
+}
+.theme-workshop-preview .site-frame > footer {
+  font-size: 0.9rem;
+}
+.theme-workshop .theme-part-colour {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  margin-block: 10px;
+}
+.theme-workshop .theme-part-colour label {
+  margin: 0;
+}
+.theme-workshop .theme-part-colour button {
+  min-height: 44px;
+}
+@media (max-height: 500px) {
+  .theme-workshop-grid > section:first-child {
+    max-height: none;
+    overflow: visible;
+  }
+  .theme-workshop-preview {
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 540px) {
+  .theme-workshop > header {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .theme-workshop > header a {
+    min-width: 32px;
+    text-align: center;
+    font-size: 1.2rem;
+  }
+  .theme-workshop > header a span {
+    display: none;
+  }
+  .theme-workshop > header h1 {
+    font-size: 1rem;
+    letter-spacing: normal;
+  }
+  .theme-workshop > header .button {
+    min-width: auto;
+    white-space: nowrap;
+  }
+  .theme-workshop-preview {
+    top: 75px;
+  }
+}
+.sharing-dialog li {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.sharing-dialog li span {
+  max-width: 100%;
+}
+.sharing-dialog a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--gold);
 }

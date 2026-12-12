@@ -1,5 +1,7 @@
 # A clearer builder journey
 
+> **Workflow update, 12 December 2026.** [Documents, sharing and themes](AUTOSAVE-SHARING-AND-THEMES.md) supersedes the historical save and publication steps below. Open Documents at `/`. Pages, Layout and Content save automatically. Use Share to manage who can see or edit saved changes.
+
 The main workflow has four destinations, always named and positioned consistently:
 
 1. **Pages:** organise the website, choose a page, change its name/address, and add subpages. The prominent **Pages & hierarchy** heading identifies this task; the adjacent **Website outline** keeps navigation separate from the selected page's settings.

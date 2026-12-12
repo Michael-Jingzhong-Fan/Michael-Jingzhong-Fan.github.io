@@ -89,6 +89,8 @@ export function WorkspaceContext({ children }: { children: ReactNode }) {
           next.search === here.search)
       )
         return;
+      // The editor intercepts this first click, flushes, then retries the normal link.
+      if (a.dataset.saveBeforeReturn === 'true') return;
       if (!canLeave()) {
         e.preventDefault();
         e.stopPropagation();

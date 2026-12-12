@@ -7,6 +7,11 @@ import {
   Archive,
   Clock,
   FileText,
+  House,
+  BookOpen,
+  Film,
+  Music,
+  Utensils,
   Folder,
   LayoutGrid,
   List,
@@ -22,6 +27,7 @@ import { siteRecord } from '@/lib/site-builder';
 import { accountProfile } from '@/lib/collaboration';
 import {
   documentLibrary,
+  canEditDocument,
   documentHref,
   documentStatus,
   libraryDocuments,
@@ -31,6 +37,7 @@ import { createWorkspaceDocument } from '@/lib/new-document';
 import { createExampleDocument } from '@/lib/example-documents';
 import { examplePages } from '@/lib/template-examples';
 import { blogKits, templateGroup } from '@/lib/blog-kits';
+import { DocumentSharing } from './document-sharing';
 import { DocumentActions } from './document-actions';
 import { EditorDialog } from './editor-dialog';
 import { useDismissibleMenus } from './use-dismissible-menus';
@@ -48,6 +55,20 @@ const views = [
   ['starred', 'Starred', Star],
   ['archived', 'Archived', Archive],
 ] as const;
+function templateIcon(path: string) {
+  const Icon =
+    (
+      {
+        '/personal-home': House,
+        '/mixed-journal': BookOpen,
+        '/films': Film,
+        '/music': Music,
+        '/recipes': Utensils,
+        '/palace': DoorOpen,
+      } as { [key: string]: typeof FileText }
+    )[path] || FileText;
+  return <Icon size={22} aria-hidden="true" />;
+}
 export function WorkspaceHome() {
   const documentsTitle = useStudioTitle('documents-header');
   const interfaceTheme = useStudioTheme();
@@ -91,6 +112,7 @@ export function WorkspaceHome() {
       localStorage.setItem('in-between:library-view', value);
     } catch {}
   }
+  const [sharing, setSharing] = useState('');
   const [gallery, setGallery] = useState(false),
     [group, setGroup] = useState('Personal space');
   const [templateQuery, setTemplateQuery] = useState('');
@@ -211,9 +233,7 @@ export function WorkspaceHome() {
     setFile({ operation, record, documents: [record] });
   }
   const openHref = (doc: LibraryDocument) =>
-    role === 'viewer'
-      ? `/studio/sites/${doc.id}/preview${doc.resume.pagePath === '/' ? '' : doc.resume.pagePath}`
-      : documentHref(doc);
+    canEditDocument(doc) ? documentHref(doc) : `/sites/${doc.id}${doc.resume.pagePath}`;
   function visited(doc: LibraryDocument) {
     remember(doc.id);
     if (!doc.resume.pageId) return;
@@ -262,7 +282,7 @@ export function WorkspaceHome() {
               <a href="/_releases">Developer releases</a>
             </>
           )}
-          <Link href="/">View website</Link>
+
           {status === 'ready' && (
             <button
               disabled={busy}
@@ -393,6 +413,11 @@ export function WorkspaceHome() {
                   </span>
                   {busy && <span role="status"> · Working…</span>}
                 </div>
+                {role === 'owner' && (
+                  <Link href="/studio/themes" className="button outline">
+                    Themes
+                  </Link>
+                )}
                 <label>
                   <span className="sr-only">Sort documents</span>
                   <select value={sort} onChange={(e) => setSort(e.target.value)}>
@@ -491,6 +516,7 @@ export function WorkspaceHome() {
                           <strong>Blank note</strong>
                         </button>
                         {[
+                          ['/personal-home', 'Personal homepage'],
                           ['/mixed-journal', 'Personal blog'],
                           ['/films', 'Film reviews'],
                           ['/music', 'Music reviews'],
@@ -502,7 +528,7 @@ export function WorkspaceHome() {
                             disabled={busy}
                             onClick={() => void perform(() => createFromExample(path))}
                           >
-                            <FileText size={22} />
+                            {templateIcon(path)}
                             <strong>{name}</strong>
                             <small>Filled template</small>
                           </button>
@@ -519,14 +545,13 @@ export function WorkspaceHome() {
                     roomId={palaceRoom}
                     onNavigate={enterPalace}
                     onOpen={visited}
-                    canEdit={role !== 'viewer'}
                   />
                 ) : (
                   <>
                     {view === 'archived' && !query && (
                       <p className="library-explanation">
                         Archived documents are hidden from your main library. Their pages and
-                        published websites are preserved.
+                        sharing settings are preserved.
                       </p>
                     )}
                     <ul className={'library-files ' + display + '-view'} aria-label="Documents">
@@ -544,6 +569,8 @@ export function WorkspaceHome() {
                               </Link>
                               <small>
                                 {doc.pageCount} {doc.pageCount === 1 ? 'page' : 'pages'}
+                                {doc.access === 'viewer' && ' · View only'}
+                                {doc.access === 'editor' && ' · Editor'}
                                 {doc.folder && ' · ' + doc.folder}
                                 <span className="library-inline-status">
                                   {' '}
@@ -554,7 +581,7 @@ export function WorkspaceHome() {
                             <span
                               className={
                                 'library-file-status ' +
-                                (doc.publishedRevision === null ? 'is-private' : 'is-published')
+                                (doc.visibility === 'public' ? 'is-published' : 'is-private')
                               }
                             >
                               {documentStatus(doc)}
@@ -584,18 +611,21 @@ export function WorkspaceHome() {
                               <Link href={openHref(doc)} onClick={() => visited(doc)}>
                                 Open document
                               </Link>
-                              {role !== 'viewer' && (
+                              {canEditDocument(doc) && (
                                 <Link href={documentHref(doc, 'layout')}>Edit layout</Link>
                               )}
-                              <Link
-                                href={`/studio/sites/${doc.id}/preview${doc.resume.pagePath === '/' ? '' : doc.resume.pagePath}`}
-                              >
-                                Preview saved draft
-                              </Link>
-                              {doc.sourceCount > 0 && (
+                              <button onClick={() => setSharing(doc.id)}>
+                                {doc.access === 'owner' ? 'Share…' : 'Sharing details'}
+                              </button>
+                              {canEditDocument(doc) && (
+                                <Link href={`/sites/${doc.id}${doc.resume.pagePath}`}>
+                                  View saved document
+                                </Link>
+                              )}
+                              {canEditDocument(doc) && doc.sourceCount > 0 && (
                                 <Link href={'/studio/write?site=' + doc.id}>Edit entries</Link>
                               )}
-                              {role !== 'viewer' && (
+                              {canEditDocument(doc) && (
                                 <button
                                   disabled={busy}
                                   onClick={() => void perform(() => action(doc, 'rename'))}
@@ -672,7 +702,7 @@ export function WorkspaceHome() {
                           ? 'Open a document to add it to your recent work.'
                           : view === 'starred'
                             ? 'Star a document from its row or menu.'
-                            : 'Notes and websites stay private until you publish them.'}
+                            : 'Changes save automatically. Use Share to give others access.'}
                     </p>
                     {query ? (
                       <button onClick={() => setQuery('')}>Clear search</button>
@@ -898,6 +928,15 @@ export function WorkspaceHome() {
           </form>
         </EditorDialog>
       )}
+      {sharing && (
+        <DocumentSharing
+          id={sharing}
+          onClose={() => setSharing('')}
+          onVisibility={(visibility) =>
+            setItems((all) => all.map((d) => (d.id === sharing ? { ...d, visibility } : d)))
+          }
+        />
+      )}
       {file && (
         <DocumentActions
           key={file.operation + file.record.id}
@@ -909,7 +948,7 @@ export function WorkspaceHome() {
             setFile(null);
             setTick((n) => n + 1);
             if (operation === 'rename')
-              setNotice({ text: 'Document renamed. The published website is unchanged.' });
+              setNotice({ text: 'Document renamed. Shared links keep working.' });
             else {
               remember(saved.id);
               router.push(

@@ -56,7 +56,7 @@ test('workspace journeys preserve selected website and nested page through previ
     await pages.getByRole('button', { name: 'Nested note', exact: true }).click();
     await expect(page).toHaveURL(/page=%2Ffilms%2Fnotes/);
     const preview = page.waitForEvent('popup');
-    await page.getByRole('link', { name: 'Preview saved draft ↗', exact: true }).click();
+    await page.getByRole('link', { name: 'Preview saved changes ↗', exact: true }).click();
     page = await preview;
     await expect(page).toHaveURL(new RegExp(`/studio/sites/${id}/preview/films/notes$`));
     await page
@@ -141,22 +141,18 @@ test('writing uses the selected section and its configuration link opens that sa
     await cleanup(page, id);
   }
 });
-test('workspace navigation protects unsaved site edits and cancelling a leave keeps the current editor', async ({
+test('returning to Documents saves immediately and other navigation still protects unsaved work', async ({
   page,
 }) => {
-  const { id, kit } = await setup(page);
+  const { id } = await setup(page);
   try {
     await page.goto(workspaceHref('sites', { siteId: id }, { tool: 'appearance' }));
     await page.getByLabel('Website name', { exact: true }).fill('Unsaved title');
-    const home = page.getByRole('link', { name: '← Documents', exact: true });
-    page.once('dialog', (d) => d.dismiss());
-    await home.click();
-    await expect(page.getByLabel('Website name', { exact: true })).toHaveValue('Unsaved title');
-    page.once('dialog', (d) => d.accept());
+    const home = page.getByRole('link', { name: 'Back to document library', exact: true });
     await home.click();
     await expect(page).toHaveURL(/\/studio$/);
     expect((await (await page.request.get('/api/admin/sites/' + id)).json()).draft.name).toBe(
-      kit.site.name,
+      'Unsaved title',
     );
     await page.goto(workspaceHref('sites', { siteId: id }, { tool: 'appearance' }));
     await page.getByLabel('Website name', { exact: true }).fill('Another unsaved title');
@@ -212,9 +208,7 @@ test('mobile canvas opens the selected component inspector in view and saves thr
     await inspector.getByRole('button', { name: 'Return to canvas', exact: true }).click();
     await expect(inspector).toBeVisible();
     await saveContentAndReview(page);
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Private draft saved',
-    );
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const saved = (await (await page.request.get('/api/admin/sites/' + id)).json()).draft;
     expect(
       saved.pages.find((p: { path: string }) => p.path === '/films/notes').blocks[0].text,

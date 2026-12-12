@@ -49,7 +49,7 @@ export function PalacePagePreview({
       )}
       {draftDirty && (
         <small>
-          Save the website draft before opening this preview. It displays the last saved page.
+          This preview displays the saved page. Wait for All changes saved before opening it.
         </small>
       )}
       {opened && presentation.mode !== 'link' && (

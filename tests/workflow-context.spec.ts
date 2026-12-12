@@ -136,7 +136,7 @@ test('Back protects unsaved work, saving blocks navigation, and cancelling never
       if (route.request().method() === 'PUT') await pending;
       await route.continue();
     });
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.keyboard.press('ControlOrMeta+s');
     await expect(page.locator('.design-workbench')).toHaveAttribute('aria-busy', 'true');
     await page.goBack().catch(() => {});
     await expect(page).toHaveURL(new RegExp('site=' + site.id));
@@ -144,8 +144,10 @@ test('Back protects unsaved work, saving blocks navigation, and cancelling never
       page.getByRole('status').filter({ hasText: 'wait for the current save' }),
     ).toBeVisible();
     release();
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await expect(page.locator('.canvas-save-state, .builder-save-state')).toContainText(
+      'All changes saved',
+    );
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     await page.goBack();
     await expect(page.locator('.library-main')).toBeVisible();
     await page.goForward();
@@ -191,8 +193,10 @@ test('page creation names and places the page before editing; mobile page naviga
     await expect(page.getByRole('textbox', { name: 'Page name', exact: true })).toHaveValue(
       'Summer journal',
     );
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state, .builder-save-state')).toContainText(
+      'All changes saved',
+    );
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     const added = saved.draft.pages.find((p: { title: string }) => p.title === 'Summer journal');
     expect(added.path).toBe('/chapter-2/summer-journal');
@@ -279,16 +283,20 @@ test('page addresses apply atomically and reusable links remain saveable after r
     await dialog.getByRole('textbox', { name: 'Page path', exact: true }).fill('/renamed-chapter');
     await dialog.getByRole('button', { name: 'Apply address', exact: true }).click();
     await expect(dialog).not.toBeVisible();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state, .builder-save-state')).toContainText(
+      'All changes saved',
+    );
     record = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(record.draft.snippets[0].versions[0]).toEqual(snippet.versions[0]);
     expect(record.draft.snippets[0].versions.at(-1).root.href).toBe('/renamed-chapter');
     await outline.getByRole('button', { name: 'Chapter 1', exact: true }).focus();
     page.once('dialog', (d) => d.accept());
     await page.keyboard.press('Delete');
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state, .builder-save-state')).toContainText(
+      'All changes saved',
+    );
     record = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(record.draft.pages).toHaveLength(1);
     expect(record.draft.snippets[0].versions[0]).toEqual(snippet.versions[0]);

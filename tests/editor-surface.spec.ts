@@ -183,8 +183,8 @@ test('layout and content expose one dock at a time; native media drops replace o
     await expect(frame.locator('.canvas-module.block-image')).toHaveCount(1);
     await page.getByRole('button', { name: '↷ Redo', exact: true }).click();
     await expect(frame.locator('.canvas-module.block-image')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(saved.draft.pages[0].blocks.map((b: { kind: string }) => b.kind)).toEqual([
       'image',
@@ -287,7 +287,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       })
       .toBeLessThan(3);
     expect((await component.boundingBox())!.y).toBeLessThan(before!.y - 50);
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport();
     await expect(page.locator('.design-library')).toHaveCount(0);
     await expect(page.locator('.design-inspector')).toBeInViewport();
     for (const width of [1100, 980, 1280]) {
@@ -295,7 +295,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       await expect(
         page.getByRole('button', { name: 'Return to canvas', exact: true }),
       ).toBeInViewport();
-      await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport();
     }
     await page.getByRole('button', { name: 'Return to canvas', exact: true }).click();
     await page.keyboard.press('Shift+F10');
@@ -306,15 +306,13 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     await page.screenshot({ path: info.outputPath('layout-desktop.png') });
     await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport();
     await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
     await saveContentAndReview(page);
     await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+      page.getByRole('heading', { name: 'Pages & hierarchy', exact: true }),
     ).toBeInViewport();
-    await expect(
-      page.getByRole('button', { name: 'Publish website', exact: true }),
-    ).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport();
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(walkBlocks(saved.draft.pages[0].blocks).find((b) => b.kind === 'heading')?.title).toBe(
       'Editable heading changed',
@@ -337,7 +335,9 @@ test('switching pages retains writing and draft status; saved review survives re
     await frame.getByRole('button', { name: 'Edit heading directly' }).first().dblclick();
     await frame.getByRole('textbox', { name: 'Edit heading directly' }).fill('Changed at home');
     await page.getByRole('combobox', { name: 'Current page', exact: true }).selectOption('notes');
-    await expect(page.locator('.canvas-save-state')).toHaveText('Unsaved changes');
+    await expect(page.locator('.canvas-save-state')).toHaveText(
+      /Waiting to save|All changes saved/,
+    );
     await expect(page).toHaveURL(/page=%2Fnotes/);
     await frame.getByRole('button', { name: 'Edit heading directly' }).first().dblclick();
     await frame.getByRole('textbox', { name: 'Edit heading directly' }).fill('Changed in notes');
@@ -347,14 +347,26 @@ test('switching pages retains writing and draft status; saved review survives re
     await expect(
       frame.getByRole('heading', { name: 'Changed at home', exact: true }),
     ).toBeVisible();
+    // Prior-page edits must autosave even when this freshly mounted canvas is clean.
+    await expect
+      .poll(async () => {
+        const r = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+        return r.draft.pages.map(
+          (p: SiteDefinition['pages'][number]) =>
+            walkBlocks(p.blocks).find((b) => b.kind === 'heading')?.title,
+        );
+      })
+      .toEqual(['Changed at home', 'Changed in notes']);
     await closePageEditor(page);
     await expect(page).not.toHaveURL(/editor=/);
     await page.getByRole('button', { name: 'Content', exact: true }).click();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Unsaved changes');
+    await expect(page.locator('.canvas-save-state')).toHaveText(
+      /Waiting to save|All changes saved/,
+    );
     await saveContentAndReview(page);
     await expect(page).not.toHaveURL(/editor=/);
     await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+      page.getByRole('heading', { name: 'Pages & hierarchy', exact: true }),
     ).toBeInViewport();
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(
@@ -366,7 +378,7 @@ test('switching pages retains writing and draft status; saved review survives re
     expect(saved.publishedRevision).toBeNull();
     await page.reload();
     await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+      page.getByRole('heading', { name: 'Pages & hierarchy', exact: true }),
     ).toBeInViewport();
     await expect(page.locator('.design-workbench')).toHaveCount(0);
   } finally {
@@ -413,7 +425,7 @@ test('page and stage changes wait for media uploads and explain why they stayed 
       page.getByRole('button', { name: 'Content & behavior', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByLabel('Upload photograph', { exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
     await expect(page.locator('.design-error[role=alert]')).toContainText(
       'Wait for the current save, upload or recording',
     );
@@ -424,9 +436,9 @@ test('page and stage changes wait for media uploads and explain why they stayed 
     );
     releaseUpload();
     await expect(page.getByLabel('Upload photograph', { exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
     await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+      page.getByRole('heading', { name: 'Pages & hierarchy', exact: true }),
     ).toBeInViewport();
   } finally {
     releaseUpload();
@@ -477,7 +489,7 @@ test('reusable text edits its exposed values while inherited designs have no ine
     ).toHaveCount(0);
     await saveContentAndReview(page);
     await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
+      page.getByRole('heading', { name: 'Pages & hierarchy', exact: true }),
     ).toBeVisible();
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(saved.draft.pages[0].blocks[0].settings.overrides.title).toBe('My own heading');
@@ -537,14 +549,14 @@ test('document stage changes reveal their task and clipboard commands are contex
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/studio/sites?site=${site.id}&tool=pages`);
-    const workflow = page.getByRole('navigation', { name: 'Website workflow' });
-    await expect(workflow.getByRole('button')).toHaveCount(4);
+    const workflow = page.getByRole('navigation', { name: 'Document workflow' });
+    await expect(workflow.getByRole('button')).toHaveCount(3);
     const stagePositions = await Promise.all(
       (await workflow.getByRole('button').all()).map((button) => button.boundingBox()),
     );
     const commandPosition = (await page.locator('.editor-command-bar').boundingBox())!;
     const savePosition = (await page
-      .getByRole('button', { name: 'Save draft', exact: true })
+      .getByRole('button', { name: 'Share', exact: true })
       .boundingBox())!;
     const outline = page.getByRole('navigation', { name: 'Website pages', exact: true });
     await expect(
@@ -565,7 +577,7 @@ test('document stage changes reveal their task and clipboard commands are contex
     await expect(page.getByRole('button', { name: 'Layout', exact: true })).toBeInViewport();
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await expect(page.locator('.design-toolbar')).toBeInViewport();
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport();
     const frame = page.frameLocator('iframe');
     await page.getByRole('button', { name: 'Structure', exact: true }).click();
     await expect(frame.getByText('An introduction.', { exact: true })).toHaveCount(0);
@@ -576,12 +588,12 @@ test('document stage changes reveal their task and clipboard commands are contex
       true,
     );
     await page.screenshot({ path: info.outputPath('layout-mobile.png') });
-    for (const stage of ['Content', 'Review & publish', 'Pages']) {
-      const navigation = page.getByRole('navigation', { name: 'Website workflow' });
+    for (const stage of ['Content', 'Layout', 'Pages']) {
+      const navigation = page.getByRole('navigation', { name: 'Document workflow' });
       await navigation.getByRole('button', { name: stage, exact: true }).click();
       for (const [selector, expected] of [
         [page.locator('.editor-command-bar'), commandPosition],
-        [page.getByRole('button', { name: 'Save draft', exact: true }), savePosition],
+        [page.getByRole('button', { name: 'Share', exact: true }), savePosition],
       ] as const) {
         const position = (await selector.boundingBox())!;
         for (const dimension of ['x', 'y', 'width', 'height'] as const)
@@ -690,8 +702,8 @@ test('Content skips page frames, drills into groups, double-clicks text and move
       component(right.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
     ).toBeVisible();
     await page.screenshot({ path: info.outputPath('content-selection.png') });
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(
       saved.draft.pages[0].blocks[0].children[1].children.some(
@@ -836,8 +848,8 @@ test('shared header, movable writing and automatic internal previews are editabl
     await expect(link.locator('[data-preview-page]')).toHaveCount(0);
     await inspector.getByLabel('Link appearance').selectOption('auto');
     await expect(link.locator('[data-preview-page]')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     const savedRecord = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     const saved = savedRecord.draft;
     expect(saved.name).toBe('My renamed blog');
@@ -881,9 +893,9 @@ test('shared header, movable writing and automatic internal previews are editabl
     await expect(localWriting).toBeInViewport();
     await localWriting.fill('Edited only in the copy');
     await localWriting.press('Escape');
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await page.keyboard.press('ControlOrMeta+s');
     await expect(page.getByRole('dialog', { name: 'Review shared layout changes' })).toHaveCount(0);
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     const family = (await (await page.request.get('/api/admin/sites/' + site.id)).json()).draft;
     expect(walkBlocks(family.pages[0].blocks).find((b) => b.kind === 'heading')?.title).toBe(
       'My movable title',
@@ -1006,8 +1018,8 @@ test('one corner insertion dock targets the real object; selected text boxes res
       .toBeLessThan(3);
     await east.focus();
     await east.press('ArrowLeft');
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     const saved = (await (await page.request.get('/api/admin/sites/' + site.id)).json()).draft;
     const actual = saved.pages[0].blocks.find((b: { id: string }) => b.id === text.id);
     expect(actual.settings.sizing.width).toBeLessThan(100);

@@ -39,7 +39,7 @@ export function CopyWriting({
         next.pageError
           ? `Your section is ready, but its page needs attention: ${next.pageError}`
           : next.pageAdded
-            ? 'A page was added to the website draft. Review it before publishing.'
+            ? 'A page was added to the document. Its current sharing settings apply.'
             : '',
       );
     } catch (e) {
@@ -145,7 +145,7 @@ export function CopyWriting({
                       connection.pageError
                         ? `Its page needs attention: ${connection.pageError}`
                         : connection.pageAdded
-                          ? 'Its page was added to the website draft; review it before publishing.'
+                          ? 'Its page was added to the document. Its current sharing settings apply.'
                           : '',
                     );
                     setSaved(target.id);

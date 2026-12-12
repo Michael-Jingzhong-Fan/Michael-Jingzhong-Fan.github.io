@@ -15,7 +15,7 @@ async function nameDocument(page: Page, id: string, name: string) {
 async function saveContent(page: Page) {
   await expect(page.locator('.editor-mode-content')).toBeVisible();
   await saveContentAndReview(page);
-  await expect(page.getByRole('heading', { name: 'Review & publish', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pages & hierarchy', exact: true })).toBeVisible();
 }
 test('File creates notes, makes private copies, merges page pools and supports keyboard page copy/paste/delete', async ({
   page,
@@ -76,8 +76,8 @@ test('File creates notes, makes private copies, merges page pools and supports k
     await expect(
       outline.getByRole('button', { name: 'Destination note copy', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const pasted = await (await page.request.get(`/api/admin/sites/${target}`)).json();
     expect(pasted.draft.pages).toHaveLength(3);
     expect(pasted.draft.pages[2].formatLink.parentId).toBe(pasted.draft.pages[0].id);
@@ -88,8 +88,8 @@ test('File creates notes, makes private copies, merges page pools and supports k
     await expect(
       outline.getByRole('button', { name: 'Destination note copy', exact: true }),
     ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,

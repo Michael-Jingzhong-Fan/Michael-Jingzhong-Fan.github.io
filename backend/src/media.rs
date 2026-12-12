@@ -151,12 +151,15 @@ async fn read(
         public || site_builder::public_reference(&s.pool, &format!("/api/media/{id}")).await?;
     if !public {
         records::private_asset(&s, &h, "media", id).await?;
-        let scope: Option<String> = sqlx::query_scalar("SELECT site_id FROM media WHERE id=$1")
-            .bind(id)
-            .fetch_optional(&s.pool)
-            .await?
-            .ok_or_else(missing)?;
-        accounts::private_media(&s, &h, scope.as_deref()).await?;
+        let (scope, application): (Option<String>, bool) =
+            sqlx::query_as("SELECT site_id,app_resource_id IS NOT NULL FROM media WHERE id=$1")
+                .bind(id)
+                .fetch_optional(&s.pool)
+                .await?
+                .ok_or_else(missing)?;
+        if !crate::document_access::asset_visible(&s, &h, &format!("/api/media/{id}")).await? {
+            accounts::private_media(&s, &h, scope.as_deref(), application).await?;
+        }
     }
     let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM media WHERE id=$1)")
         .bind(id)

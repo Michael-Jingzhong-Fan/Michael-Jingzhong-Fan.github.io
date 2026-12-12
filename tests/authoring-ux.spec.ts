@@ -122,7 +122,7 @@ test('section settings keep save, cancel and close visible and preview remains a
     await page.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.getByLabel('Website name', { exact: true }).fill('My unsaved website name');
     await expect(
-      page.getByRole('link', { name: 'Preview saved draft ↗', exact: true }),
+      page.getByRole('link', { name: 'Preview saved changes ↗', exact: true }),
     ).toBeVisible();
     await openBuilderTools(page);
     await page.getByRole('button', { name: 'Sections & apps', exact: true }).click();

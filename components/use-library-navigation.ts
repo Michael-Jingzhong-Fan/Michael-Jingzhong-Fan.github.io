@@ -12,6 +12,9 @@ import {
   type LibraryReturn,
   type LibraryView,
 } from '@/lib/library-navigation';
+function currentLibraryPath() {
+  return location.pathname === '/' ? '/' : '/studio';
+}
 export function useLibraryNavigation(
   root: RefObject<HTMLElement | null>,
   ready: boolean,
@@ -35,7 +38,7 @@ export function useLibraryNavigation(
   }, []);
   useEffect(() => {
     if (!ready) return;
-    const href = libraryLocationHref(state, location.search);
+    const href = libraryLocationHref(state, location.search, currentLibraryPath());
     if (href !== location.pathname + location.search) history.replaceState(history.state, '', href);
     if (!pending.current) return;
     const frame = requestAnimationFrame(() => {
@@ -59,7 +62,7 @@ export function useLibraryNavigation(
   }, [state, ready, count, root]);
   function remember(documentId?: string) {
     const saved = {
-      href: libraryLocationHref(state, location.search),
+      href: libraryLocationHref(state, location.search, currentLibraryPath()),
       scroll: root.current?.querySelector('.library-content')?.scrollTop || 0,
       documentId,
     };
@@ -78,7 +81,7 @@ export function useLibraryNavigation(
   }
   function navigate(next: LibraryLocation) {
     remember();
-    const href = libraryLocationHref(next, location.search);
+    const href = libraryLocationHref(next, location.search, currentLibraryPath());
     pending.current = { href, scroll: 0 };
     history.pushState({ ...history.state, libraryReturn: { href, scroll: 0 } }, '', href);
     setState(next);
@@ -123,7 +126,7 @@ export function useLibraryNavigation(
     reset: () => {
       pending.current = null;
       setState(emptyLibraryLocation);
-      history.replaceState(history.state, '', '/studio');
+      history.replaceState(history.state, '', currentLibraryPath());
     },
   };
 }

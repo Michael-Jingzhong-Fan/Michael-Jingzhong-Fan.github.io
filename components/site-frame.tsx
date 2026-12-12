@@ -1,7 +1,7 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { themeVariables } from '@/lib/site-presentation';
+import { themeVariables, themeTreatments } from '@/lib/site-presentation';
 import type { SiteChrome } from '@/lib/site-builder';
 import { Header, Footer } from './shell';
 export function SiteFrame({
@@ -18,7 +18,13 @@ export function SiteFrame({
   onSelectChrome?: (part: 'header' | 'footer') => void;
 }) {
   const path = usePathname();
-  if (root && (path.startsWith('/sites/') || /^\/studio\/sites\/[^/]+\/preview(?:\/|$)/.test(path)))
+  if (
+    root &&
+    (path === '/' ||
+      path === '/studio/themes' ||
+      path.startsWith('/sites/') ||
+      /^\/studio\/sites\/[^/]+\/preview(?:\/|$)/.test(path))
+  )
     return <>{children}</>;
   const relative = base && path.startsWith(base) ? path.slice(base.length) || '/' : path;
   const rule = site.rules.find(
@@ -43,6 +49,7 @@ export function SiteFrame({
     root && path.startsWith('/studio')
       ? {
           ...activeSite.theme,
+          surfaces: undefined,
           background: '#111113',
           foreground: '#eee8e3',
           accent: '#d8b09b',
@@ -60,6 +67,7 @@ export function SiteFrame({
   return (
     <div
       className={`site-frame layout-${theme.navigationStyle} ${theme.motion === 'reduced' ? 'reduce-motion' : ''}`}
+      data-treatments={themeTreatments(theme)}
       style={style}
     >
       {theme.navigationStyle !== 'none' && (

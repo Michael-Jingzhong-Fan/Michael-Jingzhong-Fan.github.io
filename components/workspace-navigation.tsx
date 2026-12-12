@@ -9,9 +9,14 @@ export function WorkspaceNavigation() {
   const path = usePathname();
   const { scope } = useWorkspace();
   if (
-    ['/studio', '/studio/sites', '/studio/write', '/studio/interface', '/studio/recovery'].includes(
-      path,
-    )
+    [
+      '/studio',
+      '/studio/themes',
+      '/studio/sites',
+      '/studio/write',
+      '/studio/interface',
+      '/studio/recovery',
+    ].includes(path)
   )
     return null;
   if (/^\/studio\/mailing\/(confirm|unsubscribe)$/.test(path)) return null;
@@ -44,7 +49,6 @@ export function WorkspaceNavigation() {
           ['/studio/account', 'Account & collaborators'],
           ['/studio/mailing', 'Mailing lists'],
           ['/studio/interface', 'Customize editor'],
-          ['/', 'View website'],
         ].map(([href, label]) => (
           <Link
             key={href}

@@ -1,5 +1,7 @@
 # The site workshop
 
+> **Workflow update, 12 December 2026.** [Documents, sharing and themes](AUTOSAVE-SHARING-AND-THEMES.md) supersedes the historical save and publication steps below. Open Documents at `/`. Pages, Layout and Content save automatically. Use Share to manage who can see or edit saved changes.
+
 The website now has a document-driven runtime. A versioned site definition contains its own pages, navigation, theme, reusable templates, content sections, custom field schemas and posts. The renderer turns those definitions into Next.js pages. Rust validates and stores definitions in PostgreSQL. Normal editor operations write data, not repository files, so they survive application/container updates and are included in database backups.
 
 The main website is bootstrapped from `backend/default-site.json` once. Its homepage, about page, navigation and page tree are definitions in the same format as every other website. Journal, keepsake cabinet, observatory/productivity tools and the lazy 3D palace are native feature blocks in that definition. Existing journal/memory URLs, uploads, notifications, webhook inbox and Studio remain available. Startup never overwrites an edited site definition. `/studio`, API and deployment-control routes are reserved application infrastructure, not editable pages.

@@ -1130,6 +1130,17 @@ async fn site_definitions_are_private_versioned_and_publish_atomic_snapshots() {
         200,
     )
     .await;
+    // Saving and the legacy publication pointer do not grant public access.
+    api(&f, "GET", "/api/sites/reading-room", None, None, 404).await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/reading-room/sharing",
+        Some(&cookie),
+        Some(json!({"visibility":"public"})),
+        200,
+    )
+    .await;
     let public = api(&f, "GET", "/api/sites/reading-room", None, None, 200).await;
     assert_eq!(
         public["site"]["collections"][0]["items"]
@@ -1151,7 +1162,7 @@ async fn site_definitions_are_private_versioned_and_publish_atomic_snapshots() {
     .await;
     assert_eq!(
         api(&f, "GET", "/api/sites/reading-room", None, None, 200).await["site"]["name"],
-        "Reading room"
+        "Unpublished name"
     );
     api(
         &f,
@@ -1315,6 +1326,15 @@ async fn video_uploads_are_private_until_published_and_support_bounded_seeking()
     )
     .await;
     api(&f, "GET", url, None, None, 404).await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/clips/sharing",
+        Some(&cookie),
+        Some(json!({"username":"media-editor","role":"editor"})),
+        200,
+    )
+    .await;
     // Explicit attachment by an owner shares the private upload with the workspace,
     // while anonymous visitors still cannot read it before publication.
     assert_eq!(
@@ -1339,6 +1359,15 @@ async fn video_uploads_are_private_until_published_and_support_bounded_seeking()
         "/api/admin/sites/clips/publish",
         Some(&cookie),
         Some(json!({"revision":1})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/clips/sharing",
+        Some(&cookie),
+        Some(json!({"visibility":"public"})),
         200,
     )
     .await;
@@ -2650,6 +2679,15 @@ async fn blog_kits_and_relative_indexes_are_atomic_and_revision_checked() {
     )
     .await;
     assert_eq!(saved["draft"]["pages"].as_array().unwrap().len(), 8);
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/blog-kit-fixture/sharing",
+        Some(&owner),
+        Some(json!({"username":"rank-viewer","role":"viewer"})),
+        200,
+    )
+    .await;
     let resources = api(
         &f,
         "GET",
@@ -2808,9 +2846,36 @@ async fn blog_kits_and_relative_indexes_are_atomic_and_revision_checked() {
         200,
     )
     .await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/blog-kit-fixture/sharing",
+        Some(&owner),
+        Some(json!({"visibility":"public"})),
+        200,
+    )
+    .await;
     assert_eq!(
         api(&f, "GET", &index, None, None, 200).await["canRank"],
         false
+    );
+    // Link access permits scoped discovery. Global browsing cannot enumerate
+    // the records of someone else's link-shared documents.
+    let record_search = format!("/api/explore?record={}", ids[0].as_str().unwrap());
+    let scoped_search = format!("{record_search}&site=blog-kit-fixture");
+    assert!(
+        api(&f, "GET", &record_search, None, None, 200).await["results"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        api(&f, "GET", &scoped_search, None, None, 200).await["results"][0]["id"],
+        ids[0]
+    );
+    assert_eq!(
+        api(&f, "GET", &record_search, Some(&viewer), None, 200).await["results"][0]["id"],
+        ids[0]
     );
     let music = kit["resources"][4]["id"].as_str().unwrap();
     let musicwrite = format!("/api/admin/sites/blog-kit-fixture/resources/{music}/records");
@@ -3132,6 +3197,16 @@ async fn private_example_kit_and_project_files_preserve_contracts_and_atomicity(
     let file = page["records"][0].clone();
     api(&f, "GET", &files, None, None, 401).await;
     let (viewer, _) = collaborator(&f, &owner, "project-viewer", "viewer").await;
+    api(&f, "GET", &files, Some(&viewer), None, 404).await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/test-example-kit/sharing",
+        Some(&owner),
+        Some(json!({"username":"project-viewer","role":"viewer"})),
+        200,
+    )
+    .await;
     let read = api(&f, "GET", &files, Some(&viewer), None, 200).await;
     assert_eq!(read["canCreate"], false);
     assert_eq!(read["records"][0]["canEdit"], false);
@@ -5017,5 +5092,345 @@ async fn telemetry_is_private_revisioned_idempotent_atomic_and_portable() {
     // A large window fails explicitly rather than silently losing traffic in an arbitrary LIMIT.
     sqlx::query("INSERT INTO telemetry_samples(resource_id,reporter,external_id,revision,bucket_start,document) SELECT $1,'bulk-'||i,'cell-'||i,1,$2,jsonb_set(jsonb_set($3::jsonb,'{reporter}',to_jsonb('bulk-'||i)),'{id}',to_jsonb('cell-'||i)) FROM generate_series(1,5000) AS i").bind(Uuid::parse_str(id).unwrap()).bind(chrono::DateTime::from_timestamp(timestamp,0).unwrap()).bind(sample.clone()).execute(&f.state.pool).await.unwrap();
     api(&f, "GET", &path, Some(&owner), None, 400).await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn document_sharing_separates_saved_content_from_access_and_enforces_grants() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (viewer, _) = collaborator(&f, &owner, "doc-viewer", "viewer").await;
+    let (editor, _) = collaborator(&f, &owner, "doc-editor", "viewer").await;
+    let (outsider, _) = collaborator(&f, &owner, "doc-outsider", "editor").await;
+    let mut d: Value = serde_json::from_str(include_str!("../default-site.json")).unwrap();
+    d["id"] = json!("shared-document");
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites",
+        Some(&owner),
+        Some(d.clone()),
+        200,
+    )
+    .await;
+    api(&f, "GET", "/api/sites/shared-document", None, None, 404).await;
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/shared-document",
+        Some(&outsider),
+        None,
+        404,
+    )
+    .await;
+    // URI escaping must not bypass the same document checks used by Path extractors.
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/shared%2Ddocument/resources",
+        Some(&outsider),
+        None,
+        404,
+    )
+    .await;
+    for (name, role) in [("doc-viewer", "viewer"), ("doc-editor", "editor")] {
+        api(
+            &f,
+            "PUT",
+            "/api/admin/sites/shared-document/sharing",
+            Some(&owner),
+            Some(json!({"username":name,"role":role})),
+            200,
+        )
+        .await;
+    }
+    api(
+        &f,
+        "GET",
+        "/api/sites/shared-document",
+        Some(&viewer),
+        None,
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        "/api/admin/sites/shared%2Ddocument/resources",
+        Some(&viewer),
+        None,
+        200,
+    )
+    .await;
+    let record = api(
+        &f,
+        "GET",
+        "/api/admin/sites/shared-document",
+        Some(&editor),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(record["access"], "editor");
+    for (session, expected) in [(&editor, "editor"), (&viewer, "viewer")] {
+        let library = api(
+            &f,
+            "GET",
+            "/api/workspace/library",
+            Some(session),
+            None,
+            200,
+        )
+        .await;
+        let doc = library["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|doc| doc["id"] == "shared-document")
+            .unwrap();
+        assert_eq!(doc["access"], expected);
+    }
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document/sharing",
+        Some(&owner),
+        Some(json!({"visibility":"public","username":"doc-editor","role":"editor"})),
+        400,
+    )
+    .await;
+    d["collections"] = json!([{"id":"books","name":"Books","path":"/books","description":"Book notes","templateId":"","fields":[],"items":[{"id":"secret","title":"Secret draft","summary":"Hidden","body":"Private","status":"draft","values":{}}]}]);
+    d["name"] = json!("Automatically saved");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document",
+        Some(&viewer),
+        Some(json!({"revision":1,"definition":d})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document",
+        Some(&editor),
+        Some(json!({"revision":1,"definition":d})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document",
+        Some(&editor),
+        Some(json!({"revision":1,"definition":d})),
+        409,
+    )
+    .await;
+    let saved = api(
+        &f,
+        "GET",
+        "/api/sites/shared-document",
+        Some(&viewer),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(saved["site"]["name"], "Automatically saved");
+    for path in [
+        "/api/admin/sites",
+        "/api/admin/sites/shared-document",
+        "/api/admin/sites/shared-document/preview",
+        "/api/admin/sites/shared-document/collaboration",
+        "/api/sites/shared-document",
+    ] {
+        assert!(
+            !api(&f, "GET", path, Some(&viewer), None, 200)
+                .await
+                .to_string()
+                .contains("Secret draft"),
+            "private entry returned from {path}"
+        );
+    }
+    assert!(
+        api(
+            &f,
+            "GET",
+            "/api/admin/sites/shared-document",
+            Some(&editor),
+            None,
+            200
+        )
+        .await
+        .to_string()
+        .contains("Secret draft")
+    );
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document/sharing",
+        Some(&editor),
+        Some(json!({"visibility":"public"})),
+        403,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document/sharing",
+        Some(&owner),
+        Some(json!({"visibility":"public"})),
+        200,
+    )
+    .await;
+    api(&f, "GET", "/api/sites/shared-document", None, None, 200).await;
+    d["name"] = json!("Latest public changes");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document",
+        Some(&editor),
+        Some(json!({"revision":2,"definition":d})),
+        200,
+    )
+    .await;
+    let public = api(&f, "GET", "/api/sites/shared-document", None, None, 200).await;
+    assert_eq!(public["site"]["name"], "Latest public changes");
+    // Link-only documents are never advertised by a sitemap or anonymous site index.
+    assert!(
+        !api(&f, "GET", "/api/sites", None, None, 200)
+            .await
+            .to_string()
+            .contains("shared-document")
+    );
+    // Simulate upgrading a project with changes that predate automatic publishing.
+    sqlx::query("UPDATE site_projects SET draft=jsonb_set(draft,'{name}',to_jsonb('Still private'::text)),revision=revision+1 WHERE id='shared-document'").execute(&f.state.pool).await.unwrap();
+    assert_eq!(
+        api(&f, "GET", "/api/sites/shared-document", None, None, 200).await["site"]["name"],
+        "Latest public changes"
+    );
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document/sharing",
+        Some(&owner),
+        Some(json!({"visibility":"restricted"})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document/sharing",
+        Some(&owner),
+        Some(json!({"username":"doc-viewer","role":"remove"})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "GET",
+        "/api/sites/shared-document",
+        Some(&viewer),
+        None,
+        404,
+    )
+    .await;
+    api(&f, "GET", "/api/sites/shared-document", None, None, 404).await;
+    let library = api(
+        &f,
+        "GET",
+        "/api/workspace/library",
+        Some(&outsider),
+        None,
+        200,
+    )
+    .await;
+    assert!(
+        !library["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["id"] == "shared-document")
+    );
+    // Saved themes use the same strict document theme contract and optimistic versions.
+    let theme_id = Uuid::new_v4();
+    let mut theme = d["theme"].clone();
+    theme["surfaces"] = json!({"header":{"background":"#112233"}});
+    api(
+        &f,
+        "POST",
+        "/api/admin/themes",
+        Some(&owner),
+        Some(json!({"id":theme_id,"name":"Reusable","theme":theme,"revision":0})),
+        200,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/themes",
+        Some(&owner),
+        Some(json!({"id":theme_id,"name":"Reusable","theme":theme,"revision":0})),
+        409,
+    )
+    .await;
+    api(
+        &f,
+        "POST",
+        "/api/admin/themes",
+        Some(&viewer),
+        Some(json!({"id":Uuid::new_v4(),"name":"Not allowed","theme":theme,"revision":0})),
+        403,
+    )
+    .await;
+    // Theme designs belong to the workspace. Signing in through a named owner
+    // instead of the recovery credential must not make the saved library vanish.
+    api(&f,"POST","/api/accounts/owner",Some(&owner),Some(json!({"username":"theme-owner","displayName":"Theme owner","password":"theme-test-password"})),200).await;
+    let (status, headers, _) = raw(
+        &f.app,
+        "POST",
+        "/api/accounts/login",
+        None,
+        Some(ORIGIN),
+        Some(json!({"username":"theme-owner","password":"theme-test-password"})),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let named = headers["set-cookie"]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap();
+    assert_eq!(
+        api(&f, "GET", "/api/themes", Some(named), None, 200).await["themes"][0]["id"],
+        json!(theme_id)
+    );
+    api(
+        &f,
+        "POST",
+        "/api/admin/themes",
+        Some(named),
+        Some(json!({"id":theme_id,"name":"Updated by named owner","theme":theme,"revision":1})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", "/api/themes", Some(&owner), None, 200).await["themes"][0]["revision"],
+        2
+    );
+    d["theme"] = theme;
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/shared-document",
+        Some(&editor),
+        Some(json!({"revision":4,"definition":d})),
+        200,
+    )
+    .await;
     f.close().await;
 }

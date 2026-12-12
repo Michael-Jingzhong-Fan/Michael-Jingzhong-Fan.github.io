@@ -143,6 +143,11 @@ def locked():
         fcntl.flock(f,fcntl.LOCK_EX)
         yield
 
+def workspace_source(current, commit):
+    """A code preview continues the latest saved development workspace, never resets it to live."""
+    candidates=[item for item in current['releases'] if item.get('preview') and item['id']!=commit]
+    return max(candidates,key=lambda item:item['createdAt'])['id'] if candidates else None
+
 def stage(runner, requested=None, image_base=None):
     config,branch=root_config()
     runner.phase('Fetching the development commit from GitHub…')
@@ -163,6 +168,11 @@ def stage(runner, requested=None, image_base=None):
         runner.phase('This commit already has a ready private preview.');return commit
     if len(current['releases'])>=100 and not any(r['id']==commit for r in current['releases']):raise RuntimeError('Release history is full. Export the registry and prune old releases deliberately.')
     if current.get('maintenance'):raise RuntimeError('Finish recovery of the current publication before staging another release.')
+    maximum=max(1,min(10,int(config.get('MAX_PREVIEWS','3'))))
+    source=workspace_source(current,commit)
+    if source:runner.run(['git','merge-base','--is-ancestor',source,commit])
+    if source and not runner.capture(compose(source)+['ps','-q','db']):
+        raise RuntimeError('The previous development workspace is unavailable. Restore it before continuing; refusing to silently discard its saved documents.')
     trees=APP.parent/(APP.name+'-release-worktrees');trees.mkdir(mode=0o700,exist_ok=True)
     tree=trees/commit
     if tree.exists():
@@ -175,12 +185,12 @@ def stage(runner, requested=None, image_base=None):
     elif image_base:
         if not REGISTRY.fullmatch(image_base):raise ValueError('Invalid image registry')
         for service,tag in [('api',api),('web',web)]:
-            source=f'{image_base}-{service}:{commit}'
-            runner.run(['docker','pull',source]);runner.run(['docker','image','tag',source,tag])
+            image_ref=f'{image_base}-{service}:{commit}'
+            runner.run(['docker','pull',image_ref]);runner.run(['docker','image','tag',image_ref,tag])
     else:
         runner.run(['docker','build','--build-arg','RELEASE_SHA='+commit,'-t',api,'-f','backend/Dockerfile','.'],cwd=tree)
         runner.run(['docker','build','--build-arg','RELEASE_SHA='+commit,'--build-arg','SITE_URL='+config['SITE_URL'],'-t',web,'.'],cwd=tree)
-    runner.phase('Copying a private test snapshot of the live database and immutable photos…')
+    runner.phase('Continuing the saved development workspace…' if source else 'Copying the initial private workspace from live data…')
     password=secrets.token_hex(32);runner.hidden.add(password)
     preview_env=STATE/f'preview-{commit}.env'
     with os.fdopen(os.open(preview_env,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as target:target.write(f"POSTGRES_PASSWORD={password}\nADMIN_KEY={config['ADMIN_KEY']}\nSITE_URL={config['SITE_URL']}\nAPI_IMAGE={api}\nWEB_IMAGE={web}\nPREVIEW_ALIAS=preview-{commit[:12]}\nMAIL_DELIVERY_ENABLED=false\n")
@@ -200,8 +210,8 @@ def stage(runner, requested=None, image_base=None):
     try:
         with tempfile.TemporaryDirectory(prefix='release-snapshot-',dir=STATE) as tmp:
             dump=Path(tmp)/'database.dump';photos=Path(tmp)/'photos.tar.gz'
-            with dump.open('wb') as f:runner.run(compose()+['exec','-T','db','pg_dump','-U','inbetween','-d','inbetween','-Fc'],stdout=f)
-            with photos.open('wb') as f:runner.run(compose()+['exec','-T','api','tar','-C','/data','-czf','-','uploads'],stdout=f)
+            with dump.open('wb') as f:runner.run(compose(source)+['exec','-T','db','pg_dump','-U','inbetween','-d','inbetween','-Fc'],stdout=f)
+            with photos.open('wb') as f:runner.run(compose(source)+['exec','-T','api','tar','-C','/data','-czf','-','uploads'],stdout=f)
             with dump.open('rb') as f:runner.run(compose(commit)+['exec','-T','db','pg_restore','-U','inbetween','-d','inbetween','--no-owner','--no-privileges','--exit-on-error'],stdin=f)
             # Preview sessions and pushes must never impersonate live browsers or send real alerts.
             runner.run(compose(commit)+['exec','-T','db','psql','-U','inbetween','-d','inbetween','-v','ON_ERROR_STOP=1','-c','DELETE FROM sessions; DELETE FROM push_subscriptions; DO $$ BEGIN IF to_regclass($table$public.mailing_subscribers$table$) IS NOT NULL THEN DELETE FROM mailing_subscribers; DELETE FROM mailing_campaigns; END IF; END $$;'])
@@ -213,19 +223,18 @@ def stage(runner, requested=None, image_base=None):
         item={'id':commit,'label':'Development '+commit[:12],'createdAt':now(),'preview':True,'schema':schema,'schemaChanged':schema!=published.get('schema')}
         current['releases']=[r for r in current['releases'] if r['id']!=commit]+[item]
         atomic(STATE/'state.json',current)
-        maximum=max(1,min(10,int(config.get('MAX_PREVIEWS','3'))))
-        ready=sorted([r for r in current['releases'] if r.get('preview') and r['id']!=commit],key=lambda r:r['createdAt'])
-        for old in ready[:max(0,len(ready)+1-maximum)]:
-            runner.phase('Removing an older disposable preview; its release images remain available.')
-            runner.run(compose(old['id'])+['down','--volumes','--remove-orphans'])
-            old['preview']=False
-            current['releases']=[old if r['id']==old['id'] else r for r in current['releases']]
-        atomic(STATE/'state.json',current)
-        runner.phase('Private preview is ready. Published code and live content are unchanged.')
-        return commit
     except Exception:
         runner.run(compose(commit)+['down','--volumes','--remove-orphans'])
         raise
+    # A registered workspace must survive even if pruning its predecessors fails.
+    ready=sorted([r for r in current['releases'] if r.get('preview') and r['id']!=commit],key=lambda r:r['createdAt'])
+    for old in ready[:max(0,len(ready)+1-maximum)]:
+        runner.phase('Removing an older disposable preview; its release images remain available.')
+        runner.run(compose(old['id'])+['down','--volumes','--remove-orphans'])
+        old['preview']=False
+        atomic(STATE/'state.json',current)
+    runner.phase('Private preview is ready. Published code and live content are unchanged.')
+    return commit
 
 def publish(runner, commit, allow_migrations=False, leave_stopped=False):
     if not SHA.fullmatch(commit or ''):raise ValueError('Invalid release commit')

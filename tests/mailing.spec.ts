@@ -1,4 +1,9 @@
-import { openPageCanvas, rememberContentView, saveDesignedPage } from './support/editor';
+import {
+  sharePublic,
+  openPageCanvas,
+  rememberContentView,
+  saveDesignedPage,
+} from './support/editor';
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { ownerKey } from './support/config';
@@ -34,6 +39,7 @@ test('canvas mailing list, double opt-in, reviewed email and unsubscribe work th
   browser,
 }) => {
   test.setTimeout(90000);
+  page.setDefaultTimeout(12000);
   expect(
     (
       await page.request.post('/api/auth/login', { headers: { origin }, data: { key: ownerKey } })
@@ -61,6 +67,7 @@ test('canvas mailing list, double opt-in, reviewed email and unsubscribe work th
       .frameLocator('iframe')
       .getByRole('heading', { name: 'Keep in touch', exact: true })
       .click({ force: true });
+    await page.getByRole('button', { name: 'Properties', exact: true }).click();
     const inspector = page.getByRole('complementary', { name: 'Design inspector' });
     await inspector.getByText('Create a mailing list', { exact: true }).click();
     await inspector
@@ -80,14 +87,9 @@ test('canvas mailing list, double opt-in, reviewed email and unsubscribe work th
       inspector.getByRole('combobox', { name: 'Mailing list', exact: true }),
     ).toHaveValue(list.id);
     await saveDesignedPage(page);
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'saved privately',
-    );
-    page.once('dialog', (d) => d.accept());
-    await page.getByRole('button', { name: 'Publish website', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Website saved and published',
-    );
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
+    await sharePublic(page);
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const ready = await (
       await page.request.get(`/api/admin/sites/${id}/mailing-lists/${list.id}`)
     ).json();

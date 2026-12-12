@@ -128,7 +128,28 @@ async fn search(
             .replace('%', "\\%")
             .replace('_', "\\_")
     );
-    let rows=sqlx::query("SELECT a.id,a.resource_id,r.site_id,r.revision FROM app_records a JOIN app_resources r ON r.id=a.resource_id WHERE ($2::text IS NULL OR r.site_id=$2) AND ($3::uuid IS NULL OR a.id=$3) AND (a.document->>'title' ILIKE $1 OR a.document->>'body' ILIKE $1 OR (a.document->'values')::text ILIKE $1) ORDER BY a.updated_at DESC,a.id LIMIT 500").bind(&pattern).bind(&q.site).bind(q.record).fetch_all(&s.pool).await?;
+    // Page discovery follows the exact document (draft for editors, published for visitors).
+    let actor = accounts::actor(&s, &h).await.ok();
+    let grants = if let Some(a) = &actor {
+        document_access::library_grants(&s, a).await?
+    } else {
+        Default::default()
+    };
+    // Link sharing is not directory listing. Uninvited readers can search a
+    // specific shared document, but cannot enumerate it through global search.
+    let sites = sqlx::query(
+        "SELECT p.id,p.draft,p.published FROM site_projects p
+        LEFT JOIN document_access d ON d.site_id=p.id
+        WHERE ($1::text IS NULL OR p.id=$1) AND p.id <> 'studio-interface'
+        AND (p.id=ANY($2) OR (d.site_id IS NULL AND p.published IS NOT NULL)
+             OR ($1=p.id AND d.visibility='public'))
+        ORDER BY p.id",
+    )
+    .bind(&q.site)
+    .bind(grants.keys().collect::<Vec<_>>())
+    .fetch_all(&s.pool)
+    .await?;
+    let rows=sqlx::query("SELECT a.id,a.resource_id,r.site_id,r.revision FROM app_records a JOIN app_resources r ON r.id=a.resource_id WHERE r.site_id=ANY($2) AND ($3::uuid IS NULL OR a.id=$3) AND (a.document->>'title' ILIKE $1 OR a.document->>'body' ILIKE $1 OR (a.document->'values')::text ILIKE $1) ORDER BY a.updated_at DESC,a.id LIMIT 500").bind(&pattern).bind(sites.iter().map(|row|row.get::<&str,_>("id")).collect::<Vec<_>>()).bind(q.record).fetch_all(&s.pool).await?;
     let mut results = Vec::new();
     for row in rows {
         let site: String = row.get("site_id");
@@ -141,18 +162,11 @@ async fn search(
             }
         }
     }
-    // Page discovery follows the exact document (draft for editors, published for visitors).
-    let actor = accounts::actor(&s, &h).await.ok();
-    let sites=sqlx::query("SELECT id,draft,published FROM site_projects WHERE ($1::text IS NULL OR id=$1) ORDER BY id LIMIT 20").bind(&q.site).fetch_all(&s.pool).await?;
     let mut pages = Vec::new();
-    let preview = actor
-        .as_ref()
-        .is_some_and(|a| a.role == "owner" || a.role == "editor");
     for site in sites {
-        let document = if actor
-            .as_ref()
-            .is_some_and(|a| a.role == "owner" || a.role == "editor")
-        {
+        let role = grants.get(site.get::<&str, _>("id"));
+        let preview = role.is_some_and(|r| r != "viewer");
+        let document = if role.is_some() {
             site.get::<Value, _>("draft")
         } else {
             site.get::<Option<Value>, _>("published")
@@ -224,7 +238,7 @@ async fn link(
     ApiJson(input): ApiJson<Link>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let a = accounts::actor(&s, &h).await?;
+    let a = document_access::require(&s, &h, &site, false).await?;
     require(
         id != input.record_id
             && !input.label.trim().is_empty()
@@ -315,15 +329,20 @@ async fn media(
         q.q.chars().count() <= 200 && (0..=20000).contains(&q.offset),
         "Invalid media query",
     )?;
-    let rows=sqlx::query("SELECT id,label,site_id,app_principal FROM media WHERE ($1::text IS NULL OR site_id=$1) AND ($2='' OR label ILIKE '%'||$2||'%') ORDER BY id DESC LIMIT 50 OFFSET $3").bind(&q.site).bind(&q.q).bind(q.offset).fetch_all(&s.pool).await?;
+    let rows=sqlx::query("SELECT id,label,site_id,app_principal,app_resource_id FROM media WHERE ($1::text IS NULL OR site_id=$1) AND ($2='' OR label ILIKE '%'||$2||'%') ORDER BY id DESC LIMIT 50 OFFSET $3").bind(&q.site).bind(&q.q).bind(q.offset).fetch_all(&s.pool).await?;
     let has_more = rows.len() == 50;
     let mut result = Vec::new();
     for row in rows {
         let id: Uuid = row.get("id");
         if records::private_asset(&s, &h, "media", id).await.is_ok()
-            && accounts::private_media(&s, &h, row.get("site_id"))
-                .await
-                .is_ok()
+            && accounts::private_media(
+                &s,
+                &h,
+                row.get("site_id"),
+                row.get::<Option<Uuid>, _>("app_resource_id").is_some(),
+            )
+            .await
+            .is_ok()
         {
             let uses: i64 = sqlx::query_scalar(
                 "SELECT count(*) FROM app_records WHERE document::text LIKE '%'||$1||'%'",

@@ -110,7 +110,7 @@ export function AuthoringHome({
       setEpoch((v) => v + 1);
       setNotice(
         prepared.pageAdded
-          ? 'A page for these entries was added to the website draft. Review it in the editor before publishing.'
+          ? 'A page for these entries was added to the document. Its existing sharing settings apply.'
           : '',
       );
       if (prepared.pageError)

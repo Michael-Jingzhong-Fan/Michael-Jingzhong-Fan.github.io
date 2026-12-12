@@ -162,9 +162,7 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
       .getByRole('combobox', { name: 'Presentation', exact: true })
       .selectOption({ label: 'Tier rows / list' });
     await saveDesignedPage(page);
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'Private draft saved',
-    );
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const saved = siteRecord.parse(await (await page.request.get('/api/admin/sites/' + id)).json());
     const connected = saved.draft.pages.flatMap((p) => p.blocks).find((b) => b.kind === 'records');
     expect(connected?.settings.recordDesign?.preset).toBe('compact');
@@ -175,9 +173,9 @@ test('UI-created live ranking data persists, connects to a canvas and stays priv
     expect(connected?.settings.recordDesign?.bindings?.group).toBe('stage');
     expect(
       (
-        await page.request.post(`/api/admin/sites/${id}/publish`, {
+        await page.request.put(`/api/admin/sites/${id}/sharing`, {
           headers: { origin },
-          data: { revision: saved.revision },
+          data: { visibility: 'public' },
         })
       ).ok(),
     ).toBe(true);
@@ -302,9 +300,9 @@ test('reviewed diary imports retain rewatches and uploaded audio streams only th
     ).toBe(true);
     expect(
       (
-        await page.request.post(`/api/admin/sites/${id}/publish`, {
+        await page.request.put(`/api/admin/sites/${id}/sharing`, {
           headers: { origin },
-          data: { revision: saved.revision + 1 },
+          data: { visibility: 'public' },
         })
       ).ok(),
     ).toBe(true);
@@ -378,9 +376,9 @@ test('workspace conversation persists and a failed send retains the composed mes
     ).toBe(true);
     expect(
       (
-        await page.request.post(`/api/admin/sites/${id}/publish`, {
+        await page.request.put(`/api/admin/sites/${id}/sharing`, {
           headers: { origin },
-          data: { revision: saved.revision + 1 },
+          data: { visibility: 'public' },
         })
       ).ok(),
     ).toBe(true);

@@ -1,5 +1,6 @@
 'use client';
 import './visual-canvas.css';
+import { useDockPresence } from './use-dock-presence';
 import { CanvasResizeContext, CanvasResizeControls, useCanvasObjectSize } from './canvas-resize';
 import { objectStyle, objectSizing } from '@/lib/object-sizing';
 import { ObjectBox } from './object-box';
@@ -176,10 +177,20 @@ type Root = {
   pageName?: string;
   pageDescription?: string;
 };
+function showLanding(viewport: HTMLElement | null, id: string, reveal = false) {
+  const doc = viewport?.querySelector('iframe')?.contentDocument;
+  const el = doc?.querySelector<HTMLElement>(
+    `.canvas-module[data-canvas-component="${CSS.escape(id)}"]`,
+  );
+  if (!el) return;
+  if (reveal) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.setAttribute('data-just-inserted', '');
+  setTimeout(() => el.removeAttribute('data-just-inserted'), 420);
+}
 export type CanvasFileActions = (state: {
   dirty: boolean;
   busy: boolean;
-  onReview: () => void;
   onAppearance?: () => void;
 }) => ReactNode;
 export type SelectionIntent =
@@ -1953,7 +1964,7 @@ function Workbench({
   function chooseLayout(id: string) {
     if (
       !window.confirm(
-        'Replace the editable page regions with this preset? Your current design is kept until you apply and save.',
+        'Replace the editable page regions with this preset? This change saves automatically. Use Undo to restore the previous layout.',
       )
     )
       return;
@@ -2002,11 +2013,7 @@ function Workbench({
         if (selector) {
           setPromoted(item.id);
           current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
-          const doc = viewport.current?.querySelector('iframe')?.contentDocument;
-          const element = [...(doc?.querySelectorAll<HTMLElement>('.canvas-module') || [])].find(
-            (node) => node.dataset.canvasComponent === item.id,
-          );
-          element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+          showLanding(viewport.current, item.id, true);
         }
       });
     } catch (error) {
@@ -2328,6 +2335,7 @@ function Workbench({
         requestAnimationFrame(() => {
           const current = getPuck(),
             selector = current.getSelectorForId(result.selectedId);
+          showLanding(viewport.current, result.selectedId);
           if (selector)
             current.dispatch({
               type: 'setUi',
@@ -2399,7 +2407,12 @@ function Workbench({
     const key = (event: KeyboardEvent) => inspectorKey(event);
     const doc = root.ownerDocument;
     const scopedKey = (event: KeyboardEvent) => {
-      if (root.contains(event.target as Node)) key(event);
+      if (
+        root.contains(event.target as Node) ||
+        event.target === doc.body ||
+        event.target === doc.documentElement
+      )
+        key(event);
     };
     doc.addEventListener('keydown', scopedKey, true);
     return () => doc.removeEventListener('keydown', scopedKey, true);
@@ -2412,6 +2425,45 @@ function Workbench({
     });
     return () => cancelAnimationFrame(frame);
   }, [saveRequested, historyCommands.length, saving]);
+  const [autosaveRetry, setAutosaveRetry] = useState(0);
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    const online = () => {
+      setSaveFailed(false);
+      setSaveError('');
+    };
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
+  }, []);
+  const automaticSave = useEffectEvent(() => {
+    if (
+      site.id === studioInterfaceId ||
+      !onSave ||
+      saving ||
+      savePending.current ||
+      saveFailed ||
+      recover ||
+      (!hasChanges() && !documentDirty) ||
+      historyCommands.length
+    )
+      return;
+    const state = pendingEditorWork(workbench.current || document);
+    if (!state.dirty && !state.busy) saveChanges();
+    else setAutosaveRetry((v) => v + 1);
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => automaticSave(), 1500);
+    return () => clearTimeout(timer);
+  }, [
+    api.appState.data,
+    saving,
+    saveError,
+    recover,
+    historyCommands.length,
+    autosaveRetry,
+    saveFailed,
+    documentDirty,
+  ]);
   function saveChanges() {
     if (savePending.current || saving) return;
     if (historyCommands.length) {
@@ -2426,6 +2478,7 @@ function Workbench({
     if (!hasChanges() && !documentDirty) return;
     savePending.current = true;
     setSaving(true);
+    setSaveFailed(false);
     setSaveError('');
     closeMenu();
     // Dictation controls are portalled to the owner document's body, outside Workbench.
@@ -2453,10 +2506,13 @@ function Workbench({
           setBaseline(savedData);
           if (recoveryKey) {
             try {
-              localStorage.removeItem(recoveryKey);
+              if (JSON.stringify(getPuck().appState.data) === JSON.stringify(savedData))
+                localStorage.removeItem(recoveryKey);
+              else persistRecovery(getPuck().appState.data);
             } catch {}
           }
         } catch (error) {
+          setSaveFailed(true);
           persistRecovery(getPuck().appState.data);
           setSaveError(
             error instanceof Error ? error.message : 'Saving failed; your design remains here.',
@@ -2611,10 +2667,29 @@ function Workbench({
     }
   }
 
+  // Native library drags, media and corner-dock insertions share the same feedback.
+  const dragStart = useRef<Data | null>(null);
+  useEffect(() => {
+    if (api.appState.ui.isDragging) {
+      dragStart.current ??= getPuck().appState.data;
+      return;
+    }
+    const before = dragStart.current;
+    if (!before) return;
+    dragStart.current = null;
+    const frame = requestAnimationFrame(() => {
+      const current = getPuck();
+      const id = current.selectedItem?.props.id;
+      if (id && current.appState.data !== before) showLanding(viewport.current, id);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [api.appState.ui.isDragging, getPuck]);
   const selectedKind = selected ? libraryKind(selected.type) : null;
   const selectionId = selected?.props.id;
   const containingId = selectionId && api.getSelectorForId(selectionId)?.zone?.split(':')[0];
   const inspectorVisible = mode !== 'design' && (persistentInspector || inspector);
+  const libraryPresence = useDockPresence(mode !== 'content' && library.length > 0);
+  const inspectorPresence = useDockPresence(inspectorVisible);
   function changeMode(next: 'design' | 'content', id?: string, intent?: SelectionIntent) {
     if (!panelReady() || saving) return;
     if (editingTemplate) {
@@ -2671,7 +2746,9 @@ function Workbench({
   const resetPropertyScope = useEffectEvent(() => {
     if (selectionId && !api.appState.ui.isDragging)
       setPropertyScope(
-        selectedKind === 'layout' || selectedKind === 'interface-frame' ? 'layout' : 'content',
+        ['layout', 'interface-frame', 'navigation'].includes(selectedKind || '')
+          ? 'layout'
+          : 'content',
       );
   });
   useEffect(() => {
@@ -3015,7 +3092,19 @@ function Workbench({
                 <EditorCommandBar
                   identity={
                     <>
-                      <DocumentsLink aria-label="Back to document library" title="Documents">
+                      <DocumentsLink
+                        aria-label="Back to document library"
+                        title="Documents"
+                        saveBeforeReturn={
+                          site.id !== studioInterfaceId && onSave && !media.busy && !recover
+                            ? {
+                                pending: hasChanges() || documentDirty || saving,
+                                failed: saveFailed || !!saveError,
+                                flush: saveChanges,
+                              }
+                            : undefined
+                        }
+                      >
                         <ArrowLeft size={18} aria-hidden="true" />
                       </DocumentsLink>
                       <DocumentTitle
@@ -3032,16 +3121,17 @@ function Workbench({
                   <small className="canvas-save-state" role="status" aria-label="Draft save status">
                     {saving
                       ? 'Saving…'
-                      : hasChanges() || documentDirty
-                        ? 'Unsaved changes'
-                        : 'Saved private draft'}
+                      : saveFailed
+                        ? 'Not saved'
+                        : hasChanges() || documentDirty
+                          ? site.id === studioInterfaceId
+                            ? 'Unsaved changes'
+                            : 'Waiting to save…'
+                          : 'All changes saved'}
                   </small>
                   {fileActions?.({
                     dirty: hasChanges() || documentDirty,
                     busy: saving,
-                    onReview: () => {
-                      if (panelReady() && onStep) onStep('review', snapshot());
-                    },
                     onAppearance: onAppearance
                       ? () => {
                           if (!saving && panelReady()) onAppearance(snapshot());
@@ -3082,7 +3172,7 @@ function Workbench({
                     ↷ <span className="sr-only">Redo</span>
                   </button>
                   <KeyboardHelp compact />
-                  {onSave && (
+                  {onSave && (site.id === studioInterfaceId || !!saveError) && (
                     <button
                       className="design-primary"
                       aria-label="Save draft"
@@ -3098,7 +3188,9 @@ function Workbench({
                     <a
                       className="design-preview"
                       aria-label={
-                        site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'
+                        site.id === studioInterfaceId
+                          ? 'Try & activate ↗'
+                          : 'Preview saved changes ↗'
                       }
                       href={
                         site.id === studioInterfaceId
@@ -3108,7 +3200,7 @@ function Workbench({
                       }
                       target="_blank"
                       rel="noreferrer"
-                      title="Shows your last saved draft. Save first to include current changes."
+                      title="Shows saved changes. Wait for All changes saved to see your latest edits."
                     >
                       <ExternalLink size={17} aria-hidden="true" />
                     </a>
@@ -3272,7 +3364,7 @@ function Workbench({
               </StudioBinding>
               <StudioBinding name="canvas-library">
                 {' '}
-                {mode !== 'content' && library.length > 0 && (
+                {libraryPresence.mounted && (
                   <>
                     <div
                       className="mobile-canvas-tools"
@@ -3314,6 +3406,8 @@ function Workbench({
                     </div>
                     <aside
                       className="design-library"
+                      inert={libraryPresence.closing}
+                      data-closing={libraryPresence.closing || undefined}
                       id={libraryDockId}
                       data-mobile-open={mobileLibraryOpen}
                       aria-label="Component dock"
@@ -3685,9 +3779,11 @@ function Workbench({
               </StudioBinding>
               <StudioBinding name="canvas-properties">
                 {' '}
-                {inspectorVisible && (
+                {inspectorPresence.mounted && (
                   <aside
                     className="design-inspector"
+                    inert={inspectorPresence.closing}
+                    data-closing={inspectorPresence.closing || undefined}
                     aria-label="Design inspector"
                     tabIndex={-1}
                     data-persistent={persistentInspector}
@@ -4320,7 +4416,7 @@ function pageInformation(
           siteInfo: {
             name: root.siteName,
             description: String(root.siteDescription || ''),
-            logoUrl: root.siteLogoUrl as string | null,
+            logoUrl: (root.siteLogoUrl as string | null) || undefined,
             footer: String(root.siteFooter || ''),
           },
         }

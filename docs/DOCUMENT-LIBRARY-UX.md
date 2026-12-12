@@ -1,5 +1,7 @@
 # Documents, editing and publishing: usability review
 
+> **Workflow update, 12 December 2026.** [Documents, sharing and themes](AUTOSAVE-SHARING-AND-THEMES.md) supersedes the historical save and publication steps below. Open Documents at `/`. Pages, Layout and Content save automatically. Use Share to manage who can see or edit saved changes.
+
 Reviewed 5 December 2026. This pass follows finding work, creating a note, editing a page, arranging a website, maintaining entries, reusing designs and publishing. It uses actual local browser screenshots and the existing Rust-backed journeys, alongside code and contract inspection. It does not assume that the live VPS already serves these changes.
 
 The [6 December follow-up](WORKFLOW-CONTEXT-UX.md) covers preserved library context, browser-history protection, named page creation, quieter mobile tools, compact publication review and immutable page-link updates.

@@ -18,7 +18,7 @@ export function DocumentActions({
   documents,
   onOpen,
   disabled = false,
-  onReview,
+  onShare,
   onAppearance,
   quickNew = false,
   initialOperation,
@@ -31,7 +31,7 @@ export function DocumentActions({
   documents: Record[];
   onOpen: (record: Record, operation?: 'new' | 'copy' | 'merge' | 'rename') => void;
   disabled?: boolean;
-  onReview?: () => void;
+  onShare?: () => void;
   onAppearance?: () => void;
 }) {
   const [candidates, setCandidates] = useState(
@@ -157,16 +157,7 @@ export function DocumentActions({
           <button disabled={disabled || !current} onClick={() => start('merge')}>
             Merge another document…
           </button>
-          {onReview && (
-            <button
-              onClick={() => {
-                if (!confirmEmbeddedLeave()) return;
-                onReview();
-              }}
-            >
-              Review & publish…
-            </button>
-          )}
+          {onShare && <button onClick={onShare}>Share…</button>}
           {onAppearance && (
             <button
               onClick={() => {
@@ -177,7 +168,9 @@ export function DocumentActions({
               Website colors & fonts…
             </button>
           )}
-          {disabled && <small>Save your current draft before copying or merging.</small>}
+          {disabled && (
+            <small>Copy and merge are available after your changes finish saving.</small>
+          )}
         </ActionPopover>
       )}
       {operation && (
@@ -264,8 +257,8 @@ export function DocumentActions({
                   {operation === 'copy'
                     ? 'The copy has its own entries and uploaded media. Memberships, private conversations, personal activity, mailing audiences and notification subscriptions are not copied.'
                     : operation === 'rename'
-                      ? 'This changes the document name in your private draft. Page titles, links and the published website stay unchanged until you publish.'
-                      : 'Start writing now. You can design more pages, combine documents, and publish later.'}
+                      ? 'This updates the saved document name. Page titles and links keep their existing names.'
+                      : 'Start writing now. Changes save automatically. Use Share when you want to give others access.'}
                 </p>
               </>
             ) : (
@@ -348,8 +341,8 @@ export function DocumentActions({
                       ))}
                     </ul>
                     <small>
-                      Copied entry sources start private. Review their sharing settings before
-                      publishing. The destination theme and existing content are retained.
+                      Copied entry sources start private. Review their access settings before
+                      sharing. The destination theme and existing content are retained.
                     </small>
                   </section>
                 )}

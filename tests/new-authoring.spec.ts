@@ -362,6 +362,14 @@ test('private group conversation UI sends persistent messages and removes their 
       ).ok(),
     ).toBe(true);
     uid = (await (await other.request.get('/api/accounts/me')).json()).id;
+    expect(
+      (
+        await page.request.put(`/api/admin/sites/${kit.id}/sharing`, {
+          headers: { origin },
+          data: { username, role: 'viewer' },
+        })
+      ).ok(),
+    ).toBe(true);
     await page.goto(`/studio/sites/${kit.id}/preview/messages`);
     await page.getByRole('button', { name: 'New conversation' }).click();
     await page.getByLabel('Conversation name').fill('My test room');

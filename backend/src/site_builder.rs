@@ -39,8 +39,20 @@ struct Definition {
     snippets: Vec<Snippet>,
 }
 #[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ThemeSurface {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    background: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    foreground: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    image_url: Option<String>,
+}
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
-struct Theme {
+pub(crate) struct Theme {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    surfaces: Option<std::collections::BTreeMap<String, ThemeSurface>>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -987,6 +999,93 @@ fn reserved(p: &str) -> bool {
     .contains(&first)
         || (first == "journal" && p != "/journal")
 }
+impl Theme {
+    pub(crate) fn images(&self) -> impl Iterator<Item = &str> {
+        self.surfaces
+            .iter()
+            .flat_map(|surfaces| surfaces.values())
+            .filter_map(|surface| surface.image_url.as_deref())
+    }
+    pub(crate) fn validate(&self) -> ApiResult<()> {
+        require(
+            [
+                "top",
+                "sidebar",
+                "sidebar-right",
+                "bottom",
+                "minimal",
+                "none",
+            ]
+            .contains(&self.navigation_style.as_str()),
+            "Invalid navigation style",
+        )?;
+        require(
+            self.spacing
+                .as_deref()
+                .is_none_or(|v| ["compact", "comfortable", "spacious"].contains(&v))
+                && self
+                    .radius
+                    .as_deref()
+                    .is_none_or(|v| ["square", "soft", "rounded"].contains(&v))
+                && self
+                    .typography
+                    .as_deref()
+                    .is_none_or(|v| ["small", "regular", "large"].contains(&v)),
+            "Invalid theme tokens",
+        )?;
+        require(
+            self.footer_style
+                .as_deref()
+                .is_none_or(|v| ["standard", "none"].contains(&v)),
+            "Invalid theme footer",
+        )?;
+        if let Some(surfaces) = &self.surfaces {
+            require(surfaces.len() <= 7, "Too many theme surfaces")?;
+            for (key, surface) in surfaces {
+                require(
+                    [
+                        "page", "header", "footer", "section", "text", "button", "image",
+                    ]
+                    .contains(&key.as_str()),
+                    "Unknown theme surface",
+                )?;
+                for color in [&surface.background, &surface.foreground]
+                    .into_iter()
+                    .flatten()
+                {
+                    require(
+                        color.len() == 7
+                            && color.starts_with('#')
+                            && color[1..].bytes().all(|b| b.is_ascii_hexdigit()),
+                        "Invalid surface color",
+                    )?;
+                }
+                if let Some(url) = &surface.image_url {
+                    require(image(url), "Use an uploaded theme image")?;
+                }
+            }
+        }
+        for color in [
+            &self.background,
+            &self.foreground,
+            &self.accent,
+            &self.surface,
+        ] {
+            require(
+                color.len() == 7
+                    && color.starts_with('#')
+                    && color[1..].bytes().all(|c| c.is_ascii_hexdigit()),
+                "Use six-digit hex theme colors",
+            )?;
+        }
+        require(
+            ["serif", "sans"].contains(&self.font.as_str())
+                && ["full", "reduced"].contains(&self.motion.as_str()),
+            "Invalid theme setting",
+        )?;
+        Ok(())
+    }
+}
 fn validate(value: Value) -> ApiResult<Definition> {
     require(
         serde_json::to_vec(&value)
@@ -1005,49 +1104,18 @@ fn validate(value: Value) -> ApiResult<Definition> {
             && text(&d.footer, 0, 500),
         "Invalid site identity or text",
     )?;
+    d.theme.validate()?;
     require(
-        [
-            "top",
-            "sidebar",
-            "sidebar-right",
-            "bottom",
-            "minimal",
-            "none",
-        ]
-        .contains(&d.theme.navigation_style.as_str()),
-        "Invalid navigation style",
-    )?;
-    require(
-        d.theme
-            .spacing
-            .as_deref()
-            .is_none_or(|v| ["compact", "comfortable", "spacious"].contains(&v))
-            && d.theme
-                .radius
+        d.pages.iter().all(|p| {
+            p.frame
+                .footer_style
                 .as_deref()
-                .is_none_or(|v| ["square", "soft", "rounded"].contains(&v))
-            && d.theme
-                .typography
+                .is_none_or(|v| ["inherit", "standard", "none"].contains(&v))
+        }) && d.templates.iter().all(|t| {
+            t.footer_style
                 .as_deref()
-                .is_none_or(|v| ["small", "regular", "large"].contains(&v)),
-        "Invalid theme tokens",
-    )?;
-    require(
-        d.theme
-            .footer_style
-            .as_deref()
-            .is_none_or(|v| ["standard", "none"].contains(&v))
-            && d.pages.iter().all(|p| {
-                p.frame
-                    .footer_style
-                    .as_deref()
-                    .is_none_or(|v| ["inherit", "standard", "none"].contains(&v))
-            })
-            && d.templates.iter().all(|t| {
-                t.footer_style
-                    .as_deref()
-                    .is_none_or(|v| ["inherit", "standard", "none"].contains(&v))
-            }),
+                .is_none_or(|v| ["inherit", "standard", "none"].contains(&v))
+        }),
         "Invalid footer presentation",
     )?;
     if let Some(palace) = &d.page_palace {
@@ -1135,24 +1203,6 @@ fn validate(value: Value) -> ApiResult<Definition> {
     require(
         d.logo_url.as_ref().is_none_or(|url| image(url)),
         "Invalid website image",
-    )?;
-    for color in [
-        &d.theme.background,
-        &d.theme.foreground,
-        &d.theme.accent,
-        &d.theme.surface,
-    ] {
-        require(
-            color.len() == 7
-                && color.starts_with('#')
-                && color[1..].bytes().all(|c| c.is_ascii_hexdigit()),
-            "Use six-digit hex theme colors",
-        )?;
-    }
-    require(
-        ["serif", "sans"].contains(&d.theme.font.as_str())
-            && ["full", "reduced"].contains(&d.theme.motion.as_str()),
-        "Invalid theme setting",
     )?;
     require(
         d.navigation.len() <= 16
@@ -1401,18 +1451,28 @@ fn record(r: sqlx::postgres::PgRow) -> Value {
     json!({"id":r.get::<String,_>("id"),"revision":r.get::<i64,_>("revision"),"publishedRevision":r.get::<Option<i64>,_>("published_revision"),"draft":draft})
 }
 
+fn scoped_record(row: sqlx::postgres::PgRow, role: &str) -> ApiResult<Value> {
+    let mut value = record(row);
+    if role == "viewer" {
+        value["draft"] = visible_definition(value["draft"].take())?;
+    }
+    value["access"] = json!(role);
+    Ok(value)
+}
 async fn index(State(s): State<AppState>, h: HeaderMap) -> ApiResult<Json<Value>> {
-    accounts::actor(&s, &h).await?;
-    let rows =
-        sqlx::query("SELECT id,revision,published_revision,draft FROM site_projects WHERE id <> 'studio-interface' ORDER BY id")
-            .fetch_all(&s.pool)
-            .await?;
-    Ok(Json(
-        json!({"sites":rows.into_iter().map(record).collect::<Vec<_>>()}),
-    ))
+    let actor = accounts::actor(&s, &h).await?;
+    let grants = document_access::library_grants(&s, &actor).await?;
+    let rows = sqlx::query("SELECT id,revision,published_revision,draft FROM site_projects WHERE id=ANY($1) AND id <> 'studio-interface' ORDER BY id")
+        .bind(grants.keys().collect::<Vec<_>>()).fetch_all(&s.pool).await?;
+    let mut sites = Vec::new();
+    for row in rows {
+        let role = &grants[row.get::<&str, _>("id")];
+        sites.push(scoped_record(row, role)?);
+    }
+    Ok(Json(json!({"sites":sites})))
 }
 async fn public_index(State(s): State<AppState>) -> ApiResult<Json<Value>> {
-    let rows=sqlx::query("SELECT id,published->>'name' AS name FROM site_projects WHERE published IS NOT NULL ORDER BY id").fetch_all(&s.pool).await?;
+    let rows=sqlx::query("SELECT id,published->>'name' AS name FROM site_projects WHERE published IS NOT NULL AND NOT EXISTS(SELECT 1 FROM document_access a WHERE a.site_id=site_projects.id) ORDER BY id").fetch_all(&s.pool).await?;
     Ok(Json(
         json!({"sites":rows.iter().map(|r|json!({"id":r.get::<String,_>("id"),"name":r.get::<String,_>("name")})).collect::<Vec<_>>()}),
     ))
@@ -1422,20 +1482,49 @@ async fn read(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    accounts::actor(&s, &h).await?;
     crate::workspace_interface::access(&s, &h, &id).await?;
+    let actor = document_access::require(&s, &h, &id, false).await?;
     let row =
         sqlx::query("SELECT id,revision,published_revision,draft FROM site_projects WHERE id=$1")
             .bind(id)
             .fetch_optional(&s.pool)
             .await?
             .ok_or_else(missing)?;
-    Ok(Json(record(row)))
+    Ok(Json(scoped_record(row, &actor.role)?))
 }
-async fn public_site(State(s): State<AppState>, Path(id): Path<String>) -> ApiResult<Json<Value>> {
-    let row=sqlx::query("SELECT published,published_revision FROM site_projects WHERE id=$1 AND published IS NOT NULL").bind(id).fetch_optional(&s.pool).await?.ok_or_else(missing)?;
+async fn public_site(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    // Serve the last explicitly shared snapshot for existing public sites. A
+    // pre-upgrade draft may be newer and must not leak during migration.
+    let row = sqlx::query(
+        "SELECT p.published,p.published_revision,d.visibility
+        FROM site_projects p LEFT JOIN document_access d ON p.id=d.site_id WHERE p.id=$1",
+    )
+    .bind(&id)
+    .fetch_optional(&s.pool)
+    .await?
+    .ok_or_else(missing)?;
+    if row.get::<Option<&str>, _>("visibility") == Some("restricted") {
+        document_access::require(&s, &h, &id, false)
+            .await
+            .map_err(|_| missing())?;
+        let saved = sqlx::query("SELECT draft,revision FROM site_projects WHERE id=$1")
+            .bind(&id)
+            .fetch_optional(&s.pool)
+            .await?
+            .ok_or_else(missing)?;
+        return Ok(Json(
+            json!({"site":visible_definition(saved.get("draft"))?,"revision":saved.get::<i64,_>("revision")}),
+        ));
+    }
+    let public = row
+        .get::<Option<Value>, _>("published")
+        .ok_or_else(missing)?;
     Ok(Json(
-        json!({"site":row.get::<Value,_>("published"),"revision":row.get::<i64,_>("published_revision")}),
+        json!({"site": public,"revision":row.get::<i64,_>("published_revision")}),
     ))
 }
 async fn preview(
@@ -1443,16 +1532,28 @@ async fn preview(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    accounts::actor(&s, &h).await?;
     crate::workspace_interface::access(&s, &h, &id).await?;
+    let actor = document_access::require(&s, &h, &id, false).await?;
     let row = sqlx::query("SELECT draft,revision FROM site_projects WHERE id=$1")
         .bind(id)
         .fetch_optional(&s.pool)
         .await?
         .ok_or_else(missing)?;
+    let mut site = row.get("draft");
+    if actor.role == "viewer" {
+        site = visible_definition(site)?;
+    }
     Ok(Json(
-        json!({"site":row.get::<Value,_>("draft"),"revision":row.get::<i64,_>("revision")}),
+        json!({"site":site,"revision":row.get::<i64,_>("revision")}),
     ))
+}
+pub(crate) fn has_asset(value: Value, url: &str, viewer: bool) -> bool {
+    serde_json::from_value::<Definition>(value).is_ok_and(|mut d| {
+        if viewer {
+            prune_private(&mut d);
+        }
+        contains_media_reference(&d, url)
+    })
 }
 fn contains_media_reference(d: &Definition, url: &str) -> bool {
     fn in_blocks(blocks: &[Block], url: &str) -> bool {
@@ -1463,7 +1564,8 @@ fn contains_media_reference(d: &Definition, url: &str) -> bool {
                 || in_blocks(&b.children, url)
         })
     }
-    d.logo_url.as_deref() == Some(url)
+    d.theme.images().any(|image| image == url)
+        || d.logo_url.as_deref() == Some(url)
         || groups(d).any(|blocks| in_blocks(blocks, url))
         || d.collections.iter().any(|c| {
             c.fields
@@ -1477,7 +1579,7 @@ fn contains_media_reference(d: &Definition, url: &str) -> bool {
         })
 }
 async fn public_reference_connection(conn: &mut sqlx::PgConnection, url: &str) -> ApiResult<bool> {
-    let rows: Vec<Value> = sqlx::query_scalar("SELECT published FROM site_projects WHERE published IS NOT NULL AND jsonb_path_exists(published, '$.** ? (@ == $url)', jsonb_build_object('url', to_jsonb($1::text)))").bind(url).fetch_all(conn).await?;
+    let rows: Vec<Value> = sqlx::query_scalar("SELECT published FROM site_projects WHERE published IS NOT NULL AND NOT EXISTS(SELECT 1 FROM document_access a WHERE a.site_id=site_projects.id AND a.visibility='restricted') AND jsonb_path_exists(published, '$.** ? (@ == $url)', jsonb_build_object('url', to_jsonb($1::text)))").bind(url).fetch_all(conn).await?;
     Ok(rows.into_iter().any(|v| {
         serde_json::from_value::<Definition>(v).is_ok_and(|d| contains_media_reference(&d, url))
     }))
@@ -1490,26 +1592,30 @@ pub async fn public_reference(pool: &PgPool, url: &str) -> ApiResult<bool> {
     drop(conn);
     records::public_media(pool, url).await
 }
-pub async fn published_resource(pool: &PgPool, site: &str, id: Uuid) -> ApiResult<bool> {
-    let value: Option<Value> = sqlx::query_scalar(
-        "SELECT published FROM site_projects WHERE id=$1 AND published IS NOT NULL",
+/// All indirectly reachable data must honor the document's current visibility,
+/// including clients still calling the legacy publication endpoint.
+pub(crate) async fn shared_definition<'e>(
+    conn: impl sqlx::Executor<'e, Database = sqlx::Postgres>,
+    site: &str,
+) -> ApiResult<Option<Value>> {
+    Ok(sqlx::query_scalar(
+        "SELECT p.published FROM site_projects p
+          LEFT JOIN document_access d ON d.site_id=p.id
+          WHERE p.id=$1 AND p.published IS NOT NULL
+            AND (p.id='main' OR d.visibility='public')",
     )
     .bind(site)
-    .fetch_optional(pool)
-    .await?;
-    let Some(value) = value else {
+    .fetch_optional(conn)
+    .await?)
+}
+pub async fn published_resource(pool: &PgPool, site: &str, id: Uuid) -> ApiResult<bool> {
+    let Some(value) = shared_definition(pool, site).await? else {
         return Ok(false);
     };
     resource_reachable(value, id)
 }
 pub async fn published_mailing_list(pool: &PgPool, site: &str, id: Uuid) -> ApiResult<bool> {
-    let value: Option<Value> = sqlx::query_scalar(
-        "SELECT published FROM site_projects WHERE id=$1 AND published IS NOT NULL",
-    )
-    .bind(site)
-    .fetch_optional(pool)
-    .await?;
-    let Some(value) = value else {
+    let Some(value) = shared_definition(pool, site).await? else {
         return Ok(false);
     };
     let d: Definition = serde_json::from_value(value).map_err(|_| bad("Invalid published site"))?;
@@ -1565,6 +1671,7 @@ async fn check_media(
     if let Some(url) = &d.logo_url {
         images.insert(url);
     }
+    images.extend(d.theme.images());
     for b in &flat {
         require(
             b.settings.record_id.is_none() || b.settings.resource_id.is_some(),
@@ -1671,10 +1778,17 @@ async fn check_media(
                     .execute(&mut *tx)
                     .await?;
                 }
-            } else if scope.is_none() {
+            } else if scope.as_deref() != Some(d.id.as_str()) {
                 let public = public_reference_connection(tx, url).await?;
+                // A text field containing a private URL is not a media grant.
+                let retained =
+                    sqlx::query_scalar::<_, Value>("SELECT draft FROM site_projects WHERE id=$1")
+                        .bind(&d.id)
+                        .fetch_optional(&mut *tx)
+                        .await?
+                        .is_some_and(|v| has_asset(v, url, false));
                 require(
-                    public,
+                    public || retained,
                     "This private owner upload is not shared with collaborators",
                 )?;
             }
@@ -1688,7 +1802,7 @@ pub(crate) async fn snapshot(
     revision: i64,
     value: &Value,
     author: Option<Uuid>,
-) -> ApiResult<()> {
+) -> ApiResult<bool> {
     sqlx::query(
         "INSERT INTO site_versions(site_id,revision,definition,author_id) VALUES($1,$2,$3,$4)",
     )
@@ -1699,7 +1813,39 @@ pub(crate) async fn snapshot(
     .execute(&mut *tx)
     .await?;
     sqlx::query("DELETE FROM site_versions WHERE site_id=$1 AND revision NOT IN (SELECT revision FROM site_versions WHERE site_id=$1 ORDER BY revision DESC LIMIT 50) AND NOT EXISTS(SELECT 1 FROM workspace_interface i WHERE i.site_id=site_versions.site_id AND (i.active_revision=site_versions.revision OR i.previous_revision=site_versions.revision))").bind(id).execute(&mut *tx).await?;
-    Ok(())
+    let public: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM document_access WHERE site_id=$1 AND visibility='public')",
+    )
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if public {
+        sync_public(tx, id).await?;
+    }
+    Ok(public)
+}
+/// Commit a user document and return exactly the revision visible to its
+/// editor. Every write path, including merges and collaborative patches, uses
+/// the same snapshot, access role and link revision.
+async fn commit_document(
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    row: sqlx::postgres::PgRow,
+    actor: &accounts::Actor,
+) -> ApiResult<Json<Value>> {
+    let public = snapshot(
+        &mut tx,
+        row.get("id"),
+        row.get("revision"),
+        &row.get("draft"),
+        actor.account_id,
+    )
+    .await?;
+    let mut saved = scoped_record(row, &actor.role)?;
+    if public {
+        saved["publishedRevision"] = saved["revision"].clone();
+    }
+    tx.commit().await?;
+    Ok(Json(saved))
 }
 async fn create(
     State(s): State<AppState>,
@@ -1790,11 +1936,14 @@ async fn create_site(
         return Err(ApiError(StatusCode::CONFLICT,"A website with this ID already exists; choose it from the website list or use another ID".into()));
     }
     let row=sqlx::query("INSERT INTO site_projects(id,draft) VALUES($1,$2) RETURNING id,draft,revision,published_revision").bind(&d.id).bind(&value).fetch_one(&mut *tx).await?;
+    sqlx::query("INSERT INTO document_access(site_id,owner_id) VALUES($1,$2)")
+        .bind(&d.id)
+        .bind(actor.account_id)
+        .execute(&mut *tx)
+        .await?;
     attach_kit(&mut tx, &d.id, &actor, resources, links, palaces).await?;
     check_media(&mut tx, &d, &actor).await?;
-    snapshot(&mut tx, &d.id, 1, &value, actor.account_id).await?;
-    tx.commit().await?;
-    Ok(Json(record(row)))
+    commit_document(tx, row, &actor).await
 }
 async fn attach_kit(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
@@ -1966,16 +2115,7 @@ async fn merge_kit(
     .await?;
     check_media(&mut tx, &d, &actor).await?;
     let row=sqlx::query("UPDATE site_projects SET draft=$2,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING id,draft,revision,published_revision").bind(&id).bind(&input.kit.site).fetch_one(&mut *tx).await?;
-    snapshot(
-        &mut tx,
-        &id,
-        row.get("revision"),
-        &input.kit.site,
-        actor.account_id,
-    )
-    .await?;
-    tx.commit().await?;
-    Ok(Json(record(row)))
+    commit_document(tx, row, &actor).await
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1990,7 +2130,7 @@ async fn save(
     ApiJson(input): ApiJson<Save>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let actor = accounts::editor(&s, &h).await?;
+    let actor = crate::document_access::editor(&s, &h, &id).await?;
     crate::workspace_interface::access(&s, &h, &id).await?;
     let d = validate(input.definition.clone())?;
     require(id == d.id, "Site IDs cannot change")?;
@@ -2004,16 +2144,7 @@ async fn save(
     preserve_versions(&previous, &d)?;
     check_media(&mut tx, &d, &actor).await?;
     let row=sqlx::query("UPDATE site_projects SET draft=$3,revision=revision+1,updated_at=now() WHERE id=$1 AND revision=$2 RETURNING id,draft,revision,published_revision").bind(&id).bind(input.revision).bind(&input.definition).fetch_optional(&mut *tx).await?.ok_or_else(||ApiError(StatusCode::CONFLICT,"Site changed; reload before saving".into()))?;
-    snapshot(
-        &mut tx,
-        &id,
-        row.get("revision"),
-        &input.definition,
-        actor.account_id,
-    )
-    .await?;
-    tx.commit().await?;
-    Ok(Json(record(row)))
+    commit_document(tx, row, &actor).await
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2046,10 +2177,7 @@ async fn publish(
     }
     let mut d = validate(row.get("draft"))?;
     check_media(&mut tx, &d, &actor).await?;
-    for c in &mut d.collections {
-        c.items.retain(|i| i.status == "published");
-    }
-    prune_library(&mut d);
+    prune_private(&mut d);
     let public = serde_json::to_value(d).map_err(|_| bad("Invalid site"))?;
     sqlx::query("UPDATE site_projects SET published=$2,published_revision=revision WHERE id=$1")
         .bind(id)
@@ -2138,7 +2266,7 @@ async fn restore(
     ApiJson(input): ApiJson<Restore>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    accounts::editor(&s, &h).await?;
+    crate::document_access::editor(&s, &h, &id).await?;
     crate::workspace_interface::access(&s, &h, &id).await?;
     let value: Value =
         sqlx::query_scalar("SELECT definition FROM site_versions WHERE site_id=$1 AND revision=$2")
@@ -2171,13 +2299,19 @@ async fn unpublish(
         id != "main" && id != crate::workspace_interface::ID,
         "The primary website and builder interface cannot be unpublished",
     )?;
-    let result=sqlx::query("UPDATE site_projects SET published=NULL,published_revision=NULL WHERE id=$1 AND revision=$2").bind(id).bind(input.revision).execute(&s.pool).await?;
+    let mut tx = s.pool.begin().await?;
+    let result=sqlx::query("UPDATE site_projects SET published=NULL,published_revision=NULL WHERE id=$1 AND revision=$2").bind(&id).bind(input.revision).execute(&mut *tx).await?;
     if result.rows_affected() == 0 {
         return Err(ApiError(
             StatusCode::CONFLICT,
             "Site changed; reload before unpublishing".into(),
         ));
     }
+    sqlx::query("UPDATE document_access SET visibility='restricted' WHERE site_id=$1")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 async fn delete_site(
@@ -2201,7 +2335,7 @@ async fn delete_site(
     if result.rows_affected() == 0 {
         return Err(ApiError(
             StatusCode::CONFLICT,
-            "Unpublish and reload before deleting this site".into(),
+            "Restrict access in Share and reload before deleting this document".into(),
         ));
     }
     Ok(StatusCode::NO_CONTENT)
@@ -2559,8 +2693,8 @@ async fn collaboration(
     Path(id): Path<String>,
     ApiQuery(input): ApiQuery<Since>,
 ) -> ApiResult<Json<Value>> {
-    let actor = accounts::actor(&s, &h).await?;
     crate::workspace_interface::access(&s, &h, &id).await?;
+    let actor = document_access::require(&s, &h, &id, false).await?;
     let row =
         sqlx::query("SELECT id,draft,revision,published_revision FROM site_projects WHERE id=$1")
             .bind(&id)
@@ -2571,7 +2705,7 @@ async fn collaboration(
     let record = if input.revision == Some(revision) {
         Value::Null
     } else {
-        record(row)
+        scoped_record(row, &actor.role)?
     };
     let peers=sqlx::query("SELECT coalesce(accounts.display_name,'Owner') AS name,coalesce(accounts.role,'owner') AS role,site_presence.label FROM site_presence JOIN sessions ON sessions.token_hash=site_presence.session_hash LEFT JOIN accounts ON accounts.id=sessions.account_id WHERE site_presence.site_id=$1 AND site_presence.session_hash<>$2 AND site_presence.seen_at>now()-interval '30 seconds' AND sessions.expires_at>now() AND (accounts.id IS NULL OR accounts.active)").bind(id).bind(actor.digest).fetch_all(&s.pool).await?;
     Ok(Json(
@@ -2613,7 +2747,7 @@ async fn collaborate(
     ApiJson(input): ApiJson<Edits>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    let actor = accounts::editor(&s, &h).await?;
+    let actor = crate::document_access::editor(&s, &h, &id).await?;
     crate::workspace_interface::access(&s, &h, &id).await?;
     let mut tx = s.pool.begin().await?;
     let row = sqlx::query(
@@ -2629,19 +2763,42 @@ async fn collaborate(
     require(input.revision <= revision, "Unknown future revision")?;
     let next = patch(old.clone(), &input)?;
     if next == old {
-        return Ok(Json(record(row)));
+        return Ok(Json(scoped_record(row, &actor.role)?));
     }
     let definition = validate(next.clone())?;
     require(definition.id == id, "Site identity cannot change")?;
     preserve_versions(&row.get::<Value, _>("draft"), &definition)?;
     check_media(&mut tx, &definition, &actor).await?;
     let row=sqlx::query("UPDATE site_projects SET draft=$2,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING id,draft,revision,published_revision").bind(&id).bind(&next).fetch_one(&mut *tx).await?;
-    snapshot(&mut tx, &id, row.get("revision"), &next, actor.account_id).await?;
-    tx.commit().await?;
-    Ok(Json(record(row)))
+    commit_document(tx, row, &actor).await
 }
 
 pub(crate) fn validate_document(value: Value) -> ApiResult<()> {
     validate(value)?;
+    Ok(())
+}
+
+fn visible_definition(value: Value) -> ApiResult<Value> {
+    let mut d = validate(value)?;
+    prune_private(&mut d);
+    serde_json::to_value(d).map_err(|_| bad("Invalid document"))
+}
+fn prune_private(d: &mut Definition) {
+    for c in &mut d.collections {
+        c.items.retain(|i| i.status == "published");
+    }
+    prune_library(d);
+}
+pub(crate) async fn sync_public(tx: &mut sqlx::PgConnection, id: &str) -> ApiResult<()> {
+    let value: Value = sqlx::query_scalar("SELECT draft FROM site_projects WHERE id=$1")
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let public = visible_definition(value)?;
+    sqlx::query("UPDATE site_projects SET published=$2,published_revision=revision WHERE id=$1")
+        .bind(id)
+        .bind(public)
+        .execute(&mut *tx)
+        .await?;
     Ok(())
 }

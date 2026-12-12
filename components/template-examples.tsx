@@ -213,7 +213,7 @@ export function TemplateExamples() {
       ))}
       <p>
         Creation adds one private site. Further visits reopen it and preserve your edits. Nothing is
-        published automatically. You can inspect and adapt its pages in the normal builder.
+        shared automatically. Changes save as you adapt its pages in the normal builder.
       </p>
     </div>
   );

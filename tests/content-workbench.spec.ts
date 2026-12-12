@@ -125,7 +125,7 @@ test('palace 3D layout editor saves rooms and doors and supports walking on desk
     const path = `/api/sites/${kit.id}/resources/${source.id}/palace`;
     const saved = await (await page.request.get(path)).json();
     expect(saved.layout.rooms[0].name).toBe('My quiet gallery');
-    expect(saved.layout.doors).toHaveLength(1);
+    expect(saved.layout.doors).toContainEqual({ from: 'atrium', to: 'memories' });
     expect(Object.values(saved.layout.placements)[0]).toMatchObject({ x: 2, z: 0 });
     await editor.getByRole('button', { name: 'Publish saved layout', exact: true }).click();
     await page.getByRole('button', { name: 'Step inside ↗', exact: true }).click();
@@ -183,7 +183,7 @@ test('reviewed content transfer installs an isolated private website through the
     await page
       .getByRole('button', { name: 'Install as a new private website', exact: true })
       .click();
-    await expect(page.getByRole('status')).toContainText('Private website installed');
+    await expect(page.getByRole('status')).toContainText('Restricted document created');
     await page.getByRole('link', { name: 'Review imported website ↗', exact: true }).click();
     await expect(
       page.getByRole('article', { name: 'Transported writing', exact: true }),

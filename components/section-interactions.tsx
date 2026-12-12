@@ -83,7 +83,9 @@ export function SectionAction({ block, editing }: { block: SiteBlock; editing: b
   useEffect(() => {
     const el = target();
     if (!el) return;
-    const detail = el.querySelector<HTMLDetailsElement>(':scope > details');
+    const detail = el.querySelector<HTMLDetailsElement>(
+      ':scope > details, :scope > .object-box-content > details',
+    );
     const sync = () => setExpanded(detail ? detail.open : !el.hidden);
     const observer = new MutationObserver(sync);
     observer.observe(detail || el, {
@@ -112,7 +114,9 @@ export function SectionAction({ block, editing }: { block: SiteBlock; editing: b
           }
           setMessage('');
           if (block.settings.action === 'toggle') {
-            const detail = el.querySelector<HTMLDetailsElement>(':scope > details');
+            const detail = el.querySelector<HTMLDetailsElement>(
+              ':scope > details, :scope > .object-box-content > details',
+            );
             if (detail) detail.open = !detail.open;
             else el.hidden = !el.hidden;
           } else {

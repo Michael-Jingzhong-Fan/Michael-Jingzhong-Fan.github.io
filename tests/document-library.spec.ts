@@ -121,10 +121,11 @@ test('library metadata is personal, stable across sessions, validates requests a
       await page.request.post('/api/admin/team/invites', { headers, data: { role: 'viewer' } })
     ).json();
     const token = new URL(invite.url).searchParams.get('invite');
+    const username = 'lib-' + crypto.randomUUID().slice(0, 8);
     const joined = await context.request.post('/api/accounts/join', {
       headers,
       data: {
-        username: 'lib-' + crypto.randomUUID().slice(0, 8),
+        username,
         displayName: 'Library reader',
         password: 'test-library-reader-password',
         invite: token,
@@ -132,6 +133,14 @@ test('library metadata is personal, stable across sessions, validates requests a
     });
     expect(joined.ok(), await joined.text()).toBe(true);
     account = (await (await context.request.get('/api/accounts/me')).json()).id;
+    expect(
+      (
+        await page.request.put(`/api/admin/sites/${id}/sharing`, {
+          headers,
+          data: { username, role: 'viewer' },
+        })
+      ).ok(),
+    ).toBe(true);
     const other = (
       await (await context.request.get('/api/workspace/library')).json()
     ).documents.find((d: { id: string }) => d.id === id);
@@ -239,84 +248,6 @@ test('documents are immediately reachable; search, star, folders, archive and co
     await remove(page, site.id);
   }
 });
-test('save keeps focus, scroll and undo; typing during an in-flight save remains unsaved until the next save', async ({
-  page,
-}, info) => {
-  test.setTimeout(90000);
-  const site = await make(page);
-  let release = () => {};
-  try {
-    await page.goto(`/studio/sites?site=${site.id}&tool=content&editor=content`);
-    const frame = page.frameLocator('iframe');
-    await frame.getByRole('button', { name: 'Edit heading directly' }).first().click();
-    const input = frame.getByRole('textbox', { name: 'Edit heading directly' });
-    await input.press('ControlOrMeta+End');
-    await input.pressSequentially(' one');
-    let started = false;
-    await page.route(`**/api/admin/sites/${site.id}`, async (route) => {
-      if (route.request().method() === 'PUT') {
-        started = true;
-        await new Promise<void>((resolve) => {
-          release = resolve;
-        });
-      }
-      await route.continue();
-    });
-    await input.press('ControlOrMeta+s');
-    await expect.poll(() => started).toBe(true);
-    await expect(input).toBeFocused();
-    await input.pressSequentially(' two');
-    await expect(input).toHaveValue('Editable note one two');
-    await input.press('Backspace');
-    await expect(input).toHaveValue('Editable note one tw');
-    await input.pressSequentially('o');
-    await input.press('ControlOrMeta+z');
-    await expect(input).not.toHaveValue('Editable note one two');
-    await input.press('ControlOrMeta+Shift+z');
-    await expect(input).toHaveValue('Editable note one two');
-    release();
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeEnabled();
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue('Editable note one two');
-    await expect(page.locator('.canvas-save-state')).toHaveText('Unsaved changes');
-    let saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
-    expect(saved.draft.pages[0].blocks[0].title).toBe('Editable note one');
-    await page.unroute(`**/api/admin/sites/${site.id}`);
-    await input.press('ControlOrMeta+s');
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
-    await expect(input).toBeFocused();
-    saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
-    expect(saved.draft.pages[0].blocks[0].title).toBe('Editable note one two');
-    expect(saved.publishedRevision).toBeNull();
-    await input.press('ControlOrMeta+z');
-    await expect(input).not.toHaveValue('Editable note one two');
-    await input.press('ControlOrMeta+Shift+z');
-    await expect(input).toHaveValue('Editable note one two');
-    await input.press('ControlOrMeta+Enter');
-    await frame
-      .locator('[data-canvas-component]')
-      .last()
-      .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    const scroll = await page
-      .locator('iframe')
-      .evaluate((el) => (el as HTMLIFrameElement).contentWindow!.scrollY);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).isEnabled();
-    await page.keyboard.press('ControlOrMeta+s');
-    expect(
-      await page
-        .locator('iframe')
-        .evaluate((el) => (el as HTMLIFrameElement).contentWindow!.scrollY),
-    ).toBe(scroll);
-    await page.screenshot({ path: info.outputPath('editor-saving-context.png') });
-    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Review & publish', exact: true }),
-    ).toBeInViewport();
-  } finally {
-    release();
-    await remove(page, site.id);
-  }
-});
 test('library resumes a nested page and mode; blank notes start in content and website templates start in layout', async ({
   page,
 }) => {
@@ -407,7 +338,10 @@ test('filled templates create private independent documents and open Content dir
     ).records;
     expect(entries.length).toBeGreaterThan(0);
     const frame = page.frameLocator('iframe');
-    await frame.getByRole('button', { name: 'Edit heading directly', exact: true }).first().click();
+    await frame
+      .getByRole('button', { name: 'Edit heading directly', exact: true })
+      .first()
+      .dblclick();
     await expect(
       page.getByRole('complementary', { name: 'Design inspector', exact: true }),
     ).toBeVisible();
@@ -415,8 +349,8 @@ test('filled templates create private independent documents and open Content dir
     await heading.fill('My listening notebook');
     await heading.press('ControlOrMeta+Enter');
     await expect(page.locator('.design-inspector')).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.locator('.canvas-save-state')).toHaveText('Saved private draft');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     await page.getByRole('link', { name: 'Back to document library', exact: true }).click();
     await expect(
       page
@@ -437,7 +371,10 @@ test('filled templates create private independent documents and open Content dir
     expect(secondSources[0].id).not.toBe(sources[0].id);
     expect(copy.draft.pages[0].blocks[0].title).toBe('Music reviews');
     const original = await (await page.request.get('/api/admin/sites/' + first)).json();
-    expect(original.draft.pages[0].blocks[0].title).toBe('My listening notebook');
+    const section = original.draft.pages[0].blocks[0];
+    expect(section.children.find((c: { kind: string }) => c.kind === 'heading').title).toBe(
+      'My listening notebook',
+    );
     for (const [width, height] of [
       [1280, 720],
       [844, 390],
@@ -449,7 +386,7 @@ test('filled templates create private independent documents and open Content dir
       expect((await page.locator('.design-viewport').boundingBox())!.height).toBeGreaterThan(
         height * 0.54,
       );
-      await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport({
+      await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport({
         ratio: 1,
       });
       expect(
@@ -459,5 +396,33 @@ test('filled templates create private independent documents and open Content dir
     }
   } finally {
     for (const id of ids) await remove(page, id);
+  }
+});
+
+test('the former homepage opens as a private editable multi-page template from Documents', async ({
+  page,
+}) => {
+  await page.request.post('/api/auth/login', { headers, data: { key: ownerKey } });
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'Start with a template', exact: true })
+    .getByRole('button', { name: /Personal homepage/ })
+    .click();
+  await expect(page.locator('.editor-mode-content')).toBeVisible({ timeout: 60000 });
+  const id = new URL(page.url()).searchParams.get('site')!;
+  try {
+    const saved = await (await page.request.get('/api/admin/sites/' + id)).json();
+    expect(saved.draft.pages.map((p: { path: string }) => p.path)).toEqual([
+      '/',
+      '/journal',
+      '/keepsakes',
+      '/palace',
+    ]);
+    expect(saved.publishedRevision).toBeNull();
+    expect(
+      (await (await page.request.get('/api/admin/sites/' + id + '/sharing')).json()).visibility,
+    ).toBe('restricted');
+  } finally {
+    await remove(page, id);
   }
 });

@@ -10,7 +10,7 @@ test('the public website and detail templates render compiled components with se
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   for (const [path, selector] of [
-    ['/', '.entries-grid'],
+    ['/', '.library-header'],
     ['/journal', '.journal-list, .entries-grid'],
     ['/collections', '.memory-card'],
     ['/observatory', '.personal-component textarea'],
@@ -52,6 +52,7 @@ test('the ordinary visual editor designs the actual builder, with private trial 
     await page.getByRole('tab', { name: 'Page shape', exact: true }).click();
     await page.getByRole('button', { name: 'Panels on the right', exact: true }).click();
     await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
     let saved = await (await page.request.get(statusPath)).json();
     expect(saved.activeRevision).toBe(before.activeRevision);
@@ -99,13 +100,16 @@ test('the ordinary visual editor designs the actual builder, with private trial 
     expect((await trial.locator('.design-library').boundingBox())!.x).toBeGreaterThan(
       (await trial.locator('.design-canvas-column').boundingBox())!.x,
     );
-    await expect(trial.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
+    await expect(trial.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
+    await expect(
+      trial.getByRole('link', { name: 'Preview saved changes ↗', exact: true }),
+    ).toBeInViewport();
     await trial.goto('/studio/write');
     await expect(trial.getByRole('heading', { name: 'My entries', exact: true })).toBeVisible();
     await expect(
       trial.getByRole('status').filter({ hasText: 'Private interface trial' }),
     ).toBeVisible();
-    await trial.goto('/studio');
+    await trial.goto('/');
     await expect(trial.locator('[data-interface-frame="documents"]')).toHaveClass(/sidebar-right/);
     for (const width of [390, 768, 1440]) {
       await trial.setViewportSize({ width, height: 850 });

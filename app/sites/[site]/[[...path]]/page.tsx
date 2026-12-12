@@ -36,5 +36,8 @@ export async function generateMetadata({
 }) {
   const { site = 'main', path = [] } = await params;
   const { sitePageMetadata } = await import('@/lib/server');
-  return sitePageMetadata(site, '/' + path.join('/'));
+  return {
+    ...(await sitePageMetadata(site, '/' + path.join('/'))),
+    robots: { index: false, follow: false },
+  };
 }

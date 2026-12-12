@@ -77,7 +77,7 @@ export function ContentTransfer({ site }: { site: string }) {
       setInstalled(saved.id);
       setPack(null);
       setNotice(
-        'Private website installed. Existing sites and live content are unchanged. Review its source access and publish deliberately.',
+        'Restricted document created. Open it to edit, then use Share when you want to give someone access.',
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Import failed. Prepared uploads remain private.');

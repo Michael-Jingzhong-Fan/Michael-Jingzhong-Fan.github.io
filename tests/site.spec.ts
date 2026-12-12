@@ -71,7 +71,7 @@ test('journal filters, layouts, article pages, bookmarks, exports and reset conf
 test('global search keyboard shortcut, dialog focus, empty results and server errors', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/journal');
   await expect(page.locator('header[data-interactive="true"]')).toBeVisible();
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: 'Search the collection' });
@@ -371,7 +371,7 @@ test('mobile routes stay within the viewport and the menu closes after navigatio
       route,
     ).toBeTruthy();
   }
-  await page.goto('/');
+  await page.goto('/collections');
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   await page
     .getByRole('navigation', { name: 'Main navigation' })

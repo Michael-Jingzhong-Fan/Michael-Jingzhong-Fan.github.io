@@ -1,10 +1,13 @@
 'use client';
+import { applySavedTheme } from '@/lib/theme-library';
+import { ThemeChooser } from './theme-workshop';
+import { DocumentSharing } from './document-sharing';
 import { EditorStageNav } from './editor-stage-nav';
 import { ExternalLink, MoreHorizontal } from 'lucide-react';
 import './builder-workflow.css';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
 import builderLimits from '@/lib/builder-limits.json';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { correspondingSelection, correspondingContentSelection } from '@/lib/editor-selection';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
@@ -22,14 +25,16 @@ const VisualCanvas = dynamic(() => import('./visual-canvas'), {
   loading: () => <p>Loading visual editor…</p>,
 });
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { DocumentsLink } from './documents-link';
 import { NewPageDialog } from './new-page-dialog';
 import { PageAddressDialog } from './page-address-dialog';
 import { canNestDocumentPage } from '@/lib/page-creation';
 import { StudioSurface, StudioBinding, useStudioTheme } from './studio-interface';
+import { workspaceHref } from '@/lib/workspace-navigation';
 import { studioInterfaceId } from '@/lib/studio-interface';
 import { request, download, ApiError } from '@/lib/api';
-import { accountProfile, collaborationState, draftEdits } from '@/lib/collaboration';
+import { accountProfile, collaborationState } from '@/lib/collaboration';
 import { uploadImage, uploadVideo } from '@/lib/media-upload';
 import {
   siteSchema,
@@ -56,10 +61,8 @@ import { PageFormatReview } from './page-format-review';
 import { duplicatePage, reviewFormats, formatBase } from '@/lib/page-formats';
 import { BuilderStageHeading } from './builder-stage-heading';
 import { WebsitePalaceView } from './website-palace';
-import { PublicationReview } from './publication-review';
 import { EditorCommandBar } from './editor-command-bar';
 import { stabilizePageSpace } from '@/lib/page-graph';
-import { publicationReview as publicationReviewSchema } from '@/lib/publication-review';
 import { useEditHistory } from './use-edit-history';
 import { KeyboardHelp } from './keyboard-help';
 import { historyKey, modifierKey, nativeUndoTarget, breakTextGroup } from '@/lib/editor-shortcuts';
@@ -84,14 +87,16 @@ export function SiteWorkshop({
   initialEditor?: string;
 } = {}) {
   const { setScope } = useWorkspace();
+  const router = useRouter();
   const [pageView, setPageView] = useState<'hierarchy' | 'palace' | 'graph'>('hierarchy');
-  const [publicationReady, setPublicationReady] = useState(false);
+  const [sharing, setSharing] = useState(
+    initialTool === 'review' && initialSiteId !== studioInterfaceId,
+  );
   const [undoNotice, setUndoNotice] = useState('');
   const autoOpened = useRef(false);
   const stageHeading = useRef<HTMLDivElement>(null);
   const [role, setRole] = useState<'owner' | 'editor' | 'viewer'>('owner');
-  const [live, setLive] = useState(false),
-    [peers, setPeers] = useState<{ name: string; role: string; label: string }[]>([]),
+  const [peers, setPeers] = useState<{ name: string; role: string; label: string }[]>([]),
     [remote, setRemote] = useState(false);
   const selectedId = useRef('');
   const [canvas, setCanvas] = useState<
@@ -134,7 +139,9 @@ export function SiteWorkshop({
         'source',
         'history',
       ].includes(initialTool)
-        ? initialTool
+        ? initialTool === 'review' && initialSiteId !== studioInterfaceId
+          ? 'pages'
+          : initialTool
         : 'design',
     ),
     [pageIndex, setPageIndex] = useState(0),
@@ -157,6 +164,7 @@ export function SiteWorkshop({
     (r: Record, preserveHistory = false) => {
       const first = !selectedId.current;
       setRecord(r);
+      if (r.access) setRole(r.access);
       setUndoNotice('');
       if (preserveHistory) checkpointSite(structuredClone(r.draft));
       else resetSite(structuredClone(r.draft));
@@ -289,6 +297,11 @@ export function SiteWorkshop({
     );
   }
 
+  useEffect(() => {
+    const online = () => setError('');
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
+  }, []);
   const perform = useCallback(async (fn: () => Promise<unknown>) => {
     if (pending.current) return;
     pending.current = true;
@@ -309,6 +322,7 @@ export function SiteWorkshop({
             : 'Operation failed',
       );
       if (e instanceof ApiError && e.status === 401) setSigned(false);
+      if (e instanceof ApiError && e.status === 409) setRemote(true);
     } finally {
       pending.current = false;
       setBusy(false);
@@ -322,7 +336,6 @@ export function SiteWorkshop({
           const p = accountProfile.parse(value);
           setRole(p.role);
           setSigned(true);
-          if (p.role === 'editor') setLive(true);
         }
       })
       .catch((e) => {
@@ -410,9 +423,7 @@ export function SiteWorkshop({
         if (result.record && latest.record && result.record.revision > latest.record.revision) {
           if (!latest.dirty && !latest.busy && !latest.sourceDirty && !latest.canvas) {
             choose(result.record);
-            setNotice(
-              'The saved website was refreshed with a newer layout revision. Review its pages before publishing.',
-            );
+            setNotice('The document was refreshed with newer saved changes.');
           } else setRemote(true);
         }
       } catch (e) {
@@ -427,51 +438,30 @@ export function SiteWorkshop({
       clearInterval(timer);
     };
   }, [signed, currentId, choose]);
+  const autosave = useEffectEvent(() => void perform(save));
   useEffect(() => {
-    if (!live || !dirty || busy || sourceDirty || canvas || !site || !record || role === 'viewer')
+    if (
+      !signed ||
+      !dirty ||
+      busy ||
+      sourceDirty ||
+      canvas ||
+      !site ||
+      !record ||
+      role === 'viewer' ||
+      remote ||
+      error ||
+      site.id === studioInterfaceId
+    )
       return;
-    const timer = setTimeout(() => {
-      const parsed = siteSchema.safeParse(site);
-      if (!parsed.success) return;
-      const planned = reviewFormats(record.draft, parsed.data);
-      if (planned.impacts.length) {
-        setNotice('Layout changes affect matching pages. Save draft to review them.');
-        return;
-      }
-      const edits = draftEdits(record.draft, planned.site);
-      if (!edits.length) {
-        return;
-      }
-      if (edits.length > 200) {
-        setNotice('This edit needs a manual Save draft because it replaces a large region.');
-        return;
-      }
-      void perform(async () => {
-        try {
-          const saved = siteRecord.parse(
-            await request(`admin/sites/${record.id}/collaboration`, {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ revision: record.revision, edits }),
-            }),
-          );
-          choose(saved, sameEditedValue(saved.draft, planned.site));
-          setNotice('Shared draft saved. Published pages are unchanged.');
-        } catch (e) {
-          if (e instanceof ApiError && e.status === 409) {
-            setLive(false);
-            setRemote(true);
-          }
-          throw e;
-        }
-      });
-    }, 1200);
+    const timer = setTimeout(() => autosave(), 1500);
     return () => clearTimeout(timer);
-  }, [live, dirty, busy, sourceDirty, canvas, site, record, role, perform, choose]);
+  }, [signed, dirty, busy, sourceDirty, canvas, site, record, role, remote, error]);
   function edit(fn: (s: SiteDefinition) => void) {
     // An in-flight poll can resolve before React runs this render's effects.
     // Mark local work immediately so it cannot replace a newly typed edit.
     shared.current.dirty = true;
+    setError('');
     setSite((current) => {
       if (!current) return current;
       const copy = structuredClone(current);
@@ -499,57 +489,35 @@ export function SiteWorkshop({
     return result;
   }
 
+  async function persistDocument(definition: SiteDefinition) {
+    if (!record) throw Error('Reload the saved document before saving');
+    // Closing the canvas can re-order object keys or normalize optional values.
+    // Persist only a real edit, so a delayed autosave cannot create a revision
+    // after the user has already moved to another task.
+    if (sameEditedValue(definition, siteSchema.parse(record.draft))) return record;
+    const saved = siteRecord.parse(
+      await request('admin/sites/' + definition.id, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ revision: record.revision, definition }),
+      }),
+    );
+    return saved;
+  }
+
   async function save() {
     const currentSite = siteEdits.read();
     if (!currentSite || !record) return;
     const definition = siteSchema.parse(
       await reviewed(siteSchema.parse(stabilizePageSpace(record.draft, currentSite))),
     );
-    const saved = siteRecord.parse(
-      await request('admin/sites/' + currentSite.id, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ revision: record.revision, definition }),
-      }),
-    );
-    choose(saved, true);
-    setNotice('Draft saved. Published pages are unchanged.');
+    const saved = await persistDocument(definition);
+    if (sameEditedValue(siteEdits.read(), currentSite)) choose(saved, true);
+    else setRecord(saved);
+    setNotice('');
     return saved;
   }
 
-  async function publishWebsite() {
-    if (!site || !record || sourceDirty || role !== 'owner') return;
-    if (!confirmEmbeddedLeave()) return;
-    if (
-      !window.confirm(
-        'Save and publish this website? Your current pages, layout and menus will replace the published website. Separate entry drafts remain private.',
-      )
-    )
-      return;
-    const saved = dirty ? await save() : record;
-    if (!saved) return;
-    try {
-      const review = publicationReviewSchema.parse(
-        await request(`admin/sites/${saved.id}/publication-review`),
-      );
-      if (review.revision !== saved.revision)
-        throw Error(
-          'The saved website changed during publication. Reload and review the latest revision.',
-        );
-      await request(`admin/sites/${saved.id}/publish`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ revision: saved.revision }),
-      });
-      await load(saved.id);
-      setNotice('Website saved and published.');
-    } catch (error) {
-      throw Error(
-        'Your draft is saved, but publication did not finish. ' +
-          (error instanceof Error ? error.message : 'Try publishing again.'),
-      );
-    }
-  }
   function documentHistory(direction: 'undo' | 'redo', focusOutline = false) {
     if (busy || role === 'viewer' || sourceDirty) return;
     const selected = site?.pages[pageIndex]?.id;
@@ -577,7 +545,7 @@ export function SiteWorkshop({
     setSource(JSON.stringify(next, null, 2));
     setUndoNotice(
       direction === 'undo'
-        ? 'Document edit undone. Save the draft to keep it.'
+        ? 'Document edit undone. Changes save automatically.'
         : 'Document edit redone.',
     );
   }
@@ -612,7 +580,6 @@ export function SiteWorkshop({
               });
               setSigned(true);
               setRole('owner');
-              setLive(false);
               setKey('');
             });
           }}
@@ -651,7 +618,7 @@ export function SiteWorkshop({
             </button>
           </>
         ) : (
-          <p role="status">Loading the saved draft.</p>
+          <p role="status">Loading your saved document.</p>
         )}
       </section>
     );
@@ -694,9 +661,13 @@ export function SiteWorkshop({
         result.blocks.length === 1
           ? result.blocks[0]
           : { ...newBlock('layout'), settings: { columns: 1 }, children: result.blocks };
-      next.snippets
-        .find((s) => s.id === componentId)!
-        .versions.push(nextSnippetVersion(component, root, componentVersion.inputs));
+      const saved = next.snippets.find((s) => s.id === componentId)!;
+      const latest = saved.versions.at(-1)!;
+      if (
+        !sameEditedValue(root, latest.root) ||
+        !sameEditedValue(componentVersion.inputs, latest.inputs)
+      )
+        saved.versions.push(nextSnippetVersion(component, root, componentVersion.inputs));
     } else if (canvas === 'template') {
       Object.assign(next.templates[templateIndex], {
         blocks: result.blocks,
@@ -723,46 +694,74 @@ export function SiteWorkshop({
     }
     return reconcilePagePresentations(next);
   }
-  function fileActions(disabled: boolean, onReview: () => void, onAppearance?: () => void) {
-    if (role !== 'owner' || !site || !record || site.id === studioInterfaceId) return null;
-    return (
-      <DocumentActions
-        current={record}
-        documents={record ? [record] : []}
-        disabled={disabled}
-        onReview={onReview}
-        onAppearance={
-          onAppearance ||
-          (() => {
-            if (sourceDirty) {
-              setError('Apply source edits before changing appearance.');
-              setTab('source');
-            } else setTab('appearance');
-          })
+  function fileActions(disabled: boolean, onAppearance?: () => void) {
+    if (!site || !record || site.id === studioInterfaceId || site.id === 'main') return null;
+    if (role === 'viewer') return null;
+    const share = (
+      <button
+        className="button gold"
+        aria-label="Share"
+        title={
+          role === 'owner'
+            ? 'Manage document access'
+            : 'View sharing settings and copy the document link'
         }
-        onOpen={(saved, operation) => {
-          if (operation === 'rename') {
-            choose(saved, true);
-            setNotice('Document name saved privately.');
-            return;
+        onClick={() => setSharing(true)}
+      >
+        Share
+      </button>
+    );
+    if (role === 'editor') return share;
+    return (
+      <>
+        {share}
+        <DocumentActions
+          current={record}
+          documents={record ? [record] : []}
+          disabled={disabled}
+          onShare={() => setSharing(true)}
+          onAppearance={
+            onAppearance ||
+            (() => {
+              if (sourceDirty) {
+                setError('Apply source edits before changing appearance.');
+                setTab('source');
+              } else setTab('appearance');
+            })
           }
-          choose(saved);
-          setTab(operation === 'merge' ? 'pages' : 'content');
-          setCanvas(operation === 'merge' ? null : 'content');
-        }}
-      />
+          onOpen={(saved, operation) => {
+            if (operation === 'rename') {
+              choose(saved, true);
+              setNotice('Document name saved.');
+              return;
+            }
+            choose(saved);
+            setTab(operation === 'merge' ? 'pages' : 'content');
+            setCanvas(operation === 'merge' ? null : 'content');
+          }}
+        />
+      </>
     );
   }
+  if (role === 'viewer' && site && record && signed)
+    return (
+      <section className="container inner-page">
+        <DocumentsLink />
+        <h1>{site.name}</h1>
+        <p>You have view-only access.</p>
+        <a className="button gold" href={`/sites/${site.id}/`}>
+          Open document
+        </a>
+        <button onClick={() => setSharing(true)}>Sharing details</button>
+        {sharing && <DocumentSharing id={site.id} onClose={() => setSharing(false)} />}
+      </section>
+    );
   if (canvas && site && canvasTarget)
     return (
       <>
         <VisualCanvas
           fileActions={(state) =>
-            fileActions(
-              state.dirty || state.busy || sourceDirty,
-              state.onReview,
-              state.onAppearance,
-            )
+            fileActions(state.dirty || state.busy || sourceDirty, state.onAppearance)
           }
           pageId={page?.id}
           focusId={canvasFocus}
@@ -794,6 +793,10 @@ export function SiteWorkshop({
               : undefined
           }
           onStep={(step, result) => {
+            if (step === 'review' && site.id !== studioInterfaceId) {
+              setSharing(true);
+              return;
+            }
             const next = canvasSite(result);
             setSite(next);
             setTab(step);
@@ -893,16 +896,10 @@ export function SiteWorkshop({
                 siteSchema.parse(stabilizePageSpace(record.draft, canvasSite(result))),
               ),
             );
-            const saved = siteRecord.parse(
-              await request('admin/sites/' + site.id, {
-                method: 'PUT',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ revision: record.revision, definition }),
-              }),
-            );
+            const saved = await persistDocument(definition);
             choose(saved, true);
 
-            setNotice('Private draft saved. Your published website is unchanged.');
+            setNotice('');
           }}
           onApply={(result) => {
             setSite(canvasSite(result));
@@ -915,13 +912,14 @@ export function SiteWorkshop({
             }
             setNotice(
               result.preset
-                ? 'Canvas applied and reusable preset added. Save draft to keep both.'
+                ? 'Reusable preset added. Changes save automatically.'
                 : result.snippet
-                  ? 'Linked component added to your library. Save draft to keep it.'
-                  : 'Canvas applied to the local draft. Save draft to keep it.',
+                  ? 'Linked component added. Changes save automatically.'
+                  : 'Changes are saving automatically.',
             );
           }}
         />
+        {sharing && record && <DocumentSharing id={record.id} onClose={() => setSharing(false)} />}
         {formatReview && <PageFormatReview {...formatReview} />}
       </>
     );
@@ -940,7 +938,7 @@ export function SiteWorkshop({
           if (!busy && !event.repeat && role !== 'viewer') {
             if (sourceDirty) setUndoNotice('Apply the source edits before saving.');
             else if (!sameEditedValue(siteEdits.read(), record?.draft)) void perform(save);
-            else setUndoNotice('This website draft is already saved.');
+            else setUndoNotice('All changes are already saved.');
           }
           return;
         }
@@ -958,6 +956,7 @@ export function SiteWorkshop({
       }
       style={interfaceTheme}
     >
+      {sharing && record && <DocumentSharing id={record.id} onClose={() => setSharing(false)} />}
       {formatReview && <PageFormatReview {...formatReview} />}
       {addressPage && site.pages.some((p) => p.id === addressPage) && (
         <PageAddressDialog
@@ -967,7 +966,7 @@ export function SiteWorkshop({
           onApply={(next) => {
             edit((s) => Object.assign(s, next));
             setAddressPage(null);
-            setNotice('Address and document links updated in the private draft.');
+            setNotice('Address and document links updated.');
           }}
         />
       )}
@@ -982,7 +981,7 @@ export function SiteWorkshop({
             setPageIndex(next.pages.findIndex((p) => p.id === id));
             setCreatingPage(null);
             setPageSelection((v) => v + 1);
-            setNotice('Page added to the private draft. Choose Layout to design it.');
+            setNotice('Page added. Choose Layout to design it.');
           }}
         />
       )}
@@ -1018,7 +1017,19 @@ export function SiteWorkshop({
               commandsClassName="builder-actions"
               identity={
                 <>
-                  <DocumentsLink aria-label="Back to document library" title="Documents">
+                  <DocumentsLink
+                    aria-label="Back to document library"
+                    title="Documents"
+                    saveBeforeReturn={
+                      site.id !== studioInterfaceId && !sourceDirty
+                        ? {
+                            pending: dirty || busy,
+                            failed: !!error || remote,
+                            flush: () => void perform(save),
+                          }
+                        : undefined
+                    }
+                  >
                     ←
                   </DocumentsLink>
                   <DocumentTitle
@@ -1038,12 +1049,7 @@ export function SiteWorkshop({
             >
               {site && record && (
                 <>
-                  {fileActions(dirty || busy || sourceDirty, () => {
-                    if (sourceDirty) {
-                      setTab('source');
-                      setError('Apply the source edits before reviewing this document.');
-                    } else setTab('review');
-                  })}
+                  {fileActions(dirty || busy || sourceDirty)}
                   <div className="actions" aria-label="Document undo history">
                     <EditHistoryControls
                       compact
@@ -1064,25 +1070,29 @@ export function SiteWorkshop({
                     <span>
                       {busy
                         ? 'Working…'
-                        : dirty
-                          ? 'Unsaved changes'
-                          : record.publishedRevision === record.revision
-                            ? 'Published'
-                            : 'Saved private draft'}
+                        : sourceDirty
+                          ? 'Source not applied'
+                          : dirty
+                            ? error || remote || site.id === studioInterfaceId
+                              ? 'Unsaved changes'
+                              : 'Waiting to save…'
+                            : 'All changes saved'}
                     </span>
                   </div>
-                  <button
-                    className="button outline builder-save-command"
-                    aria-label="Save draft"
-                    disabled={busy || !dirty || sourceDirty || role === 'viewer'}
-                    onClick={() => void perform(save)}
-                  >
-                    Save
-                  </button>
+                  {(site.id === studioInterfaceId || error) && (
+                    <button
+                      className="button outline builder-save-command"
+                      aria-label="Save draft"
+                      disabled={busy || !dirty || sourceDirty || role === 'viewer'}
+                      onClick={() => void perform(save)}
+                    >
+                      Save
+                    </button>
+                  )}
                   <a
                     className="button outline builder-preview-command"
                     aria-label={
-                      site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved draft ↗'
+                      site.id === studioInterfaceId ? 'Try & activate ↗' : 'Preview saved changes ↗'
                     }
                     href={
                       site.id === studioInterfaceId
@@ -1093,8 +1103,8 @@ export function SiteWorkshop({
                     rel="noreferrer"
                     title={
                       dirty
-                        ? 'Shows the last saved draft; save first to include your latest edits.'
-                        : 'Open the saved draft in a new tab'
+                        ? 'Shows the last saved changes. Wait for All changes saved to see your latest edits.'
+                        : 'Preview the saved document in a new tab'
                     }
                   >
                     <ExternalLink size={17} aria-hidden="true" />
@@ -1108,7 +1118,7 @@ export function SiteWorkshop({
                     event.currentTarget.open = false;
                 }}
               >
-                <summary role="button" aria-label="Website tools" title="Website tools">
+                <summary role="button" aria-label="Document tools" title="Document tools">
                   <MoreHorizontal size={18} aria-hidden="true" />
                 </summary>
                 <div className="builder-utility-panel">
@@ -1120,32 +1130,22 @@ export function SiteWorkshop({
                         if (discard()) void perform(() => load(site.id));
                       }}
                     >
-                      Reload saved draft
+                      Reload saved document
                     </button>
-                    {record?.publishedRevision && (
+                    {site.id !== studioInterfaceId && site.id !== 'main' && (
                       <a href={siteBase(site.id) + '/'} target="_blank" rel="noreferrer">
-                        Published website ↗
+                        View saved document ↗
                       </a>
                     )}
                   </div>
                   <div className="builder-project-controls">
                     <details className="panel collaboration-controls">
                       <summary>Sharing & collaboration</summary>
-                      <strong>Workspace role: {role}</strong>
+                      <strong>Document access: {role}</strong>
                       <Link href="/studio/account">Accounts & invitations ↗</Link>
-                      <label className="inline">
-                        <input
-                          type="checkbox"
-                          checked={live}
-                          disabled={role === 'viewer'}
-                          onChange={(e) => setLive(e.target.checked)}
-                        />
-                        Live shared drafts
-                      </label>
                       <p>
-                        {live
-                          ? 'Valid changes save after a short pause. Different fields merge; overlapping edits require reconciliation.'
-                          : 'Manual saving is enabled. Other collaborators’ saved drafts appear automatically when you have no local edits.'}
+                        Documents always save automatically. Concurrent changes are checked so
+                        another collaborator’s work is not silently overwritten.
                       </p>
                       {peers.length > 0 && (
                         <p role="status">
@@ -1230,9 +1230,7 @@ export function SiteWorkshop({
                     content: 'Add and edit content',
                     pages: 'Pages & hierarchy',
                     review:
-                      site.id === studioInterfaceId
-                        ? 'Try & activate the interface'
-                        : 'Review & publish',
+                      site.id === studioInterfaceId ? 'Try & activate the interface' : 'Share',
                     navigation: 'Website menus',
                     appearance: 'Website appearance',
                     templates: 'Page templates',
@@ -1247,7 +1245,15 @@ export function SiteWorkshop({
               </h1>
               <div>
                 {' '}
-                {tab !== 'review' && (
+                {tab === 'data' && (
+                  <Link
+                    className="button outline"
+                    href={workspaceHref('write', { siteId: site.id, sourceId })}
+                  >
+                    Entries
+                  </Link>
+                )}
+                {['design', 'content', 'pages'].includes(tab) && (
                   <button
                     type="button"
                     className="button gold builder-next-command"
@@ -1260,36 +1266,14 @@ export function SiteWorkshop({
                         setCanvas('page');
                       } else if (tab === 'content') {
                         setCanvas('content');
-                      } else setTab('review');
+                      }
                     }}
                   >
                     {tab === 'pages'
                       ? 'Next: design pages →'
                       : tab === 'design'
                         ? 'Edit page layout →'
-                        : tab === 'content'
-                          ? 'Edit page content →'
-                          : 'Continue to review →'}
-                  </button>
-                )}
-                {tab === 'review' && record && site.id !== studioInterfaceId && (
-                  <button
-                    className="button gold builder-publish-command"
-                    disabled={
-                      busy ||
-                      sourceDirty ||
-                      role !== 'owner' ||
-                      (!dirty &&
-                        (!publicationReady || record.publishedRevision === record.revision))
-                    }
-                    title={
-                      !publicationReady
-                        ? 'Save current changes, check the latest revision and publish it.'
-                        : 'Save and publish the current website.'
-                    }
-                    onClick={() => void perform(publishWebsite)}
-                  >
-                    Publish website
+                        : 'Edit page content →'}
                   </button>
                 )}
               </div>
@@ -1300,8 +1284,8 @@ export function SiteWorkshop({
           {' '}
           {remote && (
             <p role="status">
-              A newer shared draft is available. Your unsaved changes have been kept. Save with live
-              merging, export your local draft, or reload to reconcile.
+              A newer shared draft is available. Your unsaved changes have been kept. Export your
+              local changes or reload to reconcile.
             </p>
           )}
           <div ref={feedbackRef as React.RefObject<HTMLDivElement>} className="workshop-feedback">
@@ -1330,8 +1314,8 @@ export function SiteWorkshop({
             <section className="panel builder-review" aria-label="Review builder interface">
               <h2>Check your saved interface</h2>
               <p>
-                Save draft keeps these changes private. Try the saved revision in another tab, then
-                activate it when you are ready.
+                Save the interface design, try its saved version in another tab, then activate it
+                when you are ready.
               </p>
               <Link className="button gold" href="/studio/interface">
                 Try & activate the saved interface →
@@ -1349,64 +1333,11 @@ export function SiteWorkshop({
                   previewing.
                 </p>
               )}
-              {tab === 'review' && record && site.id !== studioInterfaceId && (
-                <section className="builder-review panel" aria-label="Review website publication">
-                  <h2>Publish this website</h2>
-                  <p>
-                    {dirty
-                      ? 'Publish website saves your latest changes and publishes them in one action. Save keeps a private draft.'
-                      : record.publishedRevision === record.revision
-                        ? 'This saved version is already published. Make changes in Layout or Content to update it.'
-                        : 'Check the saved preview, then publish when you are ready.'}
-                  </p>
-                  <div className="review-state-summary" aria-label="Publication checklist">
-                    <span>
-                      <strong>{dirty ? 'Unsaved changes' : 'Draft saved'}</strong>
-                      <small>
-                        {dirty
-                          ? 'Saved automatically when you publish.'
-                          : 'Your work is stored privately.'}
-                      </small>
-                    </span>
-                    <span>
-                      <strong>
-                        {site.pages.length} {site.pages.length === 1 ? 'page' : 'pages'}
-                      </strong>
-                      <small>Check the preview on desktop and mobile.</small>
-                    </span>
-                    <span>
-                      <strong>
-                        {record.publishedRevision === record.revision
-                          ? 'Published'
-                          : record.publishedRevision
-                            ? 'An earlier version is live'
-                            : 'Not published yet'}
-                      </strong>
-                      <small>
-                        {record.publishedRevision
-                          ? 'Publishing updates the saved pages and menus.'
-                          : 'Visitors will see the version you publish.'}
-                      </small>
-                    </span>
-                  </div>
-                  <PublicationReview
-                    siteId={site.id}
-                    revision={record.revision}
-                    onReady={setPublicationReady}
-                    onReload={() => {
-                      if (discard()) void perform(() => load(site.id));
-                    }}
-                  />
-                  {role !== 'owner' && (
-                    <p>Only the website owner can publish. You can review the saved draft.</p>
-                  )}
-                  <details>
-                    <summary>Saved versions</summary>
-                    <p>
-                      Saved draft: revision {record.revision}. Published:{' '}
-                      {record.publishedRevision || 'never'}.
-                    </p>
-                  </details>
+              {tab === 'review' && (
+                <section className="panel">
+                  <h2>Sharing</h2>
+                  <p>Your changes save automatically. Choose who can view or edit this document.</p>
+                  <button onClick={() => setSharing(true)}>Share document</button>
                 </section>
               )}
               <div
@@ -2046,7 +1977,7 @@ export function SiteWorkshop({
                               edit((s) => s.templates.push(preset));
                               setTemplateIndex(site.templates.length);
                               setNotice(
-                                'Template preset imported into the site draft. Check collection and media references before saving.',
+                                'Template preset added. Check its collection and media references. Changes save automatically.',
                               );
                             });
                           }}
@@ -2236,7 +2167,7 @@ export function SiteWorkshop({
                     <>
                       <p>
                         Each section is its own content type, with a listing page, article pages and
-                        optional typed fields. Item visibility is applied when you publish the site.
+                        optional typed fields. Only included items appear in the shared document.
                       </p>
                       <button
                         type="button"
@@ -2539,7 +2470,7 @@ export function SiteWorkshop({
                                   }
                                 >
                                   <option value="draft">Private draft</option>
-                                  <option value="published">Include when site is published</option>
+                                  <option value="published">Include in the shared document</option>
                                 </select>
                               </label>
                               {collection.fields.map((f) => (
@@ -2638,7 +2569,11 @@ export function SiteWorkshop({
                                 type="button"
                                 className="text-button"
                                 onClick={() => {
-                                  if (window.confirm('Remove this post from the site draft?')) {
+                                  if (
+                                    window.confirm(
+                                      'Remove this entry from the document? This change will save automatically.',
+                                    )
+                                  ) {
                                     edit((s) =>
                                       s.collections[collectionIndex].items.splice(itemIndex, 1),
                                     );
@@ -2674,7 +2609,16 @@ export function SiteWorkshop({
                   )}
                   {tab === 'appearance' && (
                     <>
-                      <h2>Shared design tokens</h2>
+                      <ThemeChooser
+                        canManage={role === 'owner'}
+                        disabled={busy || role === 'viewer'}
+                        onApply={(theme) =>
+                          edit((s) => {
+                            s.theme = applySavedTheme(s.theme, theme);
+                          })
+                        }
+                      />
+                      <h2>Fine-tune this document</h2>
                       <label>
                         Website footer
                         <select
@@ -2717,40 +2661,16 @@ export function SiteWorkshop({
                           </select>
                         </label>
                       ))}
-                      {site.id !== 'main' && (
+                      {role === 'owner' && site.id !== 'main' && site.id !== studioInterfaceId && (
                         <div className="actions">
                           <button
                             type="button"
-                            className="button outline"
-                            disabled={dirty || !record.publishedRevision}
-                            onClick={() => {
-                              if (
-                                !window.confirm(
-                                  'Remove this website from published view? Its private draft and history will remain.',
-                                )
-                              )
-                                return;
-                              void perform(async () => {
-                                await request(`admin/sites/${site.id}/unpublish`, {
-                                  method: 'POST',
-                                  headers: { 'content-type': 'application/json' },
-                                  body: JSON.stringify({ revision: record.revision }),
-                                });
-                                await load(site.id);
-                                setNotice('Website unpublished.');
-                              });
-                            }}
-                          >
-                            Unpublish website
-                          </button>
-                          <button
-                            type="button"
                             className="text-button"
-                            disabled={dirty || !!record.publishedRevision}
+                            disabled={dirty || busy}
                             onClick={() => {
                               if (
                                 !window.confirm(
-                                  'Permanently delete this unpublished website and all its saved revisions?',
+                                  'Permanently delete this document and all its revisions? Restrict access in Share first.',
                                 )
                               )
                                 return;
@@ -2761,8 +2681,7 @@ export function SiteWorkshop({
                                     method: 'DELETE',
                                   },
                                 );
-                                await load();
-                                setNotice('Website deleted.');
+                                router.replace('/');
                               });
                             }}
                           >
@@ -2807,9 +2726,7 @@ export function SiteWorkshop({
                               edit((s) => {
                                 s.theme = pack.theme;
                               });
-                              setNotice(
-                                'Theme imported into the private draft. Preview before publishing.',
-                              );
+                              setNotice('Theme imported. Changes save automatically.');
                             });
                           }}
                         />
@@ -3023,7 +2940,7 @@ export function SiteWorkshop({
                                 );
                               setSite(parsed);
                               setSourceDirty(false);
-                              setNotice('Source validated. Save the draft to persist it.');
+                              setNotice('Source validated and applied.');
                             })
                           }
                         >
@@ -3066,7 +2983,7 @@ export function SiteWorkshop({
                               );
                               choose(saved);
                             }
-                            setNotice('Source imported. Review before publishing.');
+                            setNotice('Source imported.');
                           });
                         }}
                       />
@@ -3075,8 +2992,8 @@ export function SiteWorkshop({
                   {tab === 'history' && (
                     <>
                       <p>
-                        Up to 50 saved revisions per website. Restoring creates a new draft revision
-                        and leaves the published site unchanged.
+                        Up to 50 saved revisions. Restoring creates a new revision. Anyone with
+                        access to this document will see the restored content.
                       </p>
                       {history.map((v) => (
                         <div key={v.revision} className="builder-row">
@@ -3091,7 +3008,7 @@ export function SiteWorkshop({
                               if (
                                 !discard() ||
                                 !window.confirm(
-                                  'Restore this saved revision into a new private draft?',
+                                  'Restore this version for everyone with access to the document?',
                                 )
                               )
                                 return;
@@ -3107,7 +3024,7 @@ export function SiteWorkshop({
                                   }),
                                 );
                                 choose(saved);
-                                setNotice('Historical revision restored as a private draft.');
+                                setNotice('Saved version restored.');
                               });
                             }}
                           >

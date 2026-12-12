@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Palace } from './palace';
 import { request } from '@/lib/api';
 import { siteRecord, siteBase, type SiteDefinition } from '@/lib/site-builder';
-import { documentHref, type LibraryDocument } from '@/lib/document-library';
+import { canEditDocument, documentHref, type LibraryDocument } from '@/lib/document-library';
 import { documentPalace, pageTrail } from '@/lib/library-palace';
 import { PageRooms } from './page-rooms';
 import { confirmEmbeddedLeave } from '@/lib/embedded-work';
@@ -18,7 +18,6 @@ export function LibraryPalace({
   roomId,
   onNavigate,
   onOpen,
-  canEdit,
 }: {
   documents: LibraryDocument[];
   siteId?: string;
@@ -27,7 +26,6 @@ export function LibraryPalace({
   roomId?: string;
   onNavigate: (site?: string, page?: string, hall?: number, room?: string) => void;
   onOpen: (document: LibraryDocument) => void;
-  canEdit: boolean;
 }) {
   const [loaded, setLoaded] = useState<{ id: string; site: SiteDefinition } | null>(null),
     [failure, setFailure] = useState<{ id: string; message: string } | null>(null),
@@ -35,6 +33,7 @@ export function LibraryPalace({
   const title = useRef<HTMLHeadingElement>(null),
     previous = useRef('');
   const document = documents.find((d) => d.id === siteId);
+  const canEdit = document && canEditDocument(document);
   const selectedDocumentId = document?.id;
   const error = failure && failure.id === siteId ? failure.message : '';
   useEffect(() => {
@@ -146,7 +145,7 @@ export function LibraryPalace({
             <div className="actions">
               <Link
                 className="button gold"
-                href={canEdit ? href : siteBase(site.id, true) + (page?.path || '/')}
+                href={canEdit ? href : siteBase(site.id) + (page?.path || '/')}
                 onClick={() =>
                   onOpen({
                     ...document,
@@ -158,13 +157,9 @@ export function LibraryPalace({
                   })
                 }
               >
-                {canEdit ? (page ? 'Edit this page' : 'Open editor') : 'Open saved preview'}
+                {canEdit ? (page ? 'Edit this page' : 'Open editor') : 'View document'}
               </Link>
-              <a
-                href={siteBase(site.id, true) + (page?.path || '/')}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a href={siteBase(site.id) + (page?.path || '/')} target="_blank" rel="noreferrer">
                 Preview ↗
               </a>
             </div>

@@ -154,15 +154,24 @@ async fn read(
 ) -> ApiResult<Response> {
     let id = Uuid::parse_str(&id).map_err(|_| missing())?;
     let url = format!("/api/assets/{id}");
-    let row = sqlx::query("SELECT mime,bytes,site_id FROM video_assets WHERE id=$1")
-        .bind(id)
-        .fetch_optional(&s.pool)
-        .await?
-        .ok_or_else(missing)?;
+    let row =
+        sqlx::query("SELECT mime,bytes,site_id,app_resource_id FROM video_assets WHERE id=$1")
+            .bind(id)
+            .fetch_optional(&s.pool)
+            .await?
+            .ok_or_else(missing)?;
     if !site_builder::public_reference(&s.pool, &url).await? {
         records::private_asset(&s, &h, "video_assets", id).await?;
         let scope: Option<String> = row.get("site_id");
-        accounts::private_media(&s, &h, scope.as_deref()).await?;
+        if !crate::document_access::asset_visible(&s, &h, &format!("/api/assets/{id}")).await? {
+            accounts::private_media(
+                &s,
+                &h,
+                scope.as_deref(),
+                row.get::<Option<Uuid>, _>("app_resource_id").is_some(),
+            )
+            .await?;
+        }
     }
     let mime: String = row.get("mime");
     let size = row.get::<i64, _>("bytes") as u64;

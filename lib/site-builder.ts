@@ -144,7 +144,32 @@ export const collectionSchema = z.strictObject({
   fields: z.array(fieldSchema).max(20),
   items: z.array(itemSchema).max(500),
 });
+export const themeParts = [
+  'page',
+  'header',
+  'footer',
+  'section',
+  'text',
+  'button',
+  'image',
+] as const;
 export const siteThemeSchema = z.strictObject({
+  surfaces: z
+    .partialRecord(
+      z.enum(themeParts),
+      z.strictObject({
+        background: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}$/)
+          .optional(),
+        foreground: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}$/)
+          .optional(),
+        imageUrl: mediaUrl.optional(),
+      }),
+    )
+    .optional(),
   footerStyle: z.enum(['standard', 'none']).optional(),
   background: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   foreground: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -378,6 +403,7 @@ export type SitePage = z.infer<typeof pageSchema>;
 export type SiteCollection = z.infer<typeof collectionSchema>;
 export type SiteItem = z.infer<typeof itemSchema>;
 export const siteRecord = z.object({
+  access: z.enum(['owner', 'editor', 'viewer']).optional(),
   id: address,
   revision: z.number().int().positive(),
   publishedRevision: z.number().int().positive().nullable(),

@@ -13,7 +13,7 @@ export function EditorStageNav({
   interfaceEditor?: boolean;
 }) {
   return (
-    <nav className="editor-stage-nav" aria-label="Website workflow">
+    <nav className="editor-stage-nav" aria-label="Document workflow">
       {(
         [
           ['pages', 'Pages'],
@@ -21,17 +21,19 @@ export function EditorStageNav({
           ['content', 'Content'],
           ['review', interfaceEditor ? 'Try & activate' : 'Review & publish'],
         ] as const
-      ).map(([stage, label]) => (
-        <button
-          key={stage}
-          type="button"
-          aria-current={active === stage ? 'step' : undefined}
-          disabled={disabled}
-          onClick={() => onSelect(stage)}
-        >
-          {label}
-        </button>
-      ))}
+      )
+        .filter(([stage]) => interfaceEditor || stage !== 'review')
+        .map(([stage, label]) => (
+          <button
+            key={stage}
+            type="button"
+            aria-current={active === stage ? 'step' : undefined}
+            disabled={disabled}
+            onClick={() => onSelect(stage)}
+          >
+            {label}
+          </button>
+        ))}
     </nav>
   );
 }

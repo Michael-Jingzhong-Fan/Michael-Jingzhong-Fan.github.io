@@ -19,6 +19,56 @@ class Releases(unittest.TestCase):
         self.base={'version':1,'published':OLD,'maintenance':False,'releases':[{'id':OLD,'schema':'1'*40,'preview':False},{'id':NEW,'schema':'1'*40,'preview':True}]}
         r.atomic(r.STATE/'state.json',self.base);r.write_selection(OLD)
     def tearDown(self):r.APP,r.STATE=self.old;self.tmp.cleanup()
+    def test_preview_workspace_continues_latest_ready_data_even_after_code_publication(self):
+        later='c'*40
+        registry={'published':NEW,'releases':[
+            {'id':OLD,'preview':False,'createdAt':'2026-12-01T00:00:00Z'},
+            {'id':NEW,'preview':True,'createdAt':'2026-12-02T00:00:00Z'},
+            {'id':later,'preview':False,'createdAt':'2026-12-03T00:00:00Z'}]}
+        self.assertEqual(r.workspace_source(registry,later),NEW)
+        registry['releases'][2]['preview']=True
+        self.assertEqual(r.workspace_source(registry,'d'*40),later)
+        self.assertIsNone(r.workspace_source({'releases':[registry['releases'][0]]},NEW))
+    def stage_workspace(self, runner, available=True):
+        r.APP=r.APP/'checkout';r.APP.mkdir()
+        for i,item in enumerate(self.base['releases']):item['createdAt']=str(i)
+        r.atomic(r.STATE/'state.json',self.base)
+        later='c'*40
+        runner.hidden=set()
+        def capture(args):
+            if args==['git','remote','get-url','origin']:return r.REPO
+            if args==['git','rev-parse','FETCH_HEAD']:return later
+            if args==r.compose(NEW)+['ps','-q','db']:return 'container' if available else ''
+            if args==['git','rev-parse',later+':backend/migrations']:return '1'*40
+            self.fail(f'Unexpected command {args}')
+        runner.capture=capture
+        config={'SITE_URL':'https://example.test','ADMIN_KEY':'test-only','MAX_PREVIEWS':'1'}
+        with patch.object(r,'root_config',return_value=(config,'recovery/in-between')),patch.object(r.shutil,'disk_usage') as disk:
+            disk.return_value.free=10*1024**3
+            return r.stage(runner,image_base='ghcr.io/example/site')
+    def test_registry_images_preserve_source_database_and_uploads(self):
+        runner=FakeRunner()
+        later=self.stage_workspace(runner)
+        self.assertIn(['git','merge-base','--is-ancestor',NEW,later],runner.commands)
+        for workspace, service, command in [(NEW,'db','pg_dump'),(NEW,'api','tar'),(later,'db','pg_restore')]:
+            prefix=r.compose(workspace)+['exec','-T',service,command]
+            self.assertTrue(any(args[:len(prefix)]==prefix for args in runner.commands))
+        self.assertEqual([item['id'] for item in r.state()['releases'] if item['preview']],[later])
+    def test_missing_workspace_stops_before_staging(self):
+        runner=FakeRunner()
+        with self.assertRaisesRegex(RuntimeError,'previous development workspace'):
+            self.stage_workspace(runner,available=False)
+        self.assertFalse(any(args[0]=='docker' for args in runner.commands))
+    def test_failed_pruning_keeps_registered_workspace_intact(self):
+        class FailPrune(FakeRunner):
+            def run(self,args,**kwargs):
+                if args==r.compose(NEW)+['down','--volumes','--remove-orphans']:raise RuntimeError('Cannot prune')
+                return super().run(args,**kwargs)
+        runner=FailPrune()
+        with self.assertRaisesRegex(RuntimeError,'Cannot prune'):self.stage_workspace(runner)
+        latest='c'*40
+        self.assertEqual(r.workspace_source(r.state(),'d'*40),latest)
+        self.assertEqual(runner.commands.count(r.compose(latest)+['down','--volumes','--remove-orphans']),1)
     def test_publish_preserves_live_data_and_requires_images_backup_and_readiness(self):
         runner=FakeRunner();r.publish(runner,NEW)
         self.assertEqual(r.state()['published'],NEW);self.assertFalse(r.state()['maintenance'])

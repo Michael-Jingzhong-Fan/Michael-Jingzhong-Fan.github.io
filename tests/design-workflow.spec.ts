@@ -138,8 +138,8 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
       frame.getByRole('heading', { name: 'Dragged into a real section', exact: true }),
     ).toHaveCount(1);
     await closePageEditor(page);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(record.draft.pages[0].frame.navigationStyle).toBe('none');
     const navigation = record.draft.pages[0].blocks.filter(
@@ -150,12 +150,12 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
         .map((b: { settings: { navigationEdge: string } }) => b.settings.navigationEdge)
         .sort(),
     ).toEqual(['bottom', 'left', 'top']);
-    expect((await page.request.get('/api/sites/' + id)).status()).toBe(404);
+    expect((await page.request.get('/api/sites/' + id)).status()).toBe(200);
     expect(
       (
-        await page.request.post(`/api/admin/sites/${id}/publish`, {
+        await page.request.put(`/api/admin/sites/${id}/sharing`, {
           headers: { origin },
-          data: { revision: record.revision },
+          data: { visibility: 'public' },
         })
       ).ok(),
     ).toBe(true);
@@ -218,7 +218,7 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     page.once('dialog', (d) => d.accept('My reusable article'));
     await page.getByRole('menuitem', { name: 'Save as reusable section', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
-      'reusable preset',
+      'Reusable preset',
     );
     await openBuilderTools(page);
     await expect(page.getByRole('button', { name: 'Page templates', exact: true })).toHaveAttribute(
@@ -242,8 +242,8 @@ test('templates have a visual editor and touch-friendly insertion can create reu
       true,
     );
     await closePageEditor(page);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(
       record.draft.templates.some((t: { name: string }) => t.name === 'My reusable article'),
@@ -280,11 +280,11 @@ test('portable themes export appearance alone and import into a saved private dr
     await expect(page.getByRole('status', { name: 'Site operation' })).toContainText(
       'Theme imported',
     );
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(record.draft.theme.accent).toBe('#ccaabb');
-    expect((await page.request.get('/api/sites/' + id)).status()).toBe(404);
+    expect((await page.request.get('/api/sites/' + id)).status()).toBe(200);
     record.draft.templates.push({
       id: 'frame-only',
       name: 'Frame only',
@@ -321,9 +321,9 @@ test('portable themes export appearance alone and import into a saved private dr
     ).toBe(true);
     expect(
       (
-        await page.request.post(`/api/admin/sites/${id}/publish`, {
+        await page.request.put(`/api/admin/sites/${id}/sharing`, {
           headers: { origin },
-          data: { revision: record.revision + 1 },
+          data: { visibility: 'public' },
         })
       ).ok(),
     ).toBe(true);

@@ -109,8 +109,8 @@ test('rooms and graph edit the same real hierarchy and links; published navigati
     await palace
       .getByRole('combobox', { name: 'Representative component', exact: true })
       .selectOption(site.pages[1].blocks[0].id);
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByRole('status', { name: 'Site operation' })).toContainText('Draft saved');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const saved = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(saved.publishedRevision).toBeNull();
     expect(saved.draft.pages[1].path).toBe('/notebook/review');
@@ -140,18 +140,18 @@ test('rooms and graph edit the same real hierarchy and links; published navigati
     await page.setViewportSize({ width: 1280, height: 720 });
     await palace.getByRole('button', { name: 'Edit this page', exact: true }).click();
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    const result = await page.request.post(`/api/admin/sites/${id}/publish`, {
+    const result = await page.request.put(`/api/admin/sites/${id}/sharing`, {
       headers: { origin },
-      data: { revision: saved.revision },
+      data: { visibility: 'public' },
     });
     expect(result.ok(), await result.text()).toBe(true);
-    const privateDraft = structuredClone(saved.draft);
-    privateDraft.pages[1].blocks[0].text = 'Private draft marker';
+    const latest = structuredClone(saved.draft);
+    latest.pages[1].blocks[0].text = 'Updated shared excerpt';
     expect(
       (
         await page.request.put('/api/admin/sites/' + id, {
           headers: { origin },
-          data: { revision: saved.revision, definition: privateDraft },
+          data: { revision: saved.revision, definition: latest },
         })
       ).ok(),
     ).toBe(true);
@@ -161,8 +161,9 @@ test('rooms and graph edit the same real hierarchy and links; published navigati
         `/sites/${id}/notebook/review?presentation=1`,
       );
       expect(publicPresentation.headers()['x-frame-options']).toBe('SAMEORIGIN');
-      expect(await publicPresentation.text()).toContain('Chosen representation');
-      expect(await publicPresentation.text()).not.toContain('Private draft marker');
+      expect(await publicPresentation.text()).not.toContain('Chosen representation');
+      expect(await publicPresentation.text()).not.toContain('Must not be embedded');
+      expect(await publicPresentation.text()).toContain('Updated shared excerpt');
       const publicPage = await visitor.newPage();
       await publicPage.goto('/sites/' + id);
       await publicPage.getByRole('link', { name: 'Review ↗', exact: true }).click();
@@ -238,13 +239,13 @@ test('embedded editors retain unsaved work when closing or switching palace view
     await expect(palace.locator('iframe')).toHaveAttribute('src', previewUrl!);
     await expect(editor).toContainText('Unsaved work');
     page.once('dialog', (dialog) => dialog.dismiss());
-    await page.getByRole('button', { name: 'Review & publish', exact: true }).click();
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
     await expect(editor).toContainText('Unsaved work');
     await page.getByText('File', { exact: true }).click();
-    page.once('dialog', (dialog) => dialog.dismiss());
-    await page.getByRole('menuitem', { name: 'Review & publish…', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Share…', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Share document' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close sharing' }).click();
     await expect(editor).toContainText('Unsaved work');
-    await page.getByText('File', { exact: true }).click();
     page.once('dialog', (dialog) => dialog.dismiss());
     await page.getByRole('button', { name: 'Hierarchy', exact: true }).click();
     await expect(editor).toContainText('Unsaved work');

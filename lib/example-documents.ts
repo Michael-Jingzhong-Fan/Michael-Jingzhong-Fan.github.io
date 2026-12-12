@@ -61,6 +61,7 @@ export async function createExampleDocument(path?: string, progress?: (message: 
         '/shop-checkout',
         '/shop-enquiries',
         '/library-tools',
+        '/personal-home',
         '/mixed-journal',
         '/film-note',
         '/song-note',

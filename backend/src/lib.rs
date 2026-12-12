@@ -23,6 +23,7 @@ pub mod catalogue;
 pub mod content;
 pub mod content_packages;
 pub mod conversations;
+pub mod document_access;
 pub mod drafts;
 pub mod games;
 pub mod integrations;
@@ -41,6 +42,7 @@ pub mod site_builder;
 pub mod sources;
 pub mod structured;
 pub mod telemetry;
+pub mod themes;
 pub mod transcription;
 pub mod workbench;
 pub mod workspace_interface;
@@ -314,6 +316,8 @@ pub fn router(state: AppState) -> Router {
         .merge(conversations::routes())
         .merge(transcription::routes())
         .merge(site_builder::routes())
+        .merge(document_access::routes())
+        .merge(themes::routes())
         .merge(records::routes())
         .merge(projects::routes())
         .merge(ranking::routes())
@@ -328,6 +332,10 @@ pub fn router(state: AppState) -> Router {
         .merge(integrations::routes())
         .merge(telemetry::routes())
         .fallback(|| async { missing() })
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            document_access::guard,
+        ))
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(tower_http::timeout::TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
