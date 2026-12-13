@@ -24,6 +24,7 @@ pub mod content;
 pub mod content_packages;
 pub mod conversations;
 pub mod document_access;
+pub mod document_history;
 pub mod drafts;
 pub mod games;
 pub mod integrations;

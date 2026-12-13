@@ -1,6 +1,7 @@
 'use client';
 import { applySavedTheme } from '@/lib/theme-library';
 import { ThemeChooser } from './theme-workshop';
+import { DocumentVersionHistory } from './document-version-history';
 import { DocumentSharing } from './document-sharing';
 import { EditorStageNav } from './editor-stage-nav';
 import { ExternalLink, MoreHorizontal } from 'lucide-react';
@@ -366,7 +367,13 @@ export function SiteWorkshop({
   }, [record, site, dirty, busy, sourceDirty, canvas, tab, pageIndex]);
   const currentId = record?.id;
   useEffect(() => {
-    if (!signed || !currentId || tab !== 'history') return;
+    if (
+      !signed ||
+      !currentId ||
+      tab !== 'history' ||
+      !['main', studioInterfaceId].includes(currentId)
+    )
+      return;
     const c = new AbortController();
     void request(`admin/sites/${currentId}/versions`, { signal: c.signal })
       .then((v) => {
@@ -711,7 +718,23 @@ export function SiteWorkshop({
         Share
       </button>
     );
-    if (role === 'editor') return share;
+    if (role === 'editor')
+      return (
+        <>
+          {share}
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              if (!confirmEmbeddedLeave()) return;
+              setCanvas(null);
+              setTab('history');
+            }}
+          >
+            Versions
+          </button>
+        </>
+      );
     return (
       <>
         {share}
@@ -720,6 +743,11 @@ export function SiteWorkshop({
           documents={record ? [record] : []}
           disabled={disabled}
           onShare={() => setSharing(true)}
+          onHistory={() => {
+            if (!confirmEmbeddedLeave()) return;
+            setCanvas(null);
+            setTab('history');
+          }}
           onAppearance={
             onAppearance ||
             (() => {
@@ -992,13 +1020,15 @@ export function SiteWorkshop({
             {site && record && (
               <EditorStageNav
                 active={
-                  tab === 'pages'
-                    ? 'pages'
-                    : tab === 'review'
-                      ? 'review'
-                      : tab === 'content'
-                        ? 'content'
-                        : 'design'
+                  tab === 'history'
+                    ? undefined
+                    : tab === 'pages'
+                      ? 'pages'
+                      : tab === 'review'
+                        ? 'review'
+                        : tab === 'content'
+                          ? 'content'
+                          : 'design'
                 }
                 disabled={busy}
                 interfaceEditor={site.id === studioInterfaceId}
@@ -1239,7 +1269,7 @@ export function SiteWorkshop({
                     data: 'Sections & apps',
                     collections: 'Page collections',
                     source: 'Advanced source',
-                    history: 'Saved revisions',
+                    history: 'Version history',
                   } as { [key: string]: string }
                 )[tab] || 'Document editor'}
               </h1>
@@ -2989,7 +3019,19 @@ export function SiteWorkshop({
                       />
                     </>
                   )}
-                  {tab === 'history' && (
+                  {tab === 'history' && !['main', studioInterfaceId].includes(site.id) && (
+                    <DocumentVersionHistory
+                      siteId={site.id}
+                      revision={record.revision}
+                      onClose={() => setCanvas('content')}
+                      onRestore={(saved) => {
+                        choose(saved);
+                        setCanvas('content');
+                        setNotice('Version restored. Your next edit will start a new version.');
+                      }}
+                    />
+                  )}
+                  {tab === 'history' && ['main', studioInterfaceId].includes(site.id) && (
                     <>
                       <p>
                         Up to 50 saved revisions. Restoring creates a new revision. Anyone with

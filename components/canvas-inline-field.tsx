@@ -20,12 +20,13 @@ export const CanvasSelectionContext = createContext<
       direct?: boolean;
       promote?: boolean;
       field?: 'title' | 'text';
+      caret?: number;
       property?: 'imageUrl';
     },
   ) => boolean
 >(() => true);
 export const InlineRequestContext = createContext<{
-  request: { id: string; field: 'title' | 'text' } | null;
+  request: { id: string; field: 'title' | 'text'; caret?: number } | null;
   done: () => void;
 }>({ request: null, done: () => {} });
 export type CanvasFieldTarget = (
@@ -75,11 +76,8 @@ export function CanvasInlineField({
         : undefined,
     [editId],
   );
-  function select(point?: { x: number; y: number }, direct = false) {
+  function select(point?: { x: number; y: number }, direct = false, offset?: number) {
     if (!editId) return;
-    if (!selectComponent(editId, { direct, field })) return;
-    if (selectOnly) return;
-    if (editingStarted(editId) === false) return;
     const element = portal.current;
     if (!point)
       element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
@@ -103,6 +101,10 @@ export function CanvasInlineField({
         }
       }
     }
+    caret = offset ?? caret;
+    if (!selectComponent(editId, { direct, field, caret })) return;
+    if (selectOnly) return;
+    if (editingStarted(editId) === false) return;
     setPlacement({ height: element?.getBoundingClientRect().height || 0, caret });
     const api = getPuck(),
       selector = api.getSelectorForId(editId);
@@ -113,7 +115,7 @@ export function CanvasInlineField({
   }
   const requested = useContext(InlineRequestContext);
   const startRequested = useEffectEvent(() => {
-    select(undefined, true);
+    select(undefined, true, requested.request?.caret);
     requested.done();
   });
   useEffect(() => {
@@ -196,20 +198,19 @@ export function CanvasInlineField({
           onClickCapture={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            // Let dblclick own the second click. Replacing its target before that
-            // event arrives can briefly focus, then blur, the new native input.
-            if (e.detail <= 1) select({ x: e.clientX, y: e.clientY });
+            select({ x: e.clientX, y: e.clientY });
           }}
           onDoubleClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            select({ x: e.clientX, y: e.clientY }, true);
+            // Each click has already advanced one level. Keep native/Puck
+            // double-click handlers from skipping the entered group.
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               e.stopPropagation();
-              select();
+              select(undefined, true);
             }
           }}
         >

@@ -617,7 +617,7 @@ test('document stage changes reveal their task and clipboard commands are contex
   }
 });
 
-test('Content skips page frames, drills into groups, double-clicks text and moves selected objects between sections', async ({
+test('Content selects frames and groups progressively, edits entered text directly and moves selected objects between sections', async ({
   page,
 }, info) => {
   test.setTimeout(90000);
@@ -661,13 +661,17 @@ test('Content skips page frames, drills into groups, double-clicks text and move
     const selected = frame.locator('[data-puck-overlay][class*="isSelected"]');
     await expect(selected.locator('[data-canvas-component]').first()).toHaveAttribute(
       'data-canvas-component',
-      left.id,
+      background.id,
     );
-    await expect(component(background.id)).toHaveAttribute('data-layout-background', 'true');
+    await expect(component(background.id)).toHaveAttribute('data-layout-background', 'false');
+    for (const id of [left.id, left.children[0].id]) {
+      await trigger.click();
+      await expect(component(id).locator(':scope > .selection-drag-border')).toBeVisible();
+    }
     await expect(page.getByRole('navigation', { name: 'Selected component path' })).toContainText(
       'Left section',
     );
-    await trigger.dblclick();
+    await trigger.click();
     const text = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
     await expect(text).toBeFocused();
     await text.fill('Moved and edited');

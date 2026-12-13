@@ -1202,7 +1202,7 @@ async fn site_definitions_are_private_versioned_and_publish_atomic_snapshots() {
         200,
     )
     .await;
-    assert_eq!(history["versions"].as_array().unwrap().len(), 3);
+    assert_eq!(history["versions"].as_array().unwrap().len(), 2);
     d["id"] = json!("bad-site");
     d["collections"][0]["items"][0]["values"]["rating"] = json!("wrong");
     api(
@@ -5432,5 +5432,202 @@ async fn document_sharing_separates_saved_content_from_access_and_enforces_grant
         200,
     )
     .await;
+    f.close().await;
+}
+
+#[tokio::test]
+async fn document_history_groups_tasks_and_restores_without_phantom_versions() {
+    let f = Fixture::new(false).await;
+    let owner = f.login().await;
+    let (editor, _) = collaborator(&f, &owner, "history-editor", "editor").await;
+    let (viewer, _) = collaborator(&f, &owner, "history-viewer", "viewer").await;
+    let mut d: Value = serde_json::from_str(include_str!("../default-site.json")).unwrap();
+    d["id"] = json!("history-room");
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites",
+        Some(&owner),
+        Some(d.clone()),
+        200,
+    )
+    .await;
+    for (name, role) in [("history-editor", "editor"), ("history-viewer", "viewer")] {
+        api(
+            &f,
+            "PUT",
+            "/api/admin/sites/history-room/sharing",
+            Some(&owner),
+            Some(json!({"username":name,"role":role})),
+            200,
+        )
+        .await;
+    }
+    for revision in [1, 2] {
+        d["pages"][0]["blocks"][0]["text"] = json!(format!("Writing {revision}"));
+        api(
+            &f,
+            "PUT",
+            "/api/admin/sites/history-room",
+            Some(&owner),
+            Some(json!({"revision":revision,"definition":d})),
+            200,
+        )
+        .await;
+    }
+    let index = "/api/admin/sites/history-room/versions";
+    let history = api(&f, "GET", index, Some(&owner), None, 200).await;
+    assert_eq!(history["versions"].as_array().unwrap().len(), 2);
+    assert_eq!(history["versions"][0]["revision"], 2);
+    assert_eq!(history["versions"][0]["savedRevision"], 3);
+    let shown = api(
+        &f,
+        "GET",
+        &(index.to_string() + "/2"),
+        Some(&owner),
+        None,
+        200,
+    )
+    .await;
+    assert_eq!(shown["site"]["pages"][0]["blocks"][0]["text"], "Writing 2");
+    api(
+        &f,
+        "GET",
+        &(index.to_string() + "/2"),
+        Some(&viewer),
+        None,
+        403,
+    )
+    .await;
+    api(&f, "GET", index, Some(&viewer), None, 403).await;
+    api(&f, "GET", &(index.to_string() + "/2"), None, None, 401).await;
+    d["pages"][0]["blocks"][0]["text"] = json!("Another editor");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/history-room",
+        Some(&editor),
+        Some(json!({"revision":3,"definition":d})),
+        200,
+    )
+    .await;
+    d["theme"]["background"] = json!("#123456");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/history-room",
+        Some(&owner),
+        Some(json!({"revision":4,"definition":d})),
+        200,
+    )
+    .await;
+    // Idle time and the maximum active session length each seal the previous group.
+    sqlx::query("UPDATE document_history SET updated_at=now()-interval '3 minutes' WHERE site_id='history-room' AND revision=5").execute(&f.state.pool).await.unwrap();
+    d["theme"]["background"] = json!("#234567");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/history-room",
+        Some(&owner),
+        Some(json!({"revision":5,"definition":d})),
+        200,
+    )
+    .await;
+    sqlx::query("UPDATE document_history SET created_at=now()-interval '11 minutes' WHERE site_id='history-room' AND revision=6").execute(&f.state.pool).await.unwrap();
+    d["theme"]["background"] = json!("#345678");
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/history-room",
+        Some(&owner),
+        Some(json!({"revision":6,"definition":d})),
+        200,
+    )
+    .await;
+    let before = api(&f, "GET", index, Some(&owner), None, 200).await;
+    assert_eq!(before["versions"].as_array().unwrap().len(), 6);
+    let restored = api(
+        &f,
+        "POST",
+        "/api/admin/sites/history-room/restore",
+        Some(&owner),
+        Some(json!({"revision":7,"fromRevision":2,"fromVersionRevision":3})),
+        200,
+    )
+    .await;
+    assert_eq!(restored["revision"], 8);
+    let restored_definition: Value =
+        sqlx::query_scalar("SELECT draft FROM site_projects WHERE id='history-room'")
+            .fetch_one(&f.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(restored_definition, shown["site"]);
+    let history = api(&f, "GET", index, Some(&owner), None, 200).await;
+    assert_eq!(history["versions"].as_array().unwrap().len(), 6);
+    assert_eq!(history["versions"][4]["current"], true);
+    assert_eq!(history["versions"][4]["restored"], true);
+    assert!(
+        history["versions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|v| { v["restored"] == json!(v["current"] == true) })
+    );
+    d = restored["draft"].clone();
+    // An unchanged save after a restore cannot create a user-visible version.
+    api(
+        &f,
+        "PUT",
+        "/api/admin/sites/history-room",
+        Some(&owner),
+        Some(json!({"revision":8,"definition":d})),
+        200,
+    )
+    .await;
+    assert_eq!(
+        api(&f, "GET", index, Some(&owner), None, 200).await["versions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        6
+    );
+    for revision in [9, 10] {
+        d["pages"][0]["blocks"][0]["text"] = json!(format!("Resumed writing {revision}"));
+        api(
+            &f,
+            "PUT",
+            "/api/admin/sites/history-room",
+            Some(&owner),
+            Some(json!({"revision":revision,"definition":d})),
+            200,
+        )
+        .await;
+    }
+    let after = api(&f, "GET", index, Some(&owner), None, 200).await;
+    assert_eq!(after["versions"].as_array().unwrap().len(), 7);
+    assert_eq!(after["versions"][0]["revision"], 10);
+    assert_eq!(after["versions"][0]["savedRevision"], 11);
+    // A previewed open version is protected against later background saves.
+    api(
+        &f,
+        "POST",
+        "/api/admin/sites/history-room/restore",
+        Some(&owner),
+        Some(json!({"revision":11,"fromRevision":10,"fromVersionRevision":10})),
+        409,
+    )
+    .await;
+    assert_eq!(
+        api(
+            &f,
+            "GET",
+            &(index.to_string() + "/2"),
+            Some(&owner),
+            None,
+            200
+        )
+        .await["site"],
+        shown["site"]
+    );
     f.close().await;
 }

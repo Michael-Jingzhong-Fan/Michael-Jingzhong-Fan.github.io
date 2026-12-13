@@ -180,3 +180,23 @@ test('responsive sizing anchors opposite edges, reflows side-resized text and bo
   assert.equal(expandSnippets(site, [instance])[0].settings.sizing?.width, 75);
   assert.equal(snippet.versions[0].root.settings.sizing?.width, 50);
 });
+
+import { removeObject, fittedColumns } from '../lib/section-layout';
+test('removing a column refits its siblings without flattening nested boxes or changing their content', () => {
+  const root = newSection();
+  root.settings.columns = 3;
+  root.children = Array.from({ length: 3 }, () => {
+    const column = newSection();
+    column.children = [newText(), newText()];
+    return column;
+  });
+  const before = structuredClone(root);
+  const [after] = removeObject([root], root.children[2].id);
+  assert.equal(after.settings.columns, 2);
+  assert.equal(after.children.length, 2);
+  assert.deepEqual(after.children, root.children.slice(0, 2));
+  assert.deepEqual(root, before);
+  assert.equal(fittedColumns(3, 2), 2);
+  const [one] = removeObject([after], after.children[1].id);
+  assert.equal(one.settings.columns, 1);
+});

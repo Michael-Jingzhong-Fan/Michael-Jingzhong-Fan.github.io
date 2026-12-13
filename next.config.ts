@@ -28,6 +28,17 @@ const config: NextConfig = {
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
         ],
       })),
+      {
+        source: '/studio/sites/:site/preview/:path*',
+        has: [{ type: 'query' as const, key: 'version', value: '[1-9][0-9]{0,14}' }],
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self'; script-src 'none'; form-action 'none'",
+          },
+        ],
+      },
     ];
   },
 };

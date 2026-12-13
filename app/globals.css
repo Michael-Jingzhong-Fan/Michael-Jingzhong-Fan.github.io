@@ -5444,7 +5444,7 @@ body:has(.canvas-page) {
   outline-offset: 3px;
   min-height: 1em;
 }
-.canvas-inline-field > [role='button']:hover {
+.canvas-inline-field > [role='button']:focus-visible {
   outline: 1px dashed var(--gold);
 }
 .canvas-inline-field textarea {

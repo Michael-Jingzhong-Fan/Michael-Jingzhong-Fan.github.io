@@ -20,6 +20,7 @@ export function DocumentActions({
   disabled = false,
   onShare,
   onAppearance,
+  onHistory,
   quickNew = false,
   initialOperation,
   onDismiss,
@@ -33,6 +34,7 @@ export function DocumentActions({
   disabled?: boolean;
   onShare?: () => void;
   onAppearance?: () => void;
+  onHistory?: () => void;
 }) {
   const [candidates, setCandidates] = useState(
       documents.map((d) => ({ id: d.id, name: d.draft.name })),
@@ -158,6 +160,11 @@ export function DocumentActions({
             Merge another document…
           </button>
           {onShare && <button onClick={onShare}>Share…</button>}
+          {onHistory && (
+            <button role="menuitem" disabled={disabled} onClick={onHistory}>
+              Version history
+            </button>
+          )}
           {onAppearance && (
             <button
               onClick={() => {

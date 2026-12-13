@@ -13,25 +13,48 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ site: string; path?: string[] }>;
-  searchParams: Promise<{ presentation?: string }>;
+  searchParams: Promise<{ presentation?: string; version?: string; saved?: string }>;
 }) {
   const { site, path = [] } = await params;
   if (!address.safeParse(site).success) notFound();
+  const query = await searchParams;
+  const historical = !!query.version;
+  if (historical && !/^[1-9][0-9]{0,14}$/.test(query.version!)) notFound();
   const jar = await cookies();
   const auth = jar.get('__Host-in-between') || jar.get('in-between');
-  const r = await fetch(backend() + '/api/admin/sites/' + site + '/preview', {
-    headers: { cookie: auth ? auth.name + '=' + auth.value : '' },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(10000),
-  });
+  const r = await fetch(
+    backend() +
+      '/api/admin/sites/' +
+      site +
+      (historical ? '/versions/' + query.version : '/preview'),
+    {
+      headers: { cookie: auth ? auth.name + '=' + auth.value : '' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    },
+  );
   if (r.status === 401) redirect('/studio');
   if (r.status === 404) notFound();
   if (!r.ok) throw new Error('Preview unavailable');
-  const record = publishedSite.parse(await r.json());
+  const payload = await r.json();
+  if (historical && query.saved && String(payload.savedRevision) !== query.saved)
+    return <p role="alert">This version changed. Refresh history and preview it again.</p>;
+  const record = publishedSite.parse(payload);
   const base = siteBase(site, true);
-  if ((await searchParams).presentation === '1')
+  if (query.presentation === '1' && !historical)
     return (
       <RenderPagePresentation site={record.site} path={'/' + path.join('/')} base={base} preview />
+    );
+  const content = (
+    <SiteFrame site={siteChrome(record.site)} base={base}>
+      <RenderSite site={record.site} path={'/' + path.join('/')} base={base} preview />
+    </SiteFrame>
+  );
+  if (historical)
+    return (
+      <div inert className="historical-document-preview">
+        {content}
+      </div>
     );
   return (
     <>
@@ -41,9 +64,7 @@ export default async function Page({
         revision={record.revision}
         pages={record.site.pages}
       />
-      <SiteFrame site={siteChrome(record.site)} base={base}>
-        <RenderSite site={record.site} path={'/' + path.join('/')} base={base} preview />
-      </SiteFrame>
+      {content}
     </>
   );
 }

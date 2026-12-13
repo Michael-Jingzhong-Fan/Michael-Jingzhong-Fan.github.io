@@ -1,3 +1,4 @@
+import { fittedColumns } from '@/lib/section-layout';
 import { ObjectBox } from './object-box';
 import { objectStyle } from '@/lib/object-sizing';
 import { BlockLink } from './block-link';
@@ -166,7 +167,7 @@ export async function Blocks({
             </SectionTabs>
           ) : b.kind === 'layout' ? (
             <div
-              className={`container module-layout module-columns-${b.settings.columns || 2} gap-${b.settings.gap || 'medium'} ratio-${b.settings.ratio || 'even'} module-width-${b.settings.width || 'wide'}`}
+              className={`container module-layout module-columns-${fittedColumns(b.settings.columns, b.children.length)} gap-${b.settings.gap || 'medium'} ratio-${b.settings.ratio || 'even'} module-width-${b.settings.width || 'wide'}`}
             >
               <Blocks
                 site={site}

@@ -90,9 +90,12 @@ export function StudioInterfaceProvider({ children }: { children: ReactNode }) {
     return () => c.abort();
   }, [tick]);
   const recovery = path === '/studio/recovery';
+  // Saved page previews do not depend on loading the authoring interface. This
+  // also lets read-only historical frames render with scripts disabled.
+  const documentPreview = /^\/studio\/sites\/[^/]+\/preview(?:\/|$)/.test(path);
   return (
     <InterfaceContext.Provider value={recovery ? bootstrap : compiled}>
-      {ready || recovery ? (
+      {ready || recovery || documentPreview ? (
         children
       ) : (
         <section className="container inner-page" role="status">

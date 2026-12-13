@@ -1428,6 +1428,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/admin/sites/{id}/unpublish", post(unpublish))
         .route("/api/admin/sites/{id}/preview", get(preview))
         .route("/api/admin/sites/{id}/versions", get(versions))
+        .route("/api/admin/sites/{id}/versions/{version}", get(version))
         .route("/api/admin/sites/{id}/restore", post(restore))
         .route(
             "/api/admin/sites/{id}/collaboration",
@@ -1840,6 +1841,14 @@ async fn commit_document(
         actor.account_id,
     )
     .await?;
+    crate::document_history::save(
+        &mut tx,
+        row.get("id"),
+        row.get("revision"),
+        &row.get("draft"),
+        actor.account_id,
+    )
+    .await?;
     let mut saved = scoped_record(row, &actor.role)?;
     if public {
         saved["publishedRevision"] = saved["revision"].clone();
@@ -2243,6 +2252,10 @@ async fn versions(
 ) -> ApiResult<Json<Value>> {
     accounts::actor(&s, &h).await?;
     crate::workspace_interface::access(&s, &h, &id).await?;
+    if crate::document_history::managed(&id) {
+        crate::document_access::editor(&s, &h, &id).await?;
+        return Ok(Json(crate::document_history::versions(&s, &id).await?));
+    }
     let rows = sqlx::query(
         "SELECT site_versions.revision,site_versions.created_at,coalesce(accounts.display_name,'Owner') AS author FROM site_versions LEFT JOIN accounts ON accounts.id=site_versions.author_id WHERE site_id=$1 ORDER BY site_versions.revision DESC",
     )
@@ -2253,11 +2266,44 @@ async fn versions(
         json!({"versions":rows.iter().map(|r|json!({"revision":r.get::<i64,_>("revision"),"createdAt":r.get::<chrono::DateTime<chrono::Utc>,_>("created_at"),"author":r.get::<String,_>("author")})).collect::<Vec<_>>()}),
     ))
 }
+async fn version(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((id, version)): Path<(String, i64)>,
+) -> ApiResult<Json<Value>> {
+    crate::document_access::editor(&s, &h, &id).await?;
+    let table = if crate::document_history::managed(&id) {
+        "document_history"
+    } else {
+        "site_versions"
+    };
+    let revision_column = if crate::document_history::managed(&id) {
+        "last_revision"
+    } else {
+        "revision"
+    };
+    let row=sqlx::query(&format!("SELECT definition,{revision_column} AS saved_revision FROM {table} WHERE site_id=$1 AND revision=$2")).bind(&id).bind(version).fetch_optional(&s.pool).await?.ok_or_else(missing)?;
+    Ok(Json(
+        json!({"site":row.get::<Value,_>("definition"),"revision":version,"savedRevision":row.get::<i64,_>("saved_revision")}),
+    ))
+}
+pub(crate) fn normalised(value: &Value) -> ApiResult<Value> {
+    serde_json::to_value(validate(value.clone())?).map_err(|_| bad("Invalid document"))
+}
+pub(crate) fn equivalent(a: &Value, b: &Value) -> bool {
+    match (normalised(a), normalised(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Restore {
     revision: i64,
     from_revision: i64,
+    #[serde(default)]
+    from_version_revision: Option<i64>,
 }
 async fn restore(
     State(s): State<AppState>,
@@ -2266,25 +2312,75 @@ async fn restore(
     ApiJson(input): ApiJson<Restore>,
 ) -> ApiResult<Json<Value>> {
     origin(&s, &h)?;
-    crate::document_access::editor(&s, &h, &id).await?;
     crate::workspace_interface::access(&s, &h, &id).await?;
-    let value: Value =
-        sqlx::query_scalar("SELECT definition FROM site_versions WHERE site_id=$1 AND revision=$2")
-            .bind(&id)
-            .bind(input.from_revision)
-            .fetch_optional(&s.pool)
-            .await?
-            .ok_or_else(missing)?;
-    save(
-        State(s),
-        h,
-        Path(id),
-        ApiJson(Save {
-            revision: input.revision,
-            definition: value,
-        }),
+    let actor = crate::document_access::editor(&s, &h, &id).await?;
+    if !crate::document_history::managed(&id) {
+        let value: Value = sqlx::query_scalar(
+            "SELECT definition FROM site_versions WHERE site_id=$1 AND revision=$2",
+        )
+        .bind(&id)
+        .bind(input.from_revision)
+        .fetch_optional(&s.pool)
+        .await?
+        .ok_or_else(missing)?;
+        return save(
+            State(s),
+            h,
+            Path(id),
+            ApiJson(Save {
+                revision: input.revision,
+                definition: value,
+            }),
+        )
+        .await;
+    }
+    let mut tx = s.pool.begin().await?;
+    let previous = sqlx::query("SELECT draft,revision FROM site_projects WHERE id=$1 FOR UPDATE")
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(missing)?;
+    if previous.get::<i64, _>("revision") != input.revision {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "The document changed. Reload before restoring a version.".into(),
+        ));
+    }
+    let historical = sqlx::query(
+        "SELECT definition,last_revision FROM document_history WHERE site_id=$1 AND revision=$2",
     )
-    .await
+    .bind(&id)
+    .bind(input.from_revision)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(missing)?;
+    if input
+        .from_version_revision
+        .is_some_and(|revision| revision != historical.get::<i64, _>("last_revision"))
+    {
+        return Err(ApiError(StatusCode::CONFLICT,"This version changed while you were previewing it. Refresh history and preview it again.".into()));
+    }
+    let value: Value = historical.get("definition");
+    let d = validate(value.clone())?;
+    require(d.id == id, "Document identity cannot change")?;
+    preserve_versions(&previous.get::<Value, _>("draft"), &d)?;
+    let restored = value;
+    check_media(&mut tx, &d, &actor).await?;
+    let row=sqlx::query("UPDATE site_projects SET draft=$2,revision=revision+1,updated_at=now(),history_revision=$3,history_restored=true WHERE id=$1 RETURNING id,draft,revision,published_revision").bind(&id).bind(&restored).bind(input.from_revision).fetch_one(&mut *tx).await?;
+    let public = snapshot(
+        &mut tx,
+        &id,
+        row.get("revision"),
+        &restored,
+        actor.account_id,
+    )
+    .await?;
+    let mut saved = scoped_record(row, &actor.role)?;
+    if public {
+        saved["publishedRevision"] = saved["revision"].clone();
+    }
+    tx.commit().await?;
+    Ok(Json(saved))
 }
 
 async fn unpublish(

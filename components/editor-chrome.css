@@ -164,6 +164,7 @@
 .editor-task-bar h1 {
   margin: 0;
   font: 600 12px/1.4 var(--sans);
+  letter-spacing: normal;
 }
 .editor-task-bar .button {
   padding: 5px 10px;
@@ -219,21 +220,6 @@
 }
 [data-puck-component] [data-editor-action] {
   pointer-events: auto;
-}
-.layout-selection-hint {
-  position: absolute;
-  z-index: 30;
-  top: 3px;
-  right: 4px;
-  opacity: 0;
-  font: 10px/1.4 var(--sans);
-  border: 1px dashed #b6937c;
-  background: #211b22;
-  color: #e2c7b5;
-}
-.canvas-module:hover > .layout-selection-hint,
-.layout-selection-hint:focus {
-  opacity: 1;
 }
 .selection-drag-border {
   position: absolute;

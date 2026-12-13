@@ -645,3 +645,25 @@
     visibility: hidden;
   }
 }
+
+/* Hierarchy-aware hover uses the same target as the next click. Keep Puck's selected
+   overlay, but suppress its independent leaf hover and ancestor hiding. */
+.canvas-page
+  [class*='DraggableComponent--hover']:not([class*='DraggableComponent--isSelected'])
+  > [class*='overlayWrapper']
+  > [class*='overlay'] {
+  outline: none;
+  background: transparent;
+}
+.canvas-page
+  [data-puck-component]:has([class*='DraggableComponent--hover'])
+  > [class*='overlayWrapper'] {
+  display: block;
+}
+.canvas-module[data-canvas-hover='true'] {
+  outline: 1px solid var(--gold);
+  outline-offset: -1px;
+}
+.canvas-module:has(> .selection-drag-border)[data-canvas-hover='true'] {
+  outline: none;
+}

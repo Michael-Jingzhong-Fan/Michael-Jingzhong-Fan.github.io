@@ -6,6 +6,8 @@ Michael Fan’s personal space for writing, keepsakes, a browser-local productiv
 
 [Documents, sharing and themes](docs/AUTOSAVE-SHARING-AND-THEMES.md) describes this workflow, recovery and preview persistence. Earlier design reviews below describe past releases. Update the release worker before staging a new preview to continue the latest saved development workspace.
 
+[Selection and version history](docs/HIERARCHY-AND-VERSION-HISTORY.md) describes hierarchy-based hover, direct text editing, responsive column removal and automatically grouped versions with preview-before-restore.
+
 This is the reconstruction of the application lost from the earlier cloud workspace. [Recovery inventory](docs/RECOVERY-CHECKLIST.md) maps the conversation’s requirements to source and checks. Exact former source, wording and pixels were unavailable; example writing and memories are explicitly labelled samples. Source is saved on `recovery/in-between`; publishing the cloud environment does **not** publish Git commits or back up application data.
 
 The [authoring UX guide](docs/AUTHORING-UX.md) covers the redesigned editing dialogs, navigation, two-stage drag ranking and mixed blog with shared entry embeds.

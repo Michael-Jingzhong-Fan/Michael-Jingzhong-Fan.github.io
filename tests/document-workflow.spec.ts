@@ -205,7 +205,9 @@ test('shared-format review preserves copy, remembers component exceptions, and c
     await closePageEditor(page);
     await openLayout(page, id);
     const frame = page.frameLocator('iframe');
-    await frame.locator('.canvas-module.block-layout').click({ button: 'right', force: true });
+    await frame
+      .locator('.canvas-module.block-layout')
+      .click({ button: 'right', position: { x: 4, y: 4 }, force: true });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page.getByRole('combobox', { name: 'Columns', exact: true }).selectOption('3');
     await page.keyboard.press('ControlOrMeta+s');

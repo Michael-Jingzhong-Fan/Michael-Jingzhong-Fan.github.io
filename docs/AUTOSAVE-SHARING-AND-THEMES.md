@@ -2,6 +2,8 @@
 
 The home page is now Documents. `/studio` remains a compatible entry point. The database retains the application documents `main` and `studio-interface` outside the ordinary file browser. From **Start with a template**, choose **Personal homepage** to make an independent copy with sample pages for the homepage, journal, keepsakes and palace. It opens directly in Content.
 
+[Selection and version history](HIERARCHY-AND-VERSION-HISTORY.md) adds grouped automatic versions, a read-only preview and restoration that creates a new group only when editing resumes.
+
 ## Everyday workflow
 
 1. Create or open a document, arrange its pages/layout and write its content.

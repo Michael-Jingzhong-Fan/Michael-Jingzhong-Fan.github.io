@@ -13,6 +13,8 @@ import {
 import { textField } from '@/lib/text-object';
 import {
   acceptsObject,
+  fittedColumns,
+  removeObject,
   insertionPoint,
   placeObject,
   type ObjectPatch,
@@ -194,7 +196,7 @@ export type CanvasFileActions = (state: {
   onAppearance?: () => void;
 }) => ReactNode;
 export type SelectionIntent =
-  | { field: 'title' | 'text'; chrome?: never; property?: never }
+  | { field: 'title' | 'text'; caret?: number; chrome?: never; property?: never }
   | { chrome: 'header' | 'footer'; field?: never; property?: never }
   | { property: 'imageUrl'; field?: never; chrome?: never };
 export type CanvasResult = {
@@ -391,23 +393,57 @@ function CanvasFrameEvents({
     if (!id) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    selectCanvas(
-      id,
-      target.closest('nav.navigation-dock')
-        ? { direct: true, promote: true }
-        : target.closest('img, .hero-art')
-          ? { direct: true, property: 'imageUrl' }
-          : undefined,
-    );
+    selectCanvas(id, target.closest('img, .hero-art') ? { property: 'imageUrl' } : undefined);
   });
+  const hovered = useRef<HTMLElement | null>(null);
+  const pointerTarget = useRef<Element | null>(null);
+  const updateHover = useEffectEvent((target: Element | null) => {
+    pointerTarget.current = target;
+    const current = getPuck();
+    const item = target?.closest('[data-canvas-component]');
+    const raw = item?.getAttribute('data-canvas-component');
+    const id =
+      raw &&
+      !current.appState.ui.isDragging &&
+      !target?.closest('[data-editor-action],input,textarea,[contenteditable=true]')
+        ? nextCanvasSelection(
+            raw,
+            current.selectedItem?.props.id,
+            (id) => current.getSelectorForId(id)?.zone?.split(':')[0],
+          )
+        : undefined;
+    const next = id
+      ? frameRoot.current?.ownerDocument.querySelector<HTMLElement>(
+          '[data-canvas-component="' + CSS.escape(id) + '"]',
+        ) || null
+      : null;
+    if (hovered.current === next) return;
+    hovered.current?.removeAttribute('data-canvas-hover');
+    hovered.current = next;
+    next?.setAttribute('data-canvas-hover', 'true');
+  });
+  useEffect(() => {
+    updateHover(pointerTarget.current);
+  }, [api.selectedItem?.props.id, api.appState.ui.isDragging]);
   useEffect(() => {
     const doc = frameRoot.current?.ownerDocument;
     if (!doc) return;
     const pointer = (e: PointerEvent) => selectionPointer(e),
-      click = (e: MouseEvent) => selectionClick(e);
+      click = (e: MouseEvent) => selectionClick(e),
+      hover = (e: PointerEvent) =>
+        updateHover((e.target as Element)?.closest ? (e.target as Element) : null),
+      leave = (event: PointerEvent) => {
+        if (!event.relatedTarget || (event.relatedTarget as Node).ownerDocument !== doc)
+          updateHover(null);
+      };
+    doc.addEventListener('pointermove', hover, true);
+    doc.addEventListener('pointerleave', leave, true);
     doc.addEventListener('pointerdown', pointer, true);
     doc.addEventListener('click', click, true);
     return () => {
+      hovered.current?.removeAttribute('data-canvas-hover');
+      doc.removeEventListener('pointermove', hover, true);
+      doc.removeEventListener('pointerleave', leave, true);
       doc.removeEventListener('pointerdown', pointer, true);
       doc.removeEventListener('click', click, true);
     };
@@ -480,7 +516,12 @@ function CanvasFrameEvents({
           const bounds = frame?.getBoundingClientRect();
           const scale = bounds && frame ? bounds.width / frame.offsetWidth : 1;
           menu.open({
-            id,
+            id:
+              nextCanvasSelection(
+                id,
+                getPuck().selectedItem?.props.id,
+                (item) => getPuck().getSelectorForId(item)?.zone?.split(':')[0],
+              ) || id,
             x: (bounds?.left || 0) + e.clientX * scale,
             y: (bounds?.top || 0) + e.clientY * scale,
           });
@@ -512,7 +553,12 @@ function ContextOverlay({ children, componentId }: { children: ReactNode; compon
     const bounds = frame?.getBoundingClientRect();
     const scale = bounds && frame ? bounds.width / frame.offsetWidth : 1;
     menu.open({
-      id: componentId,
+      id:
+        nextCanvasSelection(
+          componentId,
+          api.selectedItem?.props.id,
+          (item) => api.getSelectorForId(item)?.zone?.split(':')[0],
+        ) || componentId,
       x: (bounds?.left || 0) + e.clientX * scale,
       y: (bounds?.top || 0) + e.clientY * scale,
     });
@@ -801,8 +847,8 @@ function CanvasModule({
   site: SiteDefinition;
   navigation: SiteDefinition['navigation'];
 } & Omit<SiteBlock, 'kind' | 'children'>) {
+  const selectCanvas = useContext(CanvasSelectionContext);
   const api = usePuck<DesignConfig>();
-  const getPuck = useGetPuck();
   const { contentOnly, editable, structure } = useContext(CanvasViewContext);
   const parent = api.getSelectorForId(props.id)?.zone?.split(':')[0];
   const background =
@@ -866,7 +912,15 @@ function CanvasModule({
             ? (edge as DockEdge)
             : ('flow' as const),
         }
-      : props.settings;
+      : kind === 'layout'
+        ? {
+            ...props.settings,
+            columns: fittedColumns(
+              props.settings.columns,
+              api.getItemById(props.id)?.props.children?.length || 0,
+            ),
+          }
+        : props.settings;
   return (
     <div
       ref={element}
@@ -879,7 +933,7 @@ function CanvasModule({
       aria-disabled={false}
       role={contentOnly ? 'group' : undefined}
       aria-label={contentOnly ? 'Select ' + (props.title || capabilities[kind].name) : undefined}
-      tabIndex={contentOnly && !background ? 0 : undefined}
+      tabIndex={contentOnly ? 0 : undefined}
       onKeyDown={(event) => {
         if (
           contentOnly &&
@@ -889,25 +943,13 @@ function CanvasModule({
         ) {
           event.preventDefault();
           event.stopPropagation();
-          const current = getPuck(),
-            selector = current.getSelectorForId(props.id);
-          if (selector)
-            current.dispatch({
-              type: 'setUi',
-              ui: { itemSelector: selector },
-              recordHistory: false,
-            });
+          selectCanvas(props.id, { direct: true, promote: true });
         }
       }}
     >
       {selected && kind !== 'navigation' && <SelectedMoveHandle id={props.id} />}
       {selected && !['navigation', 'interface-frame', 'interface-part'].includes(kind) && (
         <CanvasResizeControls id={props.id} kind={kind} size={sizing} element={element} />
-      )}
-      {background && (
-        <button className="layout-selection-hint" data-editor-action>
-          Page frame · select layout
-        </button>
       )}
       {selected && api.getPermissions({ item: api.selectedItem! }).drag && (
         <div
@@ -1668,6 +1710,7 @@ function Workbench({
       }
       const focusField = focusIntent?.field;
       if (focusField && mode === 'content') {
+        pendingCaret.current = focusIntent?.caret;
         const node = current.getItemById(focusId);
         if (
           node &&
@@ -1685,9 +1728,10 @@ function Workbench({
               ? libraryKind(item.type) === 'heading'
               : libraryKind(item.type) === 'markdown' && !item.props.title,
           );
-          if (child?.props.id) setPendingInline({ id: child.props.id, field: focusField });
+          if (child?.props.id)
+            setPendingInline({ id: child.props.id, field: focusField, caret: focusIntent?.caret });
         } else if (node && libraryKind(node.type) !== 'instance')
-          setPendingInline({ id: focusId, field: focusField });
+          setPendingInline({ id: focusId, field: focusField, caret: focusIntent?.caret });
       }
     }
   });
@@ -1704,9 +1748,11 @@ function Workbench({
   const [baseline, setBaseline] = useState(initial);
   const [chromePanel, setChromePanel] = useState<'page' | 'header' | 'footer'>('page');
   const [pendingProperty, setPendingProperty] = useState<string | null>(null);
+  const pendingCaret = useRef<number | undefined>(undefined);
   const [pendingInline, setPendingInline] = useState<{
     id: string;
     field: 'title' | 'text';
+    caret?: number;
   } | null>(null);
   const menuContext = useContext(MenuContext);
   const {
@@ -1718,6 +1764,21 @@ function Workbench({
     promoted,
     setPromoted,
   } = useContext(CanvasViewContext);
+  const permissionScope = useRef({ promoted: '', mode });
+  useEffect(() => {
+    const before = permissionScope.current;
+    permissionScope.current = { promoted, mode };
+    const frame = requestAnimationFrame(() => {
+      const current = getPuck();
+      if (before.mode !== mode) current.refreshPermissions();
+      else
+        for (const id of new Set([before.promoted, promoted])) {
+          const item = id && current.getItemById(id);
+          if (item) current.refreshPermissions({ item });
+        }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [promoted, mode, getPuck]);
   const [panel, setPanel] = useState(
       mode === 'content' || site.id === studioInterfaceId ? 'components' : 'layouts',
     ),
@@ -2235,6 +2296,7 @@ function Workbench({
         setPendingInline({
           id: composed.fields[field]!,
           field: field === 'title' ? 'title' : 'text',
+          caret: pendingCaret.current,
         });
       return;
     }
@@ -2259,7 +2321,15 @@ function Workbench({
       workbench.current?.focus({ preventScroll: true });
     if (name === 'duplicate')
       api.dispatch({ type: 'duplicate', sourceZone: zone, sourceIndex: selector.index });
-    if (name === 'delete') api.dispatch({ type: 'remove', zone, index: selector.index });
+    if (name === 'delete')
+      api.dispatch({
+        type: 'setData',
+        data: replaceCanvasBlocks(
+          current.appState.data,
+          removeObject(fromCanvas(current.appState.data), t.id),
+        ),
+        recordHistory: true,
+      });
     if (name === 'up' || name === 'down') {
       const [parent, key] = zone.split(':');
       const contents =
@@ -2702,7 +2772,7 @@ function Workbench({
       const selector = id && getPuck().getSelectorForId(id);
       if (selector)
         getPuck().dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
-      if (id && intent?.field) setPendingInline({ id, field: intent.field });
+      if (id && intent?.field) setPendingInline({ id, field: intent.field, caret: intent.caret });
       if (intent?.property) setPendingProperty(intent.property);
       return;
     }
@@ -2915,8 +2985,16 @@ function Workbench({
           }
           if (options.promote) setPromoted(id);
           const node = current.getItemById(id);
+          const selectedId = options.direct
+            ? id
+            : nextCanvasSelection(
+                id,
+                current.selectedItem?.props.id,
+                (item) => current.getSelectorForId(item)?.zone?.split(':')[0],
+              );
           if (
             options.property &&
+            selectedId === id &&
             node &&
             ['hero', 'image', 'video', 'product', 'game', 'links', 'button'].includes(
               libraryKind(node.type),
@@ -2975,29 +3053,16 @@ function Workbench({
             }) &&
             (current.selectedItem?.props.id === id || options.direct)
           ) {
-            if (mode === 'design') changeMode('content', id, { field: options.field });
-            else action('compose-' + options.field, id);
+            if (mode === 'design')
+              changeMode('content', id, { field: options.field, caret: options.caret });
+            else {
+              pendingCaret.current = options.caret;
+              action('compose-' + options.field, id);
+            }
             return false;
           }
-          const selectedId = options.direct
-            ? id
-            : nextCanvasSelection(
-                id,
-                current.selectedItem?.props.id,
-                (item) => current.getSelectorForId(item)?.zone?.split(':')[0],
-                (item) => {
-                  const node = current.getItemById(item);
-                  return (
-                    mode === 'content' &&
-                    !!node &&
-                    layoutBackground(
-                      { kind: libraryKind(node.type), settings: node.props.settings },
-                      current.getSelectorForId(item)?.zone?.split(':')[0],
-                    )
-                  );
-                },
-              );
           if (!selectedId) return false;
+          if (mode === 'content') setPromoted(selectedId);
           const selector = current.getSelectorForId(selectedId);
           if (!selector) return false;
           if (options.promote && node && libraryKind(node.type) === 'navigation') {
@@ -3017,7 +3082,7 @@ function Workbench({
               text: node.props.text,
             })
           ) {
-            changeMode('content', id, { field: options.field });
+            changeMode('content', id, { field: options.field, caret: options.caret });
             return false;
           }
           const previous = current.selectedItem?.props.id;

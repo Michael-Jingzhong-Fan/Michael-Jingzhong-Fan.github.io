@@ -7,7 +7,7 @@ export function EditorStageNav({
   disabled = false,
   interfaceEditor = false,
 }: {
-  active: EditorStage;
+  active?: EditorStage;
   onSelect: (stage: EditorStage) => void;
   disabled?: boolean;
   interfaceEditor?: boolean;

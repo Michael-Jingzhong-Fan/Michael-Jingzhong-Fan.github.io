@@ -30,6 +30,27 @@ export function newText(): SiteBlock {
     settings: { textStyle: 'body', authoringLayer: 'content' },
   };
 }
+/** Empty grid tracks disappear while explicitly sized objects keep their own size. */
+export function fittedColumns(columns: number | undefined, children: number) {
+  return Math.max(1, Math.min(columns || 2, Math.max(1, children)));
+}
+export function removeObject(input: SiteBlock[], id: string): SiteBlock[] {
+  const blocks = structuredClone(input);
+  function remove(items: SiteBlock[], parent?: SiteBlock): boolean {
+    const index = items.findIndex((item) => item.id === id);
+    if (index >= 0) {
+      items.splice(index, 1);
+      if (parent?.kind === 'layout') {
+        parent.settings.columns = fittedColumns(parent.settings.columns, items.length);
+        if (parent.settings.columns !== 2) parent.settings.ratio = 'even';
+      }
+      return true;
+    }
+    return items.some((item) => remove(item.children, item));
+  }
+  if (!remove(blocks)) throw Error('The object was removed. Choose another object.');
+  return blocks;
+}
 /** A single tree operation owns insertion, responsive splitting and reparenting. */
 export function placeObject(
   input: SiteBlock[],
@@ -37,26 +58,13 @@ export function placeObject(
   target: InsertTarget,
   moving = false,
 ): SiteBlock[] {
-  const blocks = structuredClone(input),
+  const blocks = moving ? removeObject(input, block.id) : structuredClone(input),
     item = structuredClone(block);
   function contains(b: SiteBlock, id: string): boolean {
     return b.id === id || b.children.some((c) => contains(c, id));
   }
   if (moving && target.id && contains(item, target.id))
     throw Error('A section cannot be placed inside itself.');
-  function remove(items: SiteBlock[], parent?: SiteBlock): boolean {
-    const at = items.findIndex((b) => b.id === item.id);
-    if (at >= 0) {
-      items.splice(at, 1);
-      if (parent?.kind === 'layout' && (parent.settings.columns || 1) > 1) {
-        parent.settings.columns = Math.max(1, Math.min(3, items.length)) as 1 | 2 | 3;
-        if (items.length !== 2) parent.settings.ratio = 'even';
-      }
-      return true;
-    }
-    return items.some((b) => remove(b.children, b));
-  }
-  if (moving && !remove(blocks)) throw Error('The object being moved is no longer available.');
   let found = false;
   function visit(items: SiteBlock[], parent?: SiteBlock): void {
     for (let i = 0; i < items.length; i++) {
