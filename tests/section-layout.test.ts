@@ -41,15 +41,30 @@ test('section placement splits responsively, nests, moves without changing ident
   );
   assert.equal(moved[0].children[0].settings.columns, 1);
   assert.throws(() => placeObject([a], a, { id: text.id, position: 'inside' }, true));
-  assert.throws(() => placeObject([a], b, { id: text.id, position: 'inside' }));
+  const extended = placeObject([a], b, { id: text.id, position: 'inside' });
+  assert.equal(extended[0].children[0].kind, 'layout');
+  assert.equal(extended[0].children[0].children[0].text, text.text);
+  assert.equal(extended[0].children[0].children[1].id, b.id);
   assert.throws(() => placeObject([a], b, { id: 'removed', position: 'after' }));
   assert.equal(JSON.stringify([a]), original);
   assert.equal(acceptsObject(newBlock('split-pane')), false);
   assert.deepEqual(insertionPoint(a), { id: a.id, position: 'inside' });
-  assert.deepEqual(insertionPoint(text), { id: text.id, position: 'after' });
+  assert.deepEqual(insertionPoint(text), { id: text.id, position: 'inside' });
   const site = blankSite('sections', 'Sections');
   site.pages[0].blocks = moved;
   assert.equal(siteSchema.safeParse(site).success, true);
+  const heading = newBlock('heading'),
+    body = newText();
+  const hero = {
+    ...newBlock('hero'),
+    settings: { composedContent: true },
+    children: [heading, body],
+  };
+  const reordered = placeObject([hero], heading, { id: body.id, position: 'after' }, true);
+  assert.deepEqual(
+    reordered[0].children.map((b) => b.id),
+    [body.id, heading.id],
+  );
 });
 
 test('object links are independent of embed sources and survive graph editing, rename, removal and document merge', () => {

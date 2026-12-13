@@ -1,5 +1,6 @@
+import { fillMagicBox, wrapWithContent } from './magic-box';
 import { newBlock, type SiteBlock } from './site-builder';
-import { hasContentSlot } from './content-composition';
+import { hasContentSlot, canCompose, composeContent } from './content-composition';
 /** Fixed split panes and immutable functional shells are not free-form insertion targets. */
 export function acceptsObject(block: Pick<SiteBlock, 'kind' | 'settings'>) {
   return (
@@ -8,11 +9,14 @@ export function acceptsObject(block: Pick<SiteBlock, 'kind' | 'settings'>) {
 }
 export type ObjectPatch = Partial<Pick<SiteBlock, 'href' | 'settings'>>;
 export type InsertPosition = 'inside' | 'before' | 'after' | 'left' | 'right';
-export type InsertTarget = { id?: string; position: InsertPosition };
+export type InsertTarget = {
+  id?: string;
+  position: InsertPosition;
+  link?: boolean;
+  writing?: boolean;
+};
 export function insertionPoint(block?: Pick<SiteBlock, 'id' | 'kind' | 'settings'>): InsertTarget {
-  return block
-    ? { id: block.id, position: acceptsObject(block) ? 'inside' : 'after' }
-    : { position: 'inside' };
+  return block ? { id: block.id, position: 'inside' } : { position: 'inside' };
 }
 export function newSection(): SiteBlock {
   return {
@@ -60,6 +64,25 @@ export function placeObject(
 ): SiteBlock[] {
   const blocks = moving ? removeObject(input, block.id) : structuredClone(input),
     item = structuredClone(block);
+  function find(items: SiteBlock[], id: string): SiteBlock | undefined {
+    for (const b of items) {
+      if (b.id === id) return b;
+      const child = find(b.children, id);
+      if (child) return child;
+    }
+  }
+  if (target.writing && item.kind === 'markdown') {
+    const anchor = target.id && find(blocks, target.id);
+    const existing =
+      find(blocks, item.id) ||
+      (anchor && anchor.kind === 'markdown' && !anchor.title && !anchor.settings.composedContent
+        ? anchor
+        : undefined);
+    if (existing) {
+      existing.text = item.text;
+      return blocks;
+    }
+  }
   function contains(b: SiteBlock, id: string): boolean {
     return b.id === id || b.children.some((c) => contains(c, id));
   }
@@ -72,17 +95,30 @@ export function placeObject(
       if (current.id === target.id) {
         found = true;
         if (target.position === 'inside') {
-          if (!acceptsObject(current)) throw Error('Choose a section to contain this object.');
-          current.children.push(item);
+          if (current.settings.magicBox && !current.children.length) {
+            items[i] = fillMagicBox(current, item);
+          } else if (canCompose(current)) {
+            const composed = composeContent(current).block;
+            composed.children.push(item);
+            items[i] = composed;
+          } else if (!acceptsObject(current)) {
+            if (
+              !['markdown', 'heading', 'image', 'video', 'audio', 'page-embed', 'quote'].includes(
+                current.kind,
+              )
+            )
+              throw Error('Choose a section to contain this object.');
+            items[i] = wrapWithContent(current, item);
+          } else current.children.push(item);
           return;
         }
         const horizontal = target.position === 'left' || target.position === 'right';
         const first = target.position === 'left' || target.position === 'before';
         const compatible =
-          parent?.kind === 'layout' &&
+          !!parent &&
           (horizontal
-            ? (parent.settings.columns || 1) > 1 && items.length < 3
-            : (parent.settings.columns || 1) === 1);
+            ? parent.kind === 'layout' && (parent.settings.columns || 1) > 1 && items.length < 3
+            : parent.kind !== 'layout' || (parent.settings.columns || 1) === 1);
         if (compatible || (!parent && !horizontal)) {
           items.splice(i + (first ? 0 : 1), 0, item);
           if (horizontal && parent) {

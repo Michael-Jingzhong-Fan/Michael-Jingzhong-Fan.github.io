@@ -571,3 +571,18 @@ Observed validation:
 - The production Next.js build, TypeScript compilation, ESLint, Prettier and whitespace checks pass. Private history presentation also fixes inherited compressed title spacing and avoids marking an unrelated authoring stage as active.
 
 Checks used a local production frontend, native Rust API and the isolated `documents-audit` PostgreSQL service with outbound notification delivery disabled. This pass changes no release-worker code and requires no additional SSH upgrade command. No VPS deployment, DNS change, external provider delivery or Cloud configuration publication was performed. Headless browser checks and emulated phone dimensions do not establish physical-touch-device or Safari coverage.
+
+## Scoped insertion, inferred boxes and stable canvas docks — 13 December 2026
+
+Objects, file uploads and direct moves now use one hierarchy-aware drop resolver. A selected container admits its immediate children as anchors; Page scope operates on outermost components. A selectable object or sibling moves on the first press-and-drag. Empty boxes resolve into ordinary text, media, embedded pages or nested sections, and later composition preserves existing content identities. Page drops can link existing text/images without replacing them. The properties editor refreshes its custom field renderers when an inferred type changes.
+
+Desktop docks animate over reserved canvas margins and start below the measured toolbar. Canvas insertion controls follow the uncovered viewport, including entering/departing mobile panels. Autosave no longer silently consumes queued structural shortcuts or requests to enter the content editor. Canvas Undo/Redo reuses the existing bounded document-history mechanism, with independent data snapshots, preserved Redo for unchanged values, and typing groups that follow focus into same-origin editor frames.
+
+Final verification on the completed implementation:
+
+- **163 Node/model/gateway tests passed.** Shared tree operations cover inference, identity preservation, continued writing, directional media placement and mobile overlay geometry, including DOMRect-style inherited coordinates.
+- **59 Rust tests passed** (28 unit/worker and 31 PostgreSQL/API); Rustfmt and Clippy with warnings denied passed. The only backend contract addition is the optional unresolved-box marker; no database migration is required.
+- **13 Chromium journeys passed; 12 Firefox journeys passed, one explicitly skipped.** These cover scoped insertion, direct sibling movement, native page dragging/linking, media-plus-writing during a held save, embeds, the inferred properties controls, native typing undo, structural undo/redo, cut/paste between scopes, header editing, resizing, dock geometry and hierarchy/refitting. The skipped Firefox scenario injects touch using Chromium CDP; it is not a Firefox touch claim.
+- The production Next.js build, strict TypeScript, ESLint, Prettier and Git whitespace checks passed. Desktop and 390×844 mobile captures were inspected, including an unresolved nested box and insertion controls after closing a covering properties panel.
+
+These checks used an isolated local frontend, Rust API and PostgreSQL database. Physical touch devices, Safari and the live VPS were not exercised, and no live release was published. Use the normal development-preview build to test this update. See [Scoped insertion and boxes](SCOPED-BOX-EDITOR.md).

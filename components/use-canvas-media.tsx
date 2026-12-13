@@ -4,7 +4,8 @@ import { MediaFileInput } from './media-file-input';
 import type { MediaKind } from '@/lib/media-upload';
 import { createPortal } from 'react-dom';
 import { useGetPuck } from '@puckeditor/core';
-import { hasContentSlot } from '@/lib/content-composition';
+import { canvasDropTarget } from '@/lib/canvas-scope';
+import { dropPosition } from '@/lib/section-layout';
 import { libraryKind } from '@/lib/page-design';
 import { mediaFileKind, uploadMedia } from '@/lib/media-upload';
 import {
@@ -58,40 +59,22 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
   function destination(event: DragEvent, replacing: boolean) {
     const doc = (event.target as Element).ownerDocument;
     const current = get();
-    const candidates = Array.from(doc.querySelectorAll<HTMLElement>('.canvas-module'))
-      .filter((el) => {
-        const r = el.getBoundingClientRect();
-        return (
-          event.clientX >= r.left &&
-          event.clientX <= r.right &&
-          event.clientY >= r.top &&
-          event.clientY <= r.bottom
-        );
-      })
-      .sort((a, b) => (a.contains(b) ? 1 : b.contains(a) ? -1 : 0));
-    const element = candidates.find((el) => {
-      const item = current.getItemById(el.dataset.canvasComponent!);
-      return item && libraryKind(item.type) !== 'navigation';
-    });
-    const id = element?.dataset.canvasComponent;
-    const item = id && current.getItemById(id);
-    const kind = item && libraryKind(item.type);
-    const rect = (
-      element ||
-      doc.querySelector('[data-puck-dropzone="root:default-zone"]') ||
-      doc.body
-    ).getBoundingClientRect();
-    const zone = element?.closest('[data-puck-dropzone]'),
-      style = zone && doc.defaultView!.getComputedStyle(zone);
-    const horizontal =
-      !!style &&
-      (style.display.includes('grid')
-        ? style.gridTemplateColumns.split(' ').length > 1
-        : style.display.includes('flex') && style.flexDirection.startsWith('row'));
+    const found = canvasDropTarget(
+      doc,
+      event.clientX,
+      event.clientY,
+      current.selectedItem?.props.id,
+      (id) => current.getSelectorForId(id)?.zone?.split(':')[0],
+    );
+    if (!found) return;
+    const element = found.element,
+      id = found.target.id;
+    const item = id && current.getItemById(id),
+      kind = item && libraryKind(item.type);
+    const rect = element.getBoundingClientRect();
+    const horizontal = found.target.position === 'left' || found.target.position === 'right';
     const mime = event.dataTransfer?.items[0]?.type || '';
-    const middle =
-      event.clientY > rect.top + rect.height * 0.12 &&
-      event.clientY < rect.bottom - rect.height * 0.12;
+    const middle = dropPosition(rect, event.clientX, event.clientY, true) === 'inside';
     const mediaKind = mime.startsWith('image/')
       ? 'image'
       : mime.startsWith('video/')
@@ -106,18 +89,8 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
       mediaKind &&
       canReplaceCanvasMedia(kind, mediaKind)
     );
-    const inside =
-      !!kind && hasContentSlot({ kind, settings: item?.props.settings || {} }) && middle;
-    const position: MediaPlacement['position'] = replace
-      ? 'replace'
-      : inside
-        ? 'inside'
-        : id &&
-            (horizontal
-              ? event.clientX < rect.left + rect.width / 2
-              : event.clientY < rect.top + rect.height / 2)
-          ? 'before'
-          : 'after';
+    const inside = found.target.position === 'inside';
+    const position: MediaPlacement['position'] = replace ? 'replace' : found.target.position;
     const box = position === 'replace' || position === 'inside';
     return {
       target: { id, position },
@@ -146,7 +119,9 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
       event.stopImmediatePropagation();
       if (event.dataTransfer) event.dataTransfer.dropEffect = locked.current ? 'none' : 'copy';
       if (!locked.current)
-        setMarker(destination(event, (event.dataTransfer?.items.length || 0) === 1).marker);
+        setMarker(
+          destination(event, (event.dataTransfer?.items.length || 0) === 1)?.marker || null,
+        );
     },
     leave(event: DragEvent) {
       if (!event.relatedTarget) setMarker(null);
@@ -158,8 +133,8 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
       setMarker(null);
       if (locked.current) return;
       const files = Array.from(event.dataTransfer?.files || []);
-      const target = destination(event, files.length === 1).target;
-      choose(files, target);
+      const target = destination(event, files.length === 1)?.target;
+      if (target) choose(files, target);
     },
     choose,
     busy,
@@ -190,8 +165,8 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
         await commit((data) => placeCanvasMedia(data, target, uploaded));
         setNotice(
           target.position === 'replace'
-            ? 'Media replaced. Save your draft to keep it.'
-            : 'Media added. Save your draft to keep it.',
+            ? 'Media replaced. Changes save automatically.'
+            : 'Media added. Changes save automatically.',
         );
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Media could not be added.');

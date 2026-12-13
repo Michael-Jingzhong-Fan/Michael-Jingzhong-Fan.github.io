@@ -153,6 +153,10 @@ test('layout and content expose one dock at a time; native media drops replace o
     await drop(picture, 'middle', 'first.png');
     await expect(picture.locator('img')).toHaveAttribute('src', /\/api\/media\//);
     await expect(page.getByRole('status').filter({ hasText: 'Media replaced.' })).toBeVisible();
+    await page
+      .getByRole('navigation', { name: 'Insertion scope' })
+      .getByRole('button', { name: 'Page', exact: true })
+      .click();
     await drop(
       frame.locator(`.canvas-module[data-canvas-component="${paragraph.id}"]`),
       'after',
@@ -207,6 +211,11 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     await open(page, site);
     await page.getByRole('button', { name: 'Content', exact: true }).click();
     const frame = page.frameLocator('iframe');
+    await page.locator('.design-inspector').evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished.catch(() => {})),
+      );
+    });
     const stableFrame = (await page.locator('iframe').boundingBox())!;
     const stableDock = (await page.locator('.design-inspector').boundingBox())!;
     await frame.getByRole('button', { name: 'Edit heading directly' }).first().dblclick();
@@ -301,7 +310,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     await page.keyboard.press('Shift+F10');
     await expect(page.getByRole('menu', { name: 'Component actions', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.component-actions-trigger')).toBeFocused();
+    await expect(page.locator('.design-workbench')).toBeFocused();
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await page.screenshot({ path: info.outputPath('layout-desktop.png') });
     await saveLayoutAndContinue(page);
@@ -617,7 +626,7 @@ test('document stage changes reveal their task and clipboard commands are contex
   }
 });
 
-test('Content selects frames and groups progressively, edits entered text directly and moves selected objects between sections', async ({
+test('Content enters groups progressively, keeps drags within scope and transfers writing between scopes with cut and paste', async ({
   page,
 }, info) => {
   test.setTimeout(90000);
@@ -692,16 +701,32 @@ test('Content selects frames and groups progressively, edits entered text direct
     await page.waitForTimeout(180);
     await page.mouse.up();
     await expect(
+      component(left.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
+    ).toBeVisible();
+    await expect(
+      component(right.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
+    ).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+x');
+    await expect(frame.getByRole('heading', { name: 'Moved and edited', exact: true })).toHaveCount(
+      0,
+    );
+    await page
+      .getByRole('navigation', { name: 'Insertion scope' })
+      .getByRole('button', { name: 'Page', exact: true })
+      .click();
+    await component(background.id).click();
+    await component(right.id).click();
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect(
       component(right.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
     ).toBeVisible();
-    await expect(
-      component(left.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
-    ).toHaveCount(0);
-    await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
+    for (let i = 0; i < 2; i++)
+      await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
     await expect(
       component(left.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: '↷ Redo', exact: true }).click();
+    for (let i = 0; i < 2; i++)
+      await page.getByRole('button', { name: '↷ Redo', exact: true }).click();
     await expect(
       component(right.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
     ).toBeVisible();
@@ -711,7 +736,7 @@ test('Content selects frames and groups progressively, edits entered text direct
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(
       saved.draft.pages[0].blocks[0].children[1].children.some(
-        (b: { id: string }) => b.id === title.id,
+        (b: { id: string; title: string }) => b.title === 'Moved and edited' && b.id === title.id,
       ),
     ).toBe(true);
     expect(saved.publishedRevision).toBeNull();
@@ -803,7 +828,7 @@ test('shared header, movable writing and automatic internal previews are editabl
     await page.waitForTimeout(180);
     await page.mouse.move(body.x + body.width / 2, body.y + body.height - 2, { steps: 25 });
     await page.waitForTimeout(180);
-    await expect(hero.locator('[data-puck-line-placeholder]')).toBeVisible();
+    await expect(hero.locator('[data-object-drop=after]')).toBeVisible();
     await page.mouse.up();
     await expect(hero.locator('.canvas-module').first()).toHaveClass(/block-markdown/);
     await expect(hero.locator('.block-heading')).toHaveCount(1);
@@ -822,10 +847,18 @@ test('shared header, movable writing and automatic internal previews are editabl
       other.locator('.block-heading').filter({ hasText: 'My movable title' }),
     ).not.toHaveAttribute('data-canvas-component', before!);
     const otherBody = other.locator('.canvas-module.block-markdown').first();
+    const otherBodyId = await otherBody.getAttribute('data-canvas-component');
     await otherBody.click({ position: { x: 3, y: 3 } });
     await page.keyboard.press('Control+v');
     await expect(other.locator('.block-heading')).toHaveCount(3);
-    await expect(otherBody.locator('.canvas-module')).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+        return walkBlocks(saved.draft.pages[0].blocks).find(
+          (b) => b.kind === 'layout' && b.children.some((c) => c.id === otherBodyId),
+        )?.children.length;
+      })
+      .toBe(2);
     await page.getByRole('button', { name: '↶ Undo', exact: true }).click();
     await expect(other.locator('.block-heading')).toHaveCount(2);
     await page.getByRole('button', { name: '↷ Redo', exact: true }).click();
@@ -861,7 +894,7 @@ test('shared header, movable writing and automatic internal previews are editabl
     expect((await page.request.get(saved.logoUrl)).ok()).toBe(true);
     expect(saved.pages[0].blocks[0].children[0].kind).toBe('markdown');
     expect(
-      saved.pages[0].blocks[1].children.filter((b: { kind: string }) => b.kind === 'heading'),
+      walkBlocks(saved.pages[0].blocks[1].children).filter((b) => b.kind === 'heading'),
     ).toHaveLength(3);
     // An older linked copy may still have fixed fields after its base has gained movable parts.
     const copy = duplicatePage(site, site.pages[0]);
@@ -943,6 +976,7 @@ test('one corner insertion dock targets the real object; selected text boxes res
     await expect(frame.locator('.object-insert-controls,.page-insert-control')).toHaveCount(0);
     const add = page.getByRole('button', { name: 'Add objects', exact: true });
     await expect(add).toBeInViewport();
+    await container.click();
     const dock = page.getByRole('group', { name: 'Choose an object to insert' });
     await page.locator('.design-workbench').focus();
     await page.keyboard.press('/');
@@ -1052,6 +1086,9 @@ test('one corner insertion dock targets the real object; selected text boxes res
       .poll(async () => Math.abs((await writing.boundingBox())!.width - initial!.width))
       .toBeLessThan(3);
     await page.setViewportSize({ width: 390, height: 844 });
+    // A bottom properties panel may cover the narrow canvas. Close it to insert there.
+    const returnToCanvas = page.getByRole('button', { name: 'Return to canvas', exact: true });
+    if (await returnToCanvas.isVisible()) await returnToCanvas.click();
     await expect(add).toBeInViewport();
     await add.click();
     await expect(dock).toBeInViewport();

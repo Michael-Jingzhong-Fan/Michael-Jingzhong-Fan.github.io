@@ -30,9 +30,12 @@ test('uploaded media replaces compatible targets or inserts in the captured sect
     file,
   ]);
   const children = fromCanvas(inserted.data)[0].children;
-  assert.equal(children[3].text, text.text);
-  assert.equal(new Set(children.map((b) => b.id)).size, 4);
-  assert.equal(children[1].settings.authoringLayer, 'content');
+  // Vertical drops in a column share its vertical space, using the common section operation.
+  assert.equal(children[1].text, text.text);
+  assert.equal(children[0].settings.columns, 1);
+  assert.equal(children[0].children.length, 3);
+  assert.equal(new Set([...children[0].children, children[1]].map((b) => b.id)).size, 4);
+  assert.equal(children[0].children[1].settings.authoringLayer, 'content');
   assert.throws(
     () => placeCanvasMedia(before, { id: 'removed', position: 'after' }, [file]),
     /removed/,

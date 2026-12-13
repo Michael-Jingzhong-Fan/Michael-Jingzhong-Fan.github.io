@@ -248,6 +248,8 @@ struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     composed_content: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    magic_box: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     clickable: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     link_href: Option<String>,

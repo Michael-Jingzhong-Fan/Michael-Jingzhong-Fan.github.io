@@ -63,7 +63,18 @@ export function breakTextGroup() {
   boundary++;
 }
 export function activeTextGroup() {
-  const active = document.activeElement;
+  let active = document.activeElement;
+  const seen = new Set<Element>();
+  while (active?.tagName === 'IFRAME' && !seen.has(active)) {
+    seen.add(active);
+    try {
+      const inside = (active as HTMLIFrameElement).contentDocument?.activeElement;
+      if (!inside) break;
+      active = inside;
+    } catch {
+      break;
+    }
+  }
   if (!active || !nativeUndoTarget(active)) return undefined;
   if (!fields.has(active)) fields.set(active, 'field-' + ++sequence);
   return fields.get(active) + ':' + boundary;

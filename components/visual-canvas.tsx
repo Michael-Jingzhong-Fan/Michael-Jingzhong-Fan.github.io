@@ -9,8 +9,13 @@ import {
   ObjectRibbon,
   SelectedMoveHandle,
   useObjectDrop,
+  useScopedMove,
+  startObjectDrag,
+  PageReferenceMenu,
+  CanvasScopeTrail,
 } from './canvas-insertion';
 import { textField } from '@/lib/text-object';
+import { useEditHistory } from './use-edit-history';
 import {
   acceptsObject,
   fittedColumns,
@@ -246,6 +251,11 @@ const CanvasViewContext = createContext<{
   setPromoted: () => {},
 });
 const ContentsContext = createContext<{ id: string; title: string }[]>([]);
+type CanvasDocumentHistory = {
+  canUndo: boolean;
+  canRedo: boolean;
+  restore: (direction: 'undo' | 'redo', apply: (data: Data) => void) => void;
+};
 type CanvasEditorEvent = KeyboardEvent | ClipboardEvent;
 const CanvasEventsContext = createContext<{
   current: ((event: CanvasEditorEvent) => void) | null;
@@ -286,6 +296,7 @@ function CanvasFrameEvents({
   const insertion = useContext(CanvasObjectCommitContext);
   const objectMenus = useContext(CanvasInsertContext);
   useObjectDrop(frameRoot, site.id, insertion);
+  const moving = useScopedMove(frameRoot, insertion);
   useEffect(() => {
     const doc = frameRoot.current?.ownerDocument;
     if (!doc) return;
@@ -318,6 +329,7 @@ function CanvasFrameEvents({
           event.type !== 'keydown' ||
           historyKey(key) ||
           modifierKey(key, 'c') ||
+          modifierKey(key, 'x') ||
           modifierKey(key, 'v') ||
           modifierKey(key, 'd') ||
           modifierKey(key, 's') ||
@@ -349,13 +361,12 @@ function CanvasFrameEvents({
     if (event.button !== 0) return;
     const target = event.target as HTMLElement;
     if (target.closest('[data-editor-chrome]')) return;
-    if (target.closest('.layout-selection-hint')) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
+    if (
+      textTarget(target) ||
+      target.closest('.object-resize-handle,[data-resize-handle],.object-move-grip')
+    )
       return;
-    }
-    if (textTarget(target) || target.closest('[data-editor-action], [data-puck-drag-handle]'))
-      return;
+    if (target.closest('[data-editor-action]') && !target.closest('.selection-drag-border')) return;
     const component = target.closest('[data-canvas-component], [data-puck-component]');
     const id =
       component?.getAttribute('data-canvas-component') ||
@@ -368,12 +379,20 @@ function CanvasFrameEvents({
       selectCanvas(id);
       return;
     }
+    const item = getPuck().getItemById(id);
+    if (item && libraryKind(item.type) === 'navigation') return;
+    moving.start(event);
     // The browser must not focus a preview span (and let Puck preselect its leaf)
     // before our group selection handles the ensuing click. Native inputs keep their events.
     event.preventDefault();
     event.stopImmediatePropagation();
   });
   const selectionClick = useEffectEvent((event: MouseEvent) => {
+    if (moving.consumeClick()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     const target = event.target as HTMLElement;
     if (target.closest('[data-editor-chrome]')) return;
     if (target.closest('.layout-selection-hint')) {
@@ -405,6 +424,7 @@ function CanvasFrameEvents({
     const id =
       raw &&
       !current.appState.ui.isDragging &&
+      !frameRoot.current?.ownerDocument.querySelector('.canvas-move-ghost') &&
       !target?.closest('[data-editor-action],input,textarea,[contenteditable=true]')
         ? nextCanvasSelection(
             raw,
@@ -436,12 +456,19 @@ function CanvasFrameEvents({
         if (!event.relatedTarget || (event.relatedTarget as Node).ownerDocument !== doc)
           updateHover(null);
       };
+    const touchStart = (event: TouchEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-canvas-component]') && !textTarget(target))
+        event.stopImmediatePropagation();
+    };
+    doc.addEventListener('touchstart', touchStart, { capture: true, passive: true });
     doc.addEventListener('pointermove', hover, true);
     doc.addEventListener('pointerleave', leave, true);
     doc.addEventListener('pointerdown', pointer, true);
     doc.addEventListener('click', click, true);
     return () => {
       hovered.current?.removeAttribute('data-canvas-hover');
+      doc.removeEventListener('touchstart', touchStart, true);
       doc.removeEventListener('pointermove', hover, true);
       doc.removeEventListener('pointerleave', leave, true);
       doc.removeEventListener('pointerdown', pointer, true);
@@ -973,12 +1000,74 @@ function CanvasModule({
         </ModuleContent>
       </ObjectBox>
       {editable &&
+        selected &&
+        (props.settings.magicBox || ['image', 'video', 'audio', 'page-embed'].includes(kind)) && (
+          <MagicBoxWriting id={props.id} empty={!!props.settings.magicBox} />
+        )}
+      {editable &&
         ((kind === 'image' && !props.imageUrl) ||
           (kind === 'video' && !props.settings.videoUrl) ||
           (kind === 'audio' && !props.settings.audioUrl)) && (
           <CanvasMediaPicker id={props.id} kind={kind as 'image' | 'video' | 'audio'} />
         )}
     </div>
+  );
+}
+function MagicBoxWriting({ id, empty }: { id: string; empty: boolean }) {
+  const insert = useContext(CanvasObjectCommitContext);
+  const media = useContext(CanvasMediaContext);
+  const [draft, setDraft] = useState('');
+  const composing = useRef(false);
+  const [writing] = useState(() => newBlock('markdown'));
+  function fill(value: string) {
+    setDraft(value);
+    if (composing.current) return;
+    insert(
+      { ...writing, title: '', text: value, settings: { authoringLayer: 'content' } },
+      undefined,
+      { id, position: 'inside', writing: true },
+    );
+  }
+  return (
+    <>
+      <textarea
+        className="magic-box-writing"
+        disabled={media.busy}
+        aria-label={empty ? 'Write in this box' : 'Add text to this object'}
+        placeholder={empty ? 'Type here, or drop media, a page or another box…' : 'Add text…'}
+        value={draft}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={(event) => {
+          composing.current = false;
+          fill(event.currentTarget.value);
+        }}
+        onChange={(event) => fill(event.target.value)}
+        onKeyDown={(event) => {
+          if (modifierKey(event.nativeEvent, 'Enter')) {
+            event.preventDefault();
+            fill(draft);
+          }
+        }}
+      />
+      {empty && (
+        <label className="magic-box-media">
+          Add media
+          <input
+            type="file"
+            aria-label="Add media to this box"
+            accept="image/*,video/*,audio/*"
+            disabled={media.busy}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) media.choose([file], { id, position: 'inside' });
+              event.currentTarget.value = '';
+            }}
+          />
+        </label>
+      )}
+    </>
   );
 }
 function InheritedContent({
@@ -1242,6 +1331,9 @@ export default function VisualCanvas({
     });
     return data;
   }, [blocks, frame, site, pageId, blockPageId, editingTemplate]);
+  const historyEntry = useMemo(() => structuredClone(initial), [initial]);
+  const [, recordCanvas, canvasEdits] = useEditHistory(historyEntry);
+  const restoringHistory = useRef(false);
   const keyboard = useRef<((event: CanvasEditorEvent) => void) | null>(null);
   const library = useMemo(() => {
     const items = libraryForSite(site);
@@ -1355,6 +1447,7 @@ export default function VisualCanvas({
           },
           href: {
             type: 'custom',
+            key: kind + ':href',
             label:
               kind === 'page-embed'
                 ? 'Page to display'
@@ -1370,6 +1463,7 @@ export default function VisualCanvas({
           },
           imageUrl: {
             type: 'custom',
+            key: kind + ':image',
             label: 'Photograph / poster',
             visible: ['hero', 'image', 'product', 'video', 'game', 'links', 'button'].includes(
               kind,
@@ -1426,6 +1520,7 @@ export default function VisualCanvas({
           },
           settings: {
             type: 'custom',
+            key: kind + ':settings',
             label: 'Component settings',
             visible: true,
             render: ({ value, onChange }) => (
@@ -1589,6 +1684,17 @@ export default function VisualCanvas({
                 <Puck
                   config={config}
                   data={initial}
+                  onAction={(action, state) => {
+                    if (restoringHistory.current || action.recordHistory === false) return;
+                    if (
+                      action.recordHistory === true ||
+                      !['set', 'setData', 'setUi', 'registerZone', 'unregisterZone'].includes(
+                        action.type,
+                      )
+                    )
+                      // The adapter owns its mutable tree; history owns independent document values.
+                      recordCanvas(structuredClone(state.data));
+                  }}
                   iframe={canvasIframe}
                   plugins={canvasPlugins}
                   height="100%"
@@ -1610,6 +1716,19 @@ export default function VisualCanvas({
                     documentDirty={documentDirty}
                     library={library}
                     initial={initial}
+                    documentHistory={{
+                      canUndo: canvasEdits.canUndo,
+                      canRedo: canvasEdits.canRedo,
+                      restore: (direction, applyHistory) => {
+                        const snapshot = canvasEdits.step(direction);
+                        restoringHistory.current = true;
+                        try {
+                          applyHistory(structuredClone(snapshot));
+                        } finally {
+                          restoringHistory.current = false;
+                        }
+                      },
+                    }}
                     onApply={apply}
                     onClose={onClose}
                     menu={menu}
@@ -1647,6 +1766,7 @@ function Workbench({
   documentDirty,
   library,
   initial,
+  documentHistory,
   onApply,
   onClose,
   menu,
@@ -1674,6 +1794,7 @@ function Workbench({
   documentDirty: boolean;
   library: LibraryItem[];
   initial: Data;
+  documentHistory: CanvasDocumentHistory;
   onApply: (d: Data, preset?: SiteBlock[], scope?: 'page' | 'section' | 'linked') => void;
   onClose: () => void;
   menu: MenuState | null;
@@ -1754,6 +1875,12 @@ function Workbench({
     field: 'title' | 'text';
     caret?: number;
   } | null>(null);
+  const [pendingPlacement, setPendingPlacement] = useState<{
+    id: string;
+    kind?: SiteBlock['kind'];
+    field?: 'text';
+    caret?: number;
+  }>();
   const menuContext = useContext(MenuContext);
   const {
     structure,
@@ -1785,7 +1912,7 @@ function Workbench({
     [category, setCategory] = useState(mode === 'content' ? 'writing' : 'structure'),
     [query, setQuery] = useState(''),
     [persistentInspector, setPersistentInspector] = useState(() => window.innerWidth >= 681),
-    [inspector, setInspector] = useState(false),
+    [inspector, setInspector] = useState(true),
     [device, setDevice] = useState(() => (window.innerWidth < 680 ? 390 : 1120)),
     [available, setAvailable] = useState(700),
     [viewportHeight, setViewportHeight] = useState(700),
@@ -1828,7 +1955,7 @@ function Workbench({
   useDismissibleMenus(workbench, '.design-more-actions, .document-file-menu');
   const savePending = useRef(false);
   const [historyCommands, setHistoryCommands] = useState<
-    ('undo' | 'redo' | { action: string; id: string } | { apply: () => void })[]
+    ('undo' | 'redo' | { action: string; id: string } | { apply: () => void; key?: string })[]
   >([]);
   const [saveRequested, setSaveRequested] = useState(false);
   const clipboard = useBuilderPaste(
@@ -1885,6 +2012,12 @@ function Workbench({
     const observer = new ResizeObserver((entries) => {
       setAvailable(Math.max(250, entries[0].contentRect.width - 32));
       setViewportHeight(entries[0].contentRect.height);
+      const workspace = el.closest<HTMLElement>('.design-workspace');
+      if (workspace)
+        workspace.style.setProperty(
+          '--canvas-toolbar-height',
+          `${Math.max(0, el.getBoundingClientRect().top - workspace.getBoundingClientRect().top)}px`,
+        );
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -2044,11 +2177,31 @@ function Workbench({
     location: InsertTarget,
     fromQueue = false,
   ) {
-    if (saving || media.busy || !panelReady()) return;
-    if (!fromQueue && !historySettled()) {
+    if (location.writing && block?.kind === 'markdown' && !block.text) {
       setHistoryCommands((commands) =>
-        [...commands, { apply: () => commitObject(block, id, location, true) }].slice(-10),
+        commands.filter(
+          (command) =>
+            typeof command === 'string' ||
+            !('key' in command) ||
+            command.key !== 'writing:' + location.id,
+        ),
       );
+      return;
+    }
+    if (media.busy) {
+      setSaveError('Finish the upload before moving or adding objects.');
+      return;
+    }
+    if (!panelReady()) return;
+    if (!fromQueue && (saving || !historySettled())) {
+      const key = location.writing && location.id ? 'writing:' + location.id : undefined;
+      setHistoryCommands((commands) => [
+        ...commands.filter(
+          (command) =>
+            !key || typeof command === 'string' || !('key' in command) || command.key !== key,
+        ),
+        { key, apply: () => commitObject(block, id, location, true) },
+      ]);
       return;
     }
     try {
@@ -2056,7 +2209,21 @@ function Workbench({
         blocks = fromCanvas(current.appState.data);
       const item = block ? blockSchema.parse(block) : walkBlocks(blocks).find((b) => b.id === id);
       if (!item) throw Error('This object is no longer available.');
+      if (location.link && block?.kind === 'page-embed' && location.id) {
+        modifyObject(
+          {
+            settings: { clickable: true, linkHref: block.href, linkPageId: block.settings.pageId },
+          },
+          true,
+          location.id,
+        );
+        setInsertOpen(false);
+        return;
+      }
       const next = placeObject(blocks, item, location, !block);
+      const selectedId = walkBlocks(next).some((b) => b.id === item.id)
+        ? item.id
+        : location.id || item.id;
       const candidate = replaceCanvasBlocks(current.appState.data, next);
       const checked = structuredClone(site);
       const page = checked.pages.find(
@@ -2065,22 +2232,41 @@ function Workbench({
       if (page) page.blocks = next;
       else checked.pages[0].blocks = next;
       siteSchema.parse(checked);
-      api.dispatch({ type: 'setData', data: candidate, recordHistory: true });
+      if (JSON.stringify(candidate) !== JSON.stringify(current.appState.data))
+        api.dispatch({ type: 'setData', data: candidate, recordHistory: true });
       setSaveError('');
+      setSaveFailed(false);
       setInsertOpen(false);
-      requestAnimationFrame(() => {
-        const current = getPuck(),
-          selector = current.getSelectorForId(item.id);
-        if (selector) {
-          setPromoted(item.id);
-          current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
-          showLanding(viewport.current, item.id, true);
-        }
+      setPendingPlacement({
+        id: selectedId,
+        kind: walkBlocks(next).find((b) => b.id === selectedId)?.kind,
+        ...(block?.kind === 'markdown' && location.position === 'inside'
+          ? { field: 'text' as const, caret: block.text.length }
+          : {}),
       });
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not place the object.');
     }
   }
+  useEffect(() => {
+    if (!pendingPlacement) return;
+    const frame = requestAnimationFrame(() => {
+      const current = getPuck(),
+        selector = current.getSelectorForId(pendingPlacement.id);
+      if (!selector) return;
+      const item = current.getItemById(pendingPlacement.id);
+      if (!item || (pendingPlacement.kind && libraryKind(item.type) !== pendingPlacement.kind))
+        return;
+      if (pendingPlacement.field && libraryKind(item.type) !== 'markdown') return;
+      setPromoted(pendingPlacement.id);
+      current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
+      showLanding(viewport.current, pendingPlacement.id, true);
+      if (pendingPlacement.field)
+        setPendingInline({ ...pendingPlacement, field: pendingPlacement.field });
+      setPendingPlacement(undefined);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingPlacement, api, getPuck, setPromoted]);
   function historySettled() {
     const current = getPuck();
     return (
@@ -2090,17 +2276,18 @@ function Workbench({
     );
   }
   function modifyObject(patch: ObjectPatch, fromQueue = false, requestedId?: string) {
-    if (!panelReady() || saving || media.busy) return;
+    if (!panelReady() || (!fromQueue && saving) || media.busy) return;
     const current = getPuck(),
       item = requestedId ? current.getItemById(requestedId) : current.selectedItem,
       selector = item && current.getSelectorForId(item.props.id);
     if (item && !fromQueue && !historySettled()) {
-      setHistoryCommands((commands) =>
-        [...commands, { apply: () => modifyObject(patch, true, item.props.id) }].slice(-10),
-      );
+      setHistoryCommands((commands) => [
+        ...commands,
+        { apply: () => modifyObject(patch, true, item.props.id) },
+      ]);
       return;
     }
-    if (item && selector)
+    if (item && selector && selector.index >= 0)
       current.dispatch({
         type: 'replace',
         destinationZone: selector.zone || 'root:default-zone',
@@ -2116,51 +2303,19 @@ function Workbench({
       });
   }
   function insert(entry: LibraryItem) {
-    const current = getPuck();
-    const selected = current.selectedItem;
-    const siblingZone = selected && current.getSelectorForId(selected.props.id)?.zone;
-    const frameTarget =
-      mode === 'content' &&
-      current.appState.data.content.find(
-        (item) =>
-          layoutBackground(
-            { kind: libraryKind(item.type), settings: item.props.settings },
-            'root',
-          ) && canContain(libraryKind(item.type)),
-      );
-    const zone =
+    const selected = getPuck().selectedItem;
+    const block = entry.make();
+    if (block.kind === 'navigation') block.settings.navigationEdge ||= 'top';
+    commitObject(
+      block,
+      undefined,
       entry.kind === 'navigation'
-        ? 'root:top'
-        : selected &&
-            hasContentSlot({ kind: libraryKind(selected.type), settings: selected.props.settings })
-          ? selected.props.id + ':children'
-          : mode === 'content' && siblingZone && siblingZone !== 'root:default-zone'
-            ? siblingZone
-            : frameTarget
-              ? frameTarget.props.id + ':children'
-              : 'root:default-zone';
-    const count =
-      zone === 'root:top'
-        ? current.appState.data.root.props?.top?.length || 0
-        : zone === 'root:default-zone'
-          ? current.appState.data.content.length
-          : current.getItemById(zone.split(':')[0])?.props.children?.length || 0;
-    const id = 'part-' + crypto.randomUUID();
-    api.dispatch({
-      type: 'insert',
-      id,
-      componentType: entry.type,
-      destinationZone: zone,
-      destinationIndex: count,
-    });
-    api.resolveDataById(id, 'insert');
+        ? { position: 'inside' }
+        : insertionPoint(
+            selected ? { ...selected.props, kind: libraryKind(selected.type) } : undefined,
+          ),
+    );
     setMobileLibraryOpen(false);
-    requestAnimationFrame(() => {
-      const selector = getPuck().getSelectorForId(id);
-      if (selector)
-        api.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
-      if (innerWidth <= 680) workbench.current?.focus({ preventScroll: true });
-    });
   }
   function copyComponent() {
     const item = getPuck().selectedItem;
@@ -2171,7 +2326,7 @@ function Workbench({
     setClipboardNotice('Component copied, including its nested content.');
     return JSON.stringify(packet);
   }
-  function pasteComponent(packet: { siteId: string; block: SiteBlock }) {
+  function pasteComponent(packet: { siteId: string; block: SiteBlock; cut?: boolean }) {
     if (mode === 'content' && packet.block.kind === 'navigation') {
       setClipboardNotice('Add page navigation in Layout.');
       return;
@@ -2182,48 +2337,60 @@ function Workbench({
       );
       return;
     }
-    const current = getPuck(),
-      blocks = fromCanvas(current.appState.data),
-      copy = freshBlocks([blockSchema.parse(packet.block)])[0];
+    const original = blockSchema.parse(packet.block);
+    const liveIds = new Set(walkBlocks(fromCanvas(getPuck().appState.data)).map((b) => b.id));
+    const copy =
+      packet.cut && !walkBlocks([original]).some((b) => liveIds.has(b.id))
+        ? structuredClone(original)
+        : freshBlocks([original])[0];
     if (mode === 'content') copy.settings.authoringLayer = 'content';
-    const selected = current.selectedItem?.props.id;
-    const walk = (items: SiteBlock[]): boolean => {
-      for (let i = 0; i < items.length; i++) {
-        if (items[i].id === selected) {
-          if (hasContentSlot(items[i]) || canCompose(items[i])) {
-            if (canCompose(items[i])) items[i] = composeContent(items[i]).block;
-            items[i].children.push(copy);
-          } else items.splice(i + 1, 0, copy);
-          return true;
-        }
-        if (walk(items[i].children)) return true;
-      }
-      return false;
-    };
-    if (!walk(blocks)) blocks.push(copy);
-    const data = replaceCanvasBlocks(current.appState.data, blocks);
-    function find(items: Slot, zone: string): { index: number; zone: string } | undefined {
-      for (let index = 0; index < items.length; index++) {
-        const item = items[index];
-        if (item.props.id === copy.id) return { index, zone };
-        const nested = find(item.props.children || [], item.props.id + ':children');
-        if (nested) return nested;
-      }
+    const selected = getPuck().selectedItem;
+    commitObject(
+      copy,
+      undefined,
+      insertionPoint(
+        selected ? { ...selected.props, kind: libraryKind(selected.type) } : undefined,
+      ),
+    );
+    setClipboardNotice('Component pasted.');
+  }
+  function cutComponent() {
+    if (media.busy || !panelReady()) return null;
+    const current = getPuck(),
+      item = current.selectedItem;
+    if (!item || !current.getPermissions({ item }).delete) return null;
+    const block = fromCanvas({ root: { props: {} }, content: [item] })[0];
+    const packet = { format: 'in-between-component' as const, siteId: site.id, block, cut: true };
+    const payload = JSON.stringify(packet);
+    if (payload.length > 900000) {
+      setClipboardNotice('This selection is too large to cut. Copy its document instead.');
+      return null;
     }
-    const selector =
-      find(data.content, 'root:default-zone') ||
-      dockEdges
-        .map((edge) => find((data.root.props?.[edge] || []) as Slot, 'root:' + edge))
-        .find(Boolean);
-    api.dispatch({
-      type: 'set',
-      state: { data, ui: { ...current.appState.ui, itemSelector: selector || null } },
-      recordHistory: true,
-    });
-    setClipboardNotice('Component pasted with fresh identities.');
-    requestAnimationFrame(() => {
+    rememberBuilderClipboard(packet);
+    void writeBuilderClipboard(payload);
+    const apply = () => {
+      const api = getPuck(),
+        blocks = fromCanvas(api.appState.data),
+        live = walkBlocks(blocks).find((b) => b.id === block.id);
+      if (!live || JSON.stringify(live) !== JSON.stringify(block)) {
+        setClipboardNotice(
+          'The component changed, so the cut was cancelled. Its copied snapshot is still available.',
+        );
+        return;
+      }
       workbench.current?.focus({ preventScroll: true });
-    });
+      api.dispatch({
+        type: 'setData',
+        data: replaceCanvasBlocks(api.appState.data, removeObject(blocks, block.id)),
+        recordHistory: true,
+      });
+      setClipboardNotice(
+        'Component cut. Select its destination and paste, or use Actions → Paste copied component.',
+      );
+    };
+    if (saving || !historySettled()) setHistoryCommands((commands) => [...commands, { apply }]);
+    else apply();
+    return payload;
   }
   function copyToClipboard() {
     const payload = copyComponent();
@@ -2241,7 +2408,7 @@ function Workbench({
     if (!id) return null;
     const selector = current.getSelectorForId(id);
     const node = current.getItemById(id);
-    return selector && node ? { current, id, selector, node } : null;
+    return selector && selector.index >= 0 && node ? { current, id, selector, node } : null;
   }
   function action(name: string, requestedId?: string, fromQueue = false) {
     if (media.busy) return;
@@ -2265,11 +2432,12 @@ function Workbench({
     if (
       structural &&
       !fromQueue &&
-      (historyCommands.length ||
+      (saving ||
+        historyCommands.length ||
         JSON.stringify(t.current.history.histories[t.current.history.index]?.state?.data) !==
           JSON.stringify(t.current.appState.data))
     ) {
-      setHistoryCommands((commands) => [...commands, { action: name, id: t.id }].slice(-10));
+      setHistoryCommands((commands) => [...commands, { action: name, id: t.id }]);
       closeMenu();
       return;
     }
@@ -2402,16 +2570,9 @@ function Workbench({
       try {
         const result = mediaCommit.apply(getPuck().appState.data);
         getPuck().dispatch({ type: 'setData', data: result.data, recordHistory: true });
-        requestAnimationFrame(() => {
-          const current = getPuck(),
-            selector = current.getSelectorForId(result.selectedId);
-          showLanding(viewport.current, result.selectedId);
-          if (selector)
-            current.dispatch({
-              type: 'setUi',
-              ui: { itemSelector: selector },
-              recordHistory: false,
-            });
+        setPendingPlacement({
+          id: result.selectedId,
+          kind: walkBlocks(fromCanvas(result.data)).find((b) => b.id === result.selectedId)?.kind,
         });
         mediaCommit.resolve();
       } catch (e) {
@@ -2423,9 +2584,20 @@ function Workbench({
   }, [mediaCommit, historyReady, historyCommands.length, saving, getPuck]);
   const executeHistoryCommand = useEffectEvent((command: (typeof historyCommands)[number]) => {
     const current = getPuck();
-    if (command === 'undo') current.history.back();
-    else if (command === 'redo') current.history.forward();
-    else if ('apply' in command) command.apply();
+    if (command === 'undo' || command === 'redo') {
+      documentHistory.restore(command, (data) => {
+        const selectedId = current.selectedItem?.props.id;
+        current.dispatch({ type: 'setData', data, recordHistory: true });
+        const survives =
+          selectedId && walkBlocks(fromCanvas(data)).some((b) => b.id === selectedId);
+        const selector = survives ? getPuck().getSelectorForId(selectedId) : null;
+        getPuck().dispatch({
+          type: 'setUi',
+          ui: { itemSelector: selector || null },
+          recordHistory: false,
+        });
+      });
+    } else if ('apply' in command) command.apply();
     else action(command.action, command.id, true);
   });
   useEffect(() => {
@@ -2461,8 +2633,7 @@ function Workbench({
       else {
         event.preventDefault();
         clipboard.flush();
-        if (!saving && !event.repeat)
-          setHistoryCommands((commands) => [...commands, direction].slice(-10));
+        if (!event.repeat) setHistoryCommands((commands) => [...commands, direction]);
       }
     }
     if (modifierKey(event, 's')) {
@@ -2612,18 +2783,30 @@ function Workbench({
     }
   }
   function cutEvent(event: ClipboardEvent) {
-    if (textTarget(event.target) || selectedText(event.target)) clearBuilderClipboard();
+    if (textTarget(event.target) || selectedText(event.target)) {
+      clearBuilderClipboard();
+      return;
+    }
+    const payload = cutComponent();
+    if (payload) {
+      event.preventDefault();
+      event.clipboardData?.setData('text/plain', payload);
+    }
   }
   function pasteEvent(event: ClipboardEvent) {
     clipboard.cancel();
-    if (saving || textTarget(event.target) || !event.clipboardData) return;
+    if (textTarget(event.target) || !event.clipboardData) return;
     const raw = event.clipboardData.getData('text/plain');
     if (raw.length > 900000) return;
     try {
       const data = JSON.parse(raw);
       if (data.format === 'in-between-component') {
         event.preventDefault();
-        pasteComponent({ siteId: data.siteId, block: blockSchema.parse(data.block) });
+        pasteComponent({
+          siteId: data.siteId,
+          block: blockSchema.parse(data.block),
+          cut: data.cut === true,
+        });
       }
     } catch (error) {
       setClipboardNotice(
@@ -2657,7 +2840,13 @@ function Workbench({
     if (textTarget(e.target)) e.stopPropagation();
     if (e.defaultPrevented || e.isComposing) return;
     const direction = historyKey(e);
-    if (saving || media.busy) {
+    if (modifierKey(e, 'x') && !textTarget(e.target) && !selectedText(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) cutComponent();
+      return;
+    }
+    if (media.busy) {
       if (
         direction ||
         modifierKey(e, 's') ||
@@ -2679,8 +2868,7 @@ function Workbench({
       }
       e.preventDefault();
       clipboard.flush();
-      if (!saving && !e.repeat)
-        setHistoryCommands((commands) => [...commands, direction].slice(-10));
+      if (!e.repeat) setHistoryCommands((commands) => [...commands, direction]);
       return;
     }
     if (modifierKey(e, 's')) {
@@ -2725,7 +2913,7 @@ function Workbench({
       const trigger = workbench.current?.querySelector<HTMLButtonElement>(
         '.component-actions-trigger',
       );
-      if (trigger) trigger.click();
+      if (trigger && !trigger.closest('[inert]')) trigger.click();
       else {
         const bounds = viewport.current?.getBoundingClientRect();
         menuContextOpen({
@@ -2757,11 +2945,20 @@ function Workbench({
   const selectedKind = selected ? libraryKind(selected.type) : null;
   const selectionId = selected?.props.id;
   const containingId = selectionId && api.getSelectorForId(selectionId)?.zone?.split(':')[0];
-  const inspectorVisible = mode !== 'design' && (persistentInspector || inspector);
+  const inspectorVisible = mode !== 'design' && inspector;
   const libraryPresence = useDockPresence(mode !== 'content' && library.length > 0);
   const inspectorPresence = useDockPresence(inspectorVisible);
+  const [pendingModeChange, setPendingModeChange] = useState<{
+    next: 'design' | 'content';
+    id?: string;
+    intent?: SelectionIntent;
+  }>();
   function changeMode(next: 'design' | 'content', id?: string, intent?: SelectionIntent) {
-    if (!panelReady() || saving) return;
+    if (!panelReady()) return;
+    if (saving) {
+      setPendingModeChange({ next, id, intent });
+      return;
+    }
     if (editingTemplate) {
       closeMenu();
       setMobileLibraryOpen(false);
@@ -2778,7 +2975,7 @@ function Workbench({
     }
     if (!onStep) return;
     closeMenu();
-    setInspector(next === 'content' && (id === '' || window.innerWidth < 681));
+    setInspector(next === 'content');
     setMobileLibraryOpen(false);
     onStep(next, {
       ...snapshot(),
@@ -2786,6 +2983,16 @@ function Workbench({
       selectedIntent: intent,
     });
   }
+  const resumeModeChange = useEffectEvent(() => {
+    if (!pendingModeChange) return;
+    setPendingModeChange(undefined);
+    changeMode(pendingModeChange.next, pendingModeChange.id, pendingModeChange.intent);
+  });
+  useEffect(() => {
+    if (!pendingModeChange || saving) return;
+    const frame = requestAnimationFrame(() => resumeModeChange());
+    return () => cancelAnimationFrame(frame);
+  }, [pendingModeChange, saving]);
   const revealProperty = useEffectEvent(() => {
     workbench.current
       ?.querySelector<HTMLElement>('[data-property-field="' + pendingProperty + '"]')
@@ -2826,7 +3033,7 @@ function Workbench({
     workbench.current
       ?.querySelector('.design-inspector')
       ?.scrollTo({ top: 0, behavior: 'instant' });
-  }, [selectionId, api.appState.ui.isDragging]);
+  }, [selectionId, selectedKind, api.appState.ui.isDragging]);
   useEffect(() => {
     workbench.current?.querySelector('.design-library')?.scrollTo({ top: 0, behavior: 'instant' });
   }, [panel, category, query]);
@@ -3062,7 +3269,10 @@ function Workbench({
             return false;
           }
           if (!selectedId) return false;
-          if (mode === 'content') setPromoted(selectedId);
+          if (mode === 'content') {
+            setPromoted(selectedId);
+            setInspector(true);
+          }
           const selector = current.getSelectorForId(selectedId);
           if (!selector) return false;
           if (options.promote && node && libraryKind(node.type) === 'navigation') {
@@ -3219,9 +3429,9 @@ function Workbench({
                     title="Undo canvas edit"
                     onClick={() => {
                       workbench.current?.focus({ preventScroll: true });
-                      setHistoryCommands((commands) => [...commands, 'undo' as const].slice(-10));
+                      setHistoryCommands((commands) => [...commands, 'undo' as const]);
                     }}
-                    disabled={saving || !api.history.hasPast || !historyReady}
+                    disabled={saving || !historyReady || !documentHistory.canUndo}
                   >
                     ↶ <span className="sr-only">Undo</span>
                   </button>
@@ -3230,9 +3440,9 @@ function Workbench({
                     title="Redo canvas edit"
                     onClick={() => {
                       workbench.current?.focus({ preventScroll: true });
-                      setHistoryCommands((commands) => [...commands, 'redo' as const].slice(-10));
+                      setHistoryCommands((commands) => [...commands, 'redo' as const]);
                     }}
-                    disabled={saving || !api.history.hasFuture || !historyReady}
+                    disabled={saving || !historyReady || !documentHistory.canRedo}
                   >
                     ↷ <span className="sr-only">Redo</span>
                   </button>
@@ -3598,18 +3808,38 @@ function Workbench({
                                 }
                                 key={entry.type}
                               >
-                                <Drawer.Item name={entry.type} index={i} label={entry.name}>
-                                  {() => (
-                                    <div className="dock-drag-card">
-                                      <span aria-hidden="true">{entry.symbol}</span>
-                                      <div>
-                                        <strong>{entry.name}</strong>
-                                        <small>{entry.description}</small>
+                                {entry.kind === 'navigation' ? (
+                                  <Drawer.Item name={entry.type} index={i} label={entry.name}>
+                                    {() => (
+                                      <div className="dock-drag-card">
+                                        <span aria-hidden="true">{entry.symbol}</span>
+                                        <div>
+                                          <strong>{entry.name}</strong>
+                                          <small>{entry.description}</small>
+                                        </div>
+                                        <span aria-hidden="true">⠿</span>
                                       </div>
-                                      <span aria-hidden="true">⠿</span>
-                                    </div>
-                                  )}
-                                </Drawer.Item>
+                                    )}
+                                  </Drawer.Item>
+                                ) : (
+                                  <button
+                                    className="dock-drag-card"
+                                    draggable
+                                    disabled={saving || media.busy}
+                                    aria-label={'Drag ' + entry.name}
+                                    onClick={() => insert(entry)}
+                                    onDragStart={(event) => {
+                                      startObjectDrag(event.dataTransfer, site.id, entry.make());
+                                    }}
+                                  >
+                                    <span aria-hidden="true">{entry.symbol}</span>
+                                    <span>
+                                      <strong>{entry.name}</strong>
+                                      <small>{entry.description}</small>
+                                    </span>
+                                    <span aria-hidden="true">⠿</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   className="dock-add"
@@ -3712,9 +3942,36 @@ function Workbench({
                       )}
                     </div>
 
+                    <CanvasScopeTrail
+                      onSelect={(id) => {
+                        if (!panelReady()) return;
+                        const current = getPuck(),
+                          selector = id ? current.getSelectorForId(id) : null;
+                        setPromoted(id || '');
+                        current.dispatch({
+                          type: 'setUi',
+                          ui: { itemSelector: selector || null },
+                          recordHistory: false,
+                        });
+                      }}
+                    />
+                    <PageReferenceMenu
+                      site={site}
+                      onInsert={(block, target) => commitObject(block, undefined, target)}
+                    />
                     <ObjectRibbon
                       key={api.selectedItem?.props.id || 'page'}
                       site={site}
+                      canvas={viewport}
+                      panels={
+                        mode +
+                        ':' +
+                        inspectorPresence.mounted +
+                        ':' +
+                        libraryPresence.mounted +
+                        ':' +
+                        mobileLibraryOpen
+                      }
                       library={library}
                       open={insertOpen}
                       linkOpen={objectMenu === 'link'}
@@ -3765,10 +4022,6 @@ function Workbench({
                     <button
                       onClick={() => {
                         if (mode === 'design') changeMode('content');
-                        else if (persistentInspector)
-                          workbench.current
-                            ?.querySelector<HTMLElement>('.design-inspector')
-                            ?.focus({ preventScroll: true });
                         else if (inspectorVisible) closeInspector();
                         else setInspector(true);
                       }}
@@ -4024,7 +4277,7 @@ function Workbench({
                             choose Layout &amp; style.
                           </p>
                         ) : (
-                          <Puck.Fields />
+                          <Puck.Fields key={selectionId + ':' + selectedKind} />
                         )}
                         {selected.props.settings.composedContent && (
                           <p>
@@ -4274,8 +4527,9 @@ function Workbench({
                         workbench.current?.querySelector<HTMLButtonElement>(
                           '.component-actions-trigger',
                         ) || null;
-                      if (e.key === 'Tab') focusOutsideMenu(trigger, e.shiftKey);
-                      else (trigger || workbench.current)?.focus({ preventScroll: true });
+                      const available = trigger && !trigger.closest('[inert]') ? trigger : null;
+                      if (e.key === 'Tab') focusOutsideMenu(available, e.shiftKey);
+                      else (available || workbench.current)?.focus({ preventScroll: true });
                     }
                     if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
                       e.preventDefault();

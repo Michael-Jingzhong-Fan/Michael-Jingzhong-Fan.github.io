@@ -38,7 +38,7 @@ test('hover and click follow groups; one click edits text inside an entered grou
     const frame = page.frameLocator('iframe');
     const first = root.children[0].children[0],
       text = first.children[0];
-    const leaf = frame.locator('[data-canvas-component="' + text.id + '"]');
+    const leaf = frame.locator('.canvas-module[data-canvas-component="' + text.id + '"]');
     const title = leaf.getByRole('button', { name: 'Edit heading directly', exact: true });
     for (const id of [root.id, root.children[0].id, first.id]) {
       await title.hover();
@@ -49,7 +49,9 @@ test('hover and click follow groups; one click edits text inside an entered grou
       await expect(title).toHaveCSS('outline-style', 'none');
       await title.click();
       await expect(
-        frame.locator('[data-canvas-component="' + id + '"] > .selection-drag-border'),
+        frame.locator(
+          '.canvas-module[data-canvas-component="' + id + '"] > .selection-drag-border',
+        ),
       ).toBeVisible();
     }
     await title.click({ position: { x: 35, y: 12 } });
@@ -63,21 +65,33 @@ test('hover and click follow groups; one click edits text inside an entered grou
     // Selecting another column stays at the entered hierarchy instead of picking its text.
     const last = root.children[2];
     const lastTitle = frame
-      .locator('[data-canvas-component="' + last.children[0].children[0].id + '"]')
+      .locator('.canvas-module[data-canvas-component="' + last.children[0].children[0].id + '"]')
       .getByRole('button', { name: 'Edit heading directly', exact: true });
     await lastTitle.click();
     await page.keyboard.press('Backspace');
-    await expect(frame.locator('[data-canvas-component="' + last.id + '"]')).toHaveCount(0);
+    await expect(
+      frame.locator('.canvas-module[data-canvas-component="' + last.id + '"]'),
+    ).toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(frame.locator('[data-canvas-component="' + last.id + '"]')).toBeVisible();
+    await expect(
+      frame.locator('.canvas-module[data-canvas-component="' + last.id + '"]'),
+    ).toBeVisible();
     await page.keyboard.press('ControlOrMeta+Shift+z');
-    await expect(frame.locator('[data-canvas-component="' + last.id + '"]')).toHaveCount(0);
-    const firstColumn = frame.locator('[data-canvas-component="' + root.children[0].id + '"]');
-    const secondColumn = frame.locator('[data-canvas-component="' + root.children[1].id + '"]');
+    await expect(
+      frame.locator('.canvas-module[data-canvas-component="' + last.id + '"]'),
+    ).toHaveCount(0);
+    const firstColumn = frame.locator(
+      '.canvas-module[data-canvas-component="' + root.children[0].id + '"]',
+    );
+    const secondColumn = frame.locator(
+      '.canvas-module[data-canvas-component="' + root.children[1].id + '"]',
+    );
     const before = (await firstColumn.boundingBox())!;
     const second = (await secondColumn.boundingBox())!;
     expect(Math.abs(before.width - second.width)).toBeLessThan(2);
-    const outer = (await frame.locator('[data-canvas-component="' + root.id + '"]').boundingBox())!;
+    const outer = (await frame
+      .locator('.canvas-module[data-canvas-component="' + root.id + '"]')
+      .boundingBox())!;
     expect(before.width).toBeGreaterThan(outer.width * 0.42);
     await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     const saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();

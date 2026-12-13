@@ -1,8 +1,8 @@
 import { capabilities } from './capabilities';
 import { newBlock, type SiteBlock } from './site-builder';
-import { encodeCanvasBlocks, type CanvasData } from './visual-adapter';
+import { fromCanvas, replaceCanvasBlocks, type CanvasData } from './visual-adapter';
 import { libraryKind } from './page-design';
-import { hasContentSlot } from './content-composition';
+import { placeObject, type InsertTarget } from './section-layout';
 import type { MediaKind } from './media-upload';
 
 /** Media compatibility follows the component contract, including custom link thumbnails. */
@@ -11,7 +11,7 @@ export function canReplaceCanvasMedia(kind: SiteBlock['kind'], media: MediaKind)
     ? (capabilities[kind].fields as readonly string[]).includes('imageUrl')
     : kind === media;
 }
-export type MediaPlacement = { id?: string; position: 'inside' | 'before' | 'after' | 'replace' };
+export type MediaPlacement = { id?: string; position: InsertTarget['position'] | 'replace' };
 export type UploadedMedia = { kind: MediaKind; url: string; name: string };
 /** Resolve the anchor again at commit time so asynchronous uploads preserve later writing. */
 export function placeCanvasMedia(
@@ -55,17 +55,18 @@ export function placeCanvasMedia(
       ...(file.kind === 'image' ? {} : { [file.kind + 'Url']: file.url }),
     },
   }));
-  const nodes = encodeCanvasBlocks(blocks);
-  if (existing && target.position === 'inside') {
-    if (!hasContentSlot({ kind: libraryKind(existing.type), settings: existing.props.settings }))
-      throw Error('Choose a section that can contain media.');
-    existing.props.children = [...(existing.props.children || []), ...nodes];
-  } else if (location) {
-    if (libraryKind(existing!.type) === 'navigation') {
-      // Navigation rails contain only navigation; media always belongs to page content.
-      data.content.push(...nodes);
-    } else
-      location.items.splice(location.index + (target.position === 'after' ? 1 : 0), 0, ...nodes);
-  } else data.content.push(...nodes);
-  return { data, selectedId: blocks[0].id };
+  let content = fromCanvas(data);
+  let selectedId = blocks[0].id;
+  for (const block of blocks) {
+    const anchor = target.id;
+    const position = target.position === 'replace' ? 'inside' : target.position;
+    content = placeObject(content, block, { id: anchor, position });
+    function contains(items: SiteBlock[]): boolean {
+      return items.some((b) => b.id === block.id || contains(b.children));
+    }
+    if (!contains(content) && anchor) selectedId = anchor;
+    if (position !== 'inside')
+      target = { id: contains(content) ? block.id : anchor, position: 'after' };
+  }
+  return { data: replaceCanvasBlocks(data, content), selectedId };
 }

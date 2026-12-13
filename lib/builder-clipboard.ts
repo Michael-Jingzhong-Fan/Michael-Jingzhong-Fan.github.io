@@ -1,7 +1,7 @@
 import type { SiteBlock, SitePage } from './site-builder';
 
 export type BuilderPacket =
-  | { format: 'in-between-component'; siteId: string; block: SiteBlock }
+  | { format: 'in-between-component'; siteId: string; block: SiteBlock; cut?: boolean }
   | { format: 'in-between-page'; siteId: string; page: SitePage };
 
 // Diagram-style keyboard copying must also work when a browser emits no native
