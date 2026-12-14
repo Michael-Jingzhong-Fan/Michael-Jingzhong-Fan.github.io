@@ -73,3 +73,63 @@ export function clearCanvasDrop(element?: HTMLElement | null) {
   element?.removeAttribute('data-object-drop');
   element?.removeAttribute('data-drop-label');
 }
+
+/** A provisional object accepts content, while its surroundings retain the previous scope. */
+export function insertionScopeAt(
+  doc: Document,
+  x: number,
+  y: number,
+  selected: string | undefined,
+  pending?: { id: string; scope?: string },
+) {
+  const elementFor = (id: string) =>
+    doc.querySelector<HTMLElement>(
+      '.canvas-module[data-canvas-component="' + CSS.escape(id) + '"]',
+    );
+  const containsPoint = (element: HTMLElement) => {
+    const r = element.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+  let scope = selected;
+  let escaped = false;
+  if (pending) {
+    const candidate = elementFor(pending.id),
+      r = candidate?.getBoundingClientRect();
+    escaped = !candidate || !containsPoint(candidate);
+    scope =
+      candidate && containsPoint(candidate) && r && dropPosition(r, x, y, true) === 'inside'
+        ? pending.id
+        : pending.scope;
+  }
+  // Leaving a selected container is an intentional move outward, not an invalid drop.
+  if (scope) {
+    let element = elementFor(scope);
+    while (element && !containsPoint(element)) {
+      escaped = true;
+      element = element.parentElement?.closest<HTMLElement>('.canvas-module') || null;
+    }
+    scope = element?.dataset.canvasComponent;
+  }
+  if (escaped) {
+    const raw = [...doc.querySelectorAll<HTMLElement>('.canvas-module')]
+      .filter(containsPoint)
+      .sort((a, b) => (a.contains(b) ? 1 : b.contains(a) ? -1 : 0))[0];
+    const id =
+      raw &&
+      childInScope(
+        raw.dataset.canvasComponent!,
+        scope,
+        (key) =>
+          elementFor(key)?.parentElement?.closest<HTMLElement>('.canvas-module')?.dataset
+            .canvasComponent,
+      );
+    const container = id && elementFor(id);
+    if (
+      container &&
+      container.hasAttribute('data-object-container') &&
+      dropPosition(container.getBoundingClientRect(), x, y, true) === 'inside'
+    )
+      scope = id;
+  }
+  return scope;
+}

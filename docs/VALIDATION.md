@@ -586,3 +586,17 @@ Final verification on the completed implementation:
 - The production Next.js build, strict TypeScript, ESLint, Prettier and Git whitespace checks passed. Desktop and 390×844 mobile captures were inspected, including an unresolved nested box and insertion controls after closing a covering properties panel.
 
 These checks used an isolated local frontend, Rust API and PostgreSQL database. Physical touch devices, Safari and the live VPS were not exercised, and no live release was published. Use the normal development-preview build to test this update. See [Scoped insertion and boxes](SCOPED-BOX-EDITOR.md).
+
+## Persistent Box tools and inferred insertion intent · 14 December 2026
+
+The fixed toolbar now has a compact draggable Box tool and a separate catalogue of specialised objects and saved designs in both Layout and Content. Provisional insertion intent stays outside saved documents: an initial quiet outline allows immediate nesting or sibling insertion, while typing, media and explicit selection resolve the normal editing scope. Object, file and direct-move targeting share the same outward-scope inference, so a selection cannot trap a clearly outside drop.
+
+A real mouse drag followed immediately by real keystrokes reproduced lost characters in the previous component-owned input. The new native writing surface belongs to the canvas frame and survives type inference, reparenting and automatic Content switching. Its saved content still uses the ordinary shared text/media/section contracts. Returning to Page scope closes the surface. Cancelling a held drag consumes its eventual release and preserves the precise selection before clipboard operations.
+
+Verification uses the isolated local Next.js frontend, Rust API and PostgreSQL database:
+
+- All **163 Node/model/gateway tests passed**.
+- The affected editor suite passed **21 Chromium journeys** and **20 Firefox journeys**, with the Chromium-CDP touch-injection journey explicitly skipped in Firefox. Coverage includes real Box dragging, immediate typing without artificial keystroke delays, text-to-image composition, Layout-to-Content media transitions, invisible provisional nesting/sibling intent, outside drops, mobile editing, saved designs, native and structural undo, cut/paste, shared headers, navigation docking and resizing.
+- Production build, strict TypeScript, ESLint, Prettier and whitespace checks passed. Mobile and desktop captures were inspected. A final compact-tool styling and guidance-text pass received another production build and focused cross-browser insertion/navigation checks. An intermittent Firefox navbar drop exposed a separate sidebar-library drag path; sidebar and toolbar palette objects now share the native drag contract, and autosave queues placement without disabling the drag source. Final focused Chrome and Firefox checks passed for sidebar/catalogue docking and complete template authoring, including local publication and an anonymous rendered-page check.
+
+There are no backend contract changes or migrations in this follow-up. Rust tests were not rerun because the backend did not change. Physical touch devices, Safari and the live VPS were not exercised. No live release was published; build the latest development preview to try the update.

@@ -14,6 +14,7 @@ export type InsertTarget = {
   position: InsertPosition;
   link?: boolean;
   writing?: boolean;
+  dock?: 'top' | 'left' | 'right' | 'bottom';
 };
 export function insertionPoint(block?: Pick<SiteBlock, 'id' | 'kind' | 'settings'>): InsertTarget {
   return block ? { id: block.id, position: 'inside' } : { position: 'inside' };

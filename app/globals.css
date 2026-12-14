@@ -5399,26 +5399,33 @@ body:has(.canvas-page) {
 .canvas-page .surface-content > .canvas-composition {
   min-height: 300px;
 }
-.canvas-page:not(.navigation-drag-active) {
+.canvas-page:not(.navigation-drag-active):not([data-navigation-object-drag='true']) {
   --surface-left-size: 0px !important;
   --surface-right-size: 0px !important;
 }
-.canvas-page:not(.navigation-drag-active):not(:has(.navigation-dock[data-edge='left']))
+.canvas-page:not(.navigation-drag-active):not([data-navigation-object-drag='true']):not(
+    :has(.navigation-dock[data-edge='left'])
+  )
   .surface-left,
-.canvas-page:not(.navigation-drag-active):not(:has(.navigation-dock[data-edge='right']))
+.canvas-page:not(.navigation-drag-active):not([data-navigation-object-drag='true']):not(
+    :has(.navigation-dock[data-edge='right'])
+  )
   .surface-right {
   display: none;
 }
-.canvas-page:not(.navigation-drag-active) .surface-top:not(:has(.navigation-dock)),
-.canvas-page:not(.navigation-drag-active) .surface-bottom:not(:has(.navigation-dock)) {
+.canvas-page:not(.navigation-drag-active):not([data-navigation-object-drag='true'])
+  .surface-top:not(:has(.navigation-dock)),
+.canvas-page:not(.navigation-drag-active):not([data-navigation-object-drag='true'])
+  .surface-bottom:not(:has(.navigation-dock)) {
   display: none;
 }
-.canvas-page:not(.navigation-drag-active) .frame-drop {
+.canvas-page:not(.navigation-drag-active):not([data-navigation-object-drag='true']) .frame-drop {
   padding: 0;
   border: 0;
   background: transparent;
 }
-.canvas-page:not(.navigation-drag-active) .frame-drop-label {
+.canvas-page:not(.navigation-drag-active):not([data-navigation-object-drag='true'])
+  .frame-drop-label {
   display: none;
 }
 .canvas-page:has(.navigation-dock[data-edge='left']) {
@@ -5427,11 +5434,12 @@ body:has(.canvas-page) {
 .canvas-page:has(.navigation-dock[data-edge='right']) {
   --surface-right-size: 220px !important;
 }
-.canvas-page.navigation-drag-active .frame-drop {
+.canvas-page:is(.navigation-drag-active, [data-navigation-object-drag='true']) .frame-drop {
   border: 2px dashed var(--gold);
   min-height: 44px;
 }
-.canvas-page.navigation-drag-active .frame-drop-label {
+.canvas-page:is(.navigation-drag-active, [data-navigation-object-drag='true']) .frame-drop-label {
+  display: block;
   pointer-events: none;
 }
 .canvas-page .canvas-inline-field {
@@ -5608,10 +5616,10 @@ body:has(.canvas-page) {
   background: var(--panel);
   box-shadow: 0 12px 32px #0009;
 }
-.canvas-page.navigation-drag-active.empty-edge-left {
+.canvas-page:is(.navigation-drag-active, [data-navigation-object-drag='true']).empty-edge-left {
   --surface-left-size: 64px !important;
 }
-.canvas-page.navigation-drag-active.empty-edge-right {
+.canvas-page:is(.navigation-drag-active, [data-navigation-object-drag='true']).empty-edge-right {
   --surface-right-size: 64px !important;
 }
 @media (max-width: 680px) {

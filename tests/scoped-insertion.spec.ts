@@ -6,7 +6,11 @@ import { newMagicBox, pageView } from '../lib/magic-box';
 import { newSection, newText } from '../lib/section-layout';
 const origin = 'http://127.0.0.1:3000',
   headers = { origin };
-async function open(page: Page, blocks: SiteDefinition['pages'][number]['blocks']) {
+async function open(
+  page: Page,
+  blocks: SiteDefinition['pages'][number]['blocks'],
+  mode: 'design' | 'content' = 'content',
+) {
   await rememberContentView(page);
   expect(
     (await page.request.post('/api/auth/login', { headers, data: { key: ownerKey } })).ok(),
@@ -22,7 +26,14 @@ async function open(page: Page, blocks: SiteDefinition['pages'][number]['blocks'
     blocks: [{ ...newText(), text: 'A linked note' }],
   });
   expect((await page.request.post('/api/admin/sites', { headers, data: site })).ok()).toBe(true);
-  await page.goto('/studio/sites?site=' + site.id + '&tool=content&editor=content');
+  await page.goto(
+    '/studio/sites?site=' +
+      site.id +
+      '&tool=' +
+      (mode === 'design' ? 'design' : 'content') +
+      '&editor=' +
+      (mode === 'design' ? 'layout' : mode),
+  );
   await expect(page.locator('.design-workbench')).toBeVisible({ timeout: 20000 });
   return site;
 }
@@ -196,8 +207,8 @@ test('boxes infer media and writing, page drags link existing content, and dock 
       viewport = (await page.locator('.design-viewport').boundingBox())!,
       dock = (await page.locator('.design-inspector').boundingBox())!;
     expect(dock.y).toBeGreaterThanOrEqual(viewport.y - 1);
-    expect(plus.x + plus.width).toBeLessThanOrEqual(viewport.x + viewport.width);
-    expect(plus.x + plus.width).toBeLessThanOrEqual(dock.x);
+    expect(plus.y).toBeLessThan(viewport.y);
+    await expect(page.getByRole('button', { name: 'Add a box', exact: true })).toBeVisible();
     await node().click({ position: { x: 3, y: 3 } });
     await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeVisible();
     const png = await page.evaluate(() => {
@@ -428,21 +439,170 @@ test('touch holds move only the selectable group and quick swipes do not move ob
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await expect(page.getByRole('button', { name: 'Add objects', exact: true })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Add objects', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Return to canvas', exact: true }).click();
     const plus = page.getByRole('button', { name: 'Add objects', exact: true });
     await expect(plus).toBeVisible();
     const plusBounds = (await plus.boundingBox())!,
       canvasBounds = (await page.locator('.design-viewport').boundingBox())!;
-    expect(plusBounds.x + plusBounds.width).toBeLessThanOrEqual(
-      canvasBounds.x + canvasBounds.width,
-    );
-    expect(plusBounds.y + plusBounds.height).toBeLessThanOrEqual(
-      canvasBounds.y + canvasBounds.height,
-    );
+    expect(plusBounds.y).toBeLessThan(canvasBounds.y);
     await page.screenshot({ path: test.info().outputPath('scope-mobile.png') });
   } finally {
     await touch.detach();
+    await close(page, site);
+  }
+});
+
+test('the persistent Box tool accepts typing immediately in Layout and media preserves that writing', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const site = await open(page, [], 'design'),
+    frame = page.frameLocator('iframe');
+  try {
+    const source = (await page
+      .getByRole('button', { name: 'Add a box', exact: true })
+      .boundingBox())!;
+    const destination = (await frame
+      .locator('[data-puck-dropzone="root:default-zone"]')
+      .boundingBox())!;
+    expect(source.height).toBeLessThanOrEqual(36);
+    expect(
+      (await page.getByRole('button', { name: 'Add objects', exact: true }).boundingBox())!.height,
+    ).toBeLessThanOrEqual(36);
+    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+      destination.x + destination.width / 2,
+      destination.y + destination.height / 2,
+      { steps: 12 },
+    );
+    await page.mouse.move(
+      destination.x + destination.width / 2 + 1,
+      destination.y + destination.height / 2,
+    );
+    await page.mouse.up();
+    await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeFocused();
+    await expect(page.locator('.editor-mode-design')).toBeVisible();
+    await expect(frame.locator('.selection-drag-border')).toHaveCount(0);
+    await page.keyboard.type('A note without another click');
+    await expect(
+      frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
+    ).toHaveValue('A note without another click');
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0]?.text)
+      .toBe('A note without another click');
+    const textId = (await saved(page, site)).pages[0].blocks[0].id;
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await expect(page.locator('.editor-mode-design')).toBeVisible();
+    const png = Buffer.from(
+      await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 4;
+        canvas.getContext('2d')!.fillRect(0, 0, 4, 4);
+        return canvas.toDataURL().split(',')[1];
+      }),
+      'base64',
+    );
+    await frame.locator('.canvas-module[data-canvas-component="' + textId + '"]').evaluate(
+      (el, bytes) => {
+        const w = el.ownerDocument.defaultView!,
+          data = new w.DataTransfer(),
+          r = el.getBoundingClientRect();
+        data.items.add(new w.File([new Uint8Array(bytes)], 'memory.png', { type: 'image/png' }));
+        el.dispatchEvent(
+          new w.DragEvent('drop', {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer: data,
+            clientX: r.left + r.width / 2,
+            clientY: r.top + r.height / 2,
+          }),
+        );
+      },
+      [...png],
+    );
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children.map((b) => b.kind))
+      .toEqual(['markdown', 'image']);
+    expect((await saved(page, site)).pages[0].blocks[0].children[0].text).toBe(
+      'A note without another click',
+    );
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a box', exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Insertion scope' })
+      .getByRole('button', { name: 'Page', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Add a box', exact: true }).click();
+    await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeFocused();
+    await page.keyboard.type('Mobile writing');
+    await expect(
+      frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
+    ).toHaveValue('Mobile writing');
+    await expect(page.locator('.editor-mode-content')).toBeVisible();
+    await expect(
+      page.getByRole('complementary', { name: 'Design inspector', exact: true }),
+    ).not.toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('mobile-box-writing.png') });
+  } finally {
+    await close(page, site);
+  }
+});
+
+test('provisional insertion permits both siblings and children and clear outside drops escape an explicit scope', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const root = newSection(),
+    other = newSection();
+  root.title = 'Original scope';
+  other.title = 'Other scope';
+  other.children = [{ ...newText(), text: 'Other writing' }];
+  const site = await open(page, [root, other], 'design'),
+    frame = page.frameLocator('iframe');
+  const node = (id: string) => frame.locator('.canvas-module[data-canvas-component="' + id + '"]');
+  try {
+    await node(root.id).click();
+    await page.getByRole('button', { name: 'Add a box', exact: true }).click();
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children.length)
+      .toBe(1);
+    const first = (await saved(page, site)).pages[0].blocks[0].children[0];
+    await expect(node(first.id)).toHaveAttribute('data-provisional-object', 'true');
+    const second = newMagicBox();
+    await objectDrop(node(root.id), site.id, second, 'after');
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children.length)
+      .toBe(2);
+    expect((await saved(page, site)).pages[0].blocks[0].children[0].children).toHaveLength(0);
+    const child = newMagicBox();
+    await objectDrop(node(second.id), site.id, child);
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children[1].children.length)
+      .toBe(1);
+    await page
+      .getByRole('navigation', { name: 'Insertion scope' })
+      .getByRole('button', { name: 'Page', exact: true })
+      .click();
+    await node(root.id).click();
+    const outside = newMagicBox();
+    await objectDrop(node(other.id), site.id, outside, 'after');
+    await expect.poll(async () => (await saved(page, site)).pages[0].blocks.length).toBe(3);
+    expect(
+      (await saved(page, site)).pages[0].blocks.find((b) => b.id === other.id)!.children,
+    ).toHaveLength(1);
+    await page.getByRole('button', { name: 'Add objects', exact: true }).click();
+    const dock = page.getByRole('group', { name: 'Choose an object to insert' });
+    await expect(
+      dock.getByRole('heading', { name: 'Browse components', exact: true }),
+    ).toBeVisible();
+    await expect(dock.getByRole('button', { name: 'Add Image', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a box', exact: true })).toBeVisible();
+  } finally {
     await close(page, site);
   }
 });

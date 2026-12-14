@@ -39,7 +39,7 @@ async function open(page: Page, id: string) {
   );
   return site;
 }
-async function drag(page: Page, source: Locator, target: Locator) {
+async function dragToRightDock(page: Page, source: Locator, target: Locator) {
   await source.scrollIntoViewIfNeeded();
   const start = await source.boundingBox();
   expect(start).toBeTruthy();
@@ -49,12 +49,13 @@ async function drag(page: Page, source: Locator, target: Locator) {
     steps: 5,
   });
   await page.waitForTimeout(180);
-  await target.evaluate((element) =>
-    element.scrollIntoView({ block: 'center', behavior: 'instant' }),
-  );
-  const end = await target.boundingBox();
-  expect(end).toBeTruthy();
-  await page.mouse.move(end!.x + end!.width / 2, end!.y + end!.height / 2, { steps: 30 });
+  const end = (await target.boundingBox())!;
+  await page.mouse.move(end.x + end.width * 0.85, end.y + 80, { steps: 30 });
+  const rail = target.locator('[data-frame-edge="right"]');
+  await expect(rail).toBeVisible();
+  const r = (await rail.boundingBox())!;
+  await page.mouse.move(r.x + r.width / 2, r.y + 60, { steps: 10 });
+  await page.mouse.move(r.x + r.width / 2 + 1, r.y + 61);
   await page.waitForTimeout(180);
   await page.mouse.up();
 }
@@ -81,8 +82,8 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('navigation');
-    const card = page.getByTestId('drawer-item:navigation');
-    await drag(page, card, frame.locator('[data-frame-edge="right"]'));
+    const card = page.getByRole('button', { name: 'Drag Navigation dock', exact: true });
+    await dragToRightDock(page, card, frame.locator('.canvas-page'));
     const nav = frame.locator('.navigation-dock[data-edge="right"]');
     await expect(nav).toHaveCount(1);
     await expect(nav).toHaveClass(/navigation-vertical/);
@@ -96,8 +97,12 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
       /navigation-horizontal/,
     );
     await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
-    await page.getByRole('button', { name: 'Add objects', exact: true }).click();
-    await page.getByRole('button', { name: 'Add Text', exact: true }).click();
+    await page.getByRole('button', { name: 'Add a box', exact: true }).click();
+    await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeFocused();
+    await page.keyboard.type('A new heading');
+    await frame
+      .getByRole('textbox', { name: 'Edit text directly', exact: true })
+      .press('ControlOrMeta+Enter');
     await page.getByRole('combobox', { name: 'Text style', exact: true }).selectOption('heading');
     await expect(frame.locator('.text-style-heading')).toHaveCount(4);
     await page.getByRole('button', { name: 'Page actions', exact: true }).click();

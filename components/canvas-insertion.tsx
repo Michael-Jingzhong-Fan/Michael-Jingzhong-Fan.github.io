@@ -1,28 +1,26 @@
 'use client';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { registerOverlayPortal, useGetPuck, usePuck } from '@puckeditor/core';
-import { newBlock, type SiteDefinition, type SiteBlock } from '@/lib/site-builder';
-import {
-  newSection,
-  newText,
-  insertionPoint,
-  type ObjectPatch,
-  type InsertTarget,
-} from '@/lib/section-layout';
+import { type SiteDefinition, type SiteBlock } from '@/lib/site-builder';
+import { insertionPoint, type ObjectPatch, type InsertTarget } from '@/lib/section-layout';
 import { canvasDropTarget, clearCanvasDrop, markCanvasDrop } from '@/lib/canvas-scope';
 import { newMagicBox, pageView } from '@/lib/magic-box';
 import { uncoveredCanvas } from '@/lib/canvas-viewport';
+import { useCanvasIntent } from './canvas-intent';
+import { insertionScopeAt } from '@/lib/canvas-scope';
 import { nextCanvasSelection } from '@/lib/editor-selection';
 import { libraryKind } from '@/lib/page-design';
 import { dockCategories, type LibraryItem } from '@/lib/page-design';
 import { isTextObject, textStyle } from '@/lib/text-object';
 import { SiteLinkPicker } from './site-link-picker';
 let pageDrag = false;
+let incomingKind: SiteBlock['kind'] | undefined;
 let activeMove: { id: string; scope?: string } | undefined;
 export const objectDragType = 'application/x-in-between-object';
 export function startObjectDrag(transfer: DataTransfer, siteId: string, block: SiteBlock) {
   activeMove = undefined;
   pageDrag = false;
+  incomingKind = block.kind;
   transfer.setData(objectDragType, JSON.stringify({ siteId, block }));
   transfer.effectAllowed = 'copy';
 }
@@ -61,18 +59,6 @@ export function SelectedMoveHandle({ id }: { id: string }) {
     </button>
   );
 }
-const basicFactories = {
-  Box: newMagicBox,
-  Section: newSection,
-  Text: newText,
-  Image: () => newBlock('image'),
-  View: () => ({ ...newBlock('page-embed'), title: '', href: '', settings: { clickable: false } }),
-  Video: () => newBlock('video'),
-  Audio: () => newBlock('audio'),
-  'Media embed': () => newBlock('embed'),
-  Divider: () => newBlock('divider'),
-  Button: () => newBlock('button'),
-};
 export function ObjectRibbon({
   site,
   library,
@@ -102,26 +88,10 @@ export function ObjectRibbon({
   setLinkOpen: (open: boolean) => void;
   busy: boolean;
 }) {
-  const supported = (name: string) =>
-    library.some(
-      (i) =>
-        i.kind ===
-        {
-          Box: 'layout',
-          Section: 'layout',
-          Text: 'markdown',
-          Image: 'image',
-          View: 'page-embed',
-          Video: 'video',
-          Audio: 'audio',
-          'Media embed': 'embed',
-          Divider: 'divider',
-          Button: 'button',
-        }[name],
-    );
   const api = usePuck(),
     get = useGetPuck();
   const selected = api.selectedItem;
+  const intent = useCanvasIntent();
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState(false);
   const ribbon = useRef<HTMLDivElement>(null);
@@ -130,10 +100,17 @@ export function ObjectRibbon({
     if (!open && !linkOpen) return;
     function place() {
       const r = ribbon.current?.getBoundingClientRect();
+      const v = canvas.current?.getBoundingClientRect();
       if (r)
         setPosition({
           top: Math.min(r.bottom + 6, innerHeight - 160),
-          left: Math.max(8, Math.min(r.left, innerWidth - 440)),
+          left: Math.max(
+            v?.left || 8,
+            Math.min(
+              r.left,
+              (v?.right || innerWidth) - Math.min(340, (v?.width || innerWidth) - 16),
+            ),
+          ),
         });
     }
     function dismiss(e: Event) {
@@ -172,7 +149,7 @@ export function ObjectRibbon({
       });
       window.removeEventListener('resize', place);
     };
-  }, [open, linkOpen, onClose, setLinkOpen]);
+  }, [open, linkOpen, onClose, setLinkOpen, canvas]);
   useEffect(() => {
     if (!open && !linkOpen) return;
     const field = ribbon.current?.querySelector<HTMLElement>(
@@ -217,9 +194,11 @@ export function ObjectRibbon({
   }
   const destination = open
     ? target
-    : insertionPoint(
-        selected ? { ...selected.props, kind: libraryKind(selected.type) } : undefined,
-      );
+    : intent.provisional
+      ? { id: intent.provisional.scope, position: 'inside' as const }
+      : insertionPoint(
+          selected ? { ...selected.props, kind: libraryKind(selected.type) } : undefined,
+        );
   const [floating, setFloating] = useState({
     right: 20,
     bottom: 20,
@@ -280,12 +259,18 @@ export function ObjectRibbon({
       aria-label="Insert and format objects"
     >
       <button
-        className="object-dock-trigger"
-        style={{
-          right: floating.right,
-          bottom: floating.bottom,
-          visibility: floating.visible ? 'visible' : 'hidden',
-        }}
+        className="magic-box-tool"
+        aria-label="Add a box"
+        title="Add a box · drag into your page"
+        draggable={!busy}
+        disabled={busy}
+        onDragStart={(e) => startObjectDrag(e.dataTransfer, site.id, newMagicBox())}
+        onClick={() => onInsert(newMagicBox(), destination)}
+      >
+        ◇
+      </button>
+      <button
+        className="object-dock-trigger toolbar-component-tool"
         data-insert-trigger
         disabled={busy}
         aria-label="Add objects"
@@ -299,17 +284,19 @@ export function ObjectRibbon({
         <aside
           className="object-insertion-dock"
           style={{
-            right: floating.right,
-            bottom: floating.bottom + 60,
+            left: position.left,
+            top: position.top,
+            bottom: 'auto',
+            right: 'auto',
             width: Math.min(340, floating.width),
-            maxHeight: floating.height,
+            maxHeight: `calc(100dvh - ${position.top + 12}px)`,
           }}
           data-dragging={dragging || undefined}
           role="group"
           aria-label="Choose an object to insert"
         >
           <header>
-            <h2>Add to your page</h2>
+            <h2>Components & saved designs</h2>
             <button onClick={onClose} aria-label="Close insertion dock">
               ×
             </button>
@@ -323,79 +310,23 @@ export function ObjectRibbon({
             </label>
           </header>
           <div className="object-dock-scroll">
-            <h3>Common objects</h3>
-            <p className="design-help">
-              Select a section to work inside it. Drag to its children’s edges to share space. A Box
-              becomes what you put into it.
-            </p>
-            <div className="object-dock-grid">
-              {Object.entries(basicFactories)
-                .filter(([name]) => !query || name.toLowerCase().includes(query.toLowerCase()))
-                .map(([name, make]) => (
-                  <button
-                    key={name}
-                    disabled={busy || !supported(name)}
-                    draggable={!busy && supported(name)}
-                    aria-label={'Add ' + name}
-                    onDragEnd={() => setDragging(false)}
-                    onDragStart={(e) => {
-                      activeMove = undefined;
-                      pageDrag = false;
-                      e.dataTransfer.setDragImage(e.currentTarget, 12, 12);
-                      requestAnimationFrame(() => setDragging(true));
-                      e.dataTransfer.setData(
-                        objectDragType,
-                        JSON.stringify({ siteId: site.id, block: make() }),
-                      );
-                      e.dataTransfer.effectAllowed = 'copy';
-                    }}
-                    onClick={() => onInsert(make(), destination)}
-                  >
-                    <span aria-hidden="true">
-                      {
-                        (
-                          {
-                            Box: '◇',
-                            Section: '▢',
-                            Text: 'T',
-                            Image: '▧',
-                            View: '▣',
-                            Video: '▶',
-                            Audio: '♫',
-                            'Media embed': '▣',
-                            Divider: '—',
-                            Button: '↗',
-                          } as Record<string, string>
-                        )[name]
-                      }
-                    </span>
-                    {name}
-                  </button>
-                ))}
-            </div>
-            <h3>Presets & applications</h3>
+            <h3>Browse components</h3>
             {[...dockCategories, { id: 'saved', name: 'Your saved designs' }].map((category) => {
               const items = library.filter(
                 (i) =>
                   i.category === category.id &&
                   (i.category === 'saved' ||
-                    (![
-                      'navigation',
-                      'hero',
+                    i.type !== i.kind ||
+                    ![
+                      'layout',
                       'markdown',
                       'heading',
                       'quote',
-                      'callout',
-                      'links',
                       'image',
-                      'page-embed',
-                      'video',
                       'audio',
-                      'embed',
-                      'divider',
-                      'button',
-                    ].includes(i.kind) &&
-                      i.type !== 'layout')) &&
+                      'video',
+                      'page-embed',
+                    ].includes(i.kind)) &&
                   (!query ||
                     (i.name + ' ' + i.description).toLowerCase().includes(query.toLowerCase())),
               );
@@ -413,6 +344,7 @@ export function ObjectRibbon({
                       onDragStart={(e) => {
                         activeMove = undefined;
                         pageDrag = false;
+                        incomingKind = i.kind;
                         e.dataTransfer.setDragImage(e.currentTarget, 12, 12);
                         requestAnimationFrame(() => setDragging(true));
                         e.dataTransfer.setData(
@@ -529,6 +461,7 @@ export function useObjectDrop(
   ) => void,
 ) {
   const get = useGetPuck();
+  const intent = useCanvasIntent();
   const current = useRef(onDropObject);
   useEffect(() => {
     current.current = onDropObject;
@@ -544,7 +477,39 @@ export function useObjectDrop(
     }
     function target(e: DragEvent) {
       const api = get();
-      const scope = activeMove ? activeMove.scope : api.selectedItem?.props.id;
+      if (incomingKind === 'navigation' && !activeMove) {
+        const page = doc.querySelector<HTMLElement>('.canvas-page');
+        if (!page) return;
+        const r = page.getBoundingClientRect();
+        const edge = (['left', 'right', 'top', 'bottom'] as const)
+          .map((edge) => ({
+            edge,
+            distance:
+              edge === 'left'
+                ? e.clientX - r.left
+                : edge === 'right'
+                  ? r.right - e.clientX
+                  : edge === 'top'
+                    ? e.clientY - r.top
+                    : r.bottom - e.clientY,
+          }))
+          .sort((a, b) => a.distance - b.distance)[0].edge;
+        clear();
+        page.dataset.navigationObjectDrag = 'true';
+        marked = doc.querySelector<HTMLElement>('.frame-drop-' + edge);
+        const location = { position: 'inside' as const, dock: edge };
+        if (marked) markCanvasDrop(marked, location);
+        return location;
+      }
+      const scope = activeMove
+        ? insertionScopeAt(doc, e.clientX, e.clientY, activeMove.scope)
+        : insertionScopeAt(
+            doc,
+            e.clientX,
+            e.clientY,
+            api.selectedItem?.props.id,
+            intent.pending.current,
+          );
       const found = canvasDropTarget(
         doc,
         e.clientX,
@@ -554,7 +519,7 @@ export function useObjectDrop(
         pageDrag ? 'page' : undefined,
       );
       clear();
-      if (found && activeMove?.id === found.target.id) return;
+      if (found && activeMove && activeMove.id === found.target.id) return;
       if (found) {
         marked = found.element;
         markCanvasDrop(marked, found.target);
@@ -574,6 +539,7 @@ export function useObjectDrop(
       e.stopImmediatePropagation();
       const location = target(e);
       clear();
+      doc.querySelector('.canvas-page')?.removeAttribute('data-navigation-object-drag');
       if (!location) return;
       try {
         const value = JSON.parse(e.dataTransfer.getData(objectDragType));
@@ -584,6 +550,8 @@ export function useObjectDrop(
       clear();
       activeMove = undefined;
       pageDrag = false;
+      incomingKind = undefined;
+      doc.querySelector('.canvas-page')?.removeAttribute('data-navigation-object-drag');
     };
     const leave = (e: DragEvent) => {
       if (!e.relatedTarget) clear();
@@ -602,7 +570,7 @@ export function useObjectDrop(
       doc.removeEventListener('dragleave', leave, true);
       doc.removeEventListener('dragend', end, true);
     };
-  }, [host, siteId, get]);
+  }, [host, siteId, get, intent.pending]);
 }
 
 /** A press starts a move only after crossing the drag threshold. Clicks keep their normal caret behavior. */
@@ -611,6 +579,7 @@ export function useScopedMove(
   commit: (block: SiteBlock | undefined, id: string | undefined, target: InsertTarget) => void,
 ) {
   const get = useGetPuck();
+  const intent = useCanvasIntent();
   const action = useRef(commit);
   action.current = commit;
   const suppress = useRef(false);
@@ -678,24 +647,51 @@ export function useScopedMove(
         doc.removeEventListener('pointermove', move, true);
         doc.removeEventListener('pointerup', up, true);
         doc.removeEventListener('pointercancel', abort, true);
-        doc.removeEventListener('keydown', key, true);
+        doc.defaultView?.removeEventListener('keydown', key, true);
+        doc.defaultView?.frameElement?.ownerDocument.defaultView?.removeEventListener(
+          'keydown',
+          key,
+          true,
+        );
         doc.defaultView?.removeEventListener('blur', abort);
         clearCanvasDrop(marked);
         ghost?.remove();
         origin?.removeAttribute('data-canvas-moving');
         if (target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
       };
-      const abort = () => {
+      const abort = (event?: Event) => {
         if (dragging) suppress.current = true;
         clean();
-        setTimeout(() => {
-          suppress.current = false;
-        }, 0);
+        if (dragging && event?.type === 'keydown') {
+          // Cancelling a held pointer must also consume its eventual release/click.
+          // Preserve the dragged selection after library Escape handlers have settled.
+          requestAnimationFrame(() => {
+            const selector = get().getSelectorForId(id);
+            if (selector)
+              get().dispatch({
+                type: 'setUi',
+                ui: { itemSelector: selector },
+                recordHistory: false,
+              });
+          });
+          doc.addEventListener(
+            'pointerup',
+            () =>
+              setTimeout(() => {
+                suppress.current = false;
+              }, 0),
+            { capture: true, once: true },
+          );
+        } else
+          setTimeout(() => {
+            suppress.current = false;
+          }, 0);
       };
       const key = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
           event.preventDefault();
-          abort();
+          event.stopImmediatePropagation();
+          abort(event);
         }
       };
       const move = (event: PointerEvent) => {
@@ -710,6 +706,7 @@ export function useScopedMove(
         event.stopImmediatePropagation();
         if (!dragging) {
           dragging = true;
+          intent.resolve();
           target.setPointerCapture(e.pointerId);
           suppress.current = true;
           origin?.setAttribute('data-canvas-moving', 'true');
@@ -727,7 +724,7 @@ export function useScopedMove(
           doc,
           event.clientX,
           event.clientY,
-          scope,
+          insertionScopeAt(doc, event.clientX, event.clientY, scope),
           (key) => get().getSelectorForId(key)?.zone?.split(':')[0],
         );
         location = found?.target.id === id ? undefined : found?.target;
@@ -754,7 +751,12 @@ export function useScopedMove(
       doc.addEventListener('pointermove', move, true);
       doc.addEventListener('pointerup', up, true);
       doc.addEventListener('pointercancel', abort, true);
-      doc.addEventListener('keydown', key, true);
+      doc.defaultView?.addEventListener('keydown', key, true);
+      doc.defaultView?.frameElement?.ownerDocument.defaultView?.addEventListener(
+        'keydown',
+        key,
+        true,
+      );
       doc.defaultView?.addEventListener('blur', abort);
     },
   };

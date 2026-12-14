@@ -4,6 +4,8 @@ import { MediaFileInput } from './media-file-input';
 import type { MediaKind } from '@/lib/media-upload';
 import { createPortal } from 'react-dom';
 import { useGetPuck } from '@puckeditor/core';
+import { useCanvasIntent } from './canvas-intent';
+import { insertionScopeAt } from '@/lib/canvas-scope';
 import { canvasDropTarget } from '@/lib/canvas-scope';
 import { dropPosition } from '@/lib/section-layout';
 import { libraryKind } from '@/lib/page-design';
@@ -50,6 +52,7 @@ type Marker = {
 /** Native file dragging is independent of the editor library's component dragging. */
 export function useCanvasMedia(siteId: string, commit: MediaCommit) {
   const get = useGetPuck();
+  const intent = useCanvasIntent();
   const locked = useRef(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -63,7 +66,13 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
       doc,
       event.clientX,
       event.clientY,
-      current.selectedItem?.props.id,
+      insertionScopeAt(
+        doc,
+        event.clientX,
+        event.clientY,
+        current.selectedItem?.props.id,
+        intent.pending.current,
+      ),
       (id) => current.getSelectorForId(id)?.zone?.split(':')[0],
     );
     if (!found) return;

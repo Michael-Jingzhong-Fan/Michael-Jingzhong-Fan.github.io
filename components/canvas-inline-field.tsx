@@ -171,7 +171,7 @@ export function CanvasInlineField({
   if (!value && !editing)
     return (
       <span className="canvas-empty-text" data-canvas-guidance>
-        {field === 'title' ? 'Add a heading in Content' : 'Add writing in Content'}
+        {field === 'title' ? 'Add a heading' : 'Add writing'}
       </span>
     );
   return (

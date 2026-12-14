@@ -1,5 +1,7 @@
 'use client';
 import './visual-canvas.css';
+import { BoxWritingOverlay } from './canvas-box-writer';
+import { CanvasIntentProvider, useCanvasIntent, CanvasObjectCommitContext } from './canvas-intent';
 import { useDockPresence } from './use-dock-presence';
 import { CanvasResizeContext, CanvasResizeControls, useCanvasObjectSize } from './canvas-resize';
 import { objectStyle, objectSizing } from '@/lib/object-sizing';
@@ -222,9 +224,6 @@ const MenuContext = createContext({
   },
   close: () => {},
 });
-const CanvasObjectCommitContext = createContext<
-  (block: SiteBlock | undefined, id: string | undefined, target: InsertTarget) => void
->(() => {});
 const CanvasViewContext = createContext<{
   structure: boolean;
   editable: boolean;
@@ -294,9 +293,20 @@ function CanvasFrameEvents({
   }, []);
   const frameRoot = useRef<HTMLDivElement>(null);
   const insertion = useContext(CanvasObjectCommitContext);
+  const insertionIntent = useCanvasIntent();
   const objectMenus = useContext(CanvasInsertContext);
   useObjectDrop(frameRoot, site.id, insertion);
   const moving = useScopedMove(frameRoot, insertion);
+  const typedInput = useEffectEvent((event: Event) => {
+    if (!textTarget(event.target)) return;
+    const id = (event.target as HTMLElement)
+      .closest('[data-canvas-component]')
+      ?.getAttribute('data-canvas-component');
+    if (id) {
+      insertionIntent.resolve();
+      insertionIntent.content.current(id);
+    }
+  });
   useEffect(() => {
     const doc = frameRoot.current?.ownerDocument;
     if (!doc) return;
@@ -424,6 +434,7 @@ function CanvasFrameEvents({
     const id =
       raw &&
       !current.appState.ui.isDragging &&
+      !insertionIntent.pending.current &&
       !frameRoot.current?.ownerDocument.querySelector('.canvas-move-ghost') &&
       !target?.closest('[data-editor-action],input,textarea,[contenteditable=true]')
         ? nextCanvasSelection(
@@ -461,6 +472,8 @@ function CanvasFrameEvents({
       if (target.closest('[data-canvas-component]') && !textTarget(target))
         event.stopImmediatePropagation();
     };
+    const input = (event: Event) => typedInput(event);
+    doc.addEventListener('input', input, true);
     doc.addEventListener('touchstart', touchStart, { capture: true, passive: true });
     doc.addEventListener('pointermove', hover, true);
     doc.addEventListener('pointerleave', leave, true);
@@ -468,6 +481,7 @@ function CanvasFrameEvents({
     doc.addEventListener('click', click, true);
     return () => {
       hovered.current?.removeAttribute('data-canvas-hover');
+      doc.removeEventListener('input', input, true);
       doc.removeEventListener('touchstart', touchStart, true);
       doc.removeEventListener('pointermove', hover, true);
       doc.removeEventListener('pointerleave', leave, true);
@@ -503,6 +517,7 @@ function CanvasFrameEvents({
             setNavigationIntent(getPuck().getItemById(id)?.type === 'navigation');
           }
         }}
+        data-provisional={!!insertionIntent.provisional || undefined}
         className={`canvas-page ${(navigationIntent || (!!api.selectedItem && libraryKind(api.selectedItem.type) === 'navigation')) && api.appState.ui.isDragging ? 'navigation-drag-active' : ''} ${contentOnly ? 'content-page' : ''} ${left ? '' : 'empty-edge-left'} ${right ? '' : 'empty-edge-right'} ${root?.top?.length ? '' : 'empty-edge-top'} ${root?.bottom?.length ? '' : 'empty-edge-bottom'}`}
         style={
           {
@@ -555,6 +570,7 @@ function CanvasFrameEvents({
         }}
       >
         {children}
+        <BoxWritingOverlay host={frameRoot} />
       </div>
     </ContentsContext.Provider>
   );
@@ -876,13 +892,32 @@ function CanvasModule({
 } & Omit<SiteBlock, 'kind' | 'children'>) {
   const selectCanvas = useContext(CanvasSelectionContext);
   const api = usePuck<DesignConfig>();
-  const { contentOnly, editable, structure } = useContext(CanvasViewContext);
+  const { contentOnly, structure } = useContext(CanvasViewContext);
   const parent = api.getSelectorForId(props.id)?.zone?.split(':')[0];
   const background =
     contentOnly &&
     layoutBackground({ kind, settings: props.settings }, parent) &&
     api.selectedItem?.props.id !== props.id;
   const selected = api.selectedItem?.props.id === props.id;
+  const insertionIntent = useCanvasIntent();
+  const provisional = insertionIntent.provisional?.id === props.id;
+  const writer = insertionIntent.writer;
+  const beginWriter = insertionIntent.beginWriter;
+  useEffect(() => {
+    if (
+      selected &&
+      (props.settings.magicBox || ['image', 'video', 'audio', 'page-embed'].includes(kind))
+    )
+      beginWriter(props.id, !!props.settings.magicBox);
+  }, [selected, kind, props.id, props.settings.magicBox, beginWriter]);
+  let writingExists = false;
+  if (writer) {
+    try {
+      writingExists = (api.getSelectorForId(writer.textId)?.index ?? -1) >= 0;
+    } catch {}
+  }
+  const writingHere = writer?.textId === props.id;
+
   const element = useRef<HTMLDivElement>(null);
   const sizing = objectSizing({ ...props, kind, children: [] }, site);
   useCanvasObjectSize(
@@ -953,6 +988,7 @@ function CanvasModule({
       ref={element}
       className={'canvas-module ' + blockClass({ ...props, settings, kind, children: [] })}
       data-canvas-component={props.id}
+      data-provisional-object={provisional || undefined}
       data-section-id={props.id}
       data-object-name={capabilities[kind].name}
       data-object-container={acceptsObject({ kind, settings }) ? '' : undefined}
@@ -974,11 +1010,13 @@ function CanvasModule({
         }
       }}
     >
-      {selected && kind !== 'navigation' && <SelectedMoveHandle id={props.id} />}
-      {selected && !['navigation', 'interface-frame', 'interface-part'].includes(kind) && (
-        <CanvasResizeControls id={props.id} kind={kind} size={sizing} element={element} />
-      )}
-      {selected && api.getPermissions({ item: api.selectedItem! }).drag && (
+      {selected && !provisional && kind !== 'navigation' && <SelectedMoveHandle id={props.id} />}
+      {selected &&
+        !provisional &&
+        !['navigation', 'interface-frame', 'interface-part'].includes(kind) && (
+          <CanvasResizeControls id={props.id} kind={kind} size={sizing} element={element} />
+        )}
+      {selected && !provisional && api.getPermissions({ item: api.selectedItem! }).drag && (
         <div
           className="selection-drag-border"
           data-editor-action
@@ -990,84 +1028,39 @@ function CanvasModule({
           }}
         />
       )}
-      <ObjectBox block={{ settings: { ...settings, sizing } }}>
-        <ModuleContent
-          block={{ ...props, settings, kind, children: [] }}
-          site={site}
-          navigation={navigation}
-        >
-          {children}
-        </ModuleContent>
-      </ObjectBox>
-      {editable &&
-        selected &&
-        (props.settings.magicBox || ['image', 'video', 'audio', 'page-embed'].includes(kind)) && (
-          <MagicBoxWriting id={props.id} empty={!!props.settings.magicBox} />
-        )}
-      {editable &&
-        ((kind === 'image' && !props.imageUrl) ||
-          (kind === 'video' && !props.settings.videoUrl) ||
-          (kind === 'audio' && !props.settings.audioUrl)) && (
-          <CanvasMediaPicker id={props.id} kind={kind as 'image' | 'video' | 'audio'} />
-        )}
-    </div>
-  );
-}
-function MagicBoxWriting({ id, empty }: { id: string; empty: boolean }) {
-  const insert = useContext(CanvasObjectCommitContext);
-  const media = useContext(CanvasMediaContext);
-  const [draft, setDraft] = useState('');
-  const composing = useRef(false);
-  const [writing] = useState(() => newBlock('markdown'));
-  function fill(value: string) {
-    setDraft(value);
-    if (composing.current) return;
-    insert(
-      { ...writing, title: '', text: value, settings: { authoringLayer: 'content' } },
-      undefined,
-      { id, position: 'inside', writing: true },
-    );
-  }
-  return (
-    <>
-      <textarea
-        className="magic-box-writing"
-        disabled={media.busy}
-        aria-label={empty ? 'Write in this box' : 'Add text to this object'}
-        placeholder={empty ? 'Type here, or drop media, a page or another box…' : 'Add text…'}
-        value={draft}
-        onCompositionStart={() => {
-          composing.current = true;
-        }}
-        onCompositionEnd={(event) => {
-          composing.current = false;
-          fill(event.currentTarget.value);
-        }}
-        onChange={(event) => fill(event.target.value)}
-        onKeyDown={(event) => {
-          if (modifierKey(event.nativeEvent, 'Enter')) {
-            event.preventDefault();
-            fill(draft);
-          }
-        }}
-      />
-      {empty && (
-        <label className="magic-box-media">
-          Add media
-          <input
-            type="file"
-            aria-label="Add media to this box"
-            accept="image/*,video/*,audio/*"
-            disabled={media.busy}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              if (file) media.choose([file], { id, position: 'inside' });
-              event.currentTarget.value = '';
-            }}
-          />
-        </label>
+      {writingHere ? (
+        <div data-box-writing-anchor style={{ minHeight: 64 }} />
+      ) : (
+        <ObjectBox block={{ settings: { ...settings, sizing } }}>
+          <ModuleContent
+            block={{ ...props, settings, kind, children: [] }}
+            site={site}
+            navigation={navigation}
+          >
+            {children}
+          </ModuleContent>
+        </ObjectBox>
       )}
-    </>
+      {selected &&
+        !writingHere &&
+        ['image', 'video', 'audio', 'page-embed'].includes(kind) &&
+        (!writer || !writingExists) &&
+        (writer?.id === props.id ? (
+          <div data-box-writing-anchor style={{ minHeight: 64 }} />
+        ) : (
+          <button
+            data-editor-action
+            onClick={() => insertionIntent.beginWriter(props.id, false, true)}
+          >
+            Add text…
+          </button>
+        ))}
+      {((kind === 'image' && !props.imageUrl) ||
+        (kind === 'video' && !props.settings.videoUrl) ||
+        (kind === 'audio' && !props.settings.audioUrl)) && (
+        <CanvasMediaPicker id={props.id} kind={kind as 'image' | 'video' | 'audio'} />
+      )}
+    </div>
   );
 }
 function InheritedContent({
@@ -1681,68 +1674,70 @@ export default function VisualCanvas({
             )}
             <CanvasRendererContext.Provider value={rendererContext}>
               <CanvasFieldTargetContext.Provider value={directInlineFields}>
-                <Puck
-                  config={config}
-                  data={initial}
-                  onAction={(action, state) => {
-                    if (restoringHistory.current || action.recordHistory === false) return;
-                    if (
-                      action.recordHistory === true ||
-                      !['set', 'setData', 'setUi', 'registerZone', 'unregisterZone'].includes(
-                        action.type,
+                <CanvasIntentProvider>
+                  <Puck
+                    config={config}
+                    data={initial}
+                    onAction={(action, state) => {
+                      if (restoringHistory.current || action.recordHistory === false) return;
+                      if (
+                        action.recordHistory === true ||
+                        !['set', 'setData', 'setUi', 'registerZone', 'unregisterZone'].includes(
+                          action.type,
+                        )
                       )
-                    )
-                      // The adapter owns its mutable tree; history owns independent document values.
-                      recordCanvas(structuredClone(state.data));
-                  }}
-                  iframe={canvasIframe}
-                  plugins={canvasPlugins}
-                  height="100%"
-                  dnd={canvasDnd}
-                  overrides={canvasOverrides}
-                >
-                  <Workbench
-                    onTemplateModeChange={setTemplateMode}
-                    title={title}
-                    documentName={siteAtEntry.name}
-                    onRename={onRename}
-                    fileActions={fileActions}
-                    scopeNotice={scopeNotice}
-                    onStep={onStep}
-                    pageId={pageId}
-                    focusId={focusId}
-                    focusIntent={focusIntent}
-                    onPageChange={onPageChange}
-                    documentDirty={documentDirty}
-                    library={library}
-                    initial={initial}
-                    documentHistory={{
-                      canUndo: canvasEdits.canUndo,
-                      canRedo: canvasEdits.canRedo,
-                      restore: (direction, applyHistory) => {
-                        const snapshot = canvasEdits.step(direction);
-                        restoringHistory.current = true;
-                        try {
-                          applyHistory(structuredClone(snapshot));
-                        } finally {
-                          restoringHistory.current = false;
-                        }
-                      },
+                        // The adapter owns its mutable tree; history owns independent document values.
+                        recordCanvas(structuredClone(state.data));
                     }}
-                    onApply={apply}
-                    onClose={onClose}
-                    menu={menu}
-                    closeMenu={() => setMenu(null)}
-                    editingTemplate={editingTemplate}
-                    onSave={onSave}
-                    onEditLayout={onEditLayout}
-                    onAdvanced={onAdvanced}
-                    onAppearance={onAppearance}
-                    recoveryKey={recoveryKey}
-                    mode={mode}
-                    site={site}
-                  />
-                </Puck>
+                    iframe={canvasIframe}
+                    plugins={canvasPlugins}
+                    height="100%"
+                    dnd={canvasDnd}
+                    overrides={canvasOverrides}
+                  >
+                    <Workbench
+                      onTemplateModeChange={setTemplateMode}
+                      title={title}
+                      documentName={siteAtEntry.name}
+                      onRename={onRename}
+                      fileActions={fileActions}
+                      scopeNotice={scopeNotice}
+                      onStep={onStep}
+                      pageId={pageId}
+                      focusId={focusId}
+                      focusIntent={focusIntent}
+                      onPageChange={onPageChange}
+                      documentDirty={documentDirty}
+                      library={library}
+                      initial={initial}
+                      documentHistory={{
+                        canUndo: canvasEdits.canUndo,
+                        canRedo: canvasEdits.canRedo,
+                        restore: (direction, applyHistory) => {
+                          const snapshot = canvasEdits.step(direction);
+                          restoringHistory.current = true;
+                          try {
+                            applyHistory(structuredClone(snapshot));
+                          } finally {
+                            restoringHistory.current = false;
+                          }
+                        },
+                      }}
+                      onApply={apply}
+                      onClose={onClose}
+                      menu={menu}
+                      closeMenu={() => setMenu(null)}
+                      editingTemplate={editingTemplate}
+                      onSave={onSave}
+                      onEditLayout={onEditLayout}
+                      onAdvanced={onAdvanced}
+                      onAppearance={onAppearance}
+                      recoveryKey={recoveryKey}
+                      mode={mode}
+                      site={site}
+                    />
+                  </Puck>
+                </CanvasIntentProvider>
               </CanvasFieldTargetContext.Provider>
             </CanvasRendererContext.Provider>
           </CanvasEventsContext.Provider>
@@ -1866,6 +1861,7 @@ function Workbench({
     };
   }, [focusId, focusIntent]);
   const interfaceTheme = useStudioTheme(site.id === studioInterfaceId);
+  const insertionIntent = useCanvasIntent();
   const [baseline, setBaseline] = useState(initial);
   const [chromePanel, setChromePanel] = useState<'page' | 'header' | 'footer'>('page');
   const [pendingProperty, setPendingProperty] = useState<string | null>(null);
@@ -1880,6 +1876,7 @@ function Workbench({
     kind?: SiteBlock['kind'];
     field?: 'text';
     caret?: number;
+    content?: boolean;
   }>();
   const menuContext = useContext(MenuContext);
   const {
@@ -2023,6 +2020,7 @@ function Workbench({
     return () => observer.disconnect();
   }, []);
   const selectMenu = useEffectEvent((menu: MenuState) => {
+    insertionIntent.resolve();
     if (menu.id === '@header' || menu.id === '@footer') {
       if (!panelReady()) {
         closeMenu();
@@ -2177,7 +2175,13 @@ function Workbench({
     location: InsertTarget,
     fromQueue = false,
   ) {
-    if (location.writing && block?.kind === 'markdown' && !block.text) {
+    const liveWriting =
+      location.writing &&
+      block &&
+      walkBlocks(fromCanvas(getPuck().appState.data)).find(
+        (b) => (b.id === block.id || b.id === location.id) && b.kind === 'markdown',
+      );
+    if (location.writing && block?.kind === 'markdown' && !block.text && !liveWriting) {
       setHistoryCommands((commands) =>
         commands.filter(
           (command) =>
@@ -2209,6 +2213,13 @@ function Workbench({
         blocks = fromCanvas(current.appState.data);
       const item = block ? blockSchema.parse(block) : walkBlocks(blocks).find((b) => b.id === id);
       if (!item) throw Error('This object is no longer available.');
+      if (item.kind === 'navigation' && block) {
+        item.settings.navigationEdge =
+          location.dock ||
+          (item.settings.navigationEdge === 'flow' ? undefined : item.settings.navigationEdge) ||
+          'top';
+        location = { position: 'inside' };
+      }
       if (location.link && block?.kind === 'page-embed' && location.id) {
         modifyObject(
           {
@@ -2217,13 +2228,42 @@ function Workbench({
           true,
           location.id,
         );
+        insertionIntent.resolve();
+        if (mode === 'design') changeMode('content', location.id);
         setInsertOpen(false);
         return;
       }
+      const provisional = insertionIntent.pending.current;
+      let scope = provisional ? provisional.scope : current.selectedItem?.props.id;
+      if (provisional && location.id) {
+        for (
+          let ancestor: string | undefined = location.id;
+          ancestor && ancestor !== 'root';
+          ancestor = current.getSelectorForId(ancestor)?.zone?.split(':')[0]
+        )
+          if (
+            ancestor === provisional.id &&
+            (location.id !== provisional.id || location.position === 'inside')
+          ) {
+            scope = provisional.id;
+            break;
+          }
+      }
+      const anchor = location.id && walkBlocks(blocks).find((b) => b.id === location.id);
+      const filledBox =
+        !!anchor &&
+        !!anchor.settings.magicBox &&
+        ['markdown', 'heading', 'quote', 'image', 'audio', 'video', 'page-embed'].includes(
+          item.kind,
+        );
       const next = placeObject(blocks, item, location, !block);
       const selectedId = walkBlocks(next).some((b) => b.id === item.id)
         ? item.id
         : location.id || item.id;
+      if (anchor && location.position === 'inside' && !acceptsObject(anchor) && !canCompose(anchor))
+        scope =
+          walkBlocks(next).find((b) => b.children.some((child) => child.id === selectedId))?.id ||
+          scope;
       const candidate = replaceCanvasBlocks(current.appState.data, next);
       const checked = structuredClone(site);
       const page = checked.pages.find(
@@ -2237,19 +2277,32 @@ function Workbench({
       setSaveError('');
       setSaveFailed(false);
       setInsertOpen(false);
+      if (block && !location.writing && !filledBox) insertionIntent.propose(selectedId, scope);
+      else insertionIntent.resolve();
       setPendingPlacement({
         id: selectedId,
+        content: filledBox && !location.writing,
         kind: walkBlocks(next).find((b) => b.id === selectedId)?.kind,
-        ...(block?.kind === 'markdown' && location.position === 'inside'
-          ? { field: 'text' as const, caret: block.text.length }
-          : {}),
+        ...(location.writing ? { content: true } : {}),
       });
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not place the object.');
     }
   }
+  const completeContentPlacement = useEffectEvent(
+    (placement: NonNullable<typeof pendingPlacement>) => {
+      if (mode === 'design')
+        changeMode(
+          'content',
+          placement.id,
+          placement.field ? { field: placement.field, caret: placement.caret } : undefined,
+          true,
+        );
+      else if (placement.field) setPendingInline({ ...placement, field: placement.field });
+    },
+  );
   useEffect(() => {
-    if (!pendingPlacement) return;
+    if (!pendingPlacement || (pendingPlacement.content && media.busy)) return;
     const frame = requestAnimationFrame(() => {
       const current = getPuck(),
         selector = current.getSelectorForId(pendingPlacement.id);
@@ -2261,12 +2314,12 @@ function Workbench({
       setPromoted(pendingPlacement.id);
       current.dispatch({ type: 'setUi', ui: { itemSelector: selector }, recordHistory: false });
       showLanding(viewport.current, pendingPlacement.id, true);
-      if (pendingPlacement.field)
-        setPendingInline({ ...pendingPlacement, field: pendingPlacement.field });
+      if (pendingPlacement.content || pendingPlacement.field)
+        completeContentPlacement(pendingPlacement);
       setPendingPlacement(undefined);
     });
     return () => cancelAnimationFrame(frame);
-  }, [pendingPlacement, api, getPuck, setPromoted]);
+  }, [pendingPlacement, api, getPuck, setPromoted, media.busy]);
   function historySettled() {
     const current = getPuck();
     return (
@@ -2564,6 +2617,10 @@ function Workbench({
   const historyReady =
     JSON.stringify(api.history.histories[api.history.index]?.state?.data) ===
     JSON.stringify(api.appState.data);
+  const resolveMediaIntent = useEffectEvent(() => {
+    insertionIntent.resolve();
+    insertionIntent.endWriter();
+  });
   useEffect(() => {
     if (!mediaCommit || !historyReady || historyCommands.length || saving) return;
     const frame = requestAnimationFrame(() => {
@@ -2572,8 +2629,10 @@ function Workbench({
         getPuck().dispatch({ type: 'setData', data: result.data, recordHistory: true });
         setPendingPlacement({
           id: result.selectedId,
+          content: true,
           kind: walkBlocks(fromCanvas(result.data)).find((b) => b.id === result.selectedId)?.kind,
         });
+        resolveMediaIntent();
         mediaCommit.resolve();
       } catch (e) {
         mediaCommit.reject(e);
@@ -2585,8 +2644,12 @@ function Workbench({
   const executeHistoryCommand = useEffectEvent((command: (typeof historyCommands)[number]) => {
     const current = getPuck();
     if (command === 'undo' || command === 'redo') {
+      const selectedId = insertionIntent.pending.current
+        ? insertionIntent.pending.current.scope
+        : current.selectedItem?.props.id;
+      insertionIntent.resolve();
+      insertionIntent.endWriter();
       documentHistory.restore(command, (data) => {
-        const selectedId = current.selectedItem?.props.id;
         current.dispatch({ type: 'setData', data, recordHistory: true });
         const survives =
           selectedId && walkBlocks(fromCanvas(data)).some((b) => b.id === selectedId);
@@ -2840,6 +2903,22 @@ function Workbench({
     if (textTarget(e.target)) e.stopPropagation();
     if (e.defaultPrevented || e.isComposing) return;
     const direction = historyKey(e);
+    if (!textTarget(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+      const doc = viewport.current?.querySelector('iframe')?.contentDocument;
+      const id = insertionIntent.pending.current?.id || getPuck().selectedItem?.props.id;
+      const area =
+        id &&
+        doc?.querySelector<HTMLTextAreaElement>(
+          '.magic-box-writing[data-writing-for="' + CSS.escape(id) + '"]',
+        );
+      if (area && !area.disabled) {
+        e.preventDefault();
+        e.stopPropagation();
+        area.focus();
+        area.ownerDocument.execCommand('insertText', false, e.key);
+        return;
+      }
+    }
     if (modifierKey(e, 'x') && !textTarget(e.target) && !selectedText(e.target)) {
       e.preventDefault();
       e.stopPropagation();
@@ -2952,18 +3031,24 @@ function Workbench({
     next: 'design' | 'content';
     id?: string;
     intent?: SelectionIntent;
+    quiet?: boolean;
   }>();
-  function changeMode(next: 'design' | 'content', id?: string, intent?: SelectionIntent) {
+  function changeMode(
+    next: 'design' | 'content',
+    id?: string,
+    intent?: SelectionIntent,
+    quiet = false,
+  ) {
     if (!panelReady()) return;
     if (saving) {
-      setPendingModeChange({ next, id, intent });
+      setPendingModeChange({ next, id, intent, quiet });
       return;
     }
     if (editingTemplate) {
       closeMenu();
       setMobileLibraryOpen(false);
       setPropertyScope(next === 'content' ? 'content' : 'layout');
-      setInspector(next === 'content');
+      setInspector(next === 'content' && !(quiet && innerWidth <= 680));
       if (next === 'content') setStructure(false);
       onTemplateModeChange(next === 'content' ? 'advanced' : 'design');
       const selector = id && getPuck().getSelectorForId(id);
@@ -2975,7 +3060,7 @@ function Workbench({
     }
     if (!onStep) return;
     closeMenu();
-    setInspector(next === 'content');
+    setInspector(next === 'content' && !(quiet && innerWidth <= 680));
     setMobileLibraryOpen(false);
     onStep(next, {
       ...snapshot(),
@@ -2983,10 +3068,24 @@ function Workbench({
       selectedIntent: intent,
     });
   }
+  const enterContent = useEffectEvent((id: string) => {
+    if (mode === 'design') changeMode('content', id, undefined, true);
+  });
+  useEffect(() => {
+    insertionIntent.content.current = (id) => enterContent(id);
+    return () => {
+      insertionIntent.content.current = () => {};
+    };
+  }, [insertionIntent.content]);
   const resumeModeChange = useEffectEvent(() => {
     if (!pendingModeChange) return;
     setPendingModeChange(undefined);
-    changeMode(pendingModeChange.next, pendingModeChange.id, pendingModeChange.intent);
+    changeMode(
+      pendingModeChange.next,
+      pendingModeChange.id,
+      pendingModeChange.intent,
+      pendingModeChange.quiet,
+    );
   });
   useEffect(() => {
     if (!pendingModeChange || saving) return;
@@ -3183,6 +3282,13 @@ function Workbench({
         value={(id, options = {}) => {
           setObjectMenu(null);
           if (!panelReady()) return false;
+          insertionIntent.resolve();
+          if (
+            insertionIntent.writer &&
+            id !== insertionIntent.writer.id &&
+            id !== insertionIntent.writer.textId
+          )
+            insertionIntent.endWriter();
           const current = getPuck();
           if (!options.field) {
             const doc = viewport.current?.querySelector('iframe')?.contentDocument;
@@ -3797,7 +3903,7 @@ function Workbench({
                             </label>
                           )}
                           <Drawer>
-                            {shown.map((entry, i) => (
+                            {shown.map((entry) => (
                               <div
                                 className="dock-component"
                                 data-navigation-palette={
@@ -3808,38 +3914,23 @@ function Workbench({
                                 }
                                 key={entry.type}
                               >
-                                {entry.kind === 'navigation' ? (
-                                  <Drawer.Item name={entry.type} index={i} label={entry.name}>
-                                    {() => (
-                                      <div className="dock-drag-card">
-                                        <span aria-hidden="true">{entry.symbol}</span>
-                                        <div>
-                                          <strong>{entry.name}</strong>
-                                          <small>{entry.description}</small>
-                                        </div>
-                                        <span aria-hidden="true">⠿</span>
-                                      </div>
-                                    )}
-                                  </Drawer.Item>
-                                ) : (
-                                  <button
-                                    className="dock-drag-card"
-                                    draggable
-                                    disabled={saving || media.busy}
-                                    aria-label={'Drag ' + entry.name}
-                                    onClick={() => insert(entry)}
-                                    onDragStart={(event) => {
-                                      startObjectDrag(event.dataTransfer, site.id, entry.make());
-                                    }}
-                                  >
-                                    <span aria-hidden="true">{entry.symbol}</span>
-                                    <span>
-                                      <strong>{entry.name}</strong>
-                                      <small>{entry.description}</small>
-                                    </span>
-                                    <span aria-hidden="true">⠿</span>
-                                  </button>
-                                )}
+                                <button
+                                  className="dock-drag-card"
+                                  draggable
+                                  disabled={media.busy}
+                                  aria-label={'Drag ' + entry.name}
+                                  onClick={() => insert(entry)}
+                                  onDragStart={(event) => {
+                                    startObjectDrag(event.dataTransfer, site.id, entry.make());
+                                  }}
+                                >
+                                  <span aria-hidden="true">{entry.symbol}</span>
+                                  <span>
+                                    <strong>{entry.name}</strong>
+                                    <small>{entry.description}</small>
+                                  </span>
+                                  <span aria-hidden="true">⠿</span>
+                                </button>
                                 <button
                                   type="button"
                                   className="dock-add"
@@ -3945,6 +4036,8 @@ function Workbench({
                     <CanvasScopeTrail
                       onSelect={(id) => {
                         if (!panelReady()) return;
+                        insertionIntent.resolve();
+                        insertionIntent.endWriter();
                         const current = getPuck(),
                           selector = id ? current.getSelectorForId(id) : null;
                         setPromoted(id || '');
@@ -3979,12 +4072,13 @@ function Workbench({
                       target={insertTarget}
                       onClose={() => setInsertOpen(false)}
                       onOpen={(target) => {
+                        if (innerWidth <= 680) setInspector(false);
                         setInsertTarget(target);
                         setInsertOpen(true);
                       }}
                       onInsert={(block, target) => commitObject(block, undefined, target)}
                       onModify={modifyObject}
-                      busy={saving || media.busy}
+                      busy={media.busy}
                     />
                     {mode !== 'content' ? (
                       <div className="canvas-view-toggle" role="group" aria-label="Page display">

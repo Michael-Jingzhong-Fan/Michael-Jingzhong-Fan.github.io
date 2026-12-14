@@ -799,3 +799,31 @@
   min-width: 0;
   font: inherit;
 }
+
+.magic-box-tool {
+  width: 34px;
+  height: 32px;
+  flex: 0 0 34px;
+  padding: 0 !important;
+  font-size: 23px !important;
+  cursor: grab;
+}
+.canvas-page[data-provisional='true'] [class*='overlayWrapper'] {
+  visibility: hidden;
+}
+.canvas-module[data-provisional-object='true'] {
+  outline: 1px solid var(--gold);
+  outline-offset: -1px;
+}
+.object-ribbon .object-dock-trigger.toolbar-component-tool {
+  position: static;
+  inset: auto;
+  width: 34px;
+  height: 32px;
+  min-height: 32px !important;
+  flex: 0 0 34px;
+  border-radius: 5px;
+  padding: 0;
+  font-size: 23px !important;
+  box-shadow: none;
+}

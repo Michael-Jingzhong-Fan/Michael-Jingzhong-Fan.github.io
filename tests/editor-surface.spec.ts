@@ -496,6 +496,13 @@ test('reusable text edits its exposed values while inherited designs have no ine
     await expect(
       inspector.getByRole('combobox', { name: 'Reusable component', exact: true }),
     ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add objects', exact: true }).click();
+    const catalogue = page.getByRole('group', { name: 'Choose an object to insert' });
+    await catalogue
+      .getByRole('textbox', { name: 'Find an object or preset' })
+      .fill('Reusable writing');
+    await expect(catalogue.getByRole('button', { name: /Reusable writing/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Close insertion dock', exact: true }).click();
     await saveContentAndReview(page);
     await expect(
       page.getByRole('heading', { name: 'Pages & hierarchy', exact: true }),
@@ -526,24 +533,44 @@ test('navigation rails appear only while dragging navigation, + docks to top, an
     await page.getByRole('button', { name: 'Add Navigation dock', exact: true }).click();
     await expect(frame.locator('.navigation-dock[data-edge="top"]')).toHaveCount(1);
     await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
-    const card = page.getByTestId('drawer-item:navigation');
+    const card = page.getByRole('button', { name: 'Drag Navigation dock', exact: true });
     await card.scrollIntoViewIfNeeded();
     const rect = (await card.boundingBox())!;
     await page.mouse.move(rect.x + 30, rect.y + 20);
     await page.mouse.down();
     await page.mouse.move(rect.x + 45, rect.y + 30, { steps: 6 });
-    await expect(frame.locator('.canvas-page')).toHaveClass(/navigation-drag-active/);
-    const rail = frame.locator('[data-frame-edge="right"]');
-    await expect(rail).toBeVisible();
-    const target = (await rail.boundingBox())!;
-    await page.mouse.move(target.x + target.width / 2, target.y + Math.min(80, target.height / 2), {
-      steps: 30,
-    });
+    const target = (await frame.locator('.canvas-page').boundingBox())!;
+    await page.mouse.move(target.x + target.width * 0.85, target.y + 80, { steps: 30 });
+    const rightRail = frame.locator('[data-frame-edge="right"]');
+    await expect(rightRail).toBeVisible();
+    const rightBounds = (await rightRail.boundingBox())!;
+    await page.mouse.move(rightBounds.x + rightBounds.width / 2, rightBounds.y + 60, { steps: 10 });
+    await page.mouse.move(rightBounds.x + rightBounds.width / 2 + 1, rightBounds.y + 61);
     await page.waitForTimeout(250);
     await page.mouse.up();
     await expect(frame.locator('.navigation-dock[data-edge="right"]')).toHaveCount(1);
     await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
     await expect(frame.locator('.frame-drop-label').first()).not.toBeVisible();
+    await page.getByRole('button', { name: 'Add objects', exact: true }).click();
+    const catalogue = page.getByRole('group', { name: 'Choose an object to insert' });
+    await catalogue
+      .getByRole('textbox', { name: 'Find an object or preset' })
+      .fill('Navigation dock');
+    const preset = catalogue.getByRole('button').filter({ hasText: 'Navigation dock' }).first();
+    const presetBounds = (await preset.boundingBox())!,
+      pageBounds = (await frame.locator('.canvas-page').boundingBox())!;
+    await page.mouse.move(presetBounds.x + 30, presetBounds.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(presetBounds.x + 45, presetBounds.y + 30, { steps: 6 });
+    await page.mouse.move(pageBounds.x + pageBounds.width * 0.15, pageBounds.y + 80, { steps: 20 });
+    const leftRail = frame.locator('[data-frame-edge="left"]');
+    await expect(leftRail).toBeVisible();
+    const leftBounds = (await leftRail.boundingBox())!;
+    await page.mouse.move(leftBounds.x + leftBounds.width / 2, leftBounds.y + 60, { steps: 10 });
+    await page.mouse.move(leftBounds.x + leftBounds.width / 2 + 1, leftBounds.y + 61);
+    await page.mouse.up();
+    await expect(frame.locator('.navigation-dock[data-edge="left"]')).toHaveCount(1);
+    await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
     await closePageEditor(page);
   } finally {
     await cleanup(page, site);
@@ -626,7 +653,7 @@ test('document stage changes reveal their task and clipboard commands are contex
   }
 });
 
-test('Content enters groups progressively, keeps drags within scope and transfers writing between scopes with cut and paste', async ({
+test('Content enters groups progressively, cancels direct moves and transfers writing between scopes with cut and paste', async ({
   page,
 }, info) => {
   test.setTimeout(90000);
@@ -699,7 +726,9 @@ test('Content enters groups progressively, keeps drags within scope and transfer
       { steps: 25 },
     );
     await page.waitForTimeout(180);
+    await page.keyboard.press('Escape');
     await page.mouse.up();
+    await expect(border).toBeVisible();
     await expect(
       component(left.id).getByRole('heading', { name: 'Moved and edited', exact: true }),
     ).toBeVisible();
@@ -953,7 +982,7 @@ test('shared header, movable writing and automatic internal previews are editabl
   }
 });
 
-test('one corner insertion dock targets the real object; selected text boxes resize, cancel, undo and publish their dimensions', async ({
+test('toolbar insertion targets the real object; selected text boxes resize, cancel, undo and publish their dimensions', async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -985,11 +1014,12 @@ test('one corner insertion dock targets the real object; selected text boxes res
     await expect(dock).toHaveCount(0);
     await expect(add).toBeFocused();
     await add.click();
-    await expect(dock.getByRole('heading', { name: 'Common objects', exact: true })).toBeVisible();
     await expect(
-      dock.getByRole('heading', { name: 'Presets & applications', exact: true }),
+      dock.getByRole('heading', { name: 'Components & saved designs', exact: true }),
     ).toBeVisible();
-    const image = dock.getByRole('button', { name: 'Add Image', exact: true });
+    await expect(dock.getByRole('button', { name: 'Add Image', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close insertion dock', exact: true }).click();
+    const image = page.getByRole('button', { name: 'Add a box', exact: true });
     const start = await image.boundingBox(),
       target = await container.boundingBox();
     await page.mouse.move(start!.x + start!.width / 2, start!.y + start!.height / 2);
@@ -1006,7 +1036,7 @@ test('one corner insertion dock targets the real object; selected text boxes res
     await expect(container).toHaveAttribute('data-object-drop', 'inside');
     await expect(writing).not.toHaveAttribute('data-object-drop');
     await page.mouse.up();
-    await expect(container.locator('.canvas-module.block-image')).toHaveCount(1);
+    await expect(container.locator('.canvas-module.block-layout')).toHaveCount(1);
     await expect(dock).toHaveCount(0);
     await page.getByRole('button', { name: 'Content', exact: true }).click();
     await writing.getByRole('button', { name: 'Edit text directly' }).dblclick();
@@ -1064,7 +1094,7 @@ test('one corner insertion dock targets the real object; selected text boxes res
     expect(actual.settings.sizing.height).toBeGreaterThan(32);
     expect(
       saved.pages[0].blocks.find((b: { id: string }) => b.id === section.id).children[0].kind,
-    ).toBe('image');
+    ).toBe('layout');
     const preview = await page.context().newPage();
     try {
       await preview.goto(`/studio/sites/${site.id}/preview/`);
