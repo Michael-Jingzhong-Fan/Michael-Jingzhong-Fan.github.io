@@ -47,7 +47,7 @@ test('frame edges survive canvas round trips and movement back into content clea
   assert.equal(flow.settings.navigationEdge, 'flow');
   const invalid = toCanvas([]);
   invalid.root.props!.top = encodeCanvasBlocks([newBlock('markdown')]);
-  assert.throws(() => fromCanvas(invalid), /Only navigation/);
+  assert.throws(() => fromCanvas(invalid), /Only link groups/);
 });
 test('reusable components preserve type, clone nested identities, and page frames override templates', () => {
   const site = blankSite('presets', 'Presets');

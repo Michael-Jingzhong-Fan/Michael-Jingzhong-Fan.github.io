@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { cropRectangle } from '@/lib/image-crop';
+import { cropOutputSize, rotatedImageSize, cropRectangle } from '@/lib/image-crop';
 export function ImageCropper({
   url,
   format = 'original',
@@ -17,6 +17,7 @@ export function ImageCropper({
     image = useRef<HTMLImageElement | null>(null),
     drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 }),
+    [rotation, setRotation] = useState(0),
     [shape, setShape] = useState<string>(format),
     [zoom, setZoom] = useState(1),
     [x, setX] = useState(50),
@@ -41,6 +42,7 @@ export function ImageCropper({
       cancelled = true;
     };
   }, [url]);
+  const rotated = rotatedImageSize(size.width, size.height, rotation);
   const ratio =
     shape === 'poster'
       ? 2 / 3
@@ -48,26 +50,21 @@ export function ImageCropper({
         ? 1
         : shape === 'landscape'
           ? 16 / 9
-          : size.width / size.height;
+          : rotated.width / rotated.height;
   useEffect(() => {
     if (!image.current || !canvas.current || !size.width) return;
-    const crop = cropRectangle(size.width, size.height, ratio, zoom, x, y),
+    const crop = cropRectangle(rotated.width, rotated.height, ratio, zoom, x, y),
       target = canvas.current;
-    target.width = Math.max(1, Math.round(Math.min(1200, 1200 * ratio, crop.width)));
-    target.height = Math.max(1, Math.round(target.width / ratio));
+    const output = cropOutputSize(crop.width, crop.height);
+    target.width = output.width;
+    target.height = output.height;
     const g = target.getContext('2d')!;
-    g.drawImage(
-      image.current,
-      crop.x,
-      crop.y,
-      crop.width,
-      crop.height,
-      0,
-      0,
-      target.width,
-      target.height,
-    );
-  }, [size, ratio, zoom, x, y]);
+    g.scale(target.width / crop.width, target.height / crop.height);
+    g.translate(-crop.x, -crop.y);
+    g.translate(rotated.width / 2, rotated.height / 2);
+    g.rotate((rotation * Math.PI) / 2);
+    g.drawImage(image.current, -size.width / 2, -size.height / 2);
+  }, [size, ratio, zoom, x, y, rotation, rotated.width, rotated.height]);
   return (
     <dialog
       ref={dialog}
@@ -119,6 +116,23 @@ export function ImageCropper({
         }}
       />
       <fieldset disabled={busy}>
+        <div className="actions" role="group" aria-label="Image rotation">
+          <button
+            type="button"
+            onClick={() => setRotation((r) => (r + 3) % 4)}
+            aria-label="Rotate image left"
+          >
+            ↶ 90°
+          </button>
+          <output aria-label="Image rotation angle">{rotation * 90}°</output>
+          <button
+            type="button"
+            onClick={() => setRotation((r) => (r + 1) % 4)}
+            aria-label="Rotate image right"
+          >
+            ↷ 90°
+          </button>
+        </div>
         <label>
           Image format
           <select value={shape} onChange={(e) => setShape(e.target.value)}>
@@ -166,20 +180,21 @@ export function ImageCropper({
             onClick={() => {
               setBusy(true);
               setError('');
-              canvas.current!.toBlob(
-                (blob) => {
+              try {
+                canvas.current!.toBlob((blob) => {
                   if (!blob) {
                     setError('Could not crop this image.');
                     setBusy(false);
                     return;
                   }
-                  void onApply(new File([blob], 'cropped-artwork.jpg', { type: 'image/jpeg' }))
+                  void onApply(new File([blob], 'cropped-artwork.png', { type: 'image/png' }))
                     .catch((e) => setError(e.message))
                     .finally(() => setBusy(false));
-                },
-                'image/jpeg',
-                0.9,
-              );
+                }, 'image/png');
+              } catch {
+                setError('This image cannot be cropped here. Upload a local copy first.');
+                setBusy(false);
+              }
             }}
           >
             {busy ? 'Saving image…' : 'Use cropped image'}

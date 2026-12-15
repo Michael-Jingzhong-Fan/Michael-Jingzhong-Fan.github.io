@@ -62,6 +62,8 @@ export const moduleSettings = z
     textStyle: z.enum(['body', 'heading', 'quote', 'highlight']).optional(),
     composedContent: z.boolean().optional(),
     magicBox: z.boolean().optional(),
+    textFlow: z.boolean().optional(),
+    textWrap: z.enum(['left', 'right', 'above']).optional(),
     headingLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
     linkPreview: z.enum(['auto', 'custom', 'none']).optional(),
     authoringLayer: z.enum(['layout', 'content']).optional(),

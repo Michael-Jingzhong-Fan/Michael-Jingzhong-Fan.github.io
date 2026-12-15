@@ -1,3 +1,4 @@
+import { isTextObject } from './text-object';
 import { fillMagicBox, wrapWithContent } from './magic-box';
 import { newBlock, type SiteBlock } from './site-builder';
 import { hasContentSlot, canCompose, composeContent } from './content-composition';
@@ -98,6 +99,8 @@ export function placeObject(
         if (target.position === 'inside') {
           if (current.settings.magicBox && !current.children.length) {
             items[i] = fillMagicBox(current, item);
+          } else if (!target.writing && isTextObject(current)) {
+            items[i] = wrapWithContent(current, item, true);
           } else if (canCompose(current)) {
             const composed = composeContent(current).block;
             composed.children.push(item);
@@ -109,7 +112,10 @@ export function placeObject(
               )
             )
               throw Error('Choose a section to contain this object.');
-            items[i] = wrapWithContent(current, item);
+            items[i] = wrapWithContent(current, item, false);
+          } else if (current.settings.textFlow) {
+            item.settings.textWrap ||= 'right';
+            current.children.splice(Math.max(0, current.children.length - 1), 0, item);
           } else current.children.push(item);
           return;
         }

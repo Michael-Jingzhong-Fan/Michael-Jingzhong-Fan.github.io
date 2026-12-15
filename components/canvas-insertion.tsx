@@ -1,9 +1,14 @@
 'use client';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { registerOverlayPortal, useGetPuck, usePuck } from '@puckeditor/core';
+import { useGetPuck, usePuck } from '@puckeditor/core';
 import { type SiteDefinition, type SiteBlock } from '@/lib/site-builder';
 import { insertionPoint, type ObjectPatch, type InsertTarget } from '@/lib/section-layout';
-import { canvasDropTarget, clearCanvasDrop, markCanvasDrop } from '@/lib/canvas-scope';
+import {
+  pageEdgeTarget,
+  canvasDropTarget,
+  clearCanvasDrop,
+  markCanvasDrop,
+} from '@/lib/canvas-scope';
 import { newMagicBox, pageView } from '@/lib/magic-box';
 import { uncoveredCanvas } from '@/lib/canvas-viewport';
 import { useCanvasIntent } from './canvas-intent';
@@ -12,15 +17,22 @@ import { nextCanvasSelection } from '@/lib/editor-selection';
 import { libraryKind } from '@/lib/page-design';
 import { dockCategories, type LibraryItem } from '@/lib/page-design';
 import { isTextObject, textStyle } from '@/lib/text-object';
+import { ImageCropper } from './image-cropper';
+import { CanvasMediaContext } from './use-canvas-media';
+import { TextWrappingControls } from './text-wrapping-controls';
+import { fromCanvas } from '@/lib/visual-adapter';
+import { pageGroupInfo } from '@/lib/page-groups';
 import { SiteLinkPicker } from './site-link-picker';
 let pageDrag = false;
 let incomingKind: SiteBlock['kind'] | undefined;
+let incomingBlock: SiteBlock | undefined;
 let activeMove: { id: string; scope?: string } | undefined;
 export const objectDragType = 'application/x-in-between-object';
 export function startObjectDrag(transfer: DataTransfer, siteId: string, block: SiteBlock) {
   activeMove = undefined;
   pageDrag = false;
   incomingKind = block.kind;
+  incomingBlock = block;
   transfer.setData(objectDragType, JSON.stringify({ siteId, block }));
   transfer.effectAllowed = 'copy';
 }
@@ -28,37 +40,6 @@ export const CanvasInsertContext = createContext<{
   siteId: string;
   dismiss: () => void;
 }>({ siteId: '', dismiss: () => {} });
-export function SelectedMoveHandle({ id }: { id: string }) {
-  const get = useGetPuck();
-  const context = useContext(CanvasInsertContext),
-    ref = useRef<HTMLButtonElement>(null);
-  useEffect(
-    () => (ref.current ? registerOverlayPortal(ref.current, { disableDrag: true }) : undefined),
-    [],
-  );
-  return (
-    <button
-      ref={ref}
-      className="object-move-grip"
-      data-editor-action
-      draggable
-      tabIndex={-1}
-      aria-label="Drag selected object"
-      title="Drag selection to move, split or nest"
-      onDragStart={(e) => {
-        context.dismiss();
-        e.stopPropagation();
-        pageDrag = false;
-        activeMove = { id, scope: get().getSelectorForId(id)?.zone?.split(':')[0] };
-        if (activeMove.scope === 'root') activeMove.scope = undefined;
-        e.dataTransfer.setData(objectDragType, JSON.stringify({ siteId: context.siteId, id }));
-        e.dataTransfer.effectAllowed = 'move';
-      }}
-    >
-      ⠿
-    </button>
-  );
-}
 export function ObjectRibbon({
   site,
   library,
@@ -68,6 +49,8 @@ export function ObjectRibbon({
   onOpen,
   onInsert,
   onModify,
+  onRefreshLinks,
+  onDock,
   linkOpen,
   setLinkOpen,
   busy,
@@ -84,6 +67,8 @@ export function ObjectRibbon({
   onOpen: (target: InsertTarget) => void;
   onInsert: (block: SiteBlock, target: InsertTarget) => void;
   onModify: (patch: ObjectPatch) => void;
+  onRefreshLinks: (id: string) => void;
+  onDock: (edge: 'flow' | 'top' | 'left' | 'right' | 'bottom') => void;
   linkOpen: boolean;
   setLinkOpen: (open: boolean) => void;
   busy: boolean;
@@ -92,6 +77,11 @@ export function ObjectRibbon({
     get = useGetPuck();
   const selected = api.selectedItem;
   const intent = useCanvasIntent();
+  const groupInfo = selected
+    ? pageGroupInfo(fromCanvas({ root: { props: {} }, content: [selected] })[0], site)
+    : undefined;
+  const media = useContext(CanvasMediaContext);
+  const [cropping, setCropping] = useState(false);
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState(false);
   const ribbon = useRef<HTMLDivElement>(null);
@@ -342,16 +332,9 @@ export function ObjectRibbon({
                       onClick={() => onInsert(i.make(), destination)}
                       onDragEnd={() => setDragging(false)}
                       onDragStart={(e) => {
-                        activeMove = undefined;
-                        pageDrag = false;
-                        incomingKind = i.kind;
+                        startObjectDrag(e.dataTransfer, site.id, i.make());
                         e.dataTransfer.setDragImage(e.currentTarget, 12, 12);
                         requestAnimationFrame(() => setDragging(true));
-                        e.dataTransfer.setData(
-                          objectDragType,
-                          JSON.stringify({ siteId: site.id, block: i.make() }),
-                        );
-                        e.dataTransfer.effectAllowed = 'copy';
                       }}
                     >
                       <span aria-hidden="true">{i.symbol}</span>
@@ -366,6 +349,64 @@ export function ObjectRibbon({
             })}
           </div>
         </aside>
+      )}
+      {groupInfo && selected && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onRefreshLinks(selected.props.id)}
+          aria-label="Refresh page links"
+          title="Regenerate from current pages"
+        >
+          ↻
+        </button>
+      )}
+      {groupInfo?.dockable && (
+        <select
+          aria-label="Page link placement"
+          value={
+            ['top', 'left', 'right', 'bottom'].includes(
+              get().getSelectorForId(selected!.props.id)?.zone?.split(':')[1] || '',
+            )
+              ? get().getSelectorForId(selected!.props.id)!.zone!.split(':')[1]
+              : 'flow'
+          }
+          onChange={(e) => onDock(e.target.value as 'flow' | 'top' | 'left' | 'right' | 'bottom')}
+        >
+          <option value="flow">Within page</option>
+          <option value="top">Top</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+          <option value="bottom">Bottom</option>
+        </select>
+      )}
+      {selected?.props.settings?.textWrap && (
+        <TextWrappingControls
+          compact
+          value={selected.props.settings.textWrap}
+          onChange={(textWrap) => onModify({ settings: { textWrap } })}
+        />
+      )}
+      {selected?.type === 'image' && selected.props.imageUrl && (
+        <button
+          type="button"
+          disabled={busy}
+          aria-label="Crop or rotate image"
+          title="Crop or rotate image"
+          onClick={() => setCropping(true)}
+        >
+          ▧ ↻
+        </button>
+      )}
+      {cropping && selected?.props.imageUrl && (
+        <ImageCropper
+          url={selected.props.imageUrl}
+          onCancel={() => setCropping(false)}
+          onApply={async (file) => {
+            media.choose([file], { id: selected.props.id, position: 'replace' });
+            setCropping(false);
+          }}
+        />
       )}
       {selected?.props.settings?.sizing && (
         <button
@@ -477,30 +518,20 @@ export function useObjectDrop(
     }
     function target(e: DragEvent) {
       const api = get();
-      if (incomingKind === 'navigation' && !activeMove) {
-        const page = doc.querySelector<HTMLElement>('.canvas-page');
-        if (!page) return;
-        const r = page.getBoundingClientRect();
-        const edge = (['left', 'right', 'top', 'bottom'] as const)
-          .map((edge) => ({
-            edge,
-            distance:
-              edge === 'left'
-                ? e.clientX - r.left
-                : edge === 'right'
-                  ? r.right - e.clientX
-                  : edge === 'top'
-                    ? e.clientY - r.top
-                    : r.bottom - e.clientY,
-          }))
-          .sort((a, b) => a.distance - b.distance)[0].edge;
-        clear();
-        page.dataset.navigationObjectDrag = 'true';
-        marked = doc.querySelector<HTMLElement>('.frame-drop-' + edge);
-        const location = { position: 'inside' as const, dock: edge };
-        if (marked) markCanvasDrop(marked, location);
-        return location;
+      if (
+        !activeMove &&
+        (incomingKind === 'navigation' || (incomingBlock && pageGroupInfo(incomingBlock)?.dockable))
+      ) {
+        const edge = pageEdgeTarget(doc, e.clientX, e.clientY);
+        if (edge) {
+          clear();
+          doc.querySelector<HTMLElement>('.canvas-page')!.dataset.navigationObjectDrag = 'true';
+          marked = edge.element;
+          markCanvasDrop(marked, edge.target);
+          return edge.target;
+        }
       }
+      doc.querySelector('.canvas-page')?.removeAttribute('data-navigation-object-drag');
       const scope = activeMove
         ? insertionScopeAt(doc, e.clientX, e.clientY, activeMove.scope)
         : insertionScopeAt(
@@ -551,6 +582,7 @@ export function useObjectDrop(
       activeMove = undefined;
       pageDrag = false;
       incomingKind = undefined;
+      incomingBlock = undefined;
       doc.querySelector('.canvas-page')?.removeAttribute('data-navigation-object-drag');
     };
     const leave = (e: DragEvent) => {
@@ -619,6 +651,8 @@ export function useScopedMove(
       const origin = doc.querySelector<HTMLElement>(
         '.canvas-module[data-canvas-component="' + CSS.escape(id) + '"]',
       );
+      const movingBlock = fromCanvas({ root: { props: {} }, content: [api.getItemById(id)!] })[0];
+      const dockable = pageGroupInfo(movingBlock)?.dockable;
       const touch = e.pointerType === 'touch';
       let armed = !touch || !!target.closest('.selection-drag-border');
       const hold =
@@ -657,6 +691,7 @@ export function useScopedMove(
         clearCanvasDrop(marked);
         ghost?.remove();
         origin?.removeAttribute('data-canvas-moving');
+        doc.querySelector('.canvas-page')?.removeAttribute('data-navigation-object-drag');
         if (target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
       };
       const abort = (event?: Event) => {
@@ -720,13 +755,19 @@ export function useScopedMove(
           ghost.style.top = event.clientY + 12 + 'px';
         }
         clearCanvasDrop(marked);
-        const found = canvasDropTarget(
-          doc,
-          event.clientX,
-          event.clientY,
-          insertionScopeAt(doc, event.clientX, event.clientY, scope),
-          (key) => get().getSelectorForId(key)?.zone?.split(':')[0],
-        );
+        const edge = dockable ? pageEdgeTarget(doc, event.clientX, event.clientY) : undefined;
+        if (edge)
+          doc.querySelector<HTMLElement>('.canvas-page')!.dataset.navigationObjectDrag = 'true';
+        else doc.querySelector('.canvas-page')?.removeAttribute('data-navigation-object-drag');
+        const found =
+          edge ||
+          canvasDropTarget(
+            doc,
+            event.clientX,
+            event.clientY,
+            insertionScopeAt(doc, event.clientX, event.clientY, scope),
+            (key) => get().getSelectorForId(key)?.zone?.split(':')[0],
+          );
         location = found?.target.id === id ? undefined : found?.target;
         marked = found?.element;
         if (marked && location) markCanvasDrop(marked, location);
@@ -772,7 +813,9 @@ export function PageReferenceMenu({
   const api = useGetPuck();
   return (
     <details className="canvas-page-links">
-      <summary>Link a page</summary>
+      <summary aria-label="Link a page" title="Link or embed a page">
+        ↗▤
+      </summary>
       <div role="group" aria-label="Pages to embed or link">
         <p>Drag a page into a box to embed it, or onto text or an image to link it.</p>
         {site.pages.map((page) => (

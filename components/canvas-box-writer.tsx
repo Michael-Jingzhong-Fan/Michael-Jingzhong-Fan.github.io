@@ -38,7 +38,16 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
     inferred = libraryKind(api.getItemById(session.textId)?.type || '') === 'markdown';
   } catch {}
   useEffect(() => {
+    if (!session.active) {
+      if (surface.current) {
+        surface.current.style.left = '-10000px';
+        surface.current.style.top = '0';
+        surface.current.style.width = '1px';
+      }
+      return;
+    }
     let frame = 0;
+    let focused = false;
     const place = () => {
       const doc = surface.current?.ownerDocument;
       const target =
@@ -61,17 +70,22 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
         surface.current.style.top = r.top + 'px';
         surface.current.style.width = r.width + 'px';
         surface.current.style.visibility = 'visible';
+        if (session.focus && !focused) {
+          focused = true;
+          doc?.defaultView?.focus();
+          area.current.focus({ preventScroll: true });
+        }
       }
       frame = requestAnimationFrame(place);
     };
     place();
-    if (session.focus) area.current?.focus({ preventScroll: true });
     return () => cancelAnimationFrame(frame);
   }, [session]);
   function fill(value: string) {
     setDraft(value);
     if (area.current) area.current.style.height = 'auto';
     if (composing.current) return;
+    intent.activateWriter(!!value || session.empty || inferred);
     intent.resolve();
     insert(
       { ...writing, title: '', text: value, settings: { authoringLayer: 'content' } },
@@ -84,11 +98,13 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
     <div
       ref={surface}
       className="box-writing-overlay"
-      style={{ position: 'fixed', zIndex: 120, visibility: 'hidden' }}
+      style={{ position: 'fixed', zIndex: 120, left: -10000, top: 0, width: 1 }}
     >
       <textarea
         ref={area}
+        tabIndex={session.active ? 0 : -1}
         data-writing-for={session.id}
+        data-writing-text={session.textId}
         className="magic-box-writing"
         disabled={media.busy}
         maxLength={20000}
@@ -99,9 +115,7 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
               ? 'Write in this box'
               : 'Add text to this object'
         }
-        placeholder={
-          session.empty ? 'Type here, or drop media, a page or another box…' : 'Add text…'
-        }
+        placeholder={session.empty ? 'Type here, or drop media, a page or another box…' : ''}
         value={draft}
         onCompositionStart={() => {
           composing.current = true;
@@ -112,13 +126,36 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
         }}
         onChange={(e) => fill(e.target.value)}
         onBlur={(event) => {
-          if (!surface.current?.contains(event.relatedTarget as Node | null)) intent.endWriter();
+          if (
+            (!draft && !inferred) ||
+            surface.current?.contains(event.relatedTarget as Node | null)
+          )
+            return;
+          intent.endWriter();
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' || modifierKey(e.nativeEvent, 'Enter')) {
+          if (
+            (e.key === 'Backspace' || e.key === 'Delete') &&
+            !draft &&
+            (session.empty || inferred) &&
+            !e.nativeEvent.isComposing &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey
+          ) {
             e.preventDefault();
             e.stopPropagation();
             intent.endWriter();
+            intent.remove.current(session.textId);
+            return;
+          }
+          if (e.key === 'Escape' || modifierKey(e.nativeEvent, 'Enter')) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!draft && !inferred) {
+              e.currentTarget.blur();
+              intent.resolve();
+            } else intent.endWriter();
           }
         }}
       />

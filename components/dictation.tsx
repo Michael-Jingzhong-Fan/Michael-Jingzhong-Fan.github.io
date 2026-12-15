@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { z } from 'zod';
 import { request } from '@/lib/api';
-import { breakTextGroup, modifierKey } from '@/lib/editor-shortcuts';
+import { insertNativeText, breakTextGroup, modifierKey } from '@/lib/editor-shortcuts';
 type Target = { element: HTMLElement; value: string; start: number; end: number };
 export function Dictation() {
   const [target, setTarget] = useState<Target | null>(null),
@@ -249,27 +249,9 @@ export function Dictation() {
         );
         return;
       }
-      const win = area.ownerDocument.defaultView!;
       breakTextGroup();
-      area.focus();
       area.setSelectionRange(from, to);
-      // Unlike assigning value, the browser edit command participates in native Undo/Redo.
-      // Keep the controlled-input fallback for browsers that do not support this command.
-      try {
-        area.ownerDocument.execCommand('insertText', false, text);
-      } catch {}
-      if (area.value !== next) {
-        Object.getOwnPropertyDescriptor(
-          (area.tagName === 'INPUT'
-            ? (win as unknown as { HTMLInputElement: typeof HTMLInputElement }).HTMLInputElement
-            : (win as unknown as { HTMLTextAreaElement: typeof HTMLTextAreaElement })
-                .HTMLTextAreaElement
-          ).prototype,
-          'value',
-        )!.set!.call(area, next);
-        area.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      area.setSelectionRange(from + text.length, from + text.length);
+      insertNativeText(area, text);
     } else {
       breakTextGroup();
       const detail = { text, accepted: false };

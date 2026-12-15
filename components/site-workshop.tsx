@@ -706,7 +706,7 @@ export function SiteWorkshop({
     if (role === 'viewer') return null;
     const share = (
       <button
-        className="button gold"
+        className="button gold document-share-command"
         aria-label="Share"
         title={
           role === 'owner'
@@ -1017,33 +1017,35 @@ export function SiteWorkshop({
         <StudioBinding name="pages-commands">
           {' '}
           <div ref={stageHeading} className="builder-command-bar">
-            {site && record && (
-              <EditorStageNav
-                active={
-                  tab === 'history'
-                    ? undefined
-                    : tab === 'pages'
-                      ? 'pages'
-                      : tab === 'review'
-                        ? 'review'
-                        : tab === 'content'
-                          ? 'content'
-                          : 'design'
-                }
-                disabled={busy}
-                interfaceEditor={site.id === studioInterfaceId}
-                onSelect={(id) => {
-                  if (!confirmEmbeddedLeave()) return;
-                  if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
-                  setSourceDirty(false);
-                  setTab(id);
-                  if (id === 'design') openPageDesign();
-                  else if (id === 'content' && role !== 'viewer') setCanvas('content');
-                }}
-              />
-            )}
-
             <EditorCommandBar
+              workflow={
+                site &&
+                record && (
+                  <EditorStageNav
+                    active={
+                      tab === 'history'
+                        ? undefined
+                        : tab === 'pages'
+                          ? 'pages'
+                          : tab === 'review'
+                            ? 'review'
+                            : tab === 'content'
+                              ? 'content'
+                              : 'design'
+                    }
+                    disabled={busy}
+                    interfaceEditor={site.id === studioInterfaceId}
+                    onSelect={(id) => {
+                      if (!confirmEmbeddedLeave()) return;
+                      if (sourceDirty && !window.confirm('Discard unapplied source edits?')) return;
+                      setSourceDirty(false);
+                      setTab(id);
+                      if (id === 'design') openPageDesign();
+                      else if (id === 'content' && role !== 'viewer') setCanvas('content');
+                    }}
+                  />
+                )
+              }
               commandsClassName="builder-actions"
               identity={
                 <>

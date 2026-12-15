@@ -526,7 +526,9 @@ body:has(.content-page)
   border-radius: 50%;
   background: #dfb79f;
 }
-.canvas-page:not(.navigation-drag-active) .frame-drop [data-puck-dropzone]:empty {
+.canvas-page:not(.navigation-drag-active):not([data-navigation-object-drag='true'])
+  .frame-drop
+  [data-puck-dropzone]:empty {
   outline: 0;
   min-height: 0;
 }
@@ -587,5 +589,40 @@ body:has(.content-page)
     left: auto;
     right: 0;
     --dock-enter: 18px;
+  }
+}
+
+/* Shared stage location for the organiser, canvas and publication review. */
+.design-toolbar.compact-canvas-toolbar.editor-command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  grid-template-columns: none;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 10px;
+}
+.design-toolbar.editor-command-bar .editor-document-identity {
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+.design-toolbar.editor-command-bar .editor-stage-nav {
+  margin: 0;
+  padding: 0;
+}
+.design-toolbar.editor-command-bar .document-title {
+  max-width: 110px;
+}
+.design-toolbar.editor-command-bar .editor-document-commands {
+  flex: 1;
+  flex-wrap: wrap;
+}
+.design-toolbar.editor-command-bar .editor-document-commands > .document-share-command {
+  order: 10;
+  margin-left: auto;
+}
+@media (max-width: 680px) {
+  .design-toolbar.editor-command-bar .editor-document-identity {
+    width: 100%;
   }
 }

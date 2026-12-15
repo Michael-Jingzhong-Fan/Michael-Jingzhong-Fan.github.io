@@ -87,9 +87,9 @@ test('insertion follows the entered scope and a selectable group moves on the fi
   const frame = page.frameLocator('iframe'),
     node = (id: string) => frame.locator('.canvas-module[data-canvas-component="' + id + '"]');
   try {
-    // With no entered group even a deep drop remains outside the root.
+    // Page scope reaches outermost objects; an edge drop inserts beside the whole root.
     const outside = { ...newText(), text: 'Outside the outer group' };
-    await objectDrop(node(a.children[0].id), site.id, outside);
+    await objectDrop(node(root.id), site.id, outside, 'after');
     await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     await expect.poll(async () => (await saved(page, site)).pages[0].blocks.length).toBe(2);
     await page
@@ -194,13 +194,16 @@ test('boxes infer media and writing, page drags link existing content, and dock 
   });
   try {
     const before = (await page.locator('.browser-frame').boundingBox())!;
+    await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
-    await expect(page.locator('.design-inspector')).toHaveCount(0);
+    await expect(page.locator('.design-inspector')).toBeVisible();
+    await expect(page.locator('.design-inspector')).toHaveAttribute('data-focused', 'false');
     const after = (await page.locator('.browser-frame').boundingBox())!;
     expect(Math.abs(before.width - after.width)).toBeLessThan(1);
     expect(Math.abs(before.x - after.x)).toBeLessThan(1);
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
     await expect(page.locator('.design-inspector')).toBeVisible();
+    await page.locator('.canvas-view-menu > summary').click();
     const plus = (await page
         .getByRole('button', { name: 'Add objects', exact: true })
         .boundingBox())!,
@@ -242,6 +245,8 @@ test('boxes infer media and writing, page drags link existing content, and dock 
       page.getByRole('button', { name: 'Content & behavior', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
     const caption = frame.getByRole('textbox', { name: 'Add text to this object' });
+    await page.locator('.design-workbench').focus();
+    await page.keyboard.type('T');
     await caption.fill('Transient writing');
     await caption.fill('');
     await expect(caption).toHaveValue('');
@@ -365,8 +370,8 @@ test('typing into an empty box preserves the caret and further boxes compose wit
       .toBe(2);
     const group = (await saved(page, site)).pages[0].blocks[0];
     expect(group.kind).toBe('layout');
-    expect(group.children[0].text).toBe('A note starts here');
-    expect(group.children[1].id).toBe(nested.id);
+    expect(group.children[1].text).toBe('A note starts here');
+    expect(group.children[0].id).toBe(nested.id);
     await expect(frame.getByLabel('Add media to this box', { exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('box-ready.png') });
   } finally {
@@ -525,8 +530,8 @@ test('the persistent Box tool accepts typing immediately in Layout and media pre
     );
     await expect
       .poll(async () => (await saved(page, site)).pages[0].blocks[0].children.map((b) => b.kind))
-      .toEqual(['markdown', 'image']);
-    expect((await saved(page, site)).pages[0].blocks[0].children[0].text).toBe(
+      .toEqual(['image', 'markdown']);
+    expect((await saved(page, site)).pages[0].blocks[0].children[1].text).toBe(
       'A note without another click',
     );
     await expect(page.locator('.editor-mode-content')).toBeVisible();
@@ -546,7 +551,7 @@ test('the persistent Box tool accepts typing immediately in Layout and media pre
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     await expect(
       page.getByRole('complementary', { name: 'Design inspector', exact: true }),
-    ).not.toBeVisible();
+    ).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('mobile-box-writing.png') });
   } finally {
     await close(page, site);
@@ -602,6 +607,369 @@ test('provisional insertion permits both siblings and children and clear outside
     ).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Add Image', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add a box', exact: true })).toBeVisible();
+  } finally {
+    await close(page, site);
+  }
+});
+
+test('empty boxes delete through their focused writer; filled text keeps native character deletion', async ({
+  page,
+}) => {
+  const site = await open(page, [], 'design'),
+    frame = page.frameLocator('iframe');
+  try {
+    for (const key of ['Backspace', 'Delete']) {
+      await page.getByRole('button', { name: 'Add a box', exact: true }).click();
+      await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeFocused();
+      await page.keyboard.press(key);
+      await expect.poll(async () => (await saved(page, site)).pages[0].blocks.length).toBe(0);
+    }
+    await page.getByRole('button', { name: 'Add a box', exact: true }).click();
+    await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeFocused();
+    await page.keyboard.type('AB');
+    await page.keyboard.press('Backspace');
+    await expect(
+      frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
+    ).toHaveValue('A');
+    await expect.poll(async () => (await saved(page, site)).pages[0].blocks[0]?.text).toBe('A');
+  } finally {
+    await close(page, site);
+  }
+});
+
+test('image selection reserves no writing space; crop and rotation are available and typing creates a caption only then', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const box = newMagicBox(),
+    site = await open(page, [box]),
+    frame = page.frameLocator('iframe');
+  const node = () => frame.locator('.canvas-module[data-canvas-component="' + box.id + '"]');
+  try {
+    await node().click();
+    const png = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 12;
+      c.height = 8;
+      const g = c.getContext('2d')!;
+      g.fillStyle = 'red';
+      g.fillRect(0, 0, 6, 8);
+      g.fillStyle = 'blue';
+      g.fillRect(6, 0, 6, 8);
+      return c.toDataURL().split(',')[1];
+    });
+    await frame.getByLabel('Add media to this box', { exact: true }).setInputFiles({
+      name: 'landscape.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(png, 'base64'),
+    });
+    await expect(node().locator('img')).toBeVisible();
+    await expect(node().locator('[data-box-writing-anchor],figcaption')).toHaveCount(0);
+    const height = (await node().boundingBox())!.height;
+    const initialUrl = (await saved(page, site)).pages[0].blocks[0].imageUrl;
+    const crop = page
+      .getByRole('toolbar', { name: 'Insert and format objects' })
+      .getByRole('button', { name: 'Crop or rotate image', exact: true });
+    await expect(crop).toBeVisible();
+    await crop.click();
+    const dialog = page.getByRole('dialog', { name: 'Crop artwork' });
+    await dialog.getByRole('button', { name: 'Rotate image right', exact: true }).click();
+    await expect(dialog.getByLabel('Image rotation angle')).toHaveText('90°');
+    await expect
+      .poll(() =>
+        dialog.getByLabel('Crop preview').evaluate((c: HTMLCanvasElement) => c.height > c.width),
+      )
+      .toBe(true);
+    const dimensions = await dialog
+      .getByLabel('Crop preview')
+      .evaluate((c: HTMLCanvasElement) => ({ width: c.width, height: c.height }));
+    expect(dimensions.height).toBeGreaterThan(dimensions.width);
+    const pixels = await dialog.getByLabel('Crop preview').evaluate((c: HTMLCanvasElement) => {
+      const g = c.getContext('2d')!;
+      return [
+        Array.from(g.getImageData(c.width / 2, 1, 1, 1).data),
+        Array.from(g.getImageData(c.width / 2, c.height - 2, 1, 1).data),
+      ];
+    });
+    expect(pixels[0][0]).toBeGreaterThan(200);
+    expect(pixels[0][2]).toBeLessThan(25);
+    expect(pixels[1][2]).toBeGreaterThan(200);
+    expect(pixels[1][0]).toBeLessThan(25);
+    await dialog.getByRole('combobox', { name: 'Image format' }).selectOption('square');
+    await dialog.getByRole('button', { name: 'Use cropped image', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].imageUrl)
+      .not.toBe(initialUrl);
+    await expect(node().locator('[data-box-writing-anchor],figcaption')).toHaveCount(0);
+    expect((await node().boundingBox())!.height).toBeGreaterThan(height);
+    await page.locator('.design-workbench').focus();
+    await page.keyboard.type('A caption, created when I write.');
+    await expect(
+      frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
+    ).toHaveValue('A caption, created when I write.');
+    await expect(
+      frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
+    ).toBeFocused();
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children.map((b) => b.kind))
+      .toEqual(['image', 'markdown']);
+    expect((await saved(page, site)).pages[0].blocks[0].settings.textFlow).toBeUndefined();
+  } finally {
+    await close(page, site);
+  }
+});
+
+test('the enclosing scope can drop boxes into text and quick wrapping choices match the public preview', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const text = {
+    ...newText(),
+    text: Array(60)
+      .fill('A memory can hold a picture and keep its words flowing around it.')
+      .join(' '),
+  };
+  const parent = newSection();
+  parent.children = [text];
+  const site = await open(page, [parent]),
+    frame = page.frameLocator('iframe');
+  const node = (id: string) => frame.locator('.canvas-module[data-canvas-component="' + id + '"]');
+  try {
+    await node(parent.id).click({ position: { x: 3, y: 3 } });
+    const source = (await page
+      .getByRole('button', { name: 'Add a box', exact: true })
+      .boundingBox())!;
+    const destination = (await node(text.id).boundingBox())!;
+    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(destination.x + destination.width / 2, destination.y + 80, { steps: 20 });
+    await page.mouse.move(destination.x + destination.width / 2 + 1, destination.y + 81);
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children[0].settings.textFlow)
+      .toBe(true);
+    const inset = (await saved(page, site)).pages[0].blocks[0].children[0].children[0];
+    await expect(page.getByRole('group', { name: 'Text wrapping', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Object left, text around', exact: true }).click();
+    await expect
+      .poll(
+        async () =>
+          (await saved(page, site)).pages[0].blocks[0].children[0].children[0].settings.textWrap,
+      )
+      .toBe('left');
+    const cssFloat = () =>
+      node(inset.id).evaluate((el) => getComputedStyle(el.parentElement!).float);
+    await expect.poll(cssFloat).toBe('left');
+    const insetBounds = (await node(inset.id).boundingBox())!,
+      hostBounds = (await node(parent.id).boundingBox())!;
+    expect(insetBounds.width).toBeLessThan(hostBounds.width * 0.65);
+    await page.getByRole('button', { name: 'Object right, text around', exact: true }).click();
+    await expect.poll(cssFloat).toBe('right');
+    const wrapProperty = page.getByRole('combobox', { name: 'Text wrapping', exact: true });
+    await wrapProperty.selectOption('above');
+    await expect.poll(cssFloat).toBe('none');
+    await wrapProperty.selectOption('right');
+    await expect.poll(cssFloat).toBe('right');
+    await page.locator('.design-workbench').focus();
+    await page.keyboard.type('An inset memory');
+    const insetWriting = frame.getByRole('textbox', { name: 'Edit text directly', exact: true });
+    await expect(insetWriting).toHaveValue('An inset memory');
+    await insetWriting.press('ControlOrMeta+Enter');
+    await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
+    const widthBefore = (await node(inset.id).boundingBox())!.width;
+    const handle = node(inset.id).getByRole('button', { name: 'Resize right', exact: true });
+    const handleBounds = (await handle.boundingBox())!;
+    await page.mouse.move(
+      handleBounds.x + handleBounds.width / 2,
+      handleBounds.y + handleBounds.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      handleBounds.x + handleBounds.width / 2 + 45,
+      handleBounds.y + handleBounds.height / 2,
+      { steps: 12 },
+    );
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await node(inset.id).boundingBox())!.width)
+      .toBeGreaterThan(widthBefore + 25);
+    await expect(node(inset.id).locator(':scope > .selection-drag-border')).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          (await saved(page, site)).pages[0].blocks[0].children[0].children[0].settings.textWrap,
+      )
+      .toBe('right');
+    await page.screenshot({ path: test.info().outputPath('text-wrapping.png') });
+    const preview = await page.context().newPage();
+    try {
+      await preview.goto('/studio/sites/' + site.id + '/preview/');
+      await expect
+        .poll(() =>
+          preview
+            .locator('[data-section-id="' + inset.id + '"]')
+            .evaluate((el) => getComputedStyle(el).float),
+        )
+        .toBe('right');
+      await expect(preview.locator('[data-section-id="' + inset.id + '"]')).toContainText(
+        'An inset memory',
+      );
+      await expect(preview.locator('[data-section-id="' + text.id + '"]')).toContainText(
+        'A memory can hold a picture',
+      );
+      await preview.setViewportSize({ width: 390, height: 844 });
+      expect(
+        await preview.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      ).toBe(true);
+    } finally {
+      await preview.close();
+    }
+  } finally {
+    await close(page, site);
+  }
+});
+
+test('an empty page accepts a box in open canvas space and both focused docks retain stable geometry', async ({
+  page,
+}) => {
+  const site = await open(page, [], 'design');
+  try {
+    const frame = page.frameLocator('iframe');
+    const source = page.getByRole('button', { name: 'Add a box', exact: true });
+    const canvas = frame.locator('.canvas-page');
+    const r = (await canvas.boundingBox())!;
+    const vp = (await page.locator('.design-viewport').boundingBox())!;
+    const p = {
+      x: Math.min(r.x + r.width - 35, vp.x + vp.width - 35),
+      y: Math.min(r.y + 360, vp.y + vp.height - 35),
+    };
+    const start = (await source.boundingBox())!;
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(p.x, p.y, { steps: 16 });
+    await page.mouse.up();
+    await expect(frame.locator('.canvas-module')).toHaveCount(1);
+    await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeFocused();
+    await page.keyboard.type('A box dropped into open space');
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0]?.text)
+      .toBe('A box dropped into open space');
+    const before = (await page.locator('.browser-frame').boundingBox())!;
+    const left = page.locator('.design-library'),
+      right = page.locator('.design-inspector');
+    await expect(left).toBeVisible();
+    await expect(right).toBeVisible();
+    await left.hover();
+    await expect(left).toHaveAttribute('data-focused', 'true');
+    await expect(right).toHaveAttribute('data-focused', 'false');
+    await right.hover();
+    await expect(right).toHaveAttribute('data-focused', 'true');
+    await expect(left).toHaveAttribute('data-focused', 'false');
+    const after = (await page.locator('.browser-frame').boundingBox())!;
+    expect(after.x).toBeCloseTo(before.x, 0);
+    expect(after.width).toBeCloseTo(before.width, 0);
+    await expect(page.locator('.object-move-grip')).toHaveCount(0);
+    const toolbar = (await page.locator('.editor-command-bar').boundingBox())!;
+    expect(toolbar.height).toBeLessThan(100);
+    await page.screenshot({ path: test.info().outputPath('persistent-editor.png') });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(left).toBeVisible();
+    await expect(right).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    const mobileCanvas = (await page.locator('.design-viewport').boundingBox())!;
+    const mobileDock = (await right.boundingBox())!;
+    expect(mobileCanvas.y + mobileCanvas.height).toBeLessThanOrEqual(mobileDock.y + 2);
+  } finally {
+    await close(page, site);
+  }
+});
+
+test('ordinary linked children offer manual refresh and docking while preview tiles stay in the page', async ({
+  page,
+}) => {
+  const menu = newSection();
+  menu.children = [
+    { ...newText(), text: 'First page', settings: { clickable: true, linkPageId: 'home' } },
+    { ...newText(), text: 'Notebook', settings: { clickable: true, linkPageId: 'notes' } },
+  ];
+  // The first id is assigned by blankSite; fix it after creation via the API, then reopen.
+  const site = await open(page, [menu]);
+  try {
+    const current = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    current.draft.pages[0].blocks[0].children[0].settings.linkPageId = current.draft.pages[0].id;
+    current.draft.pages.push({
+      ...structuredClone(current.draft.pages[1]),
+      id: 'art',
+      path: '/art',
+      title: 'Art',
+    });
+    expect(
+      (
+        await page.request.put('/api/admin/sites/' + site.id, {
+          headers,
+          data: { definition: current.draft, revision: current.revision },
+        })
+      ).ok(),
+    ).toBe(true);
+    await page.reload();
+    const frame = page.frameLocator('iframe');
+    const group = frame.locator('.canvas-module[data-canvas-component="' + menu.id + '"]');
+    await expect(group).toBeVisible();
+    await group.click({ position: { x: 4, y: 4 } });
+    await expect(
+      page.getByRole('button', { name: 'Refresh page links', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Refresh page links', exact: true }).click();
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children.length)
+      .toBe(3);
+    await expect(group.getByText('Art', { exact: true })).toBeVisible();
+    await group.getByRole('button', { name: 'Edit text directly', exact: true }).first().click();
+    const writing = frame.getByRole('textbox', { name: 'Edit text directly', exact: true });
+    await expect(writing).toBeFocused();
+    await writing.fill('Start here');
+    await writing.press('ControlOrMeta+Enter');
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children[0].text)
+      .toBe('Start here');
+    await page
+      .getByRole('navigation', { name: 'Insertion scope' })
+      .getByRole('button', { name: 'Section', exact: true })
+      .click();
+    await page
+      .getByRole('combobox', { name: 'Page link placement', exact: true })
+      .selectOption('top');
+    await expect(frame.locator('.surface-top .editable-page-group')).toBeVisible();
+    expect(
+      await frame
+        .locator('.surface-top .editable-page-group')
+        .evaluate((el) => el.getBoundingClientRect().height),
+    ).toBeLessThan(96);
+    await page.screenshot({ path: test.info().outputPath('editable-page-links.png') });
+    await page
+      .locator('.design-inspector')
+      .getByRole('combobox', { name: 'Page group items', exact: true })
+      .selectOption('previews');
+    await page.getByRole('button', { name: 'Refresh from pages', exact: true }).click();
+    await expect
+      .poll(async () =>
+        (await saved(page, site)).pages[0].blocks[0].children.every((b) => b.kind === 'page-embed'),
+      )
+      .toBe(true);
+    await expect(
+      frame.locator('.surface-content .canvas-module[data-canvas-component="' + menu.id + '"]'),
+    ).toBeVisible();
+    await expect(frame.locator('.surface-content .editable-page-group')).toHaveCount(0);
+    await expect(
+      page.getByRole('combobox', { name: 'Page link placement', exact: true }),
+    ).toHaveCount(0);
+    await page.goto('/studio/sites/' + site.id + '/preview');
+    await expect(page.getByRole('button', { name: 'Refresh from pages', exact: true })).toHaveCount(
+      0,
+    );
   } finally {
     await close(page, site);
   }

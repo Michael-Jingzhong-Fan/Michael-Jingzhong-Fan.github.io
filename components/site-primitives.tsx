@@ -355,7 +355,7 @@ export function SitePrimitive({
           </div>
         )}
         {b.imageUrl && <img src={b.imageUrl} alt={b.title} loading="lazy" />}
-        {(b.text || renderField) && <figcaption>{text}</figcaption>}
+        {b.text && <figcaption>{text}</figcaption>}
       </figure>
     );
   return (

@@ -600,3 +600,21 @@ Verification uses the isolated local Next.js frontend, Rust API and PostgreSQL d
 - Production build, strict TypeScript, ESLint, Prettier and whitespace checks passed. Mobile and desktop captures were inspected. A final compact-tool styling and guidance-text pass received another production build and focused cross-browser insertion/navigation checks. An intermittent Firefox navbar drop exposed a separate sidebar-library drag path; sidebar and toolbar palette objects now share the native drag contract, and autosave queues placement without disabling the drag source. Final focused Chrome and Firefox checks passed for sidebar/catalogue docking and complete template authoring, including local publication and an anonymous rendered-page check.
 
 There are no backend contract changes or migrations in this follow-up. Rust tests were not rerun because the backend did not change. Physical touch devices, Safari and the live VPS were not exercised. No live release was published; build the latest development preview to try the update.
+
+## Composed page links, inferred media tools and persistent editor panels
+
+This update fixes empty-box deletion, removes unused caption space from image-only boxes, adds shared image crop/rotation controls, and supports floating inset objects in ordinary text sections. Parent-scope drops and inferred composition retain the original objects and their identities. The editor and saved renderer share wrapping and page-group presentation.
+
+Navigation presets and legacy navigation blocks now open as editable ordinary sections and linked children. Multiple internal page links can reveal manual refresh controls without automatically restyling their section. Tile groups share the same refresh source and remain content; compact link groups can explicitly dock at visible frame edges. Refresh preserves matching identities, supports Undo, uses the current page title, and avoids duplicate history for unchanged results. Reusable menu validation agrees between TypeScript and Rust.
+
+A compact shared document toolbar keeps the workflow at the same leading position across the organiser and canvas. View options move into a menu, with a mobile sheet that stays inside the viewport. Component names and scope breadcrumbs remain in Properties. Both panels stay mounted and use task/pointer/keyboard emphasis without changing canvas geometry. The extra selected-type label and six-dot handle are removed; the selection border still moves objects.
+
+Verification used an isolated local frontend, Rust API and PostgreSQL database:
+
+- **168 model/gateway tests passed**, including legacy-menu conversion, conservative inference, manual refresh, frame round trips, wrapped composition, crop bounds and visible-frame docking on scrolled pages.
+- **60 Rust tests passed** (29 unit/worker and 31 API/PostgreSQL); Rustfmt and Clippy with warnings denied passed. The optional wrapping fields require no database migration.
+- **27 distinct Chromium journeys passed across the final regression runs.** They cover native media drops, real scoped dragging, clipboard and undo/redo, scrolling selection geometry, shared header editing, mobile stage navigation, autosave/sharing, immediate box typing/deletion, image crop/rotation, wrapping/resizing, refreshable menus and native edge docking.
+- **10 Firefox journeys passed**, with the Chromium-CDP touch simulation explicitly skipped. Follow-up checks also passed for empty-box focus/deletion and editable compact menus.
+- Production Next.js build and TypeScript, ESLint, Prettier and Git whitespace checks passed. Desktop and mobile captures were inspected, including text wrapping and the final single-row desktop command strip.
+
+Physical touch devices, Safari and the live VPS were not exercised. No live release was published. Build the latest development preview through the release panel to try the changes.

@@ -43,8 +43,8 @@ test('editor catalog factories retain canvas types and valid application connect
   const library = libraryForSite(site);
   const interfaceLibrary = libraryForSite({ ...site, id: 'studio-interface' });
   for (const kind of capabilityKinds) {
-    // These bound entry fragments remain renderer capabilities, rather than standalone apps.
-    if (['personal-entry-tools', 'personal-artwork'].includes(kind)) {
+    // Entry fragments and legacy navigation remain decoder capabilities; new menus are composed groups.
+    if (['personal-entry-tools', 'personal-artwork', 'navigation'].includes(kind)) {
       assert.ok(!library.some((i) => i.kind === kind));
       continue;
     }

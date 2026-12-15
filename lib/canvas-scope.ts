@@ -34,11 +34,13 @@ export function canvasDropTarget(
     .sort((a, b) => (a.contains(b) ? 1 : b.contains(a) ? -1 : 0))[0];
   const id = raw && childInScope(raw.dataset.canvasComponent!, scope, parent);
   if (raw && !id) return;
+  const emptyRoot =
+    !scope && !doc.querySelector('[data-puck-dropzone="root:default-zone"] .canvas-module');
   const element = id
     ? all.find((el) => el.dataset.canvasComponent === id)
     : scope
       ? all.find((el) => el.dataset.canvasComponent === scope)
-      : doc.querySelector<HTMLElement>('[data-puck-dropzone="root:default-zone"]');
+      : doc.querySelector<HTMLElement>(emptyRoot ? '.canvas-page' : '.surface-content');
   if (!element) return;
   const r = element.getBoundingClientRect();
   if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
@@ -55,7 +57,10 @@ export function canvasDropTarget(
     element,
     target: {
       id: id || scope,
-      position: !id || id === scope ? 'inside' : dropPosition(r, x, y, false),
+      position:
+        !id || id === scope
+          ? 'inside'
+          : dropPosition(r, x, y, element.hasAttribute('data-object-receiver')),
     },
   };
 }
@@ -132,4 +137,30 @@ export function insertionScopeAt(
       scope = id;
   }
   return scope;
+}
+
+/** Docking is an explicit edge gesture, never an automatic change to an inferred group. */
+export function pageEdgeTarget(
+  doc: Document,
+  x: number,
+  y: number,
+): { element: HTMLElement; target: InsertTarget } | undefined {
+  const page = doc.querySelector<HTMLElement>('.canvas-page');
+  if (!page) return;
+  const r = page.getBoundingClientRect();
+  const left = Math.max(0, r.left),
+    right = Math.min(doc.documentElement.clientWidth || r.right, r.right);
+  const top = Math.max(0, r.top),
+    bottom = Math.min(doc.documentElement.clientHeight || r.bottom, r.bottom);
+  if (x < left || x > right || y < top || y > bottom) return;
+  const edges = [
+    ['left', x - left],
+    ['right', right - x],
+    ['top', y - top],
+    ['bottom', bottom - y],
+  ] as const;
+  const [dock, distance] = [...edges].sort((a, b) => a[1] - b[1])[0];
+  if (distance > Math.min(48, Math.max(24, r.width * 0.04))) return;
+  const element = doc.querySelector<HTMLElement>('.frame-drop-' + dock);
+  if (element) return { element, target: { position: 'inside' as const, dock } };
 }

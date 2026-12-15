@@ -1,7 +1,8 @@
 import { uncoveredCanvas } from '../lib/canvas-viewport';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { childInScope } from '../lib/canvas-scope';
+import { childInScope, pageEdgeTarget } from '../lib/canvas-scope';
+import { cropOutputSize, rotatedImageSize } from '../lib/image-crop';
 import { newMagicBox, pageView } from '../lib/magic-box';
 import { placeObject, newText, newSection } from '../lib/section-layout';
 import { siteSchema, blankSite, newBlock } from '../lib/site-builder';
@@ -112,4 +113,68 @@ test('canvas controls stay clear of side and bottom docks, including narrow mobi
     uncoveredCanvas(viewport, [{ left: 374, top: 0, right: 600, bottom: 844 }]),
     bounds,
   );
+});
+
+test('nested boxes share a wrapping section while image captions remain stacked', () => {
+  const text = { ...newText(), text: 'Writing that should flow around any inset.' };
+  const box = newMagicBox();
+  const wrapped = placeObject([text], box, { id: text.id, position: 'inside' })[0];
+  assert.equal(wrapped.settings.textFlow, true);
+  assert.deepEqual(
+    wrapped.children.map((b) => b.id),
+    [box.id, text.id],
+  );
+  assert.equal(wrapped.children[0].settings.textWrap, 'right');
+  const picture = newBlock('image');
+  const filled = placeObject([wrapped], picture, { id: box.id, position: 'inside' })[0];
+  assert.equal(filled.children[0].kind, 'image');
+  assert.equal(filled.children[0].settings.textWrap, 'right');
+  assert.equal(filled.children[1].text, text.text);
+  const caption = placeObject([picture], text, {
+    id: picture.id,
+    position: 'inside',
+    writing: true,
+  })[0];
+  assert.equal(caption.settings.textFlow, undefined);
+  assert.deepEqual(
+    caption.children.map((b) => b.kind),
+    ['image', 'markdown'],
+  );
+  const site = blankSite('flow', 'Flow');
+  site.pages[0].blocks = [filled];
+  assert.equal(siteSchema.safeParse(site).success, true);
+  assert.equal(
+    siteSchema.safeParse({
+      ...site,
+      pages: [{ ...site.pages[0], blocks: [{ ...filled, settings: { textWrap: 'invalid' } }] }],
+    }).success,
+    false,
+  );
+  assert.deepEqual(cropOutputSize(1, 24000), { width: 1, height: 1200 });
+  assert.deepEqual(cropOutputSize(24000, 1), { width: 1200, height: 1 });
+  assert.deepEqual(rotatedImageSize(1200, 800, 1), { width: 800, height: 1200 });
+  assert.deepEqual(rotatedImageSize(1200, 800, 2), { width: 1200, height: 800 });
+});
+
+test('docking follows the visible frame on scrolled or overflowing pages', () => {
+  const rail = {};
+  const doc = {
+    documentElement: { clientWidth: 1000, clientHeight: 700 },
+    querySelector: (selector: string) =>
+      selector === '.canvas-page'
+        ? {
+            getBoundingClientRect: () => ({
+              left: 0,
+              top: -1000,
+              right: 1200,
+              bottom: 5000,
+              width: 1200,
+            }),
+          }
+        : rail,
+  } as unknown as Document;
+  assert.equal(pageEdgeTarget(doc, 980, 200)?.target.dock, 'right');
+  assert.equal(pageEdgeTarget(doc, 500, 690)?.target.dock, 'bottom');
+  assert.equal(pageEdgeTarget(doc, 500, 350), undefined);
+  assert.equal(pageEdgeTarget(doc, 1100, 200), undefined);
 });

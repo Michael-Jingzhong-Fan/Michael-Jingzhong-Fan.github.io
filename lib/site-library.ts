@@ -67,7 +67,7 @@ export function validateSnippets(site: LibrarySite, error: (s: string) => void) 
         if (
           walkBlocks([v.root]).some(
             (b) =>
-              b.kind === 'navigation' &&
+              ['navigation', 'layout'].includes(b.kind) &&
               b.settings.navigationEdge &&
               b.settings.navigationEdge !== 'flow',
           )
@@ -120,7 +120,7 @@ export function captureSnippet(root: SiteBlock, name: string): Snippet {
   if (
     walkBlocks([root]).some(
       (b) =>
-        b.kind === 'navigation' &&
+        ['navigation', 'layout'].includes(b.kind) &&
         b.settings.navigationEdge &&
         b.settings.navigationEdge !== 'flow',
     )

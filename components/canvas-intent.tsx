@@ -11,6 +11,7 @@ export type BoxWriter = {
   textId: string;
   empty: boolean;
   focus: boolean;
+  active: boolean;
 };
 export type ProvisionalInsertion = { id: string; scope?: string };
 type Intent = {
@@ -19,6 +20,8 @@ type Intent = {
   writer?: BoxWriter;
   beginWriter: (id: string, empty: boolean, focus?: boolean) => void;
   endWriter: () => void;
+  activateWriter: (active?: boolean) => void;
+  remove: { current: (id: string) => void };
   content: { current: (id: string) => void };
   propose: (id: string, scope?: string) => void;
   resolve: () => void;
@@ -36,9 +39,23 @@ export function CanvasIntentProvider({ children }: { children: ReactNode }) {
   const beginWriter = useCallback((id: string, empty: boolean, focus = empty) => {
     if (writerRef.current?.id === id && writerRef.current.empty === empty) return;
     const writingId = newBlock('markdown').id;
-    writerRef.current = { id, writingId, textId: empty ? id : writingId, empty, focus };
+    writerRef.current = {
+      id,
+      writingId,
+      textId: empty ? id : writingId,
+      empty,
+      focus,
+      active: empty || focus,
+    };
     setWriter(writerRef.current);
   }, []);
+  const activateWriter = useCallback((active = true) => {
+    if (writerRef.current && writerRef.current.active !== active) {
+      writerRef.current = { ...writerRef.current, active };
+      setWriter(writerRef.current);
+    }
+  }, []);
+  const remove = useRef<(id: string) => void>(() => {});
   const content = useRef<(id: string) => void>(() => {});
   const [provisional, setProvisional] = useState<ProvisionalInsertion>();
   const propose = useCallback((id: string, scope?: string) => {
@@ -55,7 +72,18 @@ export function CanvasIntentProvider({ children }: { children: ReactNode }) {
   }, []);
   return (
     <Context.Provider
-      value={{ pending, provisional, writer, beginWriter, endWriter, content, propose, resolve }}
+      value={{
+        pending,
+        provisional,
+        writer,
+        beginWriter,
+        endWriter,
+        activateWriter,
+        remove,
+        content,
+        propose,
+        resolve,
+      }}
     >
       {children}
     </Context.Provider>

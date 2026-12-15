@@ -1,3 +1,4 @@
+import { isPageDock, pageLinksPreset } from './page-groups';
 import { textStyle, textValue, isTextObject } from './text-object';
 import { newSection, newText } from './section-layout';
 import {
@@ -18,7 +19,7 @@ export function pageRegions(blocks: SiteBlock[]): PageRegions {
   function visit(items: SiteBlock[]): SiteBlock[] {
     return items.flatMap((item) => {
       const edge = item.settings.navigationEdge;
-      if (item.kind === 'navigation' && edge && edge !== 'flow') {
+      if (isPageDock(item) && edge && edge !== 'flow') {
         regions[edge].push(item);
         return [];
       }
@@ -332,7 +333,18 @@ export const componentLibrary: LibraryItem[] = [
 ];
 export function libraryForSite(site: SiteDefinition): LibraryItem[] {
   return [
-    ...componentLibrary,
+    ...componentLibrary.map((entry) =>
+      entry.kind === 'navigation'
+        ? {
+            ...entry,
+            type: 'page-links-preset',
+            kind: 'layout' as const,
+            name: 'Page links',
+            description: 'Editable links to your pages. Refresh manually; dock when useful.',
+            make: () => pageLinksPreset(site),
+          }
+        : entry,
+    ),
     ...[
       ['shop', 'Shop & enquiries', 'listings'],
       ['chat', 'Private chat', 'private-chat'],
@@ -427,6 +439,7 @@ export function libraryForSite(site: SiteDefinition): LibraryItem[] {
   ];
 }
 export function libraryKind(type: string): SiteBlock['kind'] {
+  if (type === 'page-links-preset') return 'layout';
   if (['application-shop', 'application-coding'].includes(type)) return 'layout';
   if (type.startsWith('application-')) return 'records';
   if (type.startsWith('linked-instance-')) return 'instance';

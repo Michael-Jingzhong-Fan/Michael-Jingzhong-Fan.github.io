@@ -270,10 +270,12 @@ test('canvas undo queues rapid structural edits and redo without running library
     const frame = page.frameLocator('iframe');
     const heading = frame.getByRole('heading', { name: 'Initial heading', exact: true });
     // Advanced mode may remember structure-only display; explicitly show content for this test.
+    await page.locator('.canvas-view-menu > summary').click();
     await page
       .getByRole('group', { name: 'Page display' })
       .getByRole('button', { name: 'Page content', exact: true })
       .click();
+    await page.locator('.canvas-view-menu > summary').click();
     await frame
       .locator('[data-puck-component]')
       .first()
@@ -327,10 +329,12 @@ test('canvas undo queues rapid structural edits and redo without running library
     const afterRepeat = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(afterRepeat.draft.pages[0].blocks).toHaveLength(2);
     await page.goto(`/studio/sites?site=${site.id}&tool=design&editor=advanced`);
+    await page.locator('.canvas-view-menu > summary').click();
     await page
       .getByRole('group', { name: 'Page display' })
       .getByRole('button', { name: 'Page content', exact: true })
       .click();
+    await page.locator('.canvas-view-menu > summary').click();
     await frame
       .locator('[data-puck-component]')
       .last()

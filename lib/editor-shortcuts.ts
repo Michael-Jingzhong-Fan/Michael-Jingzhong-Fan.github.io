@@ -94,3 +94,29 @@ export function focusOutsideMenu(anchor: HTMLElement | null, backward = false) {
   const index = items.indexOf(anchor);
   (items[index + (backward ? -1 : 1)] || anchor).focus();
 }
+
+/** Native typing/dictation share a controlled-input fallback, including cross-document focus. */
+export function insertNativeText(area: HTMLInputElement | HTMLTextAreaElement, text: string) {
+  const from = area.selectionStart ?? area.value.length,
+    to = area.selectionEnd ?? from;
+  const next = area.value.slice(0, from) + text + area.value.slice(to);
+  if (area.disabled || area.readOnly || (area.maxLength >= 0 && next.length > area.maxLength))
+    return false;
+  const win = area.ownerDocument.defaultView as Window & typeof globalThis;
+  win.focus();
+  area.focus({ preventScroll: true });
+  area.setSelectionRange(from, to);
+  try {
+    area.ownerDocument.execCommand('insertText', false, text);
+  } catch {}
+  if (area.value !== next) {
+    const prototype =
+      area.tagName === 'INPUT' ? win.HTMLInputElement.prototype : win.HTMLTextAreaElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(area, next);
+  }
+  // Firefox can perform the edit without notifying React when focus crossed an iframe.
+  // React's value tracker suppresses a duplicate notification if the native edit already fired.
+  area.dispatchEvent(new win.Event('input', { bubbles: true }));
+  area.setSelectionRange(from + text.length, from + text.length);
+  return true;
+}

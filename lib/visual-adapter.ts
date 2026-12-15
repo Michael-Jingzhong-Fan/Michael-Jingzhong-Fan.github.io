@@ -33,7 +33,7 @@ export function fromCanvas(data: Data): SiteBlock[] {
     return {
       ...block,
       settings:
-        block.kind === 'navigation' &&
+        ['navigation', 'layout'].includes(block.kind) &&
         block.settings.navigationEdge &&
         block.settings.navigationEdge !== 'flow'
           ? { ...block.settings, navigationEdge: 'flow' }
@@ -47,8 +47,8 @@ export function fromCanvas(data: Data): SiteBlock[] {
     if (!Array.isArray(values)) continue;
     for (const node of values) {
       const b = decode(node, 0);
-      if (b.kind !== 'navigation')
-        throw Error('Only navigation docks can be placed at a page edge');
+      if (!['navigation', 'layout'].includes(b.kind))
+        throw Error('Only link groups can be placed at a page edge');
       blocks.push({ ...b, settings: { ...b.settings, navigationEdge: edge } });
     }
   }

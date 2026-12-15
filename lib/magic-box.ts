@@ -31,13 +31,14 @@ export function fillMagicBox(box: SiteBlock, content: SiteBlock): SiteBlock {
         linkHref: content.settings.linkHref ?? box.settings.linkHref,
         linkPageId: content.settings.linkPageId ?? box.settings.linkPageId,
         sizing: box.settings.sizing ?? content.settings.sizing,
+        textWrap: box.settings.textWrap ?? content.settings.textWrap,
         appearance: box.settings.appearance ?? content.settings.appearance,
         authoringLayer: box.settings.authoringLayer ?? content.settings.authoringLayer,
       },
     };
   throw Error('This box already has content.');
 }
-export function wrapWithContent(block: SiteBlock, content: SiteBlock): SiteBlock {
+export function wrapWithContent(block: SiteBlock, content: SiteBlock, textFlow = false): SiteBlock {
   const child = {
     ...structuredClone(block),
     settings: { ...block.settings, sizing: undefined, appearance: undefined },
@@ -51,8 +52,18 @@ export function wrapWithContent(block: SiteBlock, content: SiteBlock): SiteBlock
       sizing: block.settings.sizing,
       appearance: block.settings.appearance,
       authoringLayer: block.settings.authoringLayer,
+      textWrap: block.settings.textWrap,
+      ...(textFlow ? { textFlow: true } : {}),
     },
-    children: [child, structuredClone(content)],
+    children: textFlow
+      ? [
+          {
+            ...structuredClone(content),
+            settings: { ...content.settings, textWrap: content.settings.textWrap || 'right' },
+          },
+          { ...child, settings: { ...child.settings, textWrap: undefined } },
+        ]
+      : [child, structuredClone(content)],
   };
 }
 export function pageView(page: { id: string; path: string; title: string }): SiteBlock {

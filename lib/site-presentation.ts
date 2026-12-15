@@ -54,5 +54,5 @@ export function themeVariables(theme: SiteDefinition['theme']): CSSProperties {
 }
 export function blockClass(block: SiteBlock) {
   const a = block.settings.appearance || {};
-  return `site-block block-${block.kind} surface-${a.surface || 'plain'} align-${a.align || 'start'} space-${a.space || 'inherit'} device-${a.device || 'all'} mobile-columns-${a.mobileColumns || 'stack'}`;
+  return `site-block block-${block.kind} surface-${a.surface || 'plain'} align-${a.align || 'start'} space-${a.space || 'inherit'} device-${a.device || 'all'} mobile-columns-${a.mobileColumns || 'stack'} text-wrap-${block.settings.textWrap || 'none'}`;
 }

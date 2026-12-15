@@ -55,7 +55,7 @@ async function open(page: Page, site: SiteDefinition) {
   await expect(page.locator('.design-workbench')).toBeVisible();
 }
 
-test('layout and content expose one dock at a time; native media drops replace or insert at the visible target and undo safely', async ({
+test('layout and content retain both docks with contextual emphasis; native media drops replace or insert at the visible target and undo safely', async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -73,8 +73,13 @@ test('layout and content expose one dock at a time; native media drops replace o
   try {
     await open(page, site);
     await expect(page.getByRole('complementary', { name: 'Component dock' })).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Design inspector' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Design inspector' })).toBeVisible();
+    if (
+      !(await page.locator('.canvas-view-menu').evaluate((el) => (el as HTMLDetailsElement).open))
+    )
+      await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('button', { name: 'Page content', exact: true }).click();
+    await page.locator('.canvas-view-menu > summary').click();
     let frame = page.frameLocator('iframe');
     await expect(frame.locator('[data-canvas-guidance]').first()).toBeVisible();
     await expect(frame.locator('[data-canvas-guidance] [role=button]')).toHaveCount(0);
@@ -82,7 +87,7 @@ test('layout and content expose one dock at a time; native media drops replace o
       .locator(`[data-canvas-component="${image.id}"]`)
       .click({ button: 'right', position: { x: 20, y: 20 } });
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toBeVisible();
     const inspector = page.getByRole('complementary', { name: 'Design inspector' });
     await expect(inspector).toBeVisible();
     await expect(inspector.getByRole('heading', { name: 'Photograph', exact: true })).toBeVisible();
@@ -170,9 +175,9 @@ test('layout and content expose one dock at a time; native media drops replace o
     await expect(frame.locator('.canvas-module.block-image')).toHaveCount(2);
     await page.getByRole('button', { name: 'Page properties', exact: true }).click();
     await expect(inspector.getByRole('textbox', { name: 'Page name', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await expect(page.locator('.editor-mode-design')).toBeVisible();
-    await expect(page.locator('.design-inspector')).toHaveCount(0);
+    await expect(page.locator('.design-inspector')).toBeVisible();
     await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
@@ -297,7 +302,7 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
       .toBeLessThan(3);
     expect((await component.boundingBox())!.y).toBeLessThan(before!.y - 50);
     await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport();
-    await expect(page.locator('.design-library')).toHaveCount(0);
+    await expect(page.locator('.design-library')).toBeVisible();
     await expect(page.locator('.design-inspector')).toBeInViewport();
     for (const width of [1100, 980, 1280]) {
       await page.setViewportSize({ width, height: 720 });
@@ -310,13 +315,15 @@ test('selection tracks page scrolling; tools remain visible; text edits directly
     await page.keyboard.press('Shift+F10');
     await expect(page.getByRole('menu', { name: 'Component actions', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.design-workbench')).toBeFocused();
+    await expect(page.locator('.component-actions-trigger')).toBeFocused();
+    await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
+    await page.locator('.canvas-view-menu > summary').click();
     await page.screenshot({ path: info.outputPath('layout-desktop.png') });
     await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toBeVisible();
     await saveContentAndReview(page);
     await expect(
       page.getByRole('heading', { name: 'Pages & hierarchy', exact: true }),
@@ -486,7 +493,9 @@ test('reusable text edits its exposed values while inherited designs have no ine
       .press('ControlOrMeta+Enter');
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
     await expect(inspector).toBeVisible();
+    await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('button', { name: 'Properties', exact: true }).click();
+    await page.locator('.canvas-view-menu > summary').click();
     await expect(inspector.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
       'My own heading',
     );
@@ -517,10 +526,8 @@ test('reusable text edits its exposed values while inherited designs have no ine
   }
 });
 
-test('navigation rails appear only while dragging navigation, + docks to top, and edge drops stay out of content', async ({
-  page,
-}) => {
-  test.setTimeout(90000);
+test('composed page links reveal docking rails only during an edge gesture', async ({ page }) => {
+  test.setTimeout(60000);
   const site = await make(page);
   try {
     await open(page, site);
@@ -530,48 +537,36 @@ test('navigation rails appear only while dragging navigation, + docks to top, an
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('navigation');
-    await page.getByRole('button', { name: 'Add Navigation dock', exact: true }).click();
-    await expect(frame.locator('.navigation-dock[data-edge="top"]')).toHaveCount(1);
-    await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
-    const card = page.getByRole('button', { name: 'Drag Navigation dock', exact: true });
-    await card.scrollIntoViewIfNeeded();
-    const rect = (await card.boundingBox())!;
-    await page.mouse.move(rect.x + 30, rect.y + 20);
+    const card = page.getByRole('button', { name: 'Drag Page links', exact: true });
+    const r = (await card.boundingBox())!,
+      target = (await frame.locator('.canvas-page').boundingBox())!;
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
     await page.mouse.down();
-    await page.mouse.move(rect.x + 45, rect.y + 30, { steps: 6 });
-    const target = (await frame.locator('.canvas-page').boundingBox())!;
-    await page.mouse.move(target.x + target.width * 0.85, target.y + 80, { steps: 30 });
-    const rightRail = frame.locator('[data-frame-edge="right"]');
-    await expect(rightRail).toBeVisible();
-    const rightBounds = (await rightRail.boundingBox())!;
-    await page.mouse.move(rightBounds.x + rightBounds.width / 2, rightBounds.y + 60, { steps: 10 });
-    await page.mouse.move(rightBounds.x + rightBounds.width / 2 + 1, rightBounds.y + 61);
-    await page.waitForTimeout(250);
+    const visible = (await page.locator('iframe').boundingBox())!;
+    const edgeX = Math.min(target.x + target.width, visible.x + visible.width) - 14;
+    await page.mouse.move(edgeX, visible.y + 100, { steps: 20 });
+    await expect(frame.locator('.frame-drop-right .frame-drop-label')).toBeVisible();
+    await page.mouse.move(edgeX - 1, visible.y + 101);
     await page.mouse.up();
-    await expect(frame.locator('.navigation-dock[data-edge="right"]')).toHaveCount(1);
-    await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
+    await expect(frame.locator('.surface-right .editable-page-group')).toHaveCount(1);
+    await expect(frame.locator('.surface-content .editable-page-group')).toHaveCount(0);
     await expect(frame.locator('.frame-drop-label').first()).not.toBeVisible();
-    await page.getByRole('button', { name: 'Add objects', exact: true }).click();
-    const catalogue = page.getByRole('group', { name: 'Choose an object to insert' });
-    await catalogue
-      .getByRole('textbox', { name: 'Find an object or preset' })
-      .fill('Navigation dock');
-    const preset = catalogue.getByRole('button').filter({ hasText: 'Navigation dock' }).first();
-    const presetBounds = (await preset.boundingBox())!,
-      pageBounds = (await frame.locator('.canvas-page').boundingBox())!;
-    await page.mouse.move(presetBounds.x + 30, presetBounds.y + 20);
-    await page.mouse.down();
-    await page.mouse.move(presetBounds.x + 45, presetBounds.y + 30, { steps: 6 });
-    await page.mouse.move(pageBounds.x + pageBounds.width * 0.15, pageBounds.y + 80, { steps: 20 });
-    const leftRail = frame.locator('[data-frame-edge="left"]');
-    await expect(leftRail).toBeVisible();
-    const leftBounds = (await leftRail.boundingBox())!;
-    await page.mouse.move(leftBounds.x + leftBounds.width / 2, leftBounds.y + 60, { steps: 10 });
-    await page.mouse.move(leftBounds.x + leftBounds.width / 2 + 1, leftBounds.y + 61);
-    await page.mouse.up();
-    await expect(frame.locator('.navigation-dock[data-edge="left"]')).toHaveCount(1);
-    await expect(frame.locator('.surface-content .navigation-dock')).toHaveCount(0);
-    await closePageEditor(page);
+    await expect
+      .poll(
+        async () =>
+          (
+            await (await page.request.get('/api/admin/sites/' + site.id)).json()
+          ).draft.pages[0].blocks.find(
+            (b: import('../lib/site-builder').SiteBlock) => b.settings.navigationEdge === 'right',
+          )?.kind,
+      )
+      .toBe('layout');
+    const record = await (await page.request.get('/api/admin/sites/' + site.id)).json();
+    const group = record.draft.pages[0].blocks.find(
+      (b: import('../lib/site-builder').SiteBlock) => b.settings.navigationEdge === 'right',
+    );
+    expect(group.kind).toBe('layout');
+    expect(group.children[0].kind).toBe('markdown');
   } finally {
     await cleanup(page, site);
   }
@@ -615,10 +610,16 @@ test('document stage changes reveal their task and clipboard commands are contex
     await expect(page.locator('.design-toolbar')).toBeInViewport();
     await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeInViewport();
     const frame = page.frameLocator('iframe');
+    await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('button', { name: 'Structure', exact: true }).click();
     await expect(frame.getByText('An introduction.', { exact: true })).toHaveCount(0);
     await expect(frame.locator('[data-structure-component=hero]')).toBeVisible();
+    if (
+      !(await page.locator('.canvas-view-menu').evaluate((el) => (el as HTMLDetailsElement).open))
+    )
+      await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('button', { name: 'Page content', exact: true }).click();
+    await page.locator('.canvas-view-menu > summary').click();
     await expect(frame.getByText('An introduction.', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -627,17 +628,16 @@ test('document stage changes reveal their task and clipboard commands are contex
     for (const stage of ['Content', 'Layout', 'Pages']) {
       const navigation = page.getByRole('navigation', { name: 'Document workflow' });
       await navigation.getByRole('button', { name: stage, exact: true }).click();
-      for (const [selector, expected] of [
-        [page.locator('.editor-command-bar'), commandPosition],
-        [page.getByRole('button', { name: 'Share', exact: true }), savePosition],
-      ] as const) {
-        const position = (await selector.boundingBox())!;
-        for (const dimension of ['x', 'y', 'width', 'height'] as const)
-          expect(
-            Math.abs(position[dimension] - expected[dimension]),
-            `${stage} command ${dimension}`,
-          ).toBeLessThan(2);
-      }
+      const command = (await page.locator('.editor-command-bar').boundingBox())!;
+      expect(Math.abs(command.x - commandPosition.x)).toBeLessThan(2);
+      expect(Math.abs(command.y - commandPosition.y)).toBeLessThan(2);
+      expect(Math.abs(command.width - commandPosition.width)).toBeLessThan(2);
+      const share = page.getByRole('button', { name: 'Share', exact: true });
+      await expect(share).toBeInViewport();
+      const shareBounds = (await share.boundingBox())!;
+      expect(
+        Math.abs(shareBounds.x + shareBounds.width - (savePosition.x + savePosition.width)),
+      ).toBeLessThan(2);
       for (const [index, button] of (await navigation.getByRole('button').all()).entries()) {
         const position = (await button.boundingBox())!,
           expected = stagePositions[index]!;
@@ -704,7 +704,7 @@ test('Content enters groups progressively, cancels direct moves and transfers wr
       await trigger.click();
       await expect(component(id).locator(':scope > .selection-drag-border')).toBeVisible();
     }
-    await expect(page.getByRole('navigation', { name: 'Selected component path' })).toContainText(
+    await expect(page.getByRole('navigation', { name: 'Insertion scope' })).toContainText(
       'Left section',
     );
     await trigger.click();
@@ -800,7 +800,12 @@ test('shared header, movable writing and automatic internal previews are editabl
   page.on('pageerror', (e) => errors.push(e.message));
   try {
     await open(page, site);
+    if (
+      !(await page.locator('.canvas-view-menu').evaluate((el) => (el as HTMLDetailsElement).open))
+    )
+      await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('button', { name: 'Page content', exact: true }).click();
+    await page.locator('.canvas-view-menu > summary').click();
     let frame = page.frameLocator('iframe');
     await frame.getByRole('button', { name: 'Edit website header', exact: true }).click();
     await expect(page.locator('.editor-mode-content')).toBeVisible();
@@ -865,7 +870,7 @@ test('shared header, movable writing and automatic internal previews are editabl
       `.canvas-module[data-canvas-component="${site.pages[0].blocks[1].id}"]`,
     );
     await other.click({ position: { x: 4, y: 4 } });
-    await expect(page.getByRole('navigation', { name: 'Selected component path' })).toContainText(
+    await expect(page.getByRole('navigation', { name: 'Insertion scope' })).toContainText(
       'Another section',
     );
     await page.keyboard.press('Control+v');

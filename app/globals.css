@@ -6446,3 +6446,86 @@ body:has(.canvas-page) {
   text-underline-offset: 3px;
   color: var(--gold);
 }
+
+/* A text-flow section uses ordinary independent blocks; only its direct insets float. */
+.module-layout[data-text-flow='true'] > .site-composition {
+  display: flow-root !important;
+}
+.module-layout[data-text-flow='true']
+  > .site-composition
+  > :is(.text-wrap-left, :has(> .text-wrap-left)) {
+  float: left;
+  width: 40%;
+  margin: 0 1.2rem 1rem 0;
+}
+.module-layout[data-text-flow='true']
+  > .site-composition
+  > :is(.text-wrap-right, :has(> .text-wrap-right)) {
+  float: right;
+  width: 40%;
+  margin: 0 0 1rem 1.2rem;
+}
+.module-layout[data-text-flow='true']
+  > .site-composition
+  > :is(.text-wrap-above, :has(> .text-wrap-above)) {
+  float: none;
+  clear: both;
+  margin-bottom: 1rem;
+}
+.module-layout[data-text-flow='true'] > .site-composition > * {
+  max-width: 100%;
+}
+.text-wrapping-tools {
+  display: flex;
+  gap: 2px;
+}
+@media (max-width: 600px) {
+  .module-layout[data-text-flow='true'] > .site-composition > * {
+    float: none !important;
+    width: 100% !important;
+    margin-inline: 0 !important;
+  }
+}
+
+/* Dockable page links are composed from the same objects as the page body. */
+.editable-page-group > .module-layout > .site-composition,
+.editable-page-group > details > .module-layout > .site-composition {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.editable-page-group.navigation-vertical > .module-layout > .site-composition,
+.editable-page-group.navigation-vertical > details > .module-layout > .site-composition {
+  flex-direction: column;
+  align-items: stretch;
+}
+.editable-page-group .module-markdown {
+  margin: 0;
+  padding: 0.3rem;
+}
+.editable-page-group .module-markdown p {
+  margin: 0;
+}
+.editable-page-group .site-composition > * {
+  min-width: 0;
+}
+.canvas-page {
+  min-height: 100vh;
+}
+.canvas-page[data-object-drop] {
+  outline: 2px dashed var(--gold);
+  outline-offset: -3px;
+}
+/* Menu items keep their ordinary editing controls without article-sized spacing. */
+.editable-page-group .builder-prose,
+.editable-page-group .builder-image,
+.editable-page-group .module-heading {
+  padding-block: 0;
+  margin-block: 0;
+  max-width: none;
+}
+.editable-page-group .builder-prose p,
+.editable-page-group .builder-prose h2 {
+  margin-block: 0;
+}

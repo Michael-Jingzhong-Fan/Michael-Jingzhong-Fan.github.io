@@ -22,3 +22,16 @@ export function cropRectangle(
     height: h,
   };
 }
+
+/** Quarter turns preserve the complete image before a crop is applied. */
+export function rotatedImageSize(width: number, height: number, quarterTurns: number) {
+  return Math.abs(quarterTurns % 2) === 1 ? { width: height, height: width } : { width, height };
+}
+
+export function cropOutputSize(width: number, height: number) {
+  const scale = Math.min(1, 1200 / width, 1200 / height);
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}

@@ -173,6 +173,12 @@ export function CanvasResizeControls({
       if (event.pointerId === pointer) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        const consumeClick = (click: MouseEvent) => {
+          click.preventDefault();
+          click.stopImmediatePropagation();
+        };
+        doc.addEventListener('click', consumeClick, { capture: true, once: true });
+        setTimeout(() => doc.removeEventListener('click', consumeClick, true), 0);
         finish(true);
       }
     }

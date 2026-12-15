@@ -50,7 +50,7 @@ async function dragToRightDock(page: Page, source: Locator, target: Locator) {
   });
   await page.waitForTimeout(180);
   const end = (await target.boundingBox())!;
-  await page.mouse.move(end.x + end.width * 0.85, end.y + 80, { steps: 30 });
+  await page.mouse.move(end.x + end.width - 3, end.y + 80, { steps: 30 });
   const rail = target.locator('[data-frame-edge="right"]');
   await expect(rail).toBeVisible();
   const r = (await rail.boundingBox())!;
@@ -82,7 +82,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
       .selectOption('navigation');
-    const card = page.getByRole('button', { name: 'Drag Navigation dock', exact: true });
+    const card = page.getByRole('button', { name: 'Drag Page links', exact: true });
     await dragToRightDock(page, card, frame.locator('.canvas-page'));
     const nav = frame.locator('.navigation-dock[data-edge="right"]');
     await expect(nav).toHaveCount(1);
@@ -96,7 +96,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await expect(frame.locator('.navigation-dock[data-edge="bottom"]')).toHaveClass(
       /navigation-horizontal/,
     );
-    await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
+    await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await page.getByRole('button', { name: 'Add a box', exact: true }).click();
     await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeFocused();
     await page.keyboard.type('A new heading');

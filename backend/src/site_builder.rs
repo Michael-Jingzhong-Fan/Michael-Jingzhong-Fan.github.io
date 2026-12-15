@@ -250,6 +250,10 @@ struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     magic_box: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    text_flow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text_wrap: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     clickable: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     link_href: Option<String>,
@@ -499,7 +503,7 @@ fn validate_library(d: &Definition) -> ApiResult<()> {
             flatten(std::slice::from_ref(&v.root), 0, &mut nodes)?;
             require(
                 !nodes.iter().any(|b| {
-                    b.kind == "navigation"
+                    ["navigation", "layout"].contains(&b.kind.as_str())
                         && b.settings
                             .navigation_edge
                             .as_deref()
@@ -660,6 +664,12 @@ fn flatten<'a>(blocks: &'a [Block], depth: usize, out: &mut Vec<&'a Block>) -> A
 }
 fn settings(b: &Block) -> ApiResult<()> {
     let s = &b.settings;
+    require(
+        s.text_wrap
+            .as_deref()
+            .is_none_or(|v| ["left", "right", "above"].contains(&v)),
+        "Invalid text wrapping",
+    )?;
     if let Some(size) = &s.sizing {
         require(
             (5.0..=100.0).contains(&size.width)
@@ -2442,6 +2452,24 @@ async fn delete_site(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn wrapping_settings_round_trip_and_reject_unknown_modes() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../tests/fixtures/capability-sites.json"))
+                .unwrap();
+        let mut doc = cases[0]["site"].clone();
+        doc["pages"][0]["blocks"][0]["settings"]["textFlow"] = json!(true);
+        doc["pages"][0]["blocks"][0]["settings"]["textWrap"] = json!("right");
+        let parsed = validate(doc.clone()).unwrap();
+        let saved = serde_json::to_value(parsed).unwrap();
+        assert_eq!(
+            saved["pages"][0]["blocks"][0]["settings"]["textWrap"],
+            "right"
+        );
+        doc["pages"][0]["blocks"][0]["settings"]["textWrap"] = json!("invalid");
+        assert!(validate(doc).is_err());
+    }
+
     #[test]
     fn mailing_signup_requires_a_rendered_component_not_an_unused_library_version() {
         let cases: Vec<Value> =

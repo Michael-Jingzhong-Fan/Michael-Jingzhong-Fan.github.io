@@ -1,4 +1,6 @@
 'use client';
+import { ImageCropper } from './image-cropper';
+import { TextWrappingControls } from './text-wrapping-controls';
 import { useState } from 'react';
 import { useUnsavedChanges } from './workspace-context';
 import { telemetryViews, telemetryLayouts } from '@/lib/telemetry';
@@ -49,6 +51,12 @@ export function ModuleSettingsEditor({
   }
   return (
     <div className="module-settings form-grid">
+      {value.textWrap && (
+        <TextWrappingControls
+          value={value.textWrap}
+          onChange={(textWrap) => change({ textWrap })}
+        />
+      )}
       {!layoutOnly && (
         <>
           {['links', 'button'].includes(kind) && (
@@ -1009,6 +1017,7 @@ export function ModuleImagePicker({
   siteId?: string;
   onChange: (url: string | null) => void;
 }) {
+  const [cropping, setCropping] = useState(false);
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   useUnsavedChanges(false, busy, true);
@@ -1037,6 +1046,24 @@ export function ModuleImagePicker({
       {value && (
         <>
           <img src={value} className="upload-preview" alt="Selected photograph" />
+          <button type="button" disabled={busy} onClick={() => setCropping(true)}>
+            Crop or rotate image
+          </button>
+          {cropping && (
+            <ImageCropper
+              url={value}
+              onCancel={() => setCropping(false)}
+              onApply={async (file) => {
+                setBusy(true);
+                try {
+                  onChange(await uploadImage(file, siteId));
+                  setCropping(false);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          )}
           <button disabled={busy} onClick={() => onChange(null)}>
             Remove image
           </button>
