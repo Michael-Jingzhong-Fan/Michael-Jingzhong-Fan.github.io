@@ -1,3 +1,4 @@
+import { componentizeSiteHeaders } from '@/lib/component-header';
 import { PreviewNavigation } from '@/components/preview-navigation';
 import { cookies } from 'next/headers';
 import { redirect, notFound } from 'next/navigation';
@@ -40,6 +41,7 @@ export default async function Page({
   if (historical && query.saved && String(payload.savedRevision) !== query.saved)
     return <p role="alert">This version changed. Refresh history and preview it again.</p>;
   const record = publishedSite.parse(payload);
+  record.site = componentizeSiteHeaders(record.site);
   const base = siteBase(site, true);
   if (query.presentation === '1' && !historical)
     return (

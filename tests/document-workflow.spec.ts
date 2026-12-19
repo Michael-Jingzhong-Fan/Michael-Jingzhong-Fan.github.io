@@ -70,12 +70,13 @@ test('layout and content retain their own tools, content edits undo and publishe
     await openLayout(page, id, '/', false);
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('[data-structure-component=hero]')).toBeVisible();
-    await expect(page.locator('.design-inspector')).toHaveCount(0);
+    await expect(page.locator('.design-inspector')).toBeVisible();
+    await expect(page.locator('.design-inspector')).toHaveAttribute('data-focused', 'false');
     await frame.locator('[data-structure-component=hero]').click({ button: 'right', force: true });
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible();
     await saveLayoutAndContinue(page);
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toBeVisible();
     await frame
       .getByRole('heading', { name: 'Original heading', exact: true })
       .click({ button: 'right', force: true });
@@ -99,7 +100,7 @@ test('layout and content retain their own tools, content edits undo and publishe
       frame.getByRole('heading', { name: 'Edited in the content stage', exact: true }),
     ).toBeVisible();
     await frame
-      .locator(`[data-canvas-component="${site.pages[0].blocks[1].id}"]`)
+      .locator(`.canvas-module[data-canvas-component="${site.pages[0].blocks[1].id}"]`)
       .click({ button: 'right', force: true });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await inspector.getByRole('textbox', { name: 'Starting text', exact: true }).click();
@@ -110,9 +111,12 @@ test('layout and content retain their own tools, content edits undo and publishe
     await expect(inspector.getByRole('checkbox', { name: 'Read only', exact: true })).toBeVisible();
     await reviewAndSaveContent(page);
     const saved = await (await page.request.get(`/api/admin/sites/${id}`)).json();
-    expect(saved.draft.pages[0].blocks).toHaveLength(2);
-    expect(saved.draft.pages[0].blocks[0].text).toBe('Independent text, without moving anything.');
-    expect(saved.draft.pages[0].blocks[1].settings.editorText).toBe('Saved code note');
+    const body = saved.draft.pages[0].blocks.filter(
+      (block: { settings?: { siteHeader?: boolean } }) => !block.settings?.siteHeader,
+    );
+    expect(body).toHaveLength(2);
+    expect(body[0].text).toBe('Independent text, without moving anything.');
+    expect(body[1].settings.editorText).toBe('Saved code note');
     expect(saved.publishedRevision).toBeNull();
     await sharePublic(page);
     await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
@@ -124,7 +128,7 @@ test('layout and content retain their own tools, content edits undo and publishe
     await page.goto('/sites/' + id);
     await expect(
       page
-        .getByRole('navigation', { name: 'Main navigation', exact: true })
+        .getByRole('navigation', { name: 'Website pages', exact: true })
         .getByRole('link', { name: 'This document', exact: true }),
     ).toBeVisible();
     await page
@@ -132,7 +136,7 @@ test('layout and content retain their own tools, content edits undo and publishe
       .getByRole('link', { name: 'Edit content', exact: true })
       .click();
     await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Component dock' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Component dock' })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
@@ -170,7 +174,9 @@ test('shared-format review preserves copy, remembers component exceptions, and c
   ).toBe(true);
   try {
     await openLayout(page, id);
-    await page.getByRole('combobox', { name: 'Website menu', exact: true }).selectOption('none');
+    await page
+      .getByRole('combobox', { name: 'Content arrangement', exact: true })
+      .selectOption('magazine');
     await page.keyboard.press('ControlOrMeta+s');
     const dialog = page.getByRole('dialog', { name: 'Review shared layout changes' });
     await expect(dialog).toBeVisible();
@@ -188,9 +194,11 @@ test('shared-format review preserves copy, remembers component exceptions, and c
     let saved = await (await page.request.get(`/api/admin/sites/${id}`)).json();
     expect(saved.draft.pages[1].formatLink.fragments).toContain('@frame');
     expect(saved.draft.pages[1].blocks[0].children[0].text).toBe('Second article text');
-    expect(saved.draft.pages[2].frame.navigationStyle).toBe('none');
+    expect(saved.draft.pages[2].frame.composition).toBe('magazine');
     await openLayout(page, id);
-    await page.getByRole('combobox', { name: 'Website menu', exact: true }).selectOption('bottom');
+    await page
+      .getByRole('combobox', { name: 'Content arrangement', exact: true })
+      .selectOption('dashboard');
     await page.keyboard.press('ControlOrMeta+s');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Second article', exact: true })).toHaveCount(
@@ -206,7 +214,7 @@ test('shared-format review preserves copy, remembers component exceptions, and c
     await openLayout(page, id);
     const frame = page.frameLocator('iframe');
     await frame
-      .locator('.canvas-module.block-layout')
+      .locator('.canvas-module[data-canvas-component="' + site.pages[0].blocks[0].id + '"]')
       .click({ button: 'right', position: { x: 4, y: 4 }, force: true });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page.getByRole('combobox', { name: 'Columns', exact: true }).selectOption('3');
@@ -242,6 +250,7 @@ test('the optional full editor copies nested components with content and fresh i
   await login(page);
   const id = 'component-ui-' + crypto.randomUUID().slice(0, 8),
     site = blankSite(id, 'Component clipboard');
+  site.theme.navigationStyle = 'none';
   const text = {
     ...newBlock('markdown'),
     title: 'Keep this writing',

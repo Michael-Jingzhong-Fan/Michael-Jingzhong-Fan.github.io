@@ -259,7 +259,7 @@ test('failed saves retain a recoverable canvas and reviewed template libraries i
       .check();
     const frame = page.frameLocator('iframe');
     await frame
-      .getByRole('heading', { name: 'Recovery authoring', exact: true })
+      .getByRole('heading', { name: 'Recovery authoring', exact: true, level: 1 })
       .click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Recovered draft content');

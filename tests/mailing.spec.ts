@@ -66,8 +66,7 @@ test('canvas mailing list, double opt-in, reviewed email and unsubscribe work th
     await page
       .frameLocator('iframe')
       .getByRole('heading', { name: 'Keep in touch', exact: true })
-      .click({ force: true });
-    await page.getByRole('button', { name: 'Properties', exact: true }).click();
+      .click({ button: 'right', force: true });
     const inspector = page.getByRole('complementary', { name: 'Design inspector' });
     await inspector.getByText('Create a mailing list', { exact: true }).click();
     await inspector

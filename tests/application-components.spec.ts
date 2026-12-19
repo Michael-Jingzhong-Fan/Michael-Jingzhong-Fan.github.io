@@ -39,7 +39,7 @@ test('a shop prefab composes real product and private-enquiry applications witho
       await expect(
         inspector.getByRole('combobox', { name: 'Entries for this application', exact: true }),
       ).toHaveValue(/[a-f0-9-]{36}/);
-      await page.getByRole('button', { name: 'Open layout tools', exact: true }).click();
+      await page.getByRole('button', { name: 'Layout', exact: true }).click();
     }
     await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page

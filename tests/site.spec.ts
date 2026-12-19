@@ -72,7 +72,9 @@ test('global search keyboard shortcut, dialog focus, empty results and server er
   page,
 }) => {
   await page.goto('/journal');
-  await expect(page.locator('header[data-interactive="true"]')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Search the collection', exact: true }),
+  ).toBeVisible();
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: 'Search the collection' });
   await expect(dialog).toBeVisible();
@@ -374,7 +376,7 @@ test('mobile routes stay within the viewport and the menu closes after navigatio
   await page.goto('/collections');
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   await page
-    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('navigation', { name: 'Website pages', exact: true })
     .getByRole('link', { name: 'Journal', exact: true })
     .click();
   await expect(page.getByRole('button', { name: 'Open menu', exact: true })).toBeVisible();

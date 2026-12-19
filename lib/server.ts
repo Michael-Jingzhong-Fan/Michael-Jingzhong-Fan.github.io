@@ -60,7 +60,10 @@ export const siteDefinition = cache(async (id = 'main') => {
   const { publishedSite } = await import('./site-builder');
   if (!address.safeParse(id).success) return null;
   const data = await get(`/api/sites/${id}`);
-  return data ? publishedSite.parse(data) : null;
+  if (!data) return null;
+  const record = publishedSite.parse(data);
+  const { componentizeSiteHeaders } = await import('./component-header');
+  return { ...record, site: componentizeSiteHeaders(record.site) };
 });
 export const siteIndex = cache(
   async () =>

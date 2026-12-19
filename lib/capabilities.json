@@ -193,6 +193,10 @@
       "toggle": {
         "label": "Show or hide a section",
         "target": "targetId"
+      },
+      "search": {
+        "label": "Search the collection",
+        "target": null
       }
     }
   },

@@ -12,7 +12,7 @@ export function BlockLink({
 }: {
   href: string;
   children: ReactNode;
-  label: string;
+  label?: string;
   id?: string;
   className?: string;
   style?: CSSProperties;

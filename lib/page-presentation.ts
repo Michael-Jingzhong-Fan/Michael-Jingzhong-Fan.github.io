@@ -40,7 +40,7 @@ export function presentationBlocks(
   const mode = requested === 'auto' ? preference?.mode || 'auto' : requested;
   if (mode === 'summary') return { mode, blocks: [] };
   if (mode === 'page') return { mode, blocks };
-  const flat = walkBlocks(blocks);
+  const flat = walkBlocks(blocks.filter((b) => !b.settings.siteHeader));
   const selected = preference?.blockId ? flat.find((b) => b.id === preference.blockId) : undefined;
   const appropriate =
     selected ||
@@ -88,7 +88,7 @@ export function namespaceBlocks(
       b.settings.targetId = ids.get(b.settings.targetId);
     if (b.href.startsWith('#') && ids.has(b.href.slice(1))) b.href = '#' + ids.get(b.href.slice(1));
     // Frame navigation belongs to the containing page; embedded menus remain in flow.
-    if (!keepFrame && b.kind === 'navigation') b.settings.navigationEdge = 'flow';
+    if (!keepFrame && ['navigation', 'layout'].includes(b.kind)) b.settings.navigationEdge = 'flow';
   }
   return copy;
 }

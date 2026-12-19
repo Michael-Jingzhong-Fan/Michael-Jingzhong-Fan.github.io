@@ -24,6 +24,7 @@ async function remove(request: APIRequestContext, id: string) {
 async function open(page: Page, id: string) {
   await page.request.post('/api/auth/login', { headers: { origin }, data: { key: ownerKey } });
   const site = blankSite(id, 'Design workflow');
+  site.theme.navigationStyle = 'none';
   expect(
     (await page.request.post('/api/admin/sites', { headers: { origin }, data: site })).ok(),
   ).toBe(true);
@@ -51,6 +52,7 @@ async function dragToRightDock(page: Page, source: Locator, target: Locator) {
   await page.waitForTimeout(180);
   const end = (await target.boundingBox())!;
   await page.mouse.move(end.x + end.width - 3, end.y + 80, { steps: 30 });
+  await page.mouse.move(end.x + end.width - 4, end.y + 81);
   const rail = target.locator('[data-frame-edge="right"]');
   await expect(rail).toBeVisible();
   const r = (await rail.boundingBox())!;
@@ -87,11 +89,9 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     const nav = frame.locator('.navigation-dock[data-edge="right"]');
     await expect(nav).toHaveCount(1);
     await expect(nav).toHaveClass(/navigation-vertical/);
-    await nav.click({ button: 'right' });
-    await expect(page.locator('.editor-mode-content')).toBeVisible();
-    await nav.click({ button: 'right' });
-    await expect(page.getByRole('menu', { name: 'Component actions' })).toBeVisible();
-    await page.getByRole('menuitem', { name: 'Snap to bottom edge', exact: true }).click();
+    await page
+      .getByRole('combobox', { name: 'Page link placement', exact: true })
+      .selectOption('bottom');
     await expect(frame.locator('.navigation-dock[data-edge="bottom"]')).toHaveCount(1);
     await expect(frame.locator('.navigation-dock[data-edge="bottom"]')).toHaveClass(
       /navigation-horizontal/,
@@ -104,7 +104,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
       .getByRole('textbox', { name: 'Edit text directly', exact: true })
       .press('ControlOrMeta+Enter');
     await page.getByRole('combobox', { name: 'Text style', exact: true }).selectOption('heading');
-    await expect(frame.locator('.text-style-heading')).toHaveCount(4);
+    await expect(frame.getByRole('heading', { name: 'A new heading', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Page actions', exact: true }).click();
     await page.getByRole('button', { name: 'Customise this page’s layout…', exact: true }).click();
     const added = frame.locator('.text-style-heading').last();
@@ -130,7 +130,7 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     await frame
       .getByRole('heading', { name: 'Dragged into a real section', exact: true })
       .getByRole('button', { name: 'Edit text directly', exact: true })
-      .click();
+      .dblclick();
     const quick = frame.getByRole('textbox', { name: 'Edit text directly' });
     await quick.fill('Edited directly in the frame');
     await expect(frame.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
@@ -148,7 +148,8 @@ test('layout-first authoring supports categorized dragging, edge snapping, conte
     const record = await (await page.request.get('/api/admin/sites/' + id)).json();
     expect(record.draft.pages[0].frame.navigationStyle).toBe('none');
     const navigation = record.draft.pages[0].blocks.filter(
-      (b: { kind: string }) => b.kind === 'navigation',
+      (b: { settings?: { navigationEdge?: string } }) =>
+        b.settings?.navigationEdge && b.settings.navigationEdge !== 'flow',
     );
     expect(
       navigation
@@ -195,11 +196,9 @@ test('templates have a visual editor and touch-friendly insertion can create reu
   await open(page, id);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('button', { name: 'Mobile', exact: true }).click();
-    await page
-      .getByRole('group', { name: 'Add and arrange page components' })
-      .getByRole('button', { name: 'Presets', exact: true })
-      .click();
+    await page.locator('.canvas-view-menu > summary').click();
     await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page
       .getByRole('combobox', { name: 'Component category', exact: true })
@@ -207,10 +206,6 @@ test('templates have a visual editor and touch-friendly insertion can create reu
     await page.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('.module-layout')).toHaveCount(3);
-    await page
-      .getByRole('group', { name: 'Add and arrange page components' })
-      .getByRole('button', { name: 'Presets', exact: true })
-      .click();
     await page.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
     await expect(frame.locator('.module-layout')).toHaveCount(6);
     await frame
@@ -231,11 +226,7 @@ test('templates have a visual editor and touch-friendly insertion can create reu
       'true',
     );
     await page.getByRole('button', { name: 'Open visual template canvas', exact: true }).click();
-    await expect(page.getByText('TEMPLATE DESIGNER', { exact: true })).toBeVisible();
-    await page
-      .getByRole('group', { name: 'Add and arrange page components' })
-      .getByRole('button', { name: 'Presets', exact: true })
-      .click();
+    await expect(page.locator('.template-design-workbench')).toBeVisible();
     await page.getByRole('tab', { name: 'Presets', exact: true }).click();
     await page.getByRole('button', { name: 'Reuse sections', exact: true }).click();
     await expect(

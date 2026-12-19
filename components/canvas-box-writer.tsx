@@ -6,6 +6,7 @@ import { CanvasObjectCommitContext, useCanvasIntent, type BoxWriter } from './ca
 import { CanvasMediaContext } from './use-canvas-media';
 import { newBlock } from '@/lib/site-builder';
 import { libraryKind } from '@/lib/page-design';
+import { editableMarkdown } from '@/lib/editable-text';
 import { modifierKey } from '@/lib/editor-shortcuts';
 
 /** This editor belongs to the frame, so inferred kinds and reparenting cannot replace its input. */
@@ -29,7 +30,7 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
     media = useContext(CanvasMediaContext);
   const api = usePuck();
   const [draft, setDraft] = useState('');
-  const area = useRef<HTMLTextAreaElement>(null),
+  const area = useRef<HTMLDivElement>(null),
     surface = useRef<HTMLDivElement>(null),
     composing = useRef(false);
   const [writing] = useState(() => ({ ...newBlock('markdown'), id: session.writingId }));
@@ -54,6 +55,8 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
         doc?.querySelector<HTMLElement>(
           '.canvas-module[data-canvas-component="' +
             CSS.escape(session.textId) +
+            '"] [data-inline-field], .canvas-module[data-canvas-component="' +
+            CSS.escape(session.textId) +
             '"] [data-box-writing-anchor]',
         ) ||
         doc?.querySelector<HTMLElement>(
@@ -62,9 +65,10 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
             '"] [data-box-writing-anchor]',
         );
       if (target && surface.current && area.current) {
-        area.current.style.height = Math.min(2400, Math.max(64, area.current.scrollHeight)) + 'px';
-        const height = Math.ceil(surface.current.getBoundingClientRect().height);
-        if (target.style.height !== height + 'px') target.style.height = height + 'px';
+        const computed = getComputedStyle(target);
+        surface.current.style.font = computed.font;
+        surface.current.style.lineHeight = computed.lineHeight;
+        surface.current.style.letterSpacing = computed.letterSpacing;
         const r = target.getBoundingClientRect();
         surface.current.style.left = r.left + 'px';
         surface.current.style.top = r.top + 'px';
@@ -83,12 +87,17 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
   }, [session]);
   function fill(value: string) {
     setDraft(value);
-    if (area.current) area.current.style.height = 'auto';
+
     if (composing.current) return;
-    intent.activateWriter(!!value || session.empty || inferred);
+    intent.activateWriter(true);
     intent.resolve();
     insert(
-      { ...writing, title: '', text: value, settings: { authoringLayer: 'content' } },
+      {
+        ...writing,
+        title: '',
+        text: value,
+        settings: { authoringLayer: 'content', plainText: true, textStyle: 'body' },
+      },
       undefined,
       { id: session.id, position: 'inside', writing: true },
     );
@@ -100,14 +109,17 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
       className="box-writing-overlay"
       style={{ position: 'fixed', zIndex: 120, left: -10000, top: 0, width: 1 }}
     >
-      <textarea
+      <div
         ref={area}
         tabIndex={session.active ? 0 : -1}
         data-writing-for={session.id}
         data-writing-text={session.textId}
         className="magic-box-writing"
-        disabled={media.busy}
-        maxLength={20000}
+        contentEditable={!media.busy}
+        data-maxlength={20000}
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
         aria-label={
           inferred
             ? 'Edit text directly'
@@ -115,17 +127,17 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
               ? 'Write in this box'
               : 'Add text to this object'
         }
-        placeholder={session.empty ? 'Type here, or drop media, a page or another box…' : ''}
-        value={draft}
+        data-placeholder={session.empty ? 'Type here, or drop media, a page or another box…' : ''}
         onCompositionStart={() => {
           composing.current = true;
         }}
         onCompositionEnd={(e) => {
           composing.current = false;
-          fill(e.currentTarget.value);
+          fill(editableMarkdown(e.currentTarget, true));
         }}
-        onChange={(e) => fill(e.target.value)}
+        onInput={(e) => fill(editableMarkdown(e.currentTarget, true).slice(0, 20000))}
         onBlur={(event) => {
+          if (event.currentTarget.dataset.dictationActive) return;
           if (
             (!draft && !inferred) ||
             surface.current?.contains(event.relatedTarget as Node | null)
@@ -145,6 +157,7 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
           ) {
             e.preventDefault();
             e.stopPropagation();
+            e.nativeEvent.stopImmediatePropagation();
             intent.endWriter();
             intent.remove.current(session.textId);
             return;
@@ -152,6 +165,7 @@ function BoxWriterInput({ session }: { session: BoxWriter }) {
           if (e.key === 'Escape' || modifierKey(e.nativeEvent, 'Enter')) {
             e.preventDefault();
             e.stopPropagation();
+            e.nativeEvent.stopImmediatePropagation();
             if (!draft && !inferred) {
               e.currentTarget.blur();
               intent.resolve();

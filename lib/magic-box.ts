@@ -21,21 +21,21 @@ export function fillMagicBox(box: SiteBlock, content: SiteBlock): SiteBlock {
       settings: { ...box.settings, magicBox: undefined },
       children: [structuredClone(content)],
     };
-  if (box.settings.magicBox && !box.children.length)
+  if (box.settings.magicBox && !box.children.length) {
+    const child = structuredClone(content);
     return {
-      ...structuredClone(content),
-      id: box.id,
+      ...structuredClone(box),
+      title: 'Box',
       settings: {
-        ...content.settings,
-        clickable: content.settings.clickable ?? box.settings.clickable,
-        linkHref: content.settings.linkHref ?? box.settings.linkHref,
-        linkPageId: content.settings.linkPageId ?? box.settings.linkPageId,
-        sizing: box.settings.sizing ?? content.settings.sizing,
-        textWrap: box.settings.textWrap ?? content.settings.textWrap,
-        appearance: box.settings.appearance ?? content.settings.appearance,
-        authoringLayer: box.settings.authoringLayer ?? content.settings.authoringLayer,
+        ...box.settings,
+        magicBox: undefined,
+        boxContent: true,
+        columns: 1,
+        gap: 'small',
       },
+      children: [child],
     };
+  }
   throw Error('This box already has content.');
 }
 export function wrapWithContent(block: SiteBlock, content: SiteBlock, textFlow = false): SiteBlock {
@@ -59,7 +59,7 @@ export function wrapWithContent(block: SiteBlock, content: SiteBlock, textFlow =
       ? [
           {
             ...structuredClone(content),
-            settings: { ...content.settings, textWrap: content.settings.textWrap || 'right' },
+            settings: { ...content.settings, textWrap: content.settings.textWrap || 'tight' },
           },
           { ...child, settings: { ...child.settings, textWrap: undefined } },
         ]

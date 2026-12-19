@@ -31,15 +31,16 @@ test('boxes resolve once, then compose without discarding writing, media, links 
   box.settings.linkPageId = 'notes';
   const initial = JSON.stringify(box);
   let blocks = placeObject([box], image, { id: box.id, position: 'inside' });
-  assert.equal(blocks[0].kind, 'image');
+  assert.equal(blocks[0].kind, 'layout');
+  assert.equal(blocks[0].children[0].kind, 'image');
   assert.equal(blocks[0].id, box.id);
   assert.equal(blocks[0].settings.linkPageId, 'notes');
   assert.deepEqual(blocks[0].settings.appearance, box.settings.appearance);
   assert.deepEqual(blocks[0].settings.sizing, box.settings.sizing);
   blocks = placeObject(blocks, text, { id: box.id, position: 'inside' });
   assert.equal(blocks[0].kind, 'layout');
-  assert.notEqual(blocks[0].id, box.id);
-  assert.equal(blocks[0].children[0].id, box.id);
+  assert.equal(blocks[0].id, box.id);
+  assert.equal(blocks[0].children[0].id, image.id);
   assert.deepEqual(blocks[0].settings.appearance, box.settings.appearance);
   assert.equal(blocks[0].children[0].settings.appearance, undefined);
   assert.equal(blocks[0].children[0].imageUrl, image.imageUrl);
@@ -57,9 +58,9 @@ test('boxes resolve once, then compose without discarding writing, media, links 
     { ...text, text: 'Continued writing' },
     { id: box.id, position: 'inside', writing: true },
   );
-  assert.equal(continued[0].kind, 'markdown');
-  assert.equal(continued[0].text, 'Continued writing');
-  assert.equal(continued[0].children.length, 0);
+  assert.equal(continued[0].kind, 'layout');
+  assert.equal(continued[0].children[0].text, 'Continued writing');
+  assert.equal(continued[0].children.length, 1);
   const incoming = newMagicBox();
   const nested = placeObject([box], incoming, { id: box.id, position: 'inside' });
   assert.equal(nested[0].kind, 'layout');
@@ -68,8 +69,9 @@ test('boxes resolve once, then compose without discarding writing, media, links 
   assert.equal(JSON.stringify(box), initial);
   const page = { id: 'notes', path: '/notes', title: 'Notes' };
   const view = placeObject([box], pageView(page), { id: box.id, position: 'inside' })[0];
-  assert.equal(view.kind, 'page-embed');
-  assert.equal(view.settings.linkPageId, 'notes');
+  assert.equal(view.kind, 'layout');
+  assert.equal(view.children[0].kind, 'page-embed');
+  assert.equal(view.children[0].settings.linkPageId, 'notes');
   const site = blankSite('boxes', 'Boxes');
   site.pages.push({ ...site.pages[0], id: 'notes', path: '/notes', title: 'Notes' });
   site.pages[0].blocks = blocks;
@@ -86,7 +88,7 @@ test('asynchronous media placement uses the same composition and directional spl
   const first = placeCanvasMedia(toCanvas([box]), { id: box.id, position: 'inside' }, [
     { kind: 'image', url: '/api/media/00000000-0000-4000-8000-000000000001', name: 'light.png' },
   ]);
-  assert.equal(first.selectedId, box.id);
+  assert.equal(first.selectedId, fromCanvas(first.data)[0].children[0].id);
   const section = newSection();
   section.children = fromCanvas(first.data);
   const second = placeCanvasMedia(toCanvas([section]), { id: box.id, position: 'right' }, [
@@ -124,11 +126,12 @@ test('nested boxes share a wrapping section while image captions remain stacked'
     wrapped.children.map((b) => b.id),
     [box.id, text.id],
   );
-  assert.equal(wrapped.children[0].settings.textWrap, 'right');
+  assert.equal(wrapped.children[0].settings.textWrap, 'tight');
   const picture = newBlock('image');
   const filled = placeObject([wrapped], picture, { id: box.id, position: 'inside' })[0];
-  assert.equal(filled.children[0].kind, 'image');
-  assert.equal(filled.children[0].settings.textWrap, 'right');
+  assert.equal(filled.children[0].kind, 'layout');
+  assert.equal(filled.children[0].children[0].kind, 'image');
+  assert.equal(filled.children[0].settings.textWrap, 'tight');
   assert.equal(filled.children[1].text, text.text);
   const caption = placeObject([picture], text, {
     id: picture.id,

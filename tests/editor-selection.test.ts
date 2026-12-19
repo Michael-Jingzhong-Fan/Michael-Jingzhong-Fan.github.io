@@ -101,3 +101,15 @@ test('entering prebuilt writing creates ordinary movable children without duplic
     child.blocks[0].children[0].id,
   );
 });
+
+import { selectionRoots } from '../lib/editor-selection';
+test('structural selection includes a selected subtree once and survives malformed parent cycles', () => {
+  const parent = (id: string): string | undefined =>
+    ({ image: 'frame', frame: 'root', a: 'b', b: 'a' })[id];
+  assert.deepEqual(selectionRoots(['frame', 'image', 'frame', 'other'], parent), [
+    'frame',
+    'other',
+  ]);
+  assert.deepEqual(selectionRoots(['image'], parent), ['image']);
+  assert.deepEqual(selectionRoots(['a'], parent), ['a']);
+});

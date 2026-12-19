@@ -103,3 +103,18 @@ export function correspondingContentSelection(
     )?.id;
   }
 }
+
+/** Selecting a frame and its descendants is one structural selection, never duplicate content. */
+export function selectionRoots(ids: readonly string[], parent: (id: string) => string | undefined) {
+  const selected = new Set(ids);
+  return [...selected].filter((id) => {
+    let above = parent(id);
+    const seen = new Set<string>();
+    while (above && above !== id && above !== 'root' && !seen.has(above)) {
+      if (selected.has(above)) return false;
+      seen.add(above);
+      above = parent(above);
+    }
+    return true;
+  });
+}

@@ -199,6 +199,36 @@ export function Footer({
     </footer>
   );
 }
+export function CollectionSearchButton({ label = 'Search' }: { label?: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key === 'k' &&
+        !e.defaultPrevented &&
+        !document.querySelector('dialog[open]')
+      ) {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label === 'Search' ? 'Search the collection' : label}
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </button>
+      <SearchDialog open={open} close={() => setOpen(false)} />
+    </>
+  );
+}
 function SearchDialog({ open, close }: { open: boolean; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState('');

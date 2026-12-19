@@ -1,15 +1,30 @@
 import { newBlock, type SiteBlock, type SiteDefinition } from './site-builder';
 import { newText } from './section-layout';
 import { pageView } from './magic-box';
+/** An inferred frame does not introduce a second link around its single linked child. */
+function transparentFrame(b: SiteBlock) {
+  return (
+    b.kind === 'layout' &&
+    b.settings.boxContent &&
+    b.children.length === 1 &&
+    !b.settings.clickable &&
+    !b.settings.linkPageId &&
+    !b.settings.linkHref &&
+    !b.href
+  );
+}
+function entryContent(b: SiteBlock): SiteBlock {
+  return transparentFrame(b) ? entryContent(b.children[0]) : b;
+}
 /** Page references belong to ordinary objects, not to a navigation-only renderer. */
 export function linkedPageId(block: SiteBlock, site?: SiteDefinition): string | undefined {
   const linked = block.settings.clickable || ['page-embed', 'links', 'button'].includes(block.kind);
   if (
-    !linked ||
     block.settings.clickable === false ||
     (site && block.settings.embedSite && block.settings.embedSite !== site.id)
   )
     return;
+  if (!linked) return transparentFrame(block) ? linkedPageId(block.children[0], site) : undefined;
   if (block.settings.linkPageId || block.settings.pageId)
     return block.settings.linkPageId || block.settings.pageId;
   const path = block.settings.linkHref || block.href;
@@ -24,12 +39,13 @@ export function pageGroupInfo(block: SiteBlock, site?: SiteDefinition) {
   const explicit = block.settings.directoryMode;
   const targets = block.children.map((child) => linkedPageId(child, site));
   if (!explicit && (targets.some((id) => !id) || new Set(targets).size < 2)) return;
-  const tiles =
-    block.children.some(
+  const tiles = block.children
+    .map(entryContent)
+    .some(
       (child) =>
         child.kind === 'page-embed' ||
         (child.kind === 'links' && child.settings.linkPreview !== 'none'),
-    ) || block.children.every((child) => child.kind === 'image');
+    );
   const mode = explicit || (tiles ? 'previews' : 'links');
   const paths = site
     ? block.children
@@ -50,11 +66,18 @@ export function pageGroupInfo(block: SiteBlock, site?: SiteDefinition) {
     site.pages.some((p) => p.path === stored || p.path.startsWith(stored + '/'));
   return {
     mode,
-    dockable: mode === 'links',
+    dockable: true,
     parentPath: (current ? stored : undefined) || common || '/',
   } as const;
 }
 export function refreshPageGroup(block: SiteBlock, site: SiteDefinition): SiteBlock {
+  if (block.settings.siteHeader)
+    return {
+      ...block,
+      children: block.children.map((child) =>
+        pageGroupInfo(child, site) ? refreshPageGroup(child, site) : child,
+      ),
+    };
   const info = pageGroupInfo(block, site);
   if (!info) throw Error('Choose a section whose items link to website pages.');
   const pages = site.pages.filter((p) =>
@@ -62,11 +85,26 @@ export function refreshPageGroup(block: SiteBlock, site: SiteDefinition): SiteBl
       ? info.mode === 'links' || p.path !== '/'
       : p.path.startsWith(info.parentPath + '/'),
   );
-  const decorations = block.children.filter((child) => !linkedPageId(child, site));
+  const retired = (child: SiteBlock) => {
+    const leaf = entryContent(child);
+    return (
+      leaf.settings.clickable === false &&
+      !leaf.settings.linkPageId &&
+      !leaf.settings.linkHref &&
+      !leaf.href
+    );
+  };
+  const decorations = block.children.filter(
+    (child) => !linkedPageId(child, site) && !retired(child),
+  );
   if (pages.length + decorations.length > 50)
     throw Error('This section supports 50 items. Choose a subsection in its page source first.');
-  const children = pages.map((page) => {
-    const existing = block.children.find((child) => linkedPageId(child, site) === page.id);
+  const makeEntry = (
+    existing: SiteBlock | undefined,
+    page: SiteDefinition['pages'][number],
+  ): SiteBlock => {
+    if (existing && transparentFrame(existing))
+      return { ...structuredClone(existing), children: [makeEntry(existing.children[0], page)] };
     const compatible =
       existing &&
       (info.mode === 'previews' ? existing.kind === 'page-embed' : existing.kind !== 'page-embed');
@@ -86,14 +124,22 @@ export function refreshPageGroup(block: SiteBlock, site: SiteDefinition): SiteBl
     item.settings = { ...item.settings, clickable: true, linkPageId: page.id, linkHref: page.path };
     if (item.kind === 'page-embed') item.settings.pageId = page.id;
     return item;
-  });
+  };
+  const children = pages.map((page) =>
+    makeEntry(
+      block.children.find((child) => linkedPageId(child, site) === page.id),
+      page,
+    ),
+  );
   let index = 0;
   const arranged = block.children.flatMap((child) =>
-    !linkedPageId(child, site)
-      ? [structuredClone(child)]
-      : index < children.length
-        ? [children[index++]]
-        : [],
+    retired(child)
+      ? []
+      : !linkedPageId(child, site)
+        ? [structuredClone(child)]
+        : index < children.length
+          ? [children[index++]]
+          : [],
   );
   arranged.push(...children.slice(index));
   return {
@@ -154,4 +200,9 @@ export function isPageDock(block: Pick<SiteBlock, 'kind' | 'settings'>) {
     !!block.settings.navigationEdge &&
     block.settings.navigationEdge !== 'flow'
   );
+}
+
+/** Composed site chrome can dock as a whole even when it also contains search or branding. */
+export function canDockGroup(block: SiteBlock, site?: SiteDefinition) {
+  return !!block.settings.siteHeader || !!pageGroupInfo(block, site)?.dockable;
 }

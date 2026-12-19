@@ -1,3 +1,5 @@
+import { NavigationDisclosure } from './navigation-disclosure';
+import { TextFlowFrame } from './text-flow-frame';
 import type { ReactNode } from 'react';
 import type { SiteBlock } from '@/lib/site-builder';
 /** Position is a group capability; its children remain ordinary editable objects. */
@@ -12,6 +14,12 @@ export function PageGroupFrame({
   className?: string;
   editing?: boolean;
 }) {
+  if (block.settings.textFlow)
+    return (
+      <TextFlowFrame block={block} className={className}>
+        {children}
+      </TextFlowFrame>
+    );
   const edge = block.settings.navigationEdge;
   const styled = edge !== undefined && block.settings.directoryMode !== 'previews';
   const vertical =
@@ -26,13 +34,17 @@ export function PageGroupFrame({
     <nav
       aria-label={block.title || 'Page links'}
       data-edge={edge}
+      data-site-header={block.settings.siteHeader || undefined}
       className={`navigation-dock editable-page-group ${vertical ? 'navigation-vertical' : 'navigation-horizontal'} ${block.settings.navigationSticky ? 'navigation-sticky' : ''}`}
     >
-      {block.settings.navigationMode === 'collapsible' ? (
-        <details open={editing ? true : undefined}>
-          <summary>{block.title || 'Menu'}</summary>
+      {['collapsible', 'responsive'].includes(block.settings.navigationMode || '') ? (
+        <NavigationDisclosure
+          editing={editing}
+          responsive={block.settings.navigationMode === 'responsive'}
+          title={block.title || 'Menu'}
+        >
           {content}
-        </details>
+        </NavigationDisclosure>
       ) : (
         content
       )}

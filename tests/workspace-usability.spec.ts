@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect } from './support/fields';
+import { test, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
 import { newBlock } from '../lib/site-builder';
@@ -72,7 +73,7 @@ test('short screens retain useful work space and pinned commands; File and prope
       .getByRole('textbox', { name: 'Edit heading directly', exact: true })
       .press('ControlOrMeta+Enter');
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
-    await page.getByRole('button', { name: 'Properties', exact: true }).click();
+    await expect(inspector).toBeVisible();
     await expect(inspector).toBeVisible();
     expect((await inspector.boundingBox())!.y).toBeGreaterThanOrEqual(
       (await page.locator('.design-toolbar').boundingBox())!.height,
@@ -289,7 +290,7 @@ test('shared-template editing opens the matching design without losing local pag
     await frame.getByRole('link', { name: 'Edit shared template ↗', exact: true }).click();
     popup = await next;
     await expect(popup.getByRole('heading', { name: 'Page templates', exact: true })).toBeVisible();
-    await expect(popup.getByRole('combobox', { name: 'Template', exact: true })).toHaveValue(
+    await expect(popup.getByRole('combobox', { name: 'Template', exact: true })).toHaveFieldValue(
       String(definition.templates.length - 1),
     );
     await expect(page.locator('.canvas-save-state')).toHaveText(
@@ -302,7 +303,7 @@ test('shared-template editing opens the matching design without losing local pag
       .getByRole('combobox', { name: 'Template', exact: true })
       .selectOption(String(definition.templates.length - 2));
     await popup.reload();
-    await expect(popup.getByRole('combobox', { name: 'Template', exact: true })).toHaveValue(
+    await expect(popup.getByRole('combobox', { name: 'Template', exact: true })).toHaveFieldValue(
       String(definition.templates.length - 2),
     );
     const saved = await (await page.request.get('/api/admin/sites/' + kit.id)).json();

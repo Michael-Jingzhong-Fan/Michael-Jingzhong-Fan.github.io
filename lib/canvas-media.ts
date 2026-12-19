@@ -11,7 +11,9 @@ export function canReplaceCanvasMedia(kind: SiteBlock['kind'], media: MediaKind)
     ? (capabilities[kind].fields as readonly string[]).includes('imageUrl')
     : kind === media;
 }
-export type MediaPlacement = { id?: string; position: InsertTarget['position'] | 'replace' };
+export type MediaPlacement = Pick<InsertTarget, 'id' | 'wrapPosition'> & {
+  position: InsertTarget['position'] | 'replace';
+};
 export type UploadedMedia = { kind: MediaKind; url: string; name: string };
 /** Resolve the anchor again at commit time so asynchronous uploads preserve later writing. */
 export function placeCanvasMedia(
@@ -60,7 +62,7 @@ export function placeCanvasMedia(
   for (const block of blocks) {
     const anchor = target.id;
     const position = target.position === 'replace' ? 'inside' : target.position;
-    content = placeObject(content, block, { id: anchor, position });
+    content = placeObject(content, block, { ...target, id: anchor, position });
     function contains(items: SiteBlock[]): boolean {
       return items.some((b) => b.id === block.id || contains(b.children));
     }

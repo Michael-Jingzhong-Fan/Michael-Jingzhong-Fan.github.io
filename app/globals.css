@@ -6109,13 +6109,16 @@ body:has(.canvas-page) {
 .site-frame[data-treatments~='image-foreground'] .builder-image figcaption {
   color: inherit;
 }
-.site-frame[data-treatments~='header-background'] > header {
+.site-frame[data-treatments~='header-background'] > header,
+.site-frame[data-treatments~='header-background'] [data-site-header] {
   background-color: var(--theme-header-bg);
 }
-.site-frame[data-treatments~='header-foreground'] > header {
+.site-frame[data-treatments~='header-foreground'] > header,
+.site-frame[data-treatments~='header-foreground'] [data-site-header] {
   color: var(--theme-header-text);
 }
-.site-frame[data-treatments~='header-imageUrl'] > header {
+.site-frame[data-treatments~='header-imageUrl'] > header,
+.site-frame[data-treatments~='header-imageUrl'] [data-site-header] {
   background-image: var(--theme-header-image);
   background-size: cover;
 }
@@ -6447,44 +6450,9 @@ body:has(.canvas-page) {
   color: var(--gold);
 }
 
-/* A text-flow section uses ordinary independent blocks; only its direct insets float. */
-.module-layout[data-text-flow='true'] > .site-composition {
-  display: flow-root !important;
-}
-.module-layout[data-text-flow='true']
-  > .site-composition
-  > :is(.text-wrap-left, :has(> .text-wrap-left)) {
-  float: left;
-  width: 40%;
-  margin: 0 1.2rem 1rem 0;
-}
-.module-layout[data-text-flow='true']
-  > .site-composition
-  > :is(.text-wrap-right, :has(> .text-wrap-right)) {
-  float: right;
-  width: 40%;
-  margin: 0 0 1rem 1.2rem;
-}
-.module-layout[data-text-flow='true']
-  > .site-composition
-  > :is(.text-wrap-above, :has(> .text-wrap-above)) {
-  float: none;
-  clear: both;
-  margin-bottom: 1rem;
-}
-.module-layout[data-text-flow='true'] > .site-composition > * {
-  max-width: 100%;
-}
 .text-wrapping-tools {
   display: flex;
   gap: 2px;
-}
-@media (max-width: 600px) {
-  .module-layout[data-text-flow='true'] > .site-composition > * {
-    float: none !important;
-    width: 100% !important;
-    margin-inline: 0 !important;
-  }
 }
 
 /* Dockable page links are composed from the same objects as the page body. */
@@ -6528,4 +6496,141 @@ body:has(.canvas-page) {
 .editable-page-group .builder-prose p,
 .editable-page-group .builder-prose h2 {
   margin-block: 0;
+}
+/* A frame is a separate, compact object; content has no hidden article padding. */
+.object-box-content > .builder-prose,
+.object-box-content > .builder-image,
+.object-box-content > .section-heading {
+  padding-block: 0;
+  margin-block: 0;
+  width: 100%;
+}
+.object-box-content > .builder-prose > :first-child {
+  margin-top: 0;
+}
+.object-box-content > .builder-prose > :last-child {
+  margin-bottom: 0;
+}
+.block-layout > .object-box-content {
+  padding: 4px;
+}
+.block-layout .composition-nested {
+  gap: 8px;
+}
+.text-flow-frame {
+  position: relative;
+}
+.text-flow-frame > .site-composition {
+  position: relative;
+  display: flow-root !important;
+}
+.text-flow-frame > .site-composition > [data-flow-inset] {
+  position: absolute !important;
+  width: 40%;
+  float: none !important;
+  margin: 0 !important;
+  z-index: 1;
+}
+.text-flow-exclusion {
+  max-width: 100%;
+  pointer-events: none;
+  shape-margin: 6px;
+}
+.text-flow-frame > .site-composition > .text-wrap-left,
+.text-flow-frame > .site-composition > .text-wrap-right,
+.text-flow-frame > .site-composition > :has(> .text-wrap-left),
+.text-flow-frame > .site-composition > :has(> .text-wrap-right) {
+  float: none !important;
+}
+.text-flow-frame > .site-composition > [data-flow-inset] {
+  max-width: 100%;
+}
+
+.canvas-module[data-live-writer] .canvas-inline-field {
+  visibility: hidden;
+}
+.canvas-inline-field > [contenteditable='true'] {
+  display: block;
+  outline: none;
+  white-space: pre-wrap;
+  min-height: 1lh;
+}
+.box-writing-overlay .magic-box-writing {
+  min-height: 1lh;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  outline: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: transparent;
+  font: inherit;
+  line-height: inherit;
+}
+.magic-box-writing:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  pointer-events: none;
+}
+.canvas-module:has(> .selection-drag-border),
+.canvas-module[data-canvas-hover='true'] {
+  outline: 3px solid var(--gold);
+  outline-offset: -2px;
+}
+.block-layout .composition-nested > .site-block {
+  min-width: 0;
+}
+.block-layout > .object-box-content > .module-layout > .site-composition {
+  gap: 8px;
+}
+.block-layout > .object-box-content {
+  display: block;
+  box-sizing: border-box;
+  padding: 4px;
+}
+.object-box-content > .text-object {
+  padding-block: 0;
+  margin-block: 0;
+}
+.object-box-content > .text-object p:first-child {
+  margin-top: 0;
+}
+.object-box-content > .text-object p:last-child {
+  margin-bottom: 0;
+}
+
+.object-box-content > .builder-prose :is(p, h1, h2, h3):first-child {
+  margin-top: 0;
+}
+.object-box-content > .builder-prose :is(p, h1, h2, h3):last-child {
+  margin-bottom: 0;
+}
+.canvas-inline-field > [contenteditable='true'] {
+  white-space: normal;
+}
+.plain-object-text {
+  display: block;
+  white-space: pre-wrap;
+  min-height: 1lh;
+}
+
+.site-block :is(h1, h2, h3, h4, h5, h6),
+.canvas-inline-field > [data-plain-editor='true'] {
+  white-space: pre-wrap;
+}
+
+.navigation-disclosure[data-responsive] > button {
+  display: none;
+}
+.navigation-disclosure[data-responsive] > .navigation-disclosure-content {
+  display: block;
+}
+@media (max-width: 680px) {
+  .navigation-disclosure[data-responsive]:not([data-editing]) > button {
+    display: block;
+  }
+  .navigation-disclosure[data-responsive]:not([data-editing]):not([data-open])
+    > .navigation-disclosure-content {
+    display: none;
+  }
 }

@@ -233,7 +233,13 @@ export async function Blocks({
                       '/'
                   : b.settings.linkHref || '/',
               )}
-              label={b.title || 'Open linked page'}
+              label={
+                b.title ||
+                (b.text
+                  ? undefined
+                  : site.pages.find((p) => p.id === b.settings.linkPageId)?.title ||
+                    'Open linked page')
+              }
             >
               <ObjectBox block={b}>{content}</ObjectBox>
             </BlockLink>

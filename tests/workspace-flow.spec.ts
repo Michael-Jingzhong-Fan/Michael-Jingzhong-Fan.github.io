@@ -1,5 +1,6 @@
+import { expect } from './support/fields';
 import { closePageEditor, rememberContentView, saveContentAndReview } from './support/editor';
-import { test, expect, type Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { buildBlogKit } from '../lib/blog-kits';
 import { newBlock } from '../lib/site-builder';
@@ -130,11 +131,11 @@ test('writing uses the selected section and its configuration link opens that sa
     ).toBeVisible();
     await expect(
       page.locator('.data-workshop').getByRole('combobox', { name: 'Data source', exact: true }),
-    ).toHaveValue(source.id);
+    ).toHaveFieldValue(source.id);
     await page.reload();
     await expect(
       page.locator('.data-workshop').getByRole('combobox', { name: 'Data source', exact: true }),
-    ).toHaveValue(source.id);
+    ).toHaveFieldValue(source.id);
     await page.getByRole('link', { name: 'Entries', exact: true }).click();
     await expect(page.getByRole('heading', { name: source.name, exact: true })).toBeVisible();
   } finally {
@@ -188,10 +189,9 @@ test('mobile canvas opens the selected component inspector in view and saves thr
     );
     await page
       .frameLocator('iframe')
-      .getByRole('button', { name: 'Edit heading directly', exact: true })
-      .first()
-      .click();
-    await page.getByRole('button', { name: 'Properties', exact: true }).click();
+      .getByText('A nested page.', { exact: true })
+      .click({ button: 'right', force: true });
+    await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
     await expect(inspector).toBeInViewport();
     await expect(
@@ -211,7 +211,9 @@ test('mobile canvas opens the selected component inspector in view and saves thr
     await expect(page.locator('.builder-save-state')).toContainText('All changes saved');
     const saved = (await (await page.request.get('/api/admin/sites/' + id)).json()).draft;
     expect(
-      saved.pages.find((p: { path: string }) => p.path === '/films/notes').blocks[0].text,
+      saved.pages
+        .find((p: { path: string }) => p.path === '/films/notes')
+        .blocks.find((b: { settings?: { siteHeader?: boolean } }) => !b.settings?.siteHeader).text,
     ).toBe('Edited on a small screen.');
   } finally {
     await cleanup(page, id);

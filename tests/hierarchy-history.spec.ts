@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect, fieldCaret } from './support/fields';
+import { test } from '@playwright/test';
 import { blankSite, newBlock } from '../lib/site-builder';
 import { newSection, newText } from '../lib/section-layout';
 import { ownerKey } from './support/config';
@@ -57,9 +58,7 @@ test('hover and click follow groups; one click edits text inside an entered grou
     await title.click({ position: { x: 35, y: 12 } });
     const input = frame.getByRole('textbox', { name: 'Edit heading directly', exact: true });
     await expect(input).toBeFocused();
-    expect(
-      await input.evaluate((node) => (node as HTMLTextAreaElement).selectionStart),
-    ).toBeLessThan(text.title.length);
+    expect(await fieldCaret(input)).toBeLessThan(text.title.length);
     await input.fill('A dashboard keepsake');
     await input.press('ControlOrMeta+Enter');
     // Selecting another column stays at the entered hierarchy instead of picking its text.
@@ -111,6 +110,7 @@ test('automatic versions group writing; the read-only preview precedes restorati
   test.setTimeout(90000);
   await sign(page);
   const site = blankSite('history-ui-' + crypto.randomUUID().slice(0, 8), 'Versioned notes');
+  site.theme.navigationStyle = 'none';
   site.pages[0].blocks = [{ ...newBlock('markdown'), title: '', text: 'Original writing' }];
   expect((await page.request.post('/api/admin/sites', { headers, data: site })).ok()).toBe(true);
   try {

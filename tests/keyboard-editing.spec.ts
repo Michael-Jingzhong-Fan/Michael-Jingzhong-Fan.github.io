@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, fieldValue } from './support/fields';
+import { test, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { deliverPasteEvent } from './support/clipboard';
 import { walkBlocks } from '../lib/site-library';
@@ -12,6 +13,7 @@ async function make(page: Page) {
     ).ok(),
   ).toBe(true);
   const site = blankSite('keyboard-' + crypto.randomUUID().slice(0, 8), 'Keyboard editing');
+  site.theme.navigationStyle = 'none';
   site.pages[0].title = 'Home';
   site.pages[0].blocks = [
     { ...newBlock('hero'), title: 'Initial heading', text: 'Keep this writing.' },
@@ -98,13 +100,13 @@ test('outline keyboard edits undo across saves while native text history remains
     await title.click();
     await title.press('End');
     await title.pressSequentially(' with typing');
-    await expect(title).toHaveValue('Home with typing');
+    await expect(title).toHaveFieldValue('Home with typing');
     await title.press('ControlOrMeta+z');
-    await expect(title).toHaveValue('Home');
+    await expect(title).toHaveFieldValue('Home');
     await title.press('ControlOrMeta+Shift+z');
-    await expect(title).toHaveValue('Home with typing');
+    await expect(title).toHaveFieldValue('Home with typing');
     await page.getByRole('button', { name: 'Undo document edit', exact: true }).click();
-    await expect(title).toHaveValue('Home');
+    await expect(title).toHaveFieldValue('Home');
     await page.keyboard.press('ControlOrMeta+s');
     saved = await (await page.request.get('/api/admin/sites/' + site.id)).json();
     expect(saved.publishedRevision).toBeNull();
@@ -180,12 +182,12 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
     await title.click();
     await title.press('End');
     await title.pressSequentially(' edited');
-    await expect(title).toHaveValue('Initial heading edited');
+    await expect(title).toHaveFieldValue('Initial heading edited');
     await expect(page.getByRole('button', { name: '↶ Undo', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click();
     await shortcuts.getByRole('button', { name: 'Close shortcuts' }).press('ControlOrMeta+z');
     await shortcuts.getByRole('button', { name: 'Close shortcuts' }).press('Escape');
-    await expect(title).toHaveValue('Initial heading edited');
+    await expect(title).toHaveFieldValue('Initial heading edited');
     await title.evaluate((input) => {
       const handled = new KeyboardEvent('keydown', {
         key: 'z',
@@ -212,10 +214,10 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
     ).toBeVisible();
     await title.press('ControlOrMeta+z');
     // Native browsers choose their own typing groups (a character or the whole edit).
-    await expect(title).not.toHaveValue('Initial heading edited');
-    expect(await title.inputValue()).toMatch(/^Initial heading/);
+    await expect(title).not.toHaveFieldValue('Initial heading edited');
+    expect(await fieldValue(title)).toMatch(/^Initial heading/);
     await title.press('ControlOrMeta+Shift+z');
-    await expect(title).toHaveValue('Initial heading edited');
+    await expect(title).toHaveFieldValue('Initial heading edited');
     await page.getByRole('button', { name: 'Return to canvas', exact: true }).click();
     // Editors such as CodeMirror own unmanaged DOM inside the canvas frame.
     await frame.locator('.canvas-page').evaluate((root) => {
@@ -228,7 +230,7 @@ test('canvas shortcuts preserve native inspector undo and save visible inline wr
     await embedded.focus();
     await embedded.pressSequentially('note');
     await embedded.press('ControlOrMeta+z');
-    await expect(embedded).toHaveValue('');
+    await expect(embedded).toHaveFieldValue('');
     await expect(
       frame.getByRole('heading', { name: 'Initial heading edited', exact: true }),
     ).toBeVisible();
@@ -363,12 +365,12 @@ test('section settings undo locally and Save in a modal cannot publish or save a
     await page.getByRole('button', { name: 'Create data source', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Create section', exact: true });
     const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
-    const original = await name.inputValue();
+    const original = await fieldValue(name);
     await name.fill('Undo this setting');
     await dialog.getByRole('button', { name: 'Undo settings edit', exact: true }).click();
-    await expect(name).toHaveValue(original);
+    await expect(name).toHaveFieldValue(original);
     await page.keyboard.press('ControlOrMeta+Shift+Z');
-    await expect(name).toHaveValue('Undo this setting');
+    await expect(name).toHaveFieldValue('Undo this setting');
     await name.press('ControlOrMeta+k');
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await name.press('ControlOrMeta+s');

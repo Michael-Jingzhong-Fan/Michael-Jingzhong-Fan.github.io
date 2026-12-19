@@ -63,7 +63,13 @@ export const moduleSettings = z
     composedContent: z.boolean().optional(),
     magicBox: z.boolean().optional(),
     textFlow: z.boolean().optional(),
-    textWrap: z.enum(['left', 'right', 'above']).optional(),
+    textWrap: z.enum(['tight', 'left', 'right', 'above']).optional(),
+    boxContent: z.boolean().optional(),
+    plainText: z.boolean().optional(),
+    siteHeader: z.boolean().optional(),
+    wrapPosition: z
+      .strictObject({ x: z.number().min(0).max(100), y: z.number().min(0).max(2400) })
+      .optional(),
     headingLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
     linkPreview: z.enum(['auto', 'custom', 'none']).optional(),
     authoringLayer: z.enum(['layout', 'content']).optional(),
@@ -111,6 +117,7 @@ export const moduleSettings = z
     sizing: z
       .strictObject({
         width: z.number().min(5).max(100),
+        widthPx: z.number().min(16).max(12000).optional(),
         height: z.number().int().min(32).max(2400).optional(),
         offset: z.number().min(0).max(95).optional(),
         top: z.number().int().min(0).max(2400).optional(),
@@ -127,7 +134,7 @@ export const moduleSettings = z
       })
       .optional(),
     navigationEdge: z.enum(['flow', ...dockEdges]).optional(),
-    navigationMode: z.enum(['expanded', 'collapsible']).optional(),
+    navigationMode: z.enum(['expanded', 'collapsible', 'responsive']).optional(),
     navigationSticky: z.boolean().optional(),
     navigationLinks: z
       .array(z.strictObject({ label: text(1, 80), path: siteLink }))

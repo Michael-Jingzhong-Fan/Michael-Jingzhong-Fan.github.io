@@ -1,3 +1,4 @@
+import { CollectionSearchButton } from './shell';
 import { textField } from '@/lib/text-object';
 import { PageLinkPreview } from './page-link-preview';
 import { internalPageTarget } from '@/lib/page-links';
@@ -52,11 +53,15 @@ export function SitePrimitive({
   const b = destination ? { ...inputBlock, href: destination.path } : inputBlock;
   const title = renderField ? renderField('title', b.title, b.title) : b.title;
   const text = renderField ? renderField('text', b.text, b.text) : b.text;
-  const markdown = renderField ? (
-    renderField('text', b.text, <Markdown>{b.text}</Markdown>)
-  ) : (
-    <Markdown>{b.text}</Markdown>
-  );
+  const renderedText = (value: string) =>
+    b.settings.plainText ? (
+      <span className="plain-object-text">{value}</span>
+    ) : (
+      <Markdown>{value}</Markdown>
+    );
+  const markdown = renderField
+    ? renderField('text', b.text, renderedText(b.text))
+    : renderedText(b.text);
   if (
     site &&
     ['links', 'button'].includes(b.kind) &&
@@ -208,13 +213,11 @@ export function SitePrimitive({
   if (b.settings.textStyle && ['markdown', 'heading', 'quote', 'callout'].includes(b.kind)) {
     const field = textField(b),
       raw = b[field];
-    const value = renderField ? (
-      renderField(field, raw, b.settings.textStyle === 'heading' ? raw : <Markdown>{raw}</Markdown>)
-    ) : b.settings.textStyle === 'heading' ? (
-      raw
-    ) : (
-      <Markdown>{raw}</Markdown>
-    );
+    const value = renderField
+      ? renderField(field, raw, b.settings.textStyle === 'heading' ? raw : renderedText(raw))
+      : b.settings.textStyle === 'heading'
+        ? raw
+        : renderedText(raw);
     const Heading =
       b.settings.headingLevel === 1 ? 'h1' : b.settings.headingLevel === 3 ? 'h3' : 'h2';
     return (
@@ -296,6 +299,14 @@ export function SitePrimitive({
             ))}
         </ul>
       </nav>
+    );
+  if (b.kind === 'button' && b.settings.action === 'search')
+    return editing ? (
+      <button type="button" disabled>
+        {b.title || 'Search'}
+      </button>
+    ) : (
+      <CollectionSearchButton label={b.title || 'Search'} />
     );
   if (b.kind === 'button')
     return b.settings.action && b.settings.action !== 'navigate' ? (

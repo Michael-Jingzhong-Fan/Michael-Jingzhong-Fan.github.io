@@ -3,7 +3,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState } from 're
 import { registerOverlayPortal } from '@puckeditor/core';
 import {
   objectStyle,
-  resizedObject,
+  resizedGroup,
   resizeHandles,
   type ObjectSize,
   type ResizeHandle,
@@ -11,9 +11,22 @@ import {
 import { useUnsavedChanges } from './workspace-context';
 export const CanvasResizeContext = createContext<{
   start: () => boolean;
-  commit: (id: string, size: ObjectSize | undefined) => void;
+  select: (id: string) => void;
+  move: (id: string, position: { x: number; y: number }) => void;
+  selected: string[];
+  sizeOf: (id: string) => ObjectSize | undefined;
+  commit: (
+    id: string,
+    size: ObjectSize | undefined,
+    related?: Record<string, ObjectSize>,
+    wrapPosition?: { x: number; y: number },
+  ) => void;
 }>({
   start: () => true,
+  select: () => {},
+  move: () => {},
+  selected: [],
+  sizeOf: () => undefined,
   commit: (_id: string, _size: ObjectSize | undefined) => {
     void _id;
     void _size;
@@ -113,8 +126,44 @@ export function CanvasResizeControls({
       win = doc.defaultView!,
       outer = win.parent;
     (doc.activeElement as HTMLElement | null)?.blur();
+    win.focus();
+    e.currentTarget.focus({ preventScroll: true });
     const rect = el.getBoundingClientRect(),
-      start = { size, width: rect.width, height: rect.height };
+      start = {
+        size:
+          size?.widthPx !== undefined
+            ? {
+                ...size,
+                width: Math.min(
+                  100,
+                  (rect.width / Math.max(1, host.parentElement?.clientWidth || rect.width)) * 100,
+                ),
+              }
+            : size,
+        width: rect.width,
+        height: rect.height,
+      };
+    const members = [...el.querySelectorAll<HTMLElement>('.canvas-module')]
+      .filter((child) => child.parentElement?.closest('.canvas-module') === el)
+      .map((child) => ({
+        id: child.dataset.canvasComponent!,
+        host: child.parentElement!,
+        width: child.getBoundingClientRect().width,
+        right: child.getBoundingClientRect().right - rect.left,
+        bottom: child.getBoundingClientRect().bottom - rect.top,
+        height: child.getBoundingClientRect().height,
+        style: child.parentElement!.getAttribute('style'),
+        size: context.sizeOf(child.dataset.canvasComponent!),
+      }));
+    let related: Record<string, ObjectSize> = {};
+    const flow = host.closest<HTMLElement>('.text-flow-frame'),
+      flowContent = flow?.querySelector<HTMLElement>(':scope > .site-composition'),
+      flowBounds = flowContent?.getBoundingClientRect();
+    let wrapPosition: { x: number; y: number } | undefined;
+    const previewPosition = (position?: { x: number; y: number }) => {
+      if (flow)
+        flow.dispatchEvent(new CustomEvent('flow-position-preview', { detail: { id, position } }));
+    };
     const old = properties.map((p) => host.style.getPropertyValue(p)),
       oldHeight = el.style.height;
     const x = e.clientX,
@@ -131,6 +180,10 @@ export function CanvasResizeControls({
       properties.forEach((p, i) => host.style.setProperty(p, old[i]));
       el.style.setProperty('height', oldHeight);
       el.removeAttribute('data-resize-height');
+      members.forEach((c) => {
+        if (c.style === null) c.host.removeAttribute('style');
+        else c.host.setAttribute('style', c.style);
+      });
     };
     function finish(commit: boolean) {
       if (done) return;
@@ -146,21 +199,77 @@ export function CanvasResizeControls({
       gesture.current = null;
       setActive(false);
       restore();
-      if (commit && result) context.commit(id, result);
+      if (commit && result) context.commit(id, result, related, wrapPosition);
+      if (!commit) {
+        previewPosition();
+        requestAnimationFrame(() => context.select(id));
+        // Escape may restore a handle away from the pointer. Consume that gesture's release,
+        // so the adapter cannot treat it as an unrelated click outside the selection.
+        const release = (event: PointerEvent) => {
+          if (event.pointerId !== pointer) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          doc.removeEventListener('pointerup', release, true);
+          outer.document.removeEventListener('pointerup', release, true);
+          clearTimeout(expiry);
+          const click = (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            doc.removeEventListener('click', click, true);
+            outer.document.removeEventListener('click', click, true);
+            requestAnimationFrame(() => context.select(id));
+          };
+          // Chromium may dispatch the synthetic click in the next task after pointerup.
+          // Keep ownership through that click instead of removing the guard at timeout 0.
+          doc.addEventListener('click', click, { once: true, capture: true });
+          outer.document.addEventListener('click', click, { once: true, capture: true });
+          setTimeout(() => {
+            doc.removeEventListener('click', click, true);
+            outer.document.removeEventListener('click', click, true);
+          }, 500);
+          requestAnimationFrame(() => context.select(id));
+        };
+        const expiry = setTimeout(() => {
+          doc.removeEventListener('pointerup', release, true);
+          outer.document.removeEventListener('pointerup', release, true);
+        }, 1500);
+        doc.addEventListener('pointerup', release, true);
+        outer.document.addEventListener('pointerup', release, true);
+      }
     }
     function move(event: PointerEvent) {
       if (event.pointerId !== pointer) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      result = resizedObject(
+      const resized = resizedGroup(
         start,
         handle,
         event.clientX - x,
         event.clientY - y,
+        members,
+        context.selected,
         event.shiftKey || (kind === 'image' && handle.length === 2),
       );
+      result = resized.size;
+      related = resized.related;
+      const base = start.width / ((start.size?.width || 100) / 100);
+      const width = (result.width / 100) * base;
+      if (flowBounds && host!.dataset.flowInset) {
+        const left = rect.left - flowBounds.left + (handle.includes('w') ? start.width - width : 0);
+        const top =
+          rect.top -
+          flowBounds.top +
+          (handle.includes('n') ? start.height - (result.height || start.height) : 0);
+        wrapPosition = {
+          x: Math.max(0, Math.min(100, (left / Math.max(1, flowBounds.width - width)) * 100)),
+          y: Math.max(0, Math.min(2400, Math.round(top))),
+        };
+        previewPosition(wrapPosition);
+      }
+
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        members.forEach((child) => paint(child.host, related[child.id]));
         paint(host!, result);
         el!.style.setProperty('height', result?.height === undefined ? '' : result.height + 'px');
         if (result?.height !== undefined) el!.setAttribute('data-resize-height', 'true');
@@ -231,15 +340,70 @@ export function CanvasResizeControls({
             const r = element.current?.getBoundingClientRect();
             if (!r) return;
             const amount = e.shiftKey ? 16 : 2;
-            context.commit(
-              id,
-              resizedObject(
-                { size, width: r.width, height: r.height },
-                handle,
-                e.key === 'ArrowLeft' ? -amount : e.key === 'ArrowRight' ? amount : 0,
-                e.key === 'ArrowUp' ? -amount : e.key === 'ArrowDown' ? amount : 0,
-              ),
+            const el = element.current!,
+              host = el.parentElement!;
+            const members = [...el.querySelectorAll<HTMLElement>('.canvas-module')]
+              .filter((child) => child.parentElement?.closest('.canvas-module') === el)
+              .map((child) => {
+                const bounds = child.getBoundingClientRect();
+                return {
+                  id: child.dataset.canvasComponent!,
+                  width: bounds.width,
+                  height: bounds.height,
+                  right: bounds.right - r.left,
+                  bottom: bounds.bottom - r.top,
+                  size: context.sizeOf(child.dataset.canvasComponent!),
+                };
+              });
+            const normalized =
+              size?.widthPx === undefined
+                ? size
+                : {
+                    ...size,
+                    width: Math.min(
+                      100,
+                      (r.width / Math.max(1, host.parentElement?.clientWidth || r.width)) * 100,
+                    ),
+                  };
+            const result = resizedGroup(
+              { size: normalized, width: r.width, height: r.height },
+              handle,
+              e.key === 'ArrowLeft' ? -amount : e.key === 'ArrowRight' ? amount : 0,
+              e.key === 'ArrowUp' ? -amount : e.key === 'ArrowDown' ? amount : 0,
+              members,
+              context.selected,
             );
+            const flow = host
+              .closest<HTMLElement>('.text-flow-frame')
+              ?.querySelector<HTMLElement>(':scope > .site-composition')
+              ?.getBoundingClientRect();
+            const width =
+              result.size.widthPx ??
+              (result.size.width / 100) * (r.width / ((normalized?.width || 100) / 100));
+            const position =
+              flow && host.dataset.flowInset
+                ? {
+                    x: Math.max(
+                      0,
+                      Math.min(
+                        100,
+                        ((r.left - flow.left + (handle.includes('w') ? r.width - width : 0)) /
+                          Math.max(1, flow.width - width)) *
+                          100,
+                      ),
+                    ),
+                    y: Math.max(
+                      0,
+                      Math.min(
+                        2400,
+                        r.top -
+                          flow.top +
+                          (handle.includes('n') ? r.height - (result.size.height || r.height) : 0),
+                      ),
+                    ),
+                  }
+                : undefined;
+            context.commit(id, result.size, result.related, position);
           }}
         >
           <span />

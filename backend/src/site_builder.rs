@@ -232,11 +232,19 @@ struct RecordDesign {
 struct ObjectSize {
     width: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
+    width_px: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     height: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     offset: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     top: Option<u16>,
+}
+#[derive(Default, Deserialize, Serialize, Clone)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+struct WrapPosition {
+    x: f64,
+    y: f64,
 }
 #[derive(Default, Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
@@ -251,6 +259,14 @@ struct Settings {
     magic_box: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     text_flow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    box_content: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plain_text: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    site_header: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wrap_position: Option<WrapPosition>,
     #[serde(skip_serializing_if = "Option::is_none")]
     text_wrap: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -667,10 +683,24 @@ fn settings(b: &Block) -> ApiResult<()> {
     require(
         s.text_wrap
             .as_deref()
-            .is_none_or(|v| ["left", "right", "above"].contains(&v)),
+            .is_none_or(|v| ["tight", "left", "right", "above"].contains(&v)),
         "Invalid text wrapping",
     )?;
+    if let Some(p) = &s.wrap_position {
+        require(
+            p.x.is_finite()
+                && p.y.is_finite()
+                && (0.0..=100.0).contains(&p.x)
+                && (0.0..=2400.0).contains(&p.y),
+            "Invalid wrapped object position",
+        )?;
+    }
     if let Some(size) = &s.sizing {
+        require(
+            size.width_px
+                .is_none_or(|w| w.is_finite() && (16.0..=12000.0).contains(&w)),
+            "Invalid pixel width",
+        )?;
         require(
             (5.0..=100.0).contains(&size.width)
                 && size.offset.is_none_or(|v| (0.0..=95.0).contains(&v))
@@ -887,7 +917,7 @@ fn settings(b: &Block) -> ApiResult<()> {
             .is_none_or(|v| ["flow", "top", "left", "right", "bottom"].contains(&v))
             && s.navigation_mode
                 .as_deref()
-                .is_none_or(|v| ["expanded", "collapsible"].contains(&v))
+                .is_none_or(|v| ["expanded", "collapsible", "responsive"].contains(&v))
             && s.navigation_links.as_ref().is_none_or(|links| {
                 links.len() <= 16 && links.iter().all(|n| text(&n.label, 1, 80) && link(&n.path))
             }),

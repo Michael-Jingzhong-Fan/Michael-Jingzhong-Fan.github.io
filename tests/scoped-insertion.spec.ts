@@ -1,4 +1,5 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { expect } from './support/fields';
+import { test, type Page, type Locator } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { rememberContentView } from './support/editor';
 import { blankSite, type SiteDefinition } from '../lib/site-builder';
@@ -239,7 +240,9 @@ test('boxes infer media and writing, page drags link existing content, and dock 
         }),
       );
     }, png);
-    await expect.poll(async () => (await saved(page, site)).pages[0].blocks[0].kind).toBe('image');
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children[0]?.kind)
+      .toBe('image');
     await expect(node().locator('img')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Content & behavior', exact: true }),
@@ -249,14 +252,14 @@ test('boxes infer media and writing, page drags link existing content, and dock 
     await page.keyboard.type('T');
     await caption.fill('Transient writing');
     await caption.fill('');
-    await expect(caption).toHaveValue('');
+    await expect(caption).toHaveFieldValue('');
     await caption.fill('A caption');
     await caption.fill('A caption beside my memory');
-    await expect(caption).toHaveValue('A caption beside my memory');
+    await expect(caption).toHaveFieldValue('A caption beside my memory');
     releaseSave();
     await expect(
       frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
-    ).toHaveValue('A caption beside my memory');
+    ).toHaveFieldValue('A caption beside my memory');
     await frame
       .getByRole('textbox', { name: 'Edit text directly', exact: true })
       .press('ControlOrMeta+Enter');
@@ -265,7 +268,7 @@ test('boxes infer media and writing, page drags link existing content, and dock 
       .toBe(2);
     const current = (await saved(page, site)).pages[0].blocks[0];
     expect(current.kind).toBe('layout');
-    expect(current.children[0].kind).toBe('image');
+    expect(current.children[0]?.kind).toBe('image');
     await page
       .getByRole('navigation', { name: 'Insertion scope' })
       .getByRole('button', { name: 'Page', exact: true })
@@ -319,7 +322,7 @@ test('boxes infer media and writing, page drags link existing content, and dock 
       .poll(
         async () =>
           (await saved(page, site)).pages[0].blocks[0].children.find((b) => b.id === extra.id)
-            ?.kind,
+            ?.children[0]?.kind,
       )
       .toBe('page-embed');
     await expect(
@@ -333,7 +336,7 @@ test('boxes infer media and writing, page drags link existing content, and dock 
     await page.screenshot({ path: test.info().outputPath('scoped-boxes.png') });
   } finally {
     releaseSave();
-    await page.unroute('**/api/admin/sites/' + site.id);
+    await page.unrouteAll({ behavior: 'wait' });
     await close(page, site);
   }
 });
@@ -350,10 +353,10 @@ test('typing into an empty box preserves the caret and further boxes compose wit
     await frame.getByRole('textbox', { name: 'Write in this box' }).fill('A note starts here');
     const writing = frame.getByRole('textbox', { name: 'Edit text directly', exact: true });
     await expect(writing).toBeFocused();
-    await expect(writing).toHaveValue('A note starts here');
+    await expect(writing).toHaveFieldValue('A note starts here');
     await writing.press('ControlOrMeta+Enter');
     await expect
-      .poll(async () => (await saved(page, site)).pages[0].blocks[0].kind)
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children[0]?.kind)
       .toBe('markdown');
     await page
       .getByRole('navigation', { name: 'Insertion scope' })
@@ -493,12 +496,12 @@ test('the persistent Box tool accepts typing immediately in Layout and media pre
     await page.keyboard.type('A note without another click');
     await expect(
       frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
-    ).toHaveValue('A note without another click');
+    ).toHaveFieldValue('A note without another click');
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     await expect
-      .poll(async () => (await saved(page, site)).pages[0].blocks[0]?.text)
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0]?.children[0]?.text)
       .toBe('A note without another click');
-    const textId = (await saved(page, site)).pages[0].blocks[0].id;
+    const textId = (await saved(page, site)).pages[0].blocks[0].children[0].id;
     await page.getByRole('button', { name: 'Layout', exact: true }).click();
     await expect(page.locator('.editor-mode-design')).toBeVisible();
     const png = Buffer.from(
@@ -547,7 +550,7 @@ test('the persistent Box tool accepts typing immediately in Layout and media pre
     await page.keyboard.type('Mobile writing');
     await expect(
       frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
-    ).toHaveValue('Mobile writing');
+    ).toHaveFieldValue('Mobile writing');
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     await expect(
       page.getByRole('complementary', { name: 'Design inspector', exact: true }),
@@ -630,8 +633,10 @@ test('empty boxes delete through their focused writer; filled text keeps native 
     await page.keyboard.press('Backspace');
     await expect(
       frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
-    ).toHaveValue('A');
-    await expect.poll(async () => (await saved(page, site)).pages[0].blocks[0]?.text).toBe('A');
+    ).toHaveFieldValue('A');
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0]?.children[0]?.text)
+      .toBe('A');
   } finally {
     await close(page, site);
   }
@@ -666,7 +671,10 @@ test('image selection reserves no writing space; crop and rotation are available
     await expect(node().locator('img')).toBeVisible();
     await expect(node().locator('[data-box-writing-anchor],figcaption')).toHaveCount(0);
     const height = (await node().boundingBox())!.height;
-    const initialUrl = (await saved(page, site)).pages[0].blocks[0].imageUrl;
+    await expect
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children[0]?.imageUrl)
+      .toMatch(/^\/api\/media\//);
+    const initialUrl = (await saved(page, site)).pages[0].blocks[0].children[0].imageUrl;
     const crop = page
       .getByRole('toolbar', { name: 'Insert and format objects' })
       .getByRole('button', { name: 'Crop or rotate image', exact: true });
@@ -699,7 +707,7 @@ test('image selection reserves no writing space; crop and rotation are available
     await dialog.getByRole('button', { name: 'Use cropped image', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect
-      .poll(async () => (await saved(page, site)).pages[0].blocks[0].imageUrl)
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0].children[0]?.imageUrl)
       .not.toBe(initialUrl);
     await expect(node().locator('[data-box-writing-anchor],figcaption')).toHaveCount(0);
     expect((await node().boundingBox())!.height).toBeGreaterThan(height);
@@ -707,7 +715,7 @@ test('image selection reserves no writing space; crop and rotation are available
     await page.keyboard.type('A caption, created when I write.');
     await expect(
       frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
-    ).toHaveValue('A caption, created when I write.');
+    ).toHaveFieldValue('A caption, created when I write.');
     await expect(
       frame.getByRole('textbox', { name: 'Edit text directly', exact: true }),
     ).toBeFocused();
@@ -759,7 +767,12 @@ test('the enclosing scope can drop boxes into text and quick wrapping choices ma
       )
       .toBe('left');
     const cssFloat = () =>
-      node(inset.id).evaluate((el) => getComputedStyle(el.parentElement!).float);
+      node(inset.id).evaluate(
+        (el) =>
+          getComputedStyle(
+            el.parentElement!.closest('.text-flow-frame')!.querySelector('.text-flow-exclusion')!,
+          ).float,
+      );
     await expect.poll(cssFloat).toBe('left');
     const insetBounds = (await node(inset.id).boundingBox())!,
       hostBounds = (await node(parent.id).boundingBox())!;
@@ -768,22 +781,25 @@ test('the enclosing scope can drop boxes into text and quick wrapping choices ma
     await expect.poll(cssFloat).toBe('right');
     const wrapProperty = page.getByRole('combobox', { name: 'Text wrapping', exact: true });
     await wrapProperty.selectOption('above');
-    await expect.poll(cssFloat).toBe('none');
+    await expect(node(inset.id).locator('..')).not.toHaveAttribute('data-flow-inset');
     await wrapProperty.selectOption('right');
     await expect.poll(cssFloat).toBe('right');
     await page.locator('.design-workbench').focus();
     await page.keyboard.type('An inset memory');
     const insetWriting = frame.getByRole('textbox', { name: 'Edit text directly', exact: true });
-    await expect(insetWriting).toHaveValue('An inset memory');
+    await expect(insetWriting).toHaveFieldValue('An inset memory');
     await insetWriting.press('ControlOrMeta+Enter');
     await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
+    await page
+      .getByRole('navigation', { name: 'Insertion scope' })
+      .getByRole('button', { name: 'Box', exact: true })
+      .click();
     const widthBefore = (await node(inset.id).boundingBox())!.width;
-    const handle = node(inset.id).getByRole('button', { name: 'Resize right', exact: true });
+    const handle = node(inset.id)
+      .locator(':scope > .object-resize-controls')
+      .getByRole('button', { name: 'Resize right', exact: true });
     const handleBounds = (await handle.boundingBox())!;
-    await page.mouse.move(
-      handleBounds.x + handleBounds.width / 2,
-      handleBounds.y + handleBounds.height / 2,
-    );
+    await handle.hover();
     await page.mouse.down();
     await page.mouse.move(
       handleBounds.x + handleBounds.width / 2 + 45,
@@ -809,7 +825,12 @@ test('the enclosing scope can drop boxes into text and quick wrapping choices ma
         .poll(() =>
           preview
             .locator('[data-section-id="' + inset.id + '"]')
-            .evaluate((el) => getComputedStyle(el).float),
+            .evaluate(
+              (el) =>
+                getComputedStyle(
+                  el.closest('.text-flow-frame')!.querySelector('.text-flow-exclusion')!,
+                ).float,
+            ),
         )
         .toBe('right');
       await expect(preview.locator('[data-section-id="' + inset.id + '"]')).toContainText(
@@ -853,7 +874,7 @@ test('an empty page accepts a box in open canvas space and both focused docks re
     await expect(frame.getByRole('textbox', { name: 'Write in this box' })).toBeFocused();
     await page.keyboard.type('A box dropped into open space');
     await expect
-      .poll(async () => (await saved(page, site)).pages[0].blocks[0]?.text)
+      .poll(async () => (await saved(page, site)).pages[0].blocks[0]?.children[0]?.text)
       .toBe('A box dropped into open space');
     const before = (await page.locator('.browser-frame').boundingBox())!;
     const left = page.locator('.design-library'),
@@ -887,7 +908,7 @@ test('an empty page accepts a box in open canvas space and both focused docks re
   }
 });
 
-test('ordinary linked children offer manual refresh and docking while preview tiles stay in the page', async ({
+test('ordinary linked children and preview tiles offer refresh with explicit docking', async ({
   page,
 }) => {
   const menu = newSection();
@@ -965,7 +986,7 @@ test('ordinary linked children offer manual refresh and docking while preview ti
     await expect(frame.locator('.surface-content .editable-page-group')).toHaveCount(0);
     await expect(
       page.getByRole('combobox', { name: 'Page link placement', exact: true }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
     await page.goto('/studio/sites/' + site.id + '/preview');
     await expect(page.getByRole('button', { name: 'Refresh from pages', exact: true })).toHaveCount(
       0,

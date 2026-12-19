@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect } from './support/fields';
+import { test, type Page } from '@playwright/test';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock, type SiteDefinition } from '../lib/site-builder';
 import { captureSnippet, linkedInstance } from '../lib/site-library';
@@ -68,10 +69,10 @@ test('Documents returns to the same folder, search, scroll and file; reload and 
     await expect(page.getByRole('heading', { name: 'Search results', exact: true })).toBeVisible();
     await expect(
       page.getByRole('searchbox', { name: 'Search documents', exact: true }),
-    ).toHaveValue('Context document');
-    await expect(page.getByRole('combobox', { name: 'Sort documents', exact: true })).toHaveValue(
-      'name',
-    );
+    ).toHaveFieldValue('Context document');
+    await expect(
+      page.getByRole('combobox', { name: 'Sort documents', exact: true }),
+    ).toHaveFieldValue('name');
     await expect(chosen).toBeFocused();
     expect(await content.evaluate((el) => el.scrollTop)).toBeGreaterThan(500);
     await page.reload();
@@ -81,7 +82,7 @@ test('Documents returns to the same folder, search, scroll and file; reload and 
     await page.goBack();
     await expect(
       page.getByRole('searchbox', { name: 'Search documents', exact: true }),
-    ).toHaveValue('Context document');
+    ).toHaveFieldValue('Context document');
     expect(new URL(page.url()).searchParams.get('folder')).toBe(folder);
   } finally {
     for (const s of sites) await remove(page, s);
@@ -190,7 +191,7 @@ test('page creation names and places the page before editing; mobile page naviga
       .selectOption('chapter-2');
     await dialog.getByRole('button', { name: 'Add page', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Page name', exact: true })).toBeInViewport();
-    await expect(page.getByRole('textbox', { name: 'Page name', exact: true })).toHaveValue(
+    await expect(page.getByRole('textbox', { name: 'Page name', exact: true })).toHaveFieldValue(
       'Summer journal',
     );
     await page.keyboard.press('ControlOrMeta+s');
@@ -212,33 +213,40 @@ test('page creation names and places the page before editing; mobile page naviga
     await remove(page, site);
   }
 });
-test('mobile canvas keeps the page visible and opens component tools only when requested', async ({
+test('mobile canvas retains both docks without covering the page; focused presets and insertion remain usable', async ({
   page,
 }, info) => {
+  test.setTimeout(60000);
   await login(page);
   const site = await make(page, 'Mobile composing');
+  site.theme.navigationStyle = 'none';
+  expect(
+    (
+      await page.request.put('/api/admin/sites/' + site.id, {
+        headers,
+        data: { revision: 1, definition: site },
+      })
+    ).ok(),
+  ).toBe(true);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/studio/sites?site=' + site.id + '&tool=design&editor=layout');
     const dock = page.locator('.design-library'),
-      tools = page.getByRole('group', { name: 'Add and arrange page components' });
-    await expect(dock).not.toBeVisible();
+      inspector = page.locator('.design-inspector');
+    await expect(dock).toBeVisible();
+    await expect(inspector).toBeVisible();
     expect((await page.locator('.design-viewport').boundingBox())!.height).toBeGreaterThan(350);
-    await tools.getByRole('button', { name: 'Presets', exact: true }).click();
-    await expect(dock).toBeVisible();
-    await expect(
-      dock.getByRole('button', { name: 'Close component dock', exact: true }),
-    ).toBeInViewport();
+    await dock.getByRole('tab', { name: 'Presets', exact: true }).click();
+    await dock.getByRole('combobox', { name: 'Component category' }).selectOption('structure');
     await dock.getByRole('button', { name: 'Add Two boxes', exact: true }).click();
-    await expect(dock).not.toBeVisible();
     await expect(page.frameLocator('iframe').locator('.module-layout')).toHaveCount(3);
-    await page.keyboard.press('ControlOrMeta+z');
+    // The phone command menu exposes history without filling the toolbar with extra buttons.
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click();
+    await page.getByRole('button', { name: 'Undo canvas edit', exact: true }).click();
     await expect(page.frameLocator('iframe').locator('.module-layout')).toHaveCount(0);
-    await tools.getByRole('button', { name: 'Page shape', exact: true }).click();
     await expect(dock).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dock).not.toBeVisible();
-    await expect(tools.getByRole('button', { name: 'Page shape', exact: true })).toBeFocused();
+    await expect(inspector).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a box', exact: true })).toBeInViewport();
     await page.screenshot({ path: info.outputPath('mobile-canvas.png') });
   } finally {
     await remove(page, site);

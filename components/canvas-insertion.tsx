@@ -21,7 +21,7 @@ import { ImageCropper } from './image-cropper';
 import { CanvasMediaContext } from './use-canvas-media';
 import { TextWrappingControls } from './text-wrapping-controls';
 import { fromCanvas } from '@/lib/visual-adapter';
-import { pageGroupInfo } from '@/lib/page-groups';
+import { pageGroupInfo, canDockGroup } from '@/lib/page-groups';
 import { SiteLinkPicker } from './site-link-picker';
 let pageDrag = false;
 let incomingKind: SiteBlock['kind'] | undefined;
@@ -81,7 +81,15 @@ export function ObjectRibbon({
     ? pageGroupInfo(fromCanvas({ root: { props: {} }, content: [selected] })[0], site)
     : undefined;
   const media = useContext(CanvasMediaContext);
-  const [cropping, setCropping] = useState(false);
+  const [cropping, setCropping] = useState<{ id: string; url: string } | null>(null);
+  const image =
+    selected?.type === 'image'
+      ? selected
+      : selected?.props.settings.boxContent &&
+          selected.props.children?.length === 1 &&
+          selected.props.children[0].type === 'image'
+        ? selected.props.children[0]
+        : undefined;
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState(false);
   const ribbon = useRef<HTMLDivElement>(null);
@@ -350,7 +358,7 @@ export function ObjectRibbon({
           </div>
         </aside>
       )}
-      {groupInfo && selected && (
+      {(groupInfo || selected?.props.settings.siteHeader) && selected && (
         <button
           type="button"
           disabled={busy}
@@ -361,7 +369,7 @@ export function ObjectRibbon({
           ↻
         </button>
       )}
-      {groupInfo?.dockable && (
+      {(groupInfo?.dockable || selected?.props.settings.siteHeader) && (
         <select
           aria-label="Page link placement"
           value={
@@ -384,27 +392,41 @@ export function ObjectRibbon({
         <TextWrappingControls
           compact
           value={selected.props.settings.textWrap}
-          onChange={(textWrap) => onModify({ settings: { textWrap } })}
+          onChange={(textWrap) =>
+            onModify({
+              settings: {
+                textWrap,
+                wrapPosition:
+                  textWrap === 'left'
+                    ? { x: 0, y: 0 }
+                    : textWrap === 'right'
+                      ? { x: 100, y: 0 }
+                      : textWrap === 'above'
+                        ? undefined
+                        : selected.props.settings.wrapPosition,
+              },
+            })
+          }
         />
       )}
-      {selected?.type === 'image' && selected.props.imageUrl && (
+      {image?.props.imageUrl && (
         <button
           type="button"
           disabled={busy}
           aria-label="Crop or rotate image"
           title="Crop or rotate image"
-          onClick={() => setCropping(true)}
+          onClick={() => setCropping({ id: image.props.id, url: image.props.imageUrl })}
         >
           ▧ ↻
         </button>
       )}
-      {cropping && selected?.props.imageUrl && (
+      {cropping && (
         <ImageCropper
-          url={selected.props.imageUrl}
-          onCancel={() => setCropping(false)}
+          url={cropping.url}
+          onCancel={() => setCropping(null)}
           onApply={async (file) => {
-            media.choose([file], { id: selected.props.id, position: 'replace' });
-            setCropping(false);
+            media.choose([file], { id: cropping.id, position: 'replace' });
+            setCropping(null);
           }}
         />
       )}
@@ -520,7 +542,7 @@ export function useObjectDrop(
       const api = get();
       if (
         !activeMove &&
-        (incomingKind === 'navigation' || (incomingBlock && pageGroupInfo(incomingBlock)?.dockable))
+        (incomingKind === 'navigation' || (incomingBlock && canDockGroup(incomingBlock)))
       ) {
         const edge = pageEdgeTarget(doc, e.clientX, e.clientY);
         if (edge) {
@@ -652,7 +674,7 @@ export function useScopedMove(
         '.canvas-module[data-canvas-component="' + CSS.escape(id) + '"]',
       );
       const movingBlock = fromCanvas({ root: { props: {} }, content: [api.getItemById(id)!] })[0];
-      const dockable = pageGroupInfo(movingBlock)?.dockable;
+      const dockable = canDockGroup(movingBlock);
       const touch = e.pointerType === 'touch';
       let armed = !touch || !!target.closest('.selection-drag-border');
       const hold =

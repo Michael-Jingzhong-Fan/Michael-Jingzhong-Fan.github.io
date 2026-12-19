@@ -50,6 +50,8 @@ test('section placement splits responsively, nests, moves without changing ident
   assert.equal(acceptsObject(newBlock('split-pane')), false);
   assert.deepEqual(insertionPoint(a), { id: a.id, position: 'inside' });
   assert.deepEqual(insertionPoint(text), { id: text.id, position: 'inside' });
+  const atomic = newBlock('instance');
+  assert.deepEqual(insertionPoint(atomic), { id: atomic.id, position: 'after' });
   const site = blankSite('sections', 'Sections');
   site.pages[0].blocks = moved;
   assert.equal(siteSchema.safeParse(site).success, true);

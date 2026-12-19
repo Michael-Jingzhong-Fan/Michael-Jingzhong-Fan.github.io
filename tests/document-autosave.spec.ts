@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from './support/fields';
+import { test } from '@playwright/test';
 import { blankSite, newBlock } from '../lib/site-builder';
 import { ownerKey } from './support/config';
 import { rememberContentView } from './support/editor';
@@ -42,7 +43,9 @@ test('documents are home; writing autosaves, sharing restricts the saved link, a
       0,
     );
     const frame = page.frameLocator('iframe'),
-      field = frame.getByRole('button', { name: 'Edit text directly', exact: true });
+      field = frame
+        .locator('.canvas-module[data-canvas-component="' + site.pages[0].blocks[0].id + '"]')
+        .getByRole('button', { name: 'Edit text directly', exact: true });
     await field.dblclick();
     const input = frame.getByRole('textbox', { name: 'Edit text directly', exact: true });
     await input.fill('Writing saved without pressing Save');
@@ -116,9 +119,9 @@ test('documents are home; writing autosaves, sharing restricts the saved link, a
     await expect(page.locator('.canvas-save-state')).toHaveText('All changes saved');
     await input.press('Escape');
     await page.reload();
-    await expect(frame.locator('.text-object')).toContainText(
-      'Writing saved without pressing Save',
-    );
+    await expect(
+      frame.locator('[data-section-id="' + site.pages[0].blocks[0].id + '"] .text-object'),
+    ).toContainText('Writing saved without pressing Save');
     expect((await reader.request.get('/api/sites/' + site.id)).status()).toBe(404);
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Share document' });
@@ -130,9 +133,9 @@ test('documents are home; writing autosaves, sharing restricts the saved link, a
       .poll(async () => (await reader.request.get('/api/sites/' + site.id)).status())
       .toBe(200);
     await reader.goto('/sites/' + site.id + '/');
-    await expect(reader.locator('.text-object')).toContainText(
-      'Writing saved without pressing Save',
-    );
+    await expect(
+      reader.locator('[data-section-id="' + site.pages[0].blocks[0].id + '"] .text-object'),
+    ).toContainText('Writing saved without pressing Save');
     await dialog.getByLabel('General access').selectOption('restricted');
     await expect
       .poll(async () => (await reader.request.get('/api/sites/' + site.id)).status())
@@ -141,13 +144,15 @@ test('documents are home; writing autosaves, sharing restricts the saved link, a
     await page.goto('/studio/themes');
     await page.getByLabel('Theme name', { exact: true }).fill('Autosave test theme');
     await page.getByLabel('Start from a preset').selectOption('forest');
-    await expect(page.getByRole('combobox', { name: 'Font', exact: true })).toHaveValue('sans');
-    await expect(page.getByLabel('surface', { exact: true })).toHaveValue('#1a2c24');
+    await expect(page.getByRole('combobox', { name: 'Font', exact: true })).toHaveFieldValue(
+      'sans',
+    );
+    await expect(page.getByLabel('surface', { exact: true })).toHaveFieldValue('#1a2c24');
     await page.getByLabel('background', { exact: true }).fill('#182736');
     const part = page.getByRole('combobox', { name: 'Part', exact: true });
     await part.selectOption('text');
     await page.locator('.theme-workshop-preview [data-part="header"] strong').click();
-    await expect(part).toHaveValue('header');
+    await expect(part).toHaveFieldValue('header');
     await page.getByLabel('header background', { exact: true }).fill('#112233');
     const preview = page.locator('.theme-workshop-preview .site-frame > header');
     await expect(preview).toHaveCSS('background-color', 'rgb(17, 34, 51)');
@@ -183,8 +188,10 @@ test('documents are home; writing autosaves, sharing restricts the saved link, a
       )
       .toBe('#182736');
     await page.goto('/sites/' + site.id + '/');
-    await expect(page.locator('.text-object')).toContainText('Writing saved without pressing Save');
-    await expect(page.locator('.site-frame > header')).toHaveCSS(
+    await expect(
+      page.locator('[data-section-id="' + site.pages[0].blocks[0].id + '"] .text-object'),
+    ).toContainText('Writing saved without pressing Save');
+    await expect(page.locator('.site-frame [data-site-header]')).toHaveCSS(
       'background-image',
       /api\/media\//,
     );
@@ -195,10 +202,10 @@ test('documents are home; writing autosaves, sharing restricts the saved link, a
     await page.getByRole('menuitem', { name: 'Share…', exact: true }).click();
     page.once('dialog', (d) => d.accept());
     await dialog.getByLabel('General access').selectOption('public');
-    await expect(dialog.getByLabel('General access')).toHaveValue('public');
+    await expect(dialog.getByLabel('General access')).toHaveFieldValue('public');
     expect((await reader.request.get(imageUrl)).status()).toBe(200);
     await dialog.getByLabel('General access').selectOption('restricted');
-    await expect(dialog.getByLabel('General access')).toHaveValue('restricted');
+    await expect(dialog.getByLabel('General access')).toHaveFieldValue('restricted');
     expect((await reader.request.get(imageUrl)).status()).toBe(404);
     expect(errors).toEqual([]);
   } finally {

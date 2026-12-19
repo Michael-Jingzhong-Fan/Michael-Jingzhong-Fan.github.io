@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { z } from 'zod';
 import { request } from '@/lib/api';
 import { insertNativeText, breakTextGroup, modifierKey } from '@/lib/editor-shortcuts';
-type Target = { element: HTMLElement; value: string; start: number; end: number };
+type Target = { element: HTMLElement; value: string; start: number; end: number; range?: Range };
 export function Dictation() {
   const [target, setTarget] = useState<Target | null>(null),
     [open, setOpen] = useState(false),
@@ -46,6 +46,16 @@ export function Dictation() {
           value: area.value,
           start: area.selectionStart ?? area.value.length,
           end: area.selectionEnd ?? area.value.length,
+        });
+      } else if (element.isContentEditable && !element.matches('.cm-content')) {
+        setTarget({
+          element,
+          value: element.innerText,
+          start: 0,
+          end: 0,
+          range: element.ownerDocument.getSelection()?.rangeCount
+            ? element.ownerDocument.getSelection()!.getRangeAt(0).cloneRange()
+            : undefined,
         });
       } else if (element.matches('.cm-content[contenteditable="true"]'))
         setTarget({ element, value: '', start: 0, end: 0 });
@@ -117,6 +127,15 @@ export function Dictation() {
     },
     [],
   );
+  useEffect(() => {
+    const el = target?.element;
+    if (!open || !el?.isContentEditable || el.matches('.cm-content')) return;
+    el.setAttribute('data-dictation-active', 'true');
+    return () => {
+      el.removeAttribute('data-dictation-active');
+      if (el.isConnected) el.focus({ preventScroll: true });
+    };
+  }, [open, target]);
   function stop(discard = false) {
     if (discard) {
       discarded.current = true;
@@ -252,6 +271,25 @@ export function Dictation() {
       breakTextGroup();
       area.setSelectionRange(from, to);
       insertNativeText(area, text);
+    } else if (el.isContentEditable && !el.matches('.cm-content')) {
+      const limit = Number(el.dataset.maxlength || 20000);
+      if (el.innerText.length + text.length > limit) {
+        setError('The transcript exceeds this field’s character limit.');
+        return;
+      }
+      breakTextGroup();
+      el.ownerDocument.defaultView?.focus();
+      el.focus({ preventScroll: true });
+      const selection = el.ownerDocument.getSelection();
+      if (
+        target.range &&
+        target.range.commonAncestorContainer.isConnected &&
+        el.contains(target.range.commonAncestorContainer)
+      ) {
+        selection?.removeAllRanges();
+        selection?.addRange(target.range);
+      }
+      insertNativeText(el, text);
     } else {
       breakTextGroup();
       const detail = { text, accepted: false };
@@ -359,6 +397,18 @@ export function Dictation() {
                 end: area.selectionEnd ?? area.value.length,
               });
             }
+            if (el.isContentEditable && !el.matches('.cm-content')) {
+              const selection = el.ownerDocument.getSelection();
+              setTarget({
+                element: el,
+                value: el.innerText,
+                start: 0,
+                end: 0,
+                range: selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined,
+              });
+            }
+            if (el.isContentEditable && !el.matches('.cm-content'))
+              el.setAttribute('data-dictation-active', 'true');
             setOpen(true);
             setError('');
           }}

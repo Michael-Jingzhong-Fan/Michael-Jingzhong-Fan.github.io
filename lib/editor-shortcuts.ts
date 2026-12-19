@@ -96,7 +96,46 @@ export function focusOutsideMenu(anchor: HTMLElement | null, backward = false) {
 }
 
 /** Native typing/dictation share a controlled-input fallback, including cross-document focus. */
-export function insertNativeText(area: HTMLInputElement | HTMLTextAreaElement, text: string) {
+export function insertNativeText(target: HTMLElement, text: string) {
+  if (target.isContentEditable) {
+    const doc = target.ownerDocument,
+      win = doc.defaultView as Window & typeof globalThis;
+    win.focus();
+    target.focus({ preventScroll: true });
+    const selection = doc.getSelection();
+    if (!selection?.anchorNode || !target.contains(selection.anchorNode)) {
+      const r = doc.createRange();
+      r.selectNodeContents(target);
+      r.collapse(false);
+      selection?.removeAllRanges();
+      selection?.addRange(r);
+    }
+    let inserted = false,
+      notified = false;
+    const notice = () => {
+      notified = true;
+    };
+    target.addEventListener('input', notice, { once: true });
+    try {
+      inserted = doc.execCommand('insertText', false, text);
+    } catch {}
+    target.removeEventListener('input', notice);
+    if (!inserted && !notified) {
+      const r = selection?.getRangeAt(0);
+      if (r) {
+        r.deleteContents();
+        const node = doc.createTextNode(text);
+        r.insertNode(node);
+        r.setStartAfter(node);
+        r.collapse(true);
+        selection?.removeAllRanges();
+        selection?.addRange(r);
+      }
+    }
+    if (!notified) target.dispatchEvent(new win.Event('input', { bubbles: true }));
+    return true;
+  }
+  const area = target as HTMLInputElement | HTMLTextAreaElement;
   const from = area.selectionStart ?? area.value.length,
     to = area.selectionEnd ?? from;
   const next = area.value.slice(0, from) + text + area.value.slice(to);

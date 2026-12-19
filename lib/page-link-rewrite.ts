@@ -1,3 +1,4 @@
+import { pageGroupInfo, linkedPageId } from './page-groups';
 import type { SiteDefinition, SiteBlock } from './site-builder';
 import { nextSnippetVersion } from './site-library';
 import { rewriteMarkdownLinks } from './markdown-links';
@@ -14,9 +15,21 @@ export function rewritePageReferences(
   const markdown = (value: string) => rewriteMarkdownLinks(value, link);
   function block(source: SiteBlock): SiteBlock {
     const b = structuredClone(source);
-    b.href = link(b.href);
-    if (b.settings.linkHref) b.settings.linkHref = link(b.settings.linkHref);
-    if (removedPageId && b.settings.linkPageId === removedPageId) {
+    const group = pageGroupInfo(b, site);
+    if (group && !b.settings.directoryMode) {
+      b.settings.directoryMode = group.mode;
+      b.settings.parentPath = group.parentPath;
+    }
+    const foreign = !!b.settings.embedSite && b.settings.embedSite !== site.id;
+    if (!foreign) {
+      b.href = link(b.href);
+      if (b.settings.linkHref) b.settings.linkHref = link(b.settings.linkHref);
+    }
+    if (
+      removedPageId &&
+      b.settings.linkPageId === removedPageId &&
+      (!b.settings.embedSite || b.settings.embedSite === site.id)
+    ) {
       delete b.settings.linkPageId;
       delete b.settings.linkHref;
       b.settings.clickable = false;
@@ -47,7 +60,19 @@ export function rewritePageReferences(
         if (property === 'text') b.settings.overrides![key] = markdown(value);
       }
     }
-    b.children = b.children.map(block);
+    b.children = b.children
+      .filter(
+        (child) =>
+          !(
+            removedPageId &&
+            b.settings.directoryMode &&
+            (linkedPageId(child, site) === removedPageId ||
+              ((!child.settings.embedSite || child.settings.embedSite === site.id) &&
+                (child.settings.linkHref || child.href) &&
+                !link(child.settings.linkHref || child.href)))
+          ),
+      )
+      .map(block);
     return b;
   }
   function revise(id: string, version: number): number {

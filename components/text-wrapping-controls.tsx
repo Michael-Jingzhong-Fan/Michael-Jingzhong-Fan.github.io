@@ -1,6 +1,7 @@
 'use client';
 import type { ModuleSettings } from '@/lib/site-modules';
 const styles = [
+  { value: 'tight', label: 'Tight wrapping · freely positioned', icon: '≋▣≋' },
   { value: 'left', label: 'Object left, text around', icon: '▣ ≡' },
   { value: 'right', label: 'Object right, text around', icon: '≡ ▣' },
   { value: 'above', label: 'Object above, text below', icon: '▣ / ≡' },

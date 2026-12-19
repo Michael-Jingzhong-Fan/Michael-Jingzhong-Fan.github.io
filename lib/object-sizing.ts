@@ -1,7 +1,13 @@
 import type { CSSProperties } from 'react';
 import { expandSnippets } from './site-library';
 import type { SiteBlock, SiteDefinition } from './site-builder';
-export type ObjectSize = { width: number; height?: number; offset?: number; top?: number };
+export type ObjectSize = {
+  width: number;
+  widthPx?: number;
+  height?: number;
+  offset?: number;
+  top?: number;
+};
 export const resizeHandles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
 export type ResizeHandle = (typeof resizeHandles)[number];
 export type ResizeStart = { size?: ObjectSize; width: number; height: number };
@@ -39,6 +45,7 @@ export function resizedObject(
   if (handle.includes('n')) h = clamp(top + start.height - nextTop, 32, 2400);
   const result: ObjectSize = {
     width: Math.round((w / base) * 10000) / 100,
+    ...(size?.widthPx !== undefined ? { widthPx: Math.max(16, Math.round(w)) } : {}),
     offset: Math.round((offset / base) * 10000) / 100,
     top: Math.round(nextTop),
   };
@@ -52,11 +59,54 @@ export function resizedObject(
     result.height = Math.round(h);
   return result;
 }
+export type ResizeMember = {
+  id: string;
+  width: number;
+  height: number;
+  right: number;
+  bottom: number;
+  size?: ObjectSize;
+};
+/** A frame owns its bounds; unselected content retains its own size. */
+export function resizedGroup(
+  start: ResizeStart,
+  handle: ResizeHandle,
+  dx: number,
+  dy: number,
+  members: ResizeMember[],
+  selected: readonly string[],
+  aspect = false,
+) {
+  const size = resizedObject(start, handle, dx, dy, aspect);
+  const fixed = members.filter((c) => !selected.includes(c.id));
+  const base = start.width / ((start.size?.width || 100) / 100);
+  size.width = Math.min(
+    100 - (size.offset || 0),
+    Math.max(size.width, (Math.max(16, ...fixed.map((c) => c.right + 4)) / base) * 100),
+  );
+  const width = (size.width / 100) * base;
+  if (size.widthPx !== undefined) size.widthPx = Math.round(width);
+  if (size.height !== undefined)
+    size.height = Math.max(size.height, ...fixed.map((c) => Math.ceil(c.bottom + 4)));
+  const related: Record<string, ObjectSize> = {};
+  for (const child of members) {
+    const together = selected.includes(child.id);
+    related[child.id] = {
+      ...child.size,
+      width: Math.min(child.size?.width || 100, 100 - (child.size?.offset || 0)),
+      widthPx: Math.max(16, child.width * (together ? width / start.width : 1)),
+      ...(together && child.size?.height !== undefined && size.height !== undefined
+        ? { height: Math.round((child.height * size.height) / start.height) }
+        : {}),
+    };
+  }
+  return { size, related };
+}
 export function objectStyle(block: Pick<SiteBlock, 'settings'>): CSSProperties {
   const s = block.settings.sizing;
   if (!s) return {};
   return {
-    width: s.width + '%',
+    width: s.widthPx !== undefined ? s.widthPx + 'px' : s.width + '%',
     height: s.height === undefined ? undefined : s.height + 'px',
     marginInlineStart: (s.offset || 0) + '%',
     marginBlockStart: (s.top || 0) + 'px',

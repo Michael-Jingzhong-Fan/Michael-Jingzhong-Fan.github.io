@@ -587,8 +587,18 @@
 .design-inspector {
   animation: dock-arrive 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+@keyframes object-dock-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .object-insertion-dock {
-  animation: dock-arrive 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: object-dock-arrive 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @keyframes object-land {
   0% {
@@ -660,12 +670,10 @@
   > [class*='overlayWrapper'] {
   display: block;
 }
-.canvas-module[data-canvas-hover='true'] {
-  outline: 1px solid var(--gold);
-  outline-offset: -1px;
-}
-.canvas-module:has(> .selection-drag-border)[data-canvas-hover='true'] {
-  outline: none;
+.canvas-module[data-canvas-hover='true'],
+.canvas-module:has(> .selection-drag-border) {
+  outline: 3px solid var(--gold);
+  outline-offset: -2px;
 }
 
 /* The editing surface has permanent dock margins. Docks cover those margins,
@@ -1020,4 +1028,104 @@
     overflow: auto;
     z-index: 200;
   }
+}
+
+/* The adapter's action bar is a marker only. Its invisible positioned wrapper must
+   never intercept the real canvas's resize handles or selection border. */
+[data-puck-overlay]:has([data-canvas-action-marker]),
+[data-puck-overlay]:has([data-canvas-action-marker]) * {
+  pointer-events: none !important;
+}
+
+/* Keep the phone canvas usable: navigation and sharing in one row, insertion in
+   the next. Detailed formatting remains in the persistent Properties panel. */
+@media (max-width: 680px) {
+  .design-workbench .design-toolbar.compact-canvas-toolbar.editor-command-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .design-workbench .design-toolbar.editor-command-bar .editor-document-identity {
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .design-workbench .editor-document-identity .document-title {
+    max-width: 58px;
+  }
+  .design-workbench .editor-document-identity .editor-stage-nav button {
+    padding-inline: 6px;
+    font-size: 10px;
+  }
+  .design-workbench .design-toolbar.editor-command-bar .editor-document-commands {
+    display: contents;
+  }
+  .design-workbench .editor-document-commands > .document-file-menu {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .design-workbench .editor-document-commands > .document-share-command {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+  }
+  .design-workbench .editor-document-commands > .compact-device-toolbar {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 3px;
+  }
+  .design-workbench .compact-device-toolbar .canvas-page-context {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .design-workbench .canvas-page-picker select {
+    max-width: 76px;
+  }
+  .design-workbench .editor-document-commands > .design-more-actions {
+    grid-column: 3;
+    grid-row: 2;
+    margin: 0;
+    justify-self: end;
+  }
+  .design-workbench .editor-document-commands > button[aria-label^='↶'],
+  .design-workbench .editor-document-commands > button[aria-label^='↷'],
+  .design-workbench .editor-document-commands > button[aria-label='Keyboard shortcuts'],
+  .design-workbench .editor-document-commands > a[aria-label='Preview saved changes ↗'],
+  .design-workbench
+    .object-ribbon
+    > button:not(.magic-box-tool):not(.toolbar-component-tool):not([data-link-trigger]),
+  .design-workbench .object-ribbon > select,
+  .design-workbench .object-ribbon > .text-wrapping-tools {
+    display: none;
+  }
+}
+
+.compact-canvas-menu {
+  display: none;
+}
+@media (max-width: 680px) {
+  .design-workbench .compact-canvas-menu {
+    display: grid;
+    gap: 4px;
+  }
+}
+
+@media (min-width: 681px) {
+  .design-workbench .design-workspace.interface-layout-sidebar-right > .design-library {
+    grid-column: 3 !important;
+  }
+  .design-workbench .design-workspace.interface-layout-sidebar-right > .design-inspector {
+    grid-column: 1 !important;
+  }
+}
+
+/* Resize handles extend beyond an object's bounds. Keep the selected branch
+   above adjacent adapter wrappers so its border handles stay real hit targets. */
+.canvas-page [data-puck-component]:has(.object-resize-controls) {
+  z-index: 4;
 }

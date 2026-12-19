@@ -21,6 +21,7 @@ type Intent = {
   beginWriter: (id: string, empty: boolean, focus?: boolean) => void;
   endWriter: () => void;
   activateWriter: (active?: boolean) => void;
+  adoptText: (id: string) => void;
   remove: { current: (id: string) => void };
   content: { current: (id: string) => void };
   propose: (id: string, scope?: string) => void;
@@ -55,6 +56,12 @@ export function CanvasIntentProvider({ children }: { children: ReactNode }) {
       setWriter(writerRef.current);
     }
   }, []);
+  const adoptText = useCallback((id: string) => {
+    if (writerRef.current && writerRef.current.textId !== id) {
+      writerRef.current = { ...writerRef.current, textId: id };
+      setWriter(writerRef.current);
+    }
+  }, []);
   const remove = useRef<(id: string) => void>(() => {});
   const content = useRef<(id: string) => void>(() => {});
   const [provisional, setProvisional] = useState<ProvisionalInsertion>();
@@ -79,6 +86,7 @@ export function CanvasIntentProvider({ children }: { children: ReactNode }) {
         beginWriter,
         endWriter,
         activateWriter,
+        adoptText,
         remove,
         content,
         propose,

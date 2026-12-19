@@ -21,7 +21,7 @@ export function canvasDropTarget(
   y: number,
   scope: string | undefined,
   parent: (id: string) => string | undefined,
-  intent?: 'page',
+  intent?: 'page' | 'image' | 'video' | 'audio',
 ): { element: HTMLElement; target: InsertTarget } | undefined {
   const all = [...doc.querySelectorAll<HTMLElement>('.canvas-module')];
   const raw = all
@@ -44,6 +44,44 @@ export function canvasDropTarget(
   if (!element) return;
   const r = element.getBoundingClientRect();
   if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
+  // The frame stays selectable as a frame, but a content-specific drop addresses
+  // its sole inferred content without requiring an extra scope change.
+  if (
+    intent &&
+    id &&
+    element.hasAttribute('data-inferred-frame') &&
+    dropPosition(r, x, y, true) === 'inside'
+  ) {
+    if (intent === 'page' && element.hasAttribute('data-object-linked'))
+      return { element, target: { id, position: 'inside', link: true } };
+    const children = all.filter((child) => parent(child.dataset.canvasComponent!) === id);
+    const child = children.length === 1 ? children[0] : undefined;
+    const eligible =
+      child &&
+      (intent === 'page'
+        ? ['block-image', 'block-markdown', 'block-heading', 'block-quote'].some((c) =>
+            child.classList.contains(c),
+          )
+        : child.classList.contains('block-' + intent));
+    if (child && eligible) {
+      const bounds = child.getBoundingClientRect();
+      if (
+        x >= bounds.left &&
+        x <= bounds.right &&
+        y >= bounds.top &&
+        y <= bounds.bottom &&
+        dropPosition(bounds, x, y, true) === 'inside'
+      )
+        return {
+          element: child,
+          target: {
+            id: child.dataset.canvasComponent!,
+            position: 'inside',
+            ...(intent === 'page' ? { link: true } : {}),
+          },
+        };
+    }
+  }
   if (
     intent === 'page' &&
     id &&
@@ -57,6 +95,10 @@ export function canvasDropTarget(
     element,
     target: {
       id: id || scope,
+      wrapPosition: {
+        x: Math.max(0, Math.min(100, (((x - r.left) / Math.max(1, r.width) - 0.2) / 0.6) * 100)),
+        y: Math.max(0, Math.min(2400, Math.round(y - r.top - 32))),
+      },
       position:
         !id || id === scope
           ? 'inside'

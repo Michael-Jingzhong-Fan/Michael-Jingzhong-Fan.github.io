@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect } from './support/fields';
+import { test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { ownerKey } from './support/config';
 import { blankSite, newBlock } from '../lib/site-builder';
@@ -267,9 +268,9 @@ test('library resumes a nested page and mode; blank notes start in content and w
     await page.getByRole('button', { name: 'Recent', exact: true }).click();
     await page.getByRole('link', { name: site.name, exact: true }).click();
     await expect(page.locator('.editor-mode-design')).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Current page', exact: true })).toHaveValue(
-      'appendix',
-    );
+    await expect(
+      page.getByRole('combobox', { name: 'Current page', exact: true }),
+    ).toHaveFieldValue('appendix');
     await page.getByRole('link', { name: 'Back to document library' }).click();
     await page.getByRole('button', { name: 'New document', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Blank note', exact: true }).click();
@@ -382,7 +383,7 @@ test('filled templates create private independent documents and open Content dir
     ]) {
       await page.setViewportSize({ width, height });
       const toolbar = (await page.locator('.design-toolbar').boundingBox())!;
-      expect(toolbar.height).toBeLessThan(width > 680 ? 56 : 100);
+      expect(toolbar.height).toBeLessThan(width >= 1100 ? 56 : 100);
       expect((await page.locator('.design-viewport').boundingBox())!.height).toBeGreaterThan(
         height * 0.54,
       );

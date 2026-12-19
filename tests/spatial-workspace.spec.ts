@@ -38,6 +38,7 @@ test('one visible toolbar and property dock edit content, styling, inherited men
   test.setTimeout(90000);
   await login(page);
   const site = await make(page, 'Property routes');
+  site.theme.navigationStyle = 'none';
   const hero = site.pages[0].blocks[0];
   const menu = { ...newBlock('navigation'), settings: { navigationEdge: 'top' as const } };
   site.pages[0].blocks.unshift(menu);
@@ -60,7 +61,7 @@ test('one visible toolbar and property dock edit content, styling, inherited men
       .getByRole('textbox', { name: 'Edit heading directly', exact: true })
       .press('ControlOrMeta+Enter');
     const inspector = page.getByRole('complementary', { name: 'Design inspector', exact: true });
-    await page.getByRole('button', { name: 'Properties', exact: true }).click();
+    await expect(inspector).toBeVisible();
     await expect(inspector.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible();
     await inspector.getByRole('button', { name: 'Layout & style', exact: true }).click();
     await inspector
@@ -68,28 +69,21 @@ test('one visible toolbar and property dock edit content, styling, inherited men
       .selectOption('center');
     await expect(page.locator('.editor-mode-content')).toBeVisible();
     const navigationFrame = frame.locator(`.canvas-module[data-canvas-component="${menu.id}"]`);
-    await navigationFrame.click();
-    await expect(navigationFrame).toHaveAttribute('data-layout-background', 'true');
-    await navigationFrame
-      .getByRole('button', { name: 'Page frame · select layout', exact: true })
-      .click();
+    await navigationFrame.click({ button: 'right', force: true });
+    await page.getByRole('menuitem', { name: 'Configure component', exact: true }).click();
+    await inspector.getByRole('button', { name: 'Layout & style', exact: true }).click();
     await expect(
       inspector.getByRole('combobox', { name: 'Menu behavior', exact: true }),
     ).toBeVisible();
-    await expect(inspector.getByRole('textbox', { name: 'Link label', exact: true })).toHaveCount(
-      0,
-    );
-    await inspector.getByRole('button', { name: 'Content & behavior', exact: true }).click();
-    await expect(
-      inspector.getByRole('combobox', { name: 'Menu behavior', exact: true }),
-    ).toHaveCount(0);
-    await inspector
-      .getByRole('textbox', { name: 'Link label', exact: true })
-      .first()
+    const firstLink = navigationFrame.locator('.canvas-module.block-markdown').first();
+    await firstLink.getByRole('button', { name: 'Edit text directly', exact: true }).dblclick();
+    await firstLink
+      .getByRole('textbox', { name: 'Edit text directly', exact: true })
       .fill('Start here');
-    await expect(
-      frame.locator('.navigation-dock').getByRole('link', { name: 'Start here', exact: true }),
-    ).toBeVisible();
+    await firstLink
+      .getByRole('textbox', { name: 'Edit text directly', exact: true })
+      .press('ControlOrMeta+Enter');
+    await expect(firstLink).toContainText('Start here');
     const before = (await page.locator('.design-toolbar').boundingBox())!.y;
     await page.locator('.design-viewport').evaluate((el) => {
       el.scrollTop = 220;
@@ -101,7 +95,7 @@ test('one visible toolbar and property dock edit content, styling, inherited men
       ratio: 1,
     });
     await expect(
-      inspector.getByRole('button', { name: 'Content & behavior', exact: true }),
+      inspector.getByRole('button', { name: 'Return to canvas', exact: true }),
     ).toBeInViewport({ ratio: 1 });
     expect(
       Math.abs((await page.locator('.design-toolbar').boundingBox())!.y - before),
@@ -123,8 +117,7 @@ test('one visible toolbar and property dock edit content, styling, inherited men
         .appearance.align,
     ).toBe('center');
     expect(
-      saved.draft.pages[0].blocks.find((b: { id: string }) => b.id === menu.id).settings
-        .navigationLinks[0].label,
+      saved.draft.pages[0].blocks.find((b: { id: string }) => b.id === menu.id).children[0].text,
     ).toBe('Start here');
     expect(saved.publishedRevision).toBeNull();
     await page.setViewportSize({ width: 390, height: 844 });

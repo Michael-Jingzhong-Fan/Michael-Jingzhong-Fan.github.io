@@ -54,7 +54,19 @@ export function ModuleSettingsEditor({
       {value.textWrap && (
         <TextWrappingControls
           value={value.textWrap}
-          onChange={(textWrap) => change({ textWrap })}
+          onChange={(textWrap) =>
+            change({
+              textWrap,
+              wrapPosition:
+                textWrap === 'left'
+                  ? { x: 0, y: 0 }
+                  : textWrap === 'right'
+                    ? { x: 100, y: 0 }
+                    : textWrap === 'above'
+                      ? undefined
+                      : value.wrapPosition,
+            })
+          }
         />
       )}
       {!layoutOnly && (
@@ -440,7 +452,7 @@ export function ModuleSettingsEditor({
                     ))}
                 </div>
               ))}
-          {kind === 'navigation' && (
+          {(kind === 'navigation' || (kind === 'layout' && !!value.navigationEdge)) && (
             <>
               <details open={contentOnly || undefined}>
                 <summary>Custom menu links</summary>
@@ -941,18 +953,21 @@ function ModuleLayoutSettings({
           </label>
         </>
       )}
-      {kind === 'navigation' && (
+      {(kind === 'navigation' || (kind === 'layout' && !!value.navigationEdge)) && (
         <>
           <label>
             Menu behavior
             <select
               value={value.navigationMode || 'expanded'}
               onChange={(e) =>
-                change({ navigationMode: e.target.value as 'expanded' | 'collapsible' })
+                change({
+                  navigationMode: e.target.value as 'expanded' | 'collapsible' | 'responsive',
+                })
               }
             >
               <option value="expanded">Always visible</option>
               <option value="collapsible">Collapsible menu</option>
+              <option value="responsive">Collapse on phones</option>
             </select>
           </label>
           <label className="inline">

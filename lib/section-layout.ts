@@ -15,10 +15,17 @@ export type InsertTarget = {
   position: InsertPosition;
   link?: boolean;
   writing?: boolean;
+  wrapPosition?: { x: number; y: number };
   dock?: 'top' | 'left' | 'right' | 'bottom';
 };
 export function insertionPoint(block?: Pick<SiteBlock, 'id' | 'kind' | 'settings'>): InsertTarget {
-  return block ? { id: block.id, position: 'inside' } : { position: 'inside' };
+  if (!block) return { position: 'inside' };
+  const inside =
+    acceptsObject(block) ||
+    isTextObject(block) ||
+    canCompose(block) ||
+    ['image', 'video', 'audio', 'page-embed'].includes(block.kind);
+  return { id: block.id, position: inside ? 'inside' : 'after' };
 }
 export function newSection(): SiteBlock {
   return {
@@ -47,6 +54,11 @@ export function removeObject(input: SiteBlock[], id: string): SiteBlock[] {
     if (index >= 0) {
       items.splice(index, 1);
       if (parent?.kind === 'layout') {
+        if (parent.settings.boxContent && !parent.children.length) {
+          parent.settings.magicBox = true;
+          delete parent.settings.boxContent;
+          delete parent.settings.textFlow;
+        }
         parent.settings.columns = fittedColumns(parent.settings.columns, items.length);
         if (parent.settings.columns !== 2) parent.settings.ratio = 'even';
       }
@@ -99,12 +111,30 @@ export function placeObject(
         if (target.position === 'inside') {
           if (current.settings.magicBox && !current.children.length) {
             items[i] = fillMagicBox(current, item);
+          } else if (
+            !target.writing &&
+            isTextObject(current) &&
+            parent?.settings.boxContent &&
+            !current.settings.clickable
+          ) {
+            parent.settings.textFlow = true;
+            item.settings.textWrap ||= 'tight';
+            if (target.wrapPosition) item.settings.wrapPosition = target.wrapPosition;
+            items.splice(i, 0, item);
           } else if (!target.writing && isTextObject(current)) {
             items[i] = wrapWithContent(current, item, true);
+            if (target.wrapPosition)
+              items[i].children[0].settings.wrapPosition = target.wrapPosition;
           } else if (canCompose(current)) {
             const composed = composeContent(current).block;
             composed.children.push(item);
             items[i] = composed;
+          } else if (
+            target.writing &&
+            parent?.settings.boxContent &&
+            ['image', 'video', 'audio', 'page-embed'].includes(current.kind)
+          ) {
+            items.push(item);
           } else if (!acceptsObject(current)) {
             if (
               !['markdown', 'heading', 'image', 'video', 'audio', 'page-embed', 'quote'].includes(
@@ -113,8 +143,20 @@ export function placeObject(
             )
               throw Error('Choose a section to contain this object.');
             items[i] = wrapWithContent(current, item, false);
+          } else if (
+            current.settings.boxContent &&
+            current.children.length === 1 &&
+            isTextObject(current.children[0]) &&
+            !current.children[0].settings.clickable &&
+            !target.writing
+          ) {
+            current.settings.textFlow = true;
+            item.settings.textWrap ||= 'tight';
+            if (target.wrapPosition) item.settings.wrapPosition = target.wrapPosition;
+            current.children.unshift(item);
           } else if (current.settings.textFlow) {
-            item.settings.textWrap ||= 'right';
+            item.settings.textWrap ||= 'tight';
+            if (target.wrapPosition) item.settings.wrapPosition = target.wrapPosition;
             current.children.splice(Math.max(0, current.children.length - 1), 0, item);
           } else current.children.push(item);
           return;

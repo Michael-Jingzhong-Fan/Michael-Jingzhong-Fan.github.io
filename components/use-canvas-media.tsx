@@ -62,6 +62,14 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
   function destination(event: DragEvent, replacing: boolean) {
     const doc = (event.target as Element).ownerDocument;
     const current = get();
+    const mime = event.dataTransfer?.items[0]?.type || '';
+    const mediaKind = mime.startsWith('image/')
+      ? 'image'
+      : mime.startsWith('video/')
+        ? 'video'
+        : mime.startsWith('audio/')
+          ? 'audio'
+          : null;
     const found = canvasDropTarget(
       doc,
       event.clientX,
@@ -74,6 +82,7 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
         intent.pending.current,
       ),
       (id) => current.getSelectorForId(id)?.zone?.split(':')[0],
+      replacing && mediaKind ? mediaKind : undefined,
     );
     if (!found) return;
     const element = found.element,
@@ -82,15 +91,7 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
       kind = item && libraryKind(item.type);
     const rect = element.getBoundingClientRect();
     const horizontal = found.target.position === 'left' || found.target.position === 'right';
-    const mime = event.dataTransfer?.items[0]?.type || '';
     const middle = dropPosition(rect, event.clientX, event.clientY, true) === 'inside';
-    const mediaKind = mime.startsWith('image/')
-      ? 'image'
-      : mime.startsWith('video/')
-        ? 'video'
-        : mime.startsWith('audio/')
-          ? 'audio'
-          : null;
     const replace = !!(
       replacing &&
       middle &&
@@ -102,7 +103,7 @@ export function useCanvasMedia(siteId: string, commit: MediaCommit) {
     const position: MediaPlacement['position'] = replace ? 'replace' : found.target.position;
     const box = position === 'replace' || position === 'inside';
     return {
-      target: { id, position },
+      target: { id, position, wrapPosition: found.target.wrapPosition },
       marker: {
         document: doc,
         x: !box && horizontal && position === 'after' ? rect.right : rect.left,

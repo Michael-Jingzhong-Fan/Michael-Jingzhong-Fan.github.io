@@ -39,7 +39,7 @@ test('legacy menus become editable ordinary children, retaining labels and edge 
   s.pages[0].blocks = [group];
   assert.equal(siteSchema.safeParse(s).success, true);
 });
-test('link inference never mutates layout; preview tiles refresh without acquiring docking', () => {
+test('link inference never mutates layout; preview tiles refresh without automatically docking', () => {
   const s = site(),
     group = newSection();
   group.settings.columns = 2;
@@ -53,7 +53,7 @@ test('link inference never mutates layout; preview tiles refresh without acquiri
   assert.equal(JSON.stringify(group), before);
   const tiles = { ...group, children: s.pages.map(pageView) };
   assert.equal(pageGroupInfo(tiles, s)?.mode, 'previews');
-  assert.equal(pageGroupInfo(tiles, s)?.dockable, false);
+  assert.equal(pageGroupInfo(tiles, s)?.dockable, true);
   const fresh = refreshPageGroup(tiles, s);
   assert.equal(fresh.settings.navigationEdge, undefined);
   assert.equal(fresh.children[0].kind, 'page-embed');
@@ -87,4 +87,22 @@ test('manual refresh follows page changes while keeping existing image and text 
   );
   s.pages[0].blocks = [group];
   assert.equal(siteSchema.safeParse(s).success, true);
+});
+
+test('an inferred image-link menu retains authored images when discovering newly added pages', () => {
+  const s = site(),
+    group = newSection();
+  group.children = s.pages.map((p) => ({
+    ...newBlock('image'),
+    imageUrl: '/api/media/00000000-0000-4000-8000-000000000001',
+    settings: { clickable: true, linkPageId: p.id },
+  }));
+  assert.equal(pageGroupInfo(group, s)?.mode, 'links');
+  const first = group.children[0];
+  s.pages.push({ ...structuredClone(s.pages[1]), id: 'art', path: '/art', title: 'Art' });
+  const next = refreshPageGroup(group, s);
+  assert.equal(next.children[0].id, first.id);
+  assert.equal(next.children[0].kind, 'image');
+  assert.equal(next.children[0].imageUrl, first.imageUrl);
+  assert.equal(next.children.length, 3);
 });
